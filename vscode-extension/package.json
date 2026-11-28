@@ -98,7 +98,8 @@
       "sanremes": [
         {
           "id": "sanremes.chat",
-          "name": "Chat"
+          "name": "Chat",
+          "type": "webview"
         }
       ]
     },
@@ -142,10 +143,10 @@
     "compile": "tsc -p tsconfig.json",
     "compile-tests": "tsc -p tsconfig.test.json",
     "package": "vsce package",
-    "test": "npm run compile-tests && node --test out-test/botApi.test.js out-test/changes.test.js out-test/context.test.js out-test/documents.test.js out-test/edits.test.js out-test/permissions.test.js out-test/sessions.test.js out-test/slash.test.js out-test/video.test.js",
+    "test": "npm run compile-tests && node --test out-test/botApi.test.js out-test/changes.test.js out-test/context.test.js out-test/documents.test.js out-test/edits.test.js out-test/manifest.test.js out-test/permissions.test.js out-test/sessions.test.js out-test/slash.test.js out-test/video.test.js",
     "typecheck": "tsc -p tsconfig.json --noEmit"
   },
-  "version": "0.3.1",
+  "version": "0.3.2",
   "dependencies": {
     "docx": "9.16.1",
     "mammoth": "1.13.0",

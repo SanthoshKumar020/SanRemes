@@ -101,6 +101,15 @@
 
 ## Rules
 
+- Every webview view contribution in package.json MUST declare
+  `"type": "webview"`. Without it VS Code treats the view as a tree view,
+  never calls `resolveWebviewView`, and shows "no data provider registered"
+  with no error anywhere — activation succeeds and commands register, so
+  the failure is silent. That was the 0.3.1 panel bug (fixed in 0.3.2);
+  `src/manifest.test.ts` fails the build if the field goes missing again.
+  The contributed view id must also match the id passed to
+  `registerWebviewViewProvider` in `src/extension.ts` exactly, and
+  `activationEvents` must contain `onView:<id>`.
 - Repo house rules apply (`~/workspace/sanremes/AGENTS.md`): comments only
   for what the code cannot say; Lucide icons only, no emoji as icons.
 - The key lives in SecretStorage only. Never log it, never write it to a
