@@ -9,6 +9,7 @@ import { json, readBody } from "../harness/http.ts";
 import type { RequestAuth } from "../request-auth.ts";
 import { removeTempDir } from "../testing/cleanup.ts";
 import { SystemsStore } from "../systems/store.ts";
+import { PREBUILT_SYSTEMS } from "../systems/prebuilt.ts";
 import { dispatchRoutes } from "./table.ts";
 import { createRegistryRoutes } from "./registry.ts";
 
@@ -82,7 +83,7 @@ describe("registry routes", () => {
     const { call } = await serve();
     const health = await call("/api/registry/health");
     expect(health.status).toBe(200);
-    expect(health.body.total).toBe(8);
+    expect(health.body.total).toBe(PREBUILT_SYSTEMS.length + 3);
     expect((health.body.problems as unknown[]).length).toBe(1);
     const one = await call("/api/registry/skill/ffmpeg");
     expect(one.status).toBe(200);

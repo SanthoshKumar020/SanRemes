@@ -50,11 +50,15 @@ deliberately NOT added to `src/lib/agency-bots/index.ts`.
 architect (Blueprint) and Backend architect (Bedrock). Per-language
 reviewers and build-resolvers were skipped for the same reason.
 
-### ECC workflow loop System — TODO (next commit in this workstream)
+### ECC workflow loop System — `server/systems/prebuilt.ts`
 
-One prebuilt System ("Workflow Loop") in `server/systems/prebuilt.ts`
-from the ECC loop plan → test → implement → review → verify → remember →
-improve.
+The 6th prebuilt System, **Workflow Loop** (`system-workflow-loop`):
+plan → test → implement → review → verify → remember → improve, in
+SanRemes terms (TDD, the six-phase verification loop, AGENTS.md /
+memory for the remember step). `server/systems/store.test.ts` updated
+from five to six prebuilt Systems; the registry health total in
+`server/routes/registry.test.ts` is now derived from
+`PREBUILT_SYSTEMS.length` so the next System does not break it.
 
 ### AgentShield — evaluated, NOT added
 
