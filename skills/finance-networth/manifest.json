@@ -1,0 +1,1 @@
+{"defaultEnabled":true,"description":"Track net worth in rupees: what the person owns and owes, and how it moves over time.","id":"finance-networth","name":"Net worth","requiredCapabilities":[],"triggerTerms":["net worth","what am I worth","track my wealth","my assets and liabilities"],"version":"1.0.0"}

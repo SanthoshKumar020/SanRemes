@@ -1,0 +1,73 @@
+import { describe, expect, it } from "vitest";
+
+import { READY_BOT_CATEGORIES, READY_BOTS } from "../ready-bots.ts";
+import { isSanRemesColor } from "../../../shared/wire.ts";
+import { MASCOT_BODY_IDS } from "../../../shared/mascot-bodies.ts";
+import { AGENCY_BOT_MANIFEST, AGENCY_READY_BOTS, agencyBotManifest } from "./index.ts";
+
+describe("agency bot templates", () => {
+  it("has exactly 34 templates", () => {
+    expect(AGENCY_READY_BOTS).toHaveLength(34);
+    expect(AGENCY_BOT_MANIFEST).toHaveLength(34);
+  });
+
+  it("every template has non-empty id, name, title, description, and soul", () => {
+    for (const bot of AGENCY_READY_BOTS) {
+      expect(bot.id.trim()).not.toBe("");
+      expect(bot.name.trim()).not.toBe("");
+      expect(bot.title.trim()).not.toBe("");
+      expect(bot.description.trim()).not.toBe("");
+      expect(bot.description.length).toBeLessThanOrEqual(120);
+      expect(bot.soul.trim()).not.toBe("");
+      expect(bot.soul.length).toBeGreaterThan(200);
+      expect(new TextEncoder().encode(bot.soul).length).toBeLessThan(24_000);
+    }
+  });
+
+  it("every template has a valid category, color, mascot body, and three prompts to try", () => {
+    for (const bot of AGENCY_READY_BOTS) {
+      expect(READY_BOT_CATEGORIES).toContain(bot.category);
+      expect(isSanRemesColor(bot.look.color)).toBe(true);
+      expect(MASCOT_BODY_IDS).toContain(bot.look.mascotBody);
+      expect(bot.tryAsking).toHaveLength(3);
+      for (const prompt of bot.tryAsking) expect(prompt.trim()).not.toBe("");
+    }
+  });
+
+  it("ids are unique and do not collide with the built-in ready bots", () => {
+    const ids = AGENCY_READY_BOTS.map((bot) => bot.id);
+    expect(new Set(ids).size).toBe(ids.length);
+    const builtIn = new Set(READY_BOTS.map((bot) => bot.id));
+    for (const id of ids) expect(builtIn.has(id)).toBe(false);
+  });
+
+  it("partner ids point at templates in this set", () => {
+    const ids = new Set(AGENCY_READY_BOTS.map((bot) => bot.id));
+    for (const bot of AGENCY_READY_BOTS) {
+      if (bot.partner) expect(ids.has(bot.partner)).toBe(true);
+    }
+  });
+
+  it("manifest entries match the templates one to one", () => {
+    const templateIds = AGENCY_READY_BOTS.map((bot) => bot.id).sort();
+    const manifestIds = AGENCY_BOT_MANIFEST.map((entry) => entry.id).sort();
+    expect(manifestIds).toEqual(templateIds);
+    for (const bot of AGENCY_READY_BOTS) {
+      const entry = agencyBotManifest(bot.id);
+      expect(entry).toBeDefined();
+      expect(entry?.description).toBe(bot.description);
+      expect(entry?.division.trim()).not.toBe("");
+      expect(entry?.divisionIcon.trim()).not.toBe("");
+      expect(entry?.divisionColor).toMatch(/^#[0-9A-F]{6}$/);
+      expect(entry?.source).toMatch(/^[a-z-]+\/[a-z-]+\.md$/);
+    }
+  });
+
+  it("the Data Engineer template covers the SanRemes data stack", () => {
+    const bot = AGENCY_READY_BOTS.find((candidate) => candidate.id === "agency-data-engineer");
+    expect(bot).toBeDefined();
+    for (const term of ["PySpark", "Databricks", "Delta Lake", "AWS Glue", "medallion"]) {
+      expect(bot?.soul).toContain(term);
+    }
+  });
+});
