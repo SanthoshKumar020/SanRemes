@@ -593,6 +593,8 @@ import { createBotSettingsRoutes } from "./routes/bot-settings.ts";
 import { createBotPatchRoutes } from "./routes/bot-patch.ts";
 import { createSystemsRoutes } from "./routes/systems.ts";
 import { createRegistryRoutes } from "./routes/registry.ts";
+import { createTurnResumeRoutes } from "./routes/turn-resume.ts";
+import { recordStalledTurn } from "./turn-resume/resume.ts";
 import { createBotOrderRoutes } from "./routes/bot-order.ts";
 import { createGroupOrderRoutes } from "./routes/group-order.ts";
 import { createBotLifecycleRoutes } from "./routes/bot-lifecycle.ts";
@@ -4950,6 +4952,13 @@ const watchdog = new TurnWatchdog({
     turnUsage.delete(turn.threadId);
     turnContext.delete(turn.threadId);
     roomStallCompletions.stall(turn.threadId, cause);
+    const stalledUserText = store.messagesFor(turn.threadId).findLast((message) => message.role === "user" && message.kind === "text")?.text;
+    if (stalledUserText) {
+      recordStalledTurn(DATA_DIR, {
+        threadId: turn.threadId, botId: turn.botId, turnId: liveTurnByThread.get(turn.threadId),
+        userText: stalledUserText, stalledAt: new Date().toISOString(), silentMs, reason,
+      });
+    }
     // ACP interruption settles within five seconds: keep ownership meanwhile so another turn cannot overlap the process being stopped.
     const releaseOwnership = () => {
       if (stalledGeneration && directTurnGenerationByThread.get(turn.threadId) !== stalledGeneration) return;
@@ -11964,6 +11973,7 @@ const botOrderRoutes = createBotOrderRoutes({ store, visibleFor: (auth) => visib
 const systemsStore = new SystemsStore();
 ROUTES.push(createSystemsRoutes({ store: systemsStore }));
 ROUTES.push(createRegistryRoutes({ systems: systemsStore }));
+ROUTES.push(createTurnResumeRoutes({ dataDir: DATA_DIR }));
 const botPatchRoutes = createBotPatchRoutes({ turnBots: directTurnBots, modelSwitched: noTerminal.modelSwitched,
   store, cfg, registry, sessions, browserRuntime, browserLive, memoryUpkeep, cacheKeepWarm, hostedModels, supportsApprovalMode,
   routines: () => routines, activeVpsThreads,
