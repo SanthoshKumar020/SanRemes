@@ -5,6 +5,7 @@ import { EventEmitter } from "node:events";
 import { mkdirSync, renameSync } from "node:fs";
 import { z } from "zod";
 
+import { parseVersionRange, type RegistryDependency } from "../shared/registry.ts";
 import { writeFileAtomic } from "./atomic.ts";
 import { DATA_DIR, type AppConfig } from "./config.ts";
 import { githubSkillOriginSchema, skillFolderDigest, skillFolderRecordSchema, writeSkillFolder } from "./skill-folder.ts";
@@ -25,6 +26,9 @@ export interface SkillManifest {
   defaultEnabled: boolean;
   triggerTerms: string[];
   requiredCapabilities: string[];
+  /** Other skills this one needs, by id and version range. Absent when the
+   * skill stands alone; the registry reports a missing or mismatched one. */
+  dependsOn?: RegistryDependency[];
 }
 
 export interface BundledSkill {
@@ -54,6 +58,19 @@ export function parseSkillManifest(value: unknown, directory: string): SkillMani
   if (typeof raw.defaultEnabled !== "boolean") throw new Error(`${directory}/manifest.json has no defaultEnabled flag`);
   if (!triggerTerms?.length) throw new Error(`${directory}/manifest.json has no trigger terms`);
   if (!requiredCapabilities) throw new Error(`${directory}/manifest.json has invalid capabilities`);
+  let dependsOn: RegistryDependency[] | undefined;
+  if (raw.dependsOn !== undefined) {
+    if (!Array.isArray(raw.dependsOn)) throw new Error(`${directory}/manifest.json has invalid dependsOn`);
+    dependsOn = [];
+    for (const entry of raw.dependsOn) {
+      if (!entry || typeof entry !== "object" || Array.isArray(entry)) throw new Error(`${directory}/manifest.json has invalid dependsOn`);
+      const dep = entry as Record<string, unknown>;
+      const depId = typeof dep.id === "string" ? dep.id : "";
+      const depVersion = typeof dep.version === "string" ? dep.version : "";
+      if (!SAFE_ID.test(depId) || !parseVersionRange(depVersion)) throw new Error(`${directory}/manifest.json has invalid dependsOn`);
+      dependsOn.push({ kind: "skill", id: depId, version: depVersion });
+    }
+  }
   return {
     id,
     name: raw.name.trim(),
@@ -62,6 +79,7 @@ export function parseSkillManifest(value: unknown, directory: string): SkillMani
     defaultEnabled: raw.defaultEnabled,
     triggerTerms,
     requiredCapabilities,
+    ...(dependsOn ? { dependsOn } : {}),
   };
 }
 

@@ -10,6 +10,7 @@ import { BotAvatar } from "./Avatar";
 import { botModel } from "./BotModelBadge";
 import { openBotSettings } from "./bot-panel/panel-link";
 import { Segmented, type SegmentOption } from "./bot-panel/rows";
+import { RegistryLibrary } from "./RegistryLibrary";
 import { Select } from "./Select";
 import { SystemsLibrary } from "./SystemsLibrary";
 
@@ -54,7 +55,7 @@ export function filterTeamBots(bots: readonly Bot[], filters: TeamFilters): Bot[
 
 export function TeamPage() {
   const { state, dispatch } = useStore();
-  const [view, setView] = useState<"bots" | "systems">("bots");
+  const [view, setView] = useState<"bots" | "systems" | "registry">("bots");
   const [status, setStatus] = useState<TeamStatusFilter>("active");
   const [workspace, setWorkspace] = useState("");
   const bots = useMemo(() => state.bots.filter((bot) => !bot.hidden), [state.bots]);
@@ -86,11 +87,14 @@ export function TeamPage() {
           options={[
             { value: "bots", label: t("team.title") },
             { value: "systems", label: "Systems" },
-          ] satisfies SegmentOption<"bots" | "systems">[]}
+            { value: "registry", label: "Registry" },
+          ] satisfies SegmentOption<"bots" | "systems" | "registry">[]}
         />
 
         {view === "systems" ? (
           <SystemsLibrary />
+        ) : view === "registry" ? (
+          <RegistryLibrary />
         ) : (
           <>
         <div className="flex flex-wrap gap-2">

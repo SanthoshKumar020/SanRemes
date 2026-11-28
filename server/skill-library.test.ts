@@ -43,6 +43,19 @@ describe("bundled skill library", () => {
     }, "/skills/phone-harness")).toThrow(/invalid id/);
   });
 
+  it("reads declared skill dependencies, and rejects a bad range", () => {
+    const parsed = parseSkillManifest({
+      ...phone.manifest,
+      dependsOn: [{ id: "ffmpeg", version: "^1.0.0" }],
+    }, "/skills/phone-harness");
+    expect(parsed.dependsOn).toEqual([{ kind: "skill", id: "ffmpeg", version: "^1.0.0" }]);
+    expect(parseSkillManifest(phone.manifest, "/skills/phone-harness").dependsOn).toBeUndefined();
+    expect(() => parseSkillManifest({
+      ...phone.manifest,
+      dependsOn: [{ id: "ffmpeg", version: "soon" }],
+    }, "/skills/phone-harness")).toThrow(/invalid dependsOn/);
+  });
+
   it("loads a user skill without letting a broken sibling disable it", () => {
     const root = mkdtempSync(join(tmpdir(), "sanremes-skills-"));
     const valid = join(root, "file-expense");
