@@ -50,6 +50,30 @@ Windows CUA host smoke job in [CI](../.github/workflows/ci.yml) exercises the
 staged host and read-only lending. Preview-only screen capture is a separate
 capability and is currently unavailable on Windows.
 
+## Safety limits
+
+- **Wayland host control stays off.** On GNOME Wayland, local control is
+  disabled and legacy opt-ins are cleared automatically; supervised Wayland
+  modes exist only behind an explicit `CUA_DRIVER_RS_ENABLE_WAYLAND` flag.
+  On Xorg, local control needs both the global **Enable local control**
+  choice and assigning a bot to **This computer**, and every action still
+  enters the approval flow. See [`linux-desktop.md`](linux-desktop.md).
+- **Windows is preview-limited.** The Windows host is staged and exercised
+  by the CUA host smoke job with read-only lending; preview-only screen
+  capture is unavailable on Windows.
+- **Every take is audited.** Taking host control of a team computer writes
+  one row to the admin activity log (`computer.hostControl.take`, category
+  `config`, the computer's id, `changed: ["control"]`). The control lease
+  id is never written: it is an opaque credential, absent from every
+  snapshot and response. A take that only re-asserts a hold already in
+  effect writes nothing.
+- **Per-turn consent is a card.** A bot asking to use "your computer" for
+  one turn goes through the permission broker's approval card (Allow once
+  / Deny); the audit row above covers the persistent host-control grant,
+  not the single-turn answer.
+- **The gate itself** (`server/computer-use/gate.ts`) combines policy, site
+  permissions, a blocklist and confirmation, with a 100-record history.
+
 ## Local desktop use: CUA only — Electron owns the driver lifecycle
 
 **Decision (Milind, 2026-08-12): CUA is the ONLY local desktop-control provider.

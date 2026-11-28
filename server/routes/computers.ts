@@ -1,7 +1,9 @@
 import { z, type ZodString } from "zod";
+import { type AdminActionRow } from "../admin-activity.ts";
 import * as boat from "../boat.ts";
 import { boatHealth } from "../boat-health.ts";
 import type { ComputerControl } from "../computer-control.ts";
+import { hostControlGrantedRow } from "../computer-safety/safety.ts";
 import { isValidSshAlias, localVmMaxInstances, localVmMode, localVmResources, type AppConfig } from "../config.ts";
 import {
   containerComputerAction,
@@ -45,6 +47,8 @@ export interface ComputerRouteDeps {
   sessions: Pick<SessionRegistry, "isLive">;
   teamComputers: Pick<TeamComputers, "get" | "create" | "assign" | "setProblem" | "list" | "forBot">;
   computerControl: Pick<ComputerControl, "snapshot" | "take" | "release" | "acquireLease" | "releaseLease" | "beat">;
+  /** Audit a host-control take; the caller writes the row with its actor. Absent in tests that never take control. */
+  record?(auth: RequestAuth, row: Omit<AdminActionRow, "at" | "actor">): void;
   routines(): Pick<RoutineManager, "activeRunForBot"> | null;
   controlLeaseIdSchema: ZodString;
   boatLifecycleBusyBots: Pick<Set<string>, "has">;
@@ -90,7 +94,7 @@ export interface ComputerRouteDeps {
 
 export function createComputerRoutes(deps: ComputerRouteDeps): RouteHandler {
   const {
-    store, cfg, sessions, teamComputers, computerControl, controlLeaseIdSchema, boatLifecycleBusyBots,
+    store, cfg, sessions, teamComputers, computerControl, record, controlLeaseIdSchema, boatLifecycleBusyBots,
     computerProviderConfigTransitions, localVmActiveThreads, localVmLifecycleBusy, localVmSeen, localVmImageBusy,
     localVmProvisionBusy, localVmModeChangeBusy, localVmOwnerBusy, localVmIdleMs, localVmLeaseFor, localVmIdleFor,
     localVmTargetForBot, localVmTargetForStatus, localVmPayload, localVmInventoryPayload, existingPerBotLocalVmCount,
@@ -145,12 +149,21 @@ export function createComputerRoutes(deps: ComputerRouteDeps): RouteHandler {
         const key = teamComputerOwner(found.id);
         if (parsed.data.action === "take" && boatLifecycleBusyBots.has(key)) return json(res, 409, { error: "Wait for this computer's action to finish before taking control" });
         if (parsed.data.controlLeaseId) {
-          const result = parsed.data.action === "take"
-            ? computerControl.acquireLease(key, parsed.data.controlLeaseId)
-            : computerControl.releaseLease(key, parsed.data.controlLeaseId);
+          if (parsed.data.action === "take") {
+            const result = computerControl.acquireLease(key, parsed.data.controlLeaseId);
+            if (result.acquired) record?.(auth, hostControlGrantedRow(found.id));
+            return json(res, 200, { ...result.snapshot, ...result });
+          }
+          const result = computerControl.releaseLease(key, parsed.data.controlLeaseId);
           return json(res, 200, { ...result.snapshot, ...result });
         }
-        return json(res, 200, parsed.data.action === "take" ? computerControl.take(key) : computerControl.release(key));
+        if (parsed.data.action === "take") {
+          const heldBefore = computerControl.snapshot(key).held;
+          const snapshot = computerControl.take(key);
+          if (!heldBefore && snapshot.held) record?.(auth, hostControlGrantedRow(found.id));
+          return json(res, 200, snapshot);
+        }
+        return json(res, 200, computerControl.release(key));
       }
       if (method === "PATCH" && found && !action) {
         const parsed = teamComputerAssignment.safeParse(body);
