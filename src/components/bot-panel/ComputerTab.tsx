@@ -1,18 +1,19 @@
 import { useEffect, useState } from "react";
-import { KeyRound, Monitor } from "lucide-react";
+import { Folder, KeyRound, Monitor } from "lucide-react";
 
 import { writeComputerPanelView, type ComputerPanelView } from "@/lib/computer-panel-view";
 import { t } from "@/lib/i18n";
 import type { Place } from "@/lib/place";
 import { placeHasIssue, worksOnSimpleLabel } from "@/lib/place-view";
 import { useOwnerOrAdmin } from "@/lib/use-owner-or-admin";
+import { shortPath } from "@/lib/short-path";
 import { api, type Bot } from "@/state/store";
 import { BotAvatar } from "../Avatar";
 import { useDesktopCapabilities } from "../DesktopCapabilities";
 import { LocalComputerAutoWarning } from "../LocalComputerAutoWarning";
 import { usePlaceViews } from "../PlaceChip";
 import { screenFramePreview } from "../ScreenFrame";
-import { CloudPreference } from "../bot-settings/AccessSection";
+import { AccessSection, CloudPreference } from "../bot-settings/AccessSection";
 import type { BotPatch, useBotSettingsDerived } from "../bot-settings/useBotSettingsDerived";
 import type { SimplePageId } from "./page-registry";
 import { Card, NavRow, RadioRow } from "./rows";
@@ -135,13 +136,14 @@ export function ComputerTab({ bot, derived, onOpen }: { bot: Bot; derived: Deriv
   const { browserEnabled } = derived;
   const signedIn = useSignedInCount(bot, browserEnabled && bot.computer !== "off" && ownerOrAdmin !== false);
   const { currentLabel, usingNow } = usePlaceChoices(bot);
+  const { capabilities } = useDesktopCapabilities();
   const screenOf = t("computer.screenOf", { name: bot.name });
 
   const screen = [...bot.messages].reverse().find((message) => message.kind === "screen" && (message.hasImage || message.png));
   const screenSrc = screen ? screenFramePreview({ threadId: bot.threadId, messageId: screen.id }, screen.mime).src : null;
 
   return (
-    <div data-panel-tabpanel="computer">
+    <div>
       <button
         type="button"
         data-panel-action="open-computer"
@@ -188,7 +190,17 @@ export function ComputerTab({ bot, derived, onOpen }: { bot: Bot; derived: Deriv
           value={signedIn ?? undefined}
           onClick={() => onOpen("browser")}
         />
+        <NavRow
+          data-panel-page="folder"
+          icon={Folder}
+          title={t("computer.files.folder")}
+          value={bot.cwd ? shortPath(bot.cwd, capabilities.host?.homeDir) : t("botPanel.folder.private")}
+          onClick={() => onOpen("folder")}
+        />
       </Card>
+      <div className="mt-3.5">
+        <AccessSection bot={bot} derived={derived} parts={["browser"]} />
+      </div>
     </div>
   );
 }

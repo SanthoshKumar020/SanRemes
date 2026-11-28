@@ -67,9 +67,9 @@ export function DetailsTab({ bot, derived, onOpen }: {
   const conversationItems = CONVERSATION_ITEMS.flatMap((key) => items.filter((item) => item.key === key));
 
   return (
-    <div data-panel-tabpanel="details">
+    <div>
       {/* One row style down the whole tab: flat rows under quiet labels, no cards. */}
-      <section data-panel-card="model" className="pt-2">
+      <section data-panel-card="model">
         <div data-panel-row="model" className={cn(rowCls, "rounded-[8px]")}>
           <ModelPicker
             key={thread.threadId}

@@ -29,7 +29,6 @@ import type { useBotSettingsDerived } from "../bot-settings/useBotSettingsDerive
 import { RoutineList } from "../routines/RoutineList";
 import { BrowserLogins } from "./browser-logins";
 import { useOpenComputer, WherePage } from "./ComputerTab";
-import { SettingsPage } from "./SettingsPage";
 import { MemoryText } from "./MemoryText";
 import { LendingReviewNotice } from "../bot-settings/MemorySection";
 import { useTeamMemoryEntries } from "../conversation-share/conversation-share";
@@ -435,15 +434,10 @@ function VisibilityPage({ bot }: PageContext) {
   return useChoosesVisibility() ? <VisibilitySection bot={bot} /> : null;
 }
 
-export function PageBody({ page, onOpen, editingInstructions, onEditInstructions, ...context }: PageContext & {
+export function PageBody({ page, ...context }: PageContext & {
   page: SimplePageId;
-  onOpen?: (page: SimplePageId) => void;
-  editingInstructions?: boolean;
-  onEditInstructions?: (open: boolean) => void;
 }): ReactNode {
   switch (page) {
-    case "settings":
-      return <SettingsPage {...context} onOpen={onOpen} editingInstructions={editingInstructions} onEditInstructions={onEditInstructions} />;
     case "where":
       return <WherePage {...context} />;
     case "apps":

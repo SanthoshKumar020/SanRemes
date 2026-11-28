@@ -32,6 +32,17 @@ const stub = (name: string) => (props: Record<string, unknown>) =>
 vi.mock("./DetailsTab", () => ({ DetailsTab: stub("details") }));
 vi.mock("./LibraryTab", () => ({ LibraryTab: stub("library") }));
 vi.mock("./ComputerTab", () => ({ ComputerTab: stub("computer") }));
+vi.mock("./tabs", () => ({
+  ChatTab: stub("chat"),
+  InstructionsTab: stub("instructions"),
+  ModelTab: stub("model"),
+  ToolsTab: stub("tools"),
+  ComputerTabPanel: stub("computer"),
+  VoiceTab: stub("voice"),
+  MemoryTab: stub("memory"),
+  AdvancedTab: () => createElement("div", { "data-stub-advanced": true },
+    createElement("section", { "data-panel-card": "approval" })),
+}));
 vi.mock("./pages", () => ({
   PageBody: ({ page, editingInstructions }: { page: string; editingInstructions?: boolean }) =>
     createElement("div", { "data-stub-page": page, "data-editing-instructions": editingInstructions === true ? "true" : undefined },
@@ -53,7 +64,7 @@ const derived = { activeState: "idle", patch: vi.fn() } as never;
 
 let host: HTMLDivElement;
 let root: Root;
-// The panel sits inside BotSettingsDialog's <aside role="dialog">, as it does in the app.
+// The panel sits inside BotPanelHost's <aside role="dialog">, as it does in the app.
 const render = (linkedSection: BotSettingsSection | null) =>
   flushSync(() => root.render(createElement("aside", { role: "dialog" }, createElement(BotPanel, { bot, derived, linkedSection, onClose }))));
 // Passive effects and the renders they schedule.
@@ -129,8 +140,8 @@ describe("named links into the bot panel", () => {
     await settle();
     expect(tab()).toBe("computer");
 
-    click(host.querySelector('[data-panel-tab="details"]'));
-    expect(tab()).toBe("details");
+    click(host.querySelector('[data-panel-tab="chat"]'));
+    expect(tab()).toBe("chat");
 
     flushSync(() => openBotSettings(fixture.dispatch, "access"));
     render("access");
@@ -138,49 +149,46 @@ describe("named links into the bot panel", () => {
     expect(tab()).toBe("computer");
   });
 
-  it("opens Bot settings with the Instructions editor for a soul link, and closes it when the panel moves on", async () => {
+  it("opens the Instructions tab for a soul link", async () => {
     openBotSettings(fixture.dispatch, "soul");
     render("soul");
     await settle();
-    expect(page()).toBe("settings");
-    expect(host.querySelector('[data-stub-page="settings"]')?.getAttribute("data-editing-instructions")).toBe("true");
-    click(host.querySelector("[data-panel-back]"));
-    expect([tab(), page()]).toEqual(["details", null]);
-    click(host.querySelector("[data-panel-gear]"));
-    expect(host.querySelector('[data-stub-page="settings"]')?.getAttribute("data-editing-instructions")).toBeNull();
+    expect([tab(), page()]).toEqual(["instructions", null]);
+    click(host.querySelector('[data-panel-tab="chat"]'));
+    expect(tab()).toBe("chat");
   });
 
-  it("scrolls a permissions link to Before it acts on the Bot settings page", async () => {
+  it("scrolls a permissions link to Before it acts on the Advanced tab", async () => {
     const scrolled = vi.mocked(HTMLElement.prototype.scrollIntoView);
     openBotSettings(fixture.dispatch, "permissions");
     render("permissions");
     await settle();
-    expect(page()).toBe("settings");
+    expect([tab(), page()]).toEqual(["advanced", null]);
     expect(scrolled.mock.contexts).toContain(host.querySelector('[data-panel-card="approval"]'));
   });
 
-  it("lands usage, history, voice and visibility links on the Details tab, with no Advanced page", async () => {
-    for (const section of ["usage", "history", "voice", "visibility", "overview"] as const) {
+  it("lands usage, history and visibility links on the Advanced tab, voice on Voice, overview on Chat", async () => {
+    for (const [section, target] of [["usage", "advanced"], ["history", "advanced"], ["voice", "voice"], ["visibility", "advanced"], ["overview", "chat"]] as const) {
       openBotSettings(fixture.dispatch, section);
       render(section);
       await settle();
-      expect([tab(), page()], section).toEqual(["details", null]);
+      expect([tab(), page()], section).toEqual([target, null]);
     }
   });
 });
 
 describe("the panel's tabs", () => {
-  it("are Details, Library and Computer, opening on Details, each drawing its own tab", async () => {
+  it("are the eight tabs, opening on Chat, each drawing its own tab", async () => {
     render(null);
     await settle();
     expect([...host.querySelectorAll('[role="tab"]')].map((element) => [element.getAttribute("data-panel-tab"), element.textContent]))
-      .toEqual([["details", "Details"], ["library", "Library"], ["computer", "Computer"]]);
-    expect(tab()).toBe("details");
+      .toEqual([["chat", "Chat"], ["instructions", "Instructions"], ["model", "Model & engine"], ["tools", "Tools & apps"], ["computer", "Computer"], ["voice", "Voice"], ["memory", "Memory & knowledge"], ["advanced", "Advanced"]]);
+    expect(tab()).toBe("chat");
     const strip = host.querySelector('[role="tablist"]')!.className.split(" ");
     expect(strip).toEqual(expect.arrayContaining(["sticky", "top-0", "bg-app"]));
     expect(host.querySelector('[role="tab"]')!.parentElement!.className.split(" ")).toEqual(expect.arrayContaining(["rounded-full", "bg-ink/[0.05]"]));
     expect(host.querySelector('[role="tab"]')!.className.split(" ")).toEqual(expect.arrayContaining(["h-[26px]", "text-[13px]", "bg-ink/[0.1]", "font-medium"]));
-    for (const id of ["library", "computer", "details"]) {
+    for (const id of ["memory", "advanced", "voice", "tools", "model", "instructions", "computer", "chat"]) {
       click(host.querySelector(`[data-panel-tab="${id}"]`));
       expect(tab()).toBe(id);
       expect(host.querySelector(`[data-stub-${id}]`), id).not.toBeNull();
@@ -189,29 +197,18 @@ describe("the panel's tabs", () => {
 });
 
 describe("the panel's top", () => {
-  it("has a round Share button that shares the bot as a template or copies or downloads the conversation, a gear for Bot settings, and Close", async () => {
+  it("has a round Share button and Close, and no gear: the eight tabs are the bot's settings", async () => {
     render(null);
     await settle();
-    const top = [...host.querySelectorAll("button")].slice(0, 3);
-    expect(top.map((button) => button.getAttribute("aria-label") ?? button.getAttribute("title"))).toEqual(["Share", "Bot settings", "Close settings"]);
-    for (const button of [moreButton()!, top[1]!, top[2]!]) expect(button.querySelector("span, svg")).not.toBeNull();
+    const top = [...host.querySelectorAll("button")].slice(0, 2);
+    expect(top.map((button) => button.getAttribute("aria-label") ?? button.getAttribute("title"))).toEqual(["Share", "Close settings"]);
+    expect(host.querySelector("[data-panel-gear]")).toBeNull();
+    for (const button of [moreButton()!, top[1]!]) expect(button.querySelector("span, svg")).not.toBeNull();
     click(moreButton());
     expect([...menu()!.querySelectorAll("[data-menu-key]")].map((row) => row.getAttribute("data-menu-key"))).toEqual(["as-template", "copy", "download"]);
     press(moreButton(), "Escape");
-    click(top[2]!);
+    click(top[1]!);
     expect(onClose).toHaveBeenCalledOnce();
-  });
-
-  it("opens Bot settings from the gear on any tab, with Back to Details", async () => {
-    render(null);
-    await settle();
-    click(host.querySelector('[data-panel-tab="computer"]'));
-    click(host.querySelector("[data-panel-gear]"));
-    expect(page()).toBe("settings");
-    expect(host.querySelector("[data-panel-gear]")!.getAttribute("aria-current")).toBe("page");
-    expect(host.querySelector("[data-panel-back]")!.textContent).toBe("Details");
-    click(host.querySelector("[data-panel-back]"));
-    expect([tab(), page()]).toEqual(["details", null]);
   });
 
   it("puts the name right under the avatar, with no call button beside it", async () => {
@@ -300,10 +297,10 @@ describe("the chat header's pill", () => {
 
 describe("Escape in the bot panel", () => {
   const onPage = async () => {
-    openBotSettings(fixture.dispatch, "skills");
-    render("skills");
+    openBotSettings(fixture.dispatch, "access", { page: "apps" });
+    render("access");
     await settle();
-    expect(page()).toBe("skills");
+    expect(page()).toBe("apps");
   };
 
   it("goes back from a drill-in page instead of closing the panel, though the panel sits in a dialog", async () => {
@@ -312,10 +309,10 @@ describe("Escape in the bot panel", () => {
     back?.focus();
     const event = press(back, "Escape");
     expect(event.defaultPrevented).toBe(true);
-    expect([tab(), page()]).toEqual(["library", null]);
+    expect([tab(), page()]).toEqual(["tools", null]);
     expect(dialogCloses).not.toHaveBeenCalled();
     // On a tab, Escape is the dialog's: it closes the panel.
-    press(host.querySelector('[data-panel-tab="library"]'), "Escape");
+    press(host.querySelector('[data-panel-tab="tools"]'), "Escape");
     expect(dialogCloses).toHaveBeenCalledTimes(1);
   });
 
@@ -338,9 +335,9 @@ describe("Escape in the bot panel", () => {
     expect(menu()).not.toBeNull();
     press(moreButton(), "Escape");
     expect(menu()).toBeNull();
-    expect(page()).toBe("skills");
+    expect(page()).toBe("apps");
     press(moreButton(), "Escape");
-    expect([tab(), page()]).toEqual(["library", null]);
+    expect([tab(), page()]).toEqual(["tools", null]);
     expect(dialogCloses).not.toHaveBeenCalled();
   });
 });

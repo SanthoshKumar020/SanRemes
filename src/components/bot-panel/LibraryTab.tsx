@@ -81,7 +81,7 @@ export function LibraryTab({ bot, onOpen }: { bot: Bot; onOpen: (page: SimplePag
 
   if (pages.length + apps.length + shared.length + unshared.length === 0) {
     return (
-      <div data-panel-tabpanel="library">
+      <div>
         <p data-panel-empty="library" className="px-3 py-7 text-center text-[13px] leading-[18px] text-ink-tertiary">
           {t("botPanel.library.empty")}
         </p>
@@ -90,7 +90,7 @@ export function LibraryTab({ bot, onOpen }: { bot: Bot; onOpen: (page: SimplePag
     );
   }
   return (
-    <div data-panel-tabpanel="library">
+    <div>
       {pages.length > 0 && (
         <Card label={t("botPanel.library.pages")} anchor="pages">
           {shown("pages", pages).map((page) => (

@@ -58,8 +58,8 @@ const answers: Record<string, unknown> = {
 const missing = () => Promise.resolve(new Response(JSON.stringify({ error: "not in this fixture" }), { status: 404 }));
 
 const { StoreProvider, useStore } = await import("@/state/store");
-const { SettingsModal, TriggersPage, BotSettingsDialog } = await import("./lazy-screens");
-await Promise.all([SettingsModal.preload(), TriggersPage.preload(), BotSettingsDialog.preload()]);
+const { SettingsModal, TriggersPage, BotPanelHost } = await import("./lazy-screens");
+await Promise.all([SettingsModal.preload(), TriggersPage.preload(), BotPanelHost.preload()]);
 const { CommandPalette, openCommandPalette } = await import("./CommandPalette");
 const { InboxPanel } = await import("./inbox/InboxPanel");
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = false;
@@ -74,7 +74,7 @@ function App() {
   const bot = state.bots.find((candidate) => candidate.id === state.selectedId);
   if (surface === "settings") return createElement(SettingsModal);
   if (surface === "calendar") return createElement(TriggersPage, { onBack, onOpenRoom });
-  if (surface === "bot-settings") return bot ? createElement(BotSettingsDialog, { key: bot.id, bot, overlay: false }) : null;
+  if (surface === "bot-settings") return bot ? createElement(BotPanelHost, { key: bot.id, bot, overlay: false }) : null;
   if (surface === "palette") return createElement(CommandPalette, { onOpenChange });
   if (surface === "inbox") return createElement(InboxPanel);
   return null;

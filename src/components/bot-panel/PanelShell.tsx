@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type KeyboardEvent } from "react";
-import { Settings, X } from "lucide-react";
+import { X } from "lucide-react";
 
 import { cn } from "@/lib/cn";
 import { t } from "@/lib/i18n";
@@ -8,17 +8,15 @@ import { ChatShareMenu } from "@/components/ChatMoreMenu";
 import { useCaptionChrome } from "../DesktopCapabilities";
 import type { useBotSettingsDerived } from "../bot-settings/useBotSettingsDerived";
 import { AvatarEditorCard } from "./AvatarEditorCard";
-import { ComputerTab } from "./ComputerTab";
-import { DetailsTab } from "./DetailsTab";
-import { LibraryTab } from "./LibraryTab";
 import { PANEL_TABS, PAGES, TAB_LABEL, type PanelTab, type PanelTarget, type SimplePageId } from "./page-registry";
 import { PageBody, pageSurfaceCls } from "./pages";
 import { linkTarget, usePanelLink, type PanelLink } from "./panel-link";
 import { PanelHero } from "./PanelHero";
 import { PageHeader, roundButtonCls } from "./rows";
+import { AdvancedTab, ChatTab, ComputerTabPanel, InstructionsTab, MemoryTab, ModelTab, ToolsTab, VoiceTab } from "./tabs";
 
 function initialTarget(section: BotSettingsSection | null, link: PanelLink | null): PanelTarget {
-  return section ? linkTarget(section, link) : { tab: "details" };
+  return section ? linkTarget(section, link) : { tab: "chat" };
 }
 
 export function BotPanel({ bot, derived, linkedSection, onClose }: {
@@ -36,9 +34,9 @@ export function BotPanel({ bot, derived, linkedSection, onClose }: {
   });
   const [anchor, setAnchor] = useState<string | null>(() => initialTarget(linkedSection, link).anchor ?? null);
   const [editorOpen, setEditorOpen] = useState(false);
-  const [editingInstructions, setEditingInstructions] = useState(() => Boolean(initialTarget(linkedSection, link).editInstructions));
   const bodyRef = useRef<HTMLDivElement>(null);
   const editorRef = useRef<HTMLDivElement>(null);
+  const tablistRef = useRef<HTMLDivElement>(null);
   const page = stack.at(-1) ?? null;
 
   const scrollTop = () => bodyRef.current?.scrollTo({ top: 0 });
@@ -47,7 +45,6 @@ export function BotPanel({ bot, derived, linkedSection, onClose }: {
     setStack(target.page ? [target.page] : []);
     setAnchor(target.anchor ?? null);
     setEditorOpen(false);
-    setEditingInstructions(Boolean(target.editInstructions));
     scrollTop();
   };
   const openTab = (next: PanelTab) => go({ tab: next });
@@ -77,6 +74,10 @@ export function BotPanel({ bot, derived, linkedSection, onClose }: {
     setAnchor(null);
   }, [anchor, page, tab]);
 
+  useEffect(() => {
+    tablistRef.current?.querySelector('[role="tab"][aria-selected="true"]')?.scrollIntoView({ inline: "nearest", block: "nearest" });
+  }, [tab]);
+
   const onKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
     if (event.key !== "Escape" || event.defaultPrevented) return;
     const target = event.target as Partial<Element> | null;
@@ -98,17 +99,6 @@ export function BotPanel({ bot, derived, linkedSection, onClose }: {
     <div className="flex min-h-0 flex-1 flex-col" onKeyDown={onKeyDown}>
       <div {...dragProps} className="flex h-[50px] shrink-0 items-start justify-end gap-2.5 px-[13px] pt-[13px]">
         <ChatShareMenu bot={bot} className={roundButtonCls} />
-        <button
-          type="button"
-          data-panel-gear
-          aria-label={t("botPanel.page.settings")}
-          title={t("botPanel.page.settings")}
-          aria-current={page === "settings" ? "page" : undefined}
-          onClick={() => go({ tab: "details", page: "settings" })}
-          className={roundButtonCls}
-        >
-          <Settings size={16} className="pointer-events-none" />
-        </button>
         <button type="button" onClick={onClose} aria-label={t("botSettings.simple.close")} className={roundButtonCls}>
           <X size={16} className="pointer-events-none" />
         </button>
@@ -117,6 +107,7 @@ export function BotPanel({ bot, derived, linkedSection, onClose }: {
       <div ref={bodyRef} className="@container relative min-h-0 flex-1 overflow-y-auto px-4 pb-7">
         {page === null ? (
           <>
+            <span id="bot-settings-title" className="sr-only">{bot.name}</span>
             <div className="relative mt-3.5" ref={editorRef}>
               <PanelHero
                 bot={bot}
@@ -135,9 +126,10 @@ export function BotPanel({ bot, derived, linkedSection, onClose }: {
             <div
               role="tablist"
               aria-label={t("botSettings.simple.tabs")}
-              className="sticky top-0 z-[1] -mx-4 mt-[15px] flex justify-center bg-app px-4 pb-2.5 pt-1 after:pointer-events-none after:absolute after:inset-x-0 after:top-full after:h-3 after:bg-linear-to-b after:from-app after:to-transparent"
+              className="sticky top-0 z-[1] -mx-4 mt-[15px] flex bg-app px-4 pb-2.5 pt-1 after:pointer-events-none after:absolute after:inset-x-0 after:top-full after:h-3 after:bg-linear-to-b after:from-app after:to-transparent"
             >
-              <div className="flex min-w-0 gap-0.5 rounded-full bg-ink/[0.05] p-[3px]">
+              <div ref={tablistRef} className="flex min-w-0 flex-1 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+              <div className="mx-auto flex shrink-0 gap-0.5 rounded-full bg-ink/[0.05] p-[3px]">
               {PANEL_TABS.map((id) => (
                 <button
                   key={id}
@@ -147,7 +139,7 @@ export function BotPanel({ bot, derived, linkedSection, onClose }: {
                   data-panel-tab={id}
                   onClick={() => openTab(id)}
                   className={cn(
-                    "h-[26px] min-w-0 shrink truncate rounded-full px-3 text-[13px] leading-[18px] transition-colors",
+                    "h-[26px] shrink-0 truncate rounded-full px-3 text-[13px] leading-[18px] transition-colors",
                     tab === id ? "bg-ink/[0.1] font-medium text-ink" : "text-ink-secondary hover:text-ink",
                   )}
                 >
@@ -155,11 +147,17 @@ export function BotPanel({ bot, derived, linkedSection, onClose }: {
                 </button>
               ))}
               </div>
+              </div>
             </div>
             <div role="tabpanel">
-              {tab === "details" && <DetailsTab bot={bot} derived={derived} onOpen={openPage} />}
-              {tab === "library" && <LibraryTab bot={bot} onOpen={openPage} />}
-              {tab === "computer" && <ComputerTab bot={bot} derived={derived} onOpen={openPage} />}
+              {tab === "chat" && <ChatTab bot={bot} derived={derived} onOpen={openPage} />}
+              {tab === "instructions" && <InstructionsTab bot={bot} derived={derived} />}
+              {tab === "model" && <ModelTab bot={bot} />}
+              {tab === "tools" && <ToolsTab bot={bot} derived={derived} />}
+              {tab === "computer" && <ComputerTabPanel bot={bot} derived={derived} onOpen={openPage} />}
+              {tab === "voice" && <VoiceTab bot={bot} derived={derived} />}
+              {tab === "memory" && <MemoryTab bot={bot} derived={derived} onOpen={openPage} />}
+              {tab === "advanced" && <AdvancedTab bot={bot} derived={derived} />}
             </div>
           </>
         ) : (
@@ -176,9 +174,6 @@ export function BotPanel({ bot, derived, linkedSection, onClose }: {
                 page={page}
                 bot={bot}
                 derived={derived}
-                onOpen={openPage}
-                editingInstructions={editingInstructions}
-                onEditInstructions={setEditingInstructions}
               />
             </div>
           </div>
