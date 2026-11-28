@@ -17,6 +17,12 @@ describe("what a push's changed files call for", () => {
     expect(lint.args).toEqual(["--deny-warnings", "server/a.ts", "src/b.tsx", "electron/c.mjs"]);
   });
 
+  it("scans only the changed code for secrets", () => {
+    const scan = checksFor(["server/a.ts", "docs/a.md", "src/b.tsx"]).find((check: { name: string }) => check.name === "secret scan");
+    expect(scan?.args).toEqual(["scripts/secret-scan.mjs", "server/a.ts", "src/b.tsx"]);
+    expect(names(["README.md", "docs/ci.md"])).not.toContain("secret scan");
+  });
+
   it("checks nothing for docs alone", () => {
     expect(names(["README.md", "docs/ci.md"])).toEqual([]);
   });

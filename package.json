@@ -53,6 +53,8 @@
     "test:cua-container": "node scripts/smoke-cua-container.mjs",
     "check:electron": "node scripts/check-electron.mjs",
     "check:release-hygiene": "node scripts/check-release-hygiene.mjs",
+    "sbom": "node scripts/generate-sbom.mjs",
+    "secret-scan": "node scripts/secret-scan.mjs",
     "preview": "vite preview",
     "gen:bodies": "node --experimental-strip-types scripts/gen-mascot-bodies.ts",
     "gen:carved": "node --experimental-strip-types scripts/gen-carved-bodies.ts",
