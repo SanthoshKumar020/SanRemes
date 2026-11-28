@@ -1,3 +1,4 @@
+import { spawnSync } from "node:child_process";
 import * as crypto from "node:crypto";
 import * as fs from "node:fs";
 import * as os from "node:os";
@@ -28,9 +29,42 @@ import {
   type ContextParts,
   type DiagnosticsEntry,
 } from "./context";
+import {
+  docKindFor,
+  docxToPdfBytes,
+  extractDocxText,
+  extractPdfText,
+  findDocPaths,
+  generateDocxBytes,
+  generatePdfBytes,
+  markdownToBlocks,
+  pdfToDocxBytes,
+  type DocKind,
+} from "./documents";
 import { isSafeRelativePath, parseEditBlocks, parseShellBlocks } from "./edits";
+import {
+  PERMISSION_MODES,
+  isDestructiveShell,
+  modeAllowsEdit,
+  modeAllowsShell,
+  parsePermissionMode,
+  permissionModeInfo,
+  permissionModeLine,
+  type PermissionMode,
+} from "./permissions";
 import { SessionStore, sessionTitle, type ChatEntry } from "./sessions";
 import { parseSlash, slashHelp } from "./slash";
+import {
+  VIDEO_LIMIT_NOTE,
+  detectFfmpeg,
+  ffmpegFrameArgs,
+  ffprobeArgs,
+  isVideoFile,
+  keyframeTimes,
+  parseFfprobeProbe,
+  videoBrief,
+  type VideoFacts,
+} from "./video";
 import { chatHtml } from "./webview";
 
 /** SecretStorage key for the Bot API key. The key is shown once on the desktop
@@ -41,11 +75,19 @@ const SECRET_KEY = "sanremes.botApiKey";
 const KEYS_MAP_KEY = "sanremes.botApiKeys";
 /** globalState key for checkpoints, grouped by thread ID. */
 const CHECKPOINTS_KEY = "sanremes.checkpoints";
+/** workspaceState key for the permission mode. Stored per workspace, so a
+ * throwaway folder and a trusted one can hold different modes. */
+const PERMISSION_MODE_KEY = "sanremes.permissionMode";
 /** URI scheme the diff viewer reads a checkpoint's before-state through. */
 const BEFORE_SCHEME = "sanremes-before";
 const MAX_CHECKPOINTS_PER_THREAD = 8;
 /** Longest command output kept in the panel and offered back to the bot. */
 const MAX_COMMAND_OUTPUT_CHARS = 4_000;
+/** Folder in the workspace a picked video and its keyframes are copied to,
+ * so the bot can reach the file with its own tools. */
+const VIDEO_DIR = "sanremes-videos";
+/** Keyframes sampled from one video. */
+const VIDEO_FRAME_COUNT = 4;
 
 interface Action {
   id: string;
@@ -104,10 +146,12 @@ class ChatProvider implements vscode.WebviewViewProvider {
   private abort?: AbortController;
   private icons: Record<string, string>;
   private planMode = false;
+  private permissionMode: PermissionMode = "ask";
   private turnIndex = 0;
   private sessions: SessionStore;
   private checkpoints: StoredCheckpoint[] = [];
   private pendingDiagnostics: DiagnosticsEntry[] = [];
+  private pendingDocEdit: { documentUri: string; kind: Exclude<DocKind, null>; format: "docx" | "pdf" } | null = null;
   private actionHandlers = new Map<string, () => void | Promise<void>>();
 
   constructor(private readonly context: vscode.ExtensionContext) {
@@ -129,6 +173,12 @@ class ChatProvider implements vscode.WebviewViewProvider {
       "terminal",
       "play",
       "file-diff",
+      "shield",
+      "shield-alert",
+      "file-text",
+      "video",
+      "file-down",
+      "pen-line",
     ]) {
       try {
         this.icons[name] = fs.readFileSync(path.join(context.extensionPath, "media", "icons", `${name}.svg`), "utf8");
@@ -137,13 +187,58 @@ class ChatProvider implements vscode.WebviewViewProvider {
       }
     }
     this.sessions = new SessionStore(context.globalState);
+    this.permissionMode = parsePermissionMode(context.workspaceState.get<unknown>(PERMISSION_MODE_KEY));
+  }
+
+  /** The connected status line: plan mode and the permission mode, so the
+   * person always sees what the panel will do on its own. */
+  private connectedStatus(): string {
+    const parts = ["Connected"];
+    if (this.planMode) parts.push("Plan mode");
+    if (this.permissionMode !== "ask") parts.push(permissionModeInfo(this.permissionMode).label);
+    return `${parts.join(" · ")}.`;
+  }
+
+  private async setPermissionMode(mode: PermissionMode, announce: boolean): Promise<void> {
+    this.permissionMode = mode;
+    await this.context.workspaceState.update(PERMISSION_MODE_KEY, mode);
+    this.post({ type: "setMode", mode, label: permissionModeInfo(mode).label });
+    this.setStatus(this.connectedStatus(), "ok");
+    if (announce) {
+      const info = permissionModeInfo(mode);
+      this.append(
+        "notice",
+        mode === "full"
+          ? `Full control on: edits and commands now run without asking. Dangerous commands still ask, and every change is checkpointed — Undo and Rewind still work. ${info.description}`
+          : `Permission mode: ${info.label}. ${info.description}`,
+      );
+    }
+  }
+
+  async pickPermissionMode(): Promise<void> {
+    const picked = await vscode.window.showQuickPick(
+      PERMISSION_MODES.map((entry) => ({
+        label: entry.label,
+        description: entry.mode === this.permissionMode ? "current" : "",
+        detail: entry.description,
+        mode: entry.mode,
+      })),
+      { placeHolder: "Permission mode — what the panel may do without asking" },
+    );
+    if (!picked) return;
+    await this.setPermissionMode(picked.mode, true);
   }
 
   resolveWebviewView(view: vscode.WebviewView): void {
     this.view = view;
-    view.webview.options = { enableScripts: true, localResourceRoots: [this.context.extensionUri] };
+    // Keyframes the panel shows live in the workspace, so the webview may
+    // load them from there as well as from the extension itself.
+    view.webview.options = {
+      enableScripts: true,
+      localResourceRoots: [this.context.extensionUri, ...(vscode.workspace.workspaceFolders ?? []).map((folder) => folder.uri)],
+    };
     const nonce = [...crypto.getRandomValues(new Uint8Array(16))].map((b) => b.toString(16).padStart(2, "0")).join("");
-    view.webview.html = chatHtml(this.icons, nonce);
+    view.webview.html = chatHtml(this.icons, nonce, view.webview.cspSource);
     view.webview.onDidReceiveMessage((message: { type: string; text?: string; command?: string; id?: string }) => {
       if (message.type === "ready") void this.onReady();
       else if (message.type === "send" && message.text) void this.send(message.text);
@@ -215,6 +310,12 @@ class ChatProvider implements vscode.WebviewViewProvider {
     if (kind === "send-output") {
       return () => this.send(action.data ?? "");
     }
+    if (kind === "open") {
+      return () => this.openGeneratedDoc(action.data ?? "");
+    }
+    if (kind === "save-doc-edit") {
+      return () => this.saveDocEdit();
+    }
     return undefined;
   }
 
@@ -250,6 +351,7 @@ class ChatProvider implements vscode.WebviewViewProvider {
   }
 
   private async onReady(): Promise<void> {
+    this.post({ type: "setMode", mode: this.permissionMode, label: permissionModeInfo(this.permissionMode).label });
     const currentBotId = vscode.workspace.getConfiguration("sanremes").get<string>("botId") ?? "";
     const latest = this.sessions.list().find((session) => !session.botId || session.botId === currentBotId);
     if (latest && latest.entries.length > 0) {
@@ -288,7 +390,7 @@ class ChatProvider implements vscode.WebviewViewProvider {
       this.append("error", "The Bot API is off for this bot, or there is no bot with that ID. Check the bot ID, and switch the Bot API on in the desktop app.");
       return false;
     }
-    this.setStatus(this.planMode ? "Connected · Plan mode." : "Connected.", "ok");
+    this.setStatus(this.connectedStatus(), "ok");
     if (this.entries.length === 0) this.post({ type: "showEmpty" });
     else this.refresh();
     return true;
@@ -398,6 +500,7 @@ class ChatProvider implements vscode.WebviewViewProvider {
     const { message } = composeMessage(trimmed, parts, {
       planMode: this.planMode,
       includeFormatNote: isFirstMessage,
+      permissionModeLine: isFirstMessage ? permissionModeLine(this.permissionMode) : undefined,
     });
     const beforeSnapshots = await this.snapshotWorkspace();
     this.append("user", trimmed);
@@ -427,7 +530,7 @@ class ChatProvider implements vscode.WebviewViewProvider {
   ): Promise<void> {
     this.threadId = result.thread || this.threadId;
     if (result.kind === "reply") {
-      this.setStatus(this.planMode ? "Connected · Plan mode." : "Connected.", "ok");
+      this.setStatus(this.connectedStatus(), "ok");
       await this.appendBotReply(result.reply || "Done.", beforeSnapshots, turnId, isFirstMessage);
       return;
     }
@@ -439,13 +542,13 @@ class ChatProvider implements vscode.WebviewViewProvider {
     this.setStatus("Working…", "working");
     const followed = await waitForReply(config, result.thread, { signal: this.abort?.signal });
     if (followed.kind === "reply") {
-      this.setStatus(this.planMode ? "Connected · Plan mode." : "Connected.", "ok");
+      this.setStatus(this.connectedStatus(), "ok");
       await this.appendBotReply(followed.reply || "Done.", beforeSnapshots, turnId, isFirstMessage);
     } else if (followed.kind === "needs_approval") {
       this.setStatus("Needs approval — answer in the desktop app.", "working");
       this.append("notice", APPROVAL_NOTE);
     } else {
-      this.setStatus("Connected.", "ok");
+      this.setStatus(this.connectedStatus(), "ok");
       this.append("notice", STILL_WORKING_NOTE);
     }
   }
@@ -457,21 +560,41 @@ class ChatProvider implements vscode.WebviewViewProvider {
     isFirstMessage: boolean,
   ): Promise<void> {
     const actions: Action[] = [];
+    const autoNotes: string[] = [];
     const editBlocks = parseEditBlocks(reply);
-    editBlocks.forEach((block, index) => {
-      actions.push({ id: `apply:${turnId}-${index}`, label: `Apply ${block.path}`, data: JSON.stringify(block) });
-    });
+    // The permission mode decides whether a proposal runs itself or waits
+    // for a click. Auto-applied edits and commands still go through the
+    // same checkpointed, logged paths as clicked ones.
+    for (const [index, block] of editBlocks.entries()) {
+      if (modeAllowsEdit(this.permissionMode)) {
+        await this.applyEdit(JSON.stringify(block), false);
+        autoNotes.push(`Applied ${block.path} automatically (${permissionModeInfo(this.permissionMode).label}).`);
+      } else {
+        actions.push({ id: `apply:${turnId}-${index}`, label: `Apply ${block.path}`, data: JSON.stringify(block) });
+      }
+    }
     const shellBlocks = parseShellBlocks(reply);
-    shellBlocks.forEach((block, index) => {
+    for (const [index, block] of shellBlocks.entries()) {
       const firstLine = block.command.split("\n")[0];
-      actions.push({
-        id: `run:${turnId}-${index}`,
-        label: `Run: ${firstLine.length > 40 ? `${firstLine.slice(0, 37)}…` : firstLine}`,
-        data: block.command,
-      });
-    });
+      const label = `Run: ${firstLine.length > 40 ? `${firstLine.slice(0, 37)}…` : firstLine}`;
+      if (modeAllowsShell(this.permissionMode) && !isDestructiveShell(block.command)) {
+        await this.runShellCommand(block.command);
+        autoNotes.push(`Ran automatically (${permissionModeInfo(this.permissionMode).label}): ${firstLine}`);
+      } else {
+        if (modeAllowsShell(this.permissionMode)) autoNotes.push(`Still asking, even in Full control — this command deletes or reformats: ${firstLine}`);
+        actions.push({ id: `run:${turnId}-${index}`, label, data: block.command });
+      }
+    }
+    // Documents the bot says it generated, so the person can open them
+    // from the reply instead of hunting for the path.
+    for (const docPath of findDocPaths(reply)) {
+      const folders = this.workspaceFolders();
+      const exists = folders.some((folder) => fs.existsSync(path.join(folder.uri.fsPath, docPath)));
+      if (exists) actions.push({ id: `open:${turnId}:${docPath}`, label: `Open ${docPath}`, data: docPath });
+    }
     if (this.planMode) actions.push({ id: `implement:${turnId}`, label: "Implement this plan" });
     this.append("bot", reply, actions.length > 0 ? actions : undefined);
+    for (const note of autoNotes) this.append("notice", note);
     if (reply.includes("can only answer from what this bot already knows")) {
       this.append("notice", FENCED_NOTE);
     } else if (isFirstMessage && this.workspaceFolders().length === 0) {
@@ -571,7 +694,7 @@ class ChatProvider implements vscode.WebviewViewProvider {
     );
   }
 
-  private async applyEdit(data: string): Promise<void> {
+  private async applyEdit(data: string, openDiff = true): Promise<void> {
     let block: { path?: unknown; content?: unknown };
     try {
       block = JSON.parse(data) as { path?: unknown; content?: unknown };
@@ -614,7 +737,9 @@ class ChatProvider implements vscode.WebviewViewProvider {
       { id: `undo:${checkpointId}:${block.path}`, label: `Undo ${block.path}` },
     ];
     this.append("notice", `Applied the edit to ${block.path}.`, actions);
-    await vscode.commands.executeCommand("vscode.diff", beforeUri(checkpointId, block.path), target, `${block.path} (before edit) ↔ ${block.path}`);
+    if (openDiff) {
+      await vscode.commands.executeCommand("vscode.diff", beforeUri(checkpointId, block.path), target, `${block.path} (before edit) ↔ ${block.path}`);
+    }
   }
 
   private async runShellCommand(command: string): Promise<void> {
@@ -680,9 +805,250 @@ class ChatProvider implements vscode.WebviewViewProvider {
     }, 250);
   }
 
+  private chatTranscriptText(): string {
+    return this.entries
+      .filter((entry) => entry.role === "user" || entry.role === "bot")
+      .map((entry) => `${entry.role === "user" ? "You" : "SanRemes"}:\n${entry.text}`)
+      .join("\n\n");
+  }
+
+  private async openGeneratedDoc(relativePath: string): Promise<void> {
+    const folders = this.workspaceFolders();
+    if (folders.length === 0) {
+      this.append("error", "Open a workspace folder first.");
+      return;
+    }
+    const target = vscode.Uri.file(path.join(folders[0].uri.fsPath, relativePath));
+    if (!fs.existsSync(target.fsPath)) {
+      this.append("error", `Could not find ${relativePath} in this workspace.`);
+      return;
+    }
+    if (relativePath.toLowerCase().endsWith(".pdf")) {
+      await vscode.commands.executeCommand("vscode.open", target);
+      return;
+    }
+    await vscode.commands.executeCommand("revealFileInOS", target);
+    this.append("notice", `${relativePath} is ready — VS Code has no built-in Word or PowerPoint editor, so it is shown in your file manager.`);
+  }
+
+  private async saveDocBytes(bytes: Buffer | Uint8Array, defaultName: string): Promise<vscode.Uri | undefined> {
+    const folder = this.workspaceFolders()[0]?.uri.fsPath ?? os.homedir();
+    const target = await vscode.window.showSaveDialog({ defaultUri: vscode.Uri.file(path.join(folder, defaultName)) });
+    if (!target) return undefined;
+    await vscode.workspace.fs.writeFile(target, bytes instanceof Buffer ? bytes : Buffer.from(bytes));
+    return target;
+  }
+
+  async makeDocumentFromChat(): Promise<void> {
+    const transcript = this.chatTranscriptText();
+    if (!transcript.trim()) {
+      this.append("notice", "Nothing to put in a document yet — chat first, then make one.");
+      return;
+    }
+    const picked = await vscode.window.showQuickPick(
+      [
+        { label: "PDF", description: "A paginated .pdf of this chat", format: "pdf" as const },
+        { label: "Word document", description: "A .docx of this chat", format: "docx" as const },
+      ],
+      { placeHolder: "Make a document from this chat" },
+    );
+    if (!picked) return;
+    const stamp = new Date().toISOString().slice(0, 10);
+    try {
+      const bytes =
+        picked.format === "pdf"
+          ? await generatePdfBytes("SanRemes chat", markdownToBlocks(transcript))
+          : await generateDocxBytes("SanRemes chat", markdownToBlocks(transcript));
+      const saved = await this.saveDocBytes(bytes, `sanremes-chat-${stamp}.${picked.format}`);
+      if (!saved) return;
+      this.append("notice", `Saved ${vscode.workspace.asRelativePath(saved, false)}.`);
+      if (picked.format === "pdf") await vscode.commands.executeCommand("vscode.open", saved);
+      else await vscode.commands.executeCommand("revealFileInOS", saved);
+    } catch (error) {
+      this.append("error", `Could not make the document: ${error instanceof Error ? error.message : "unknown error"}`);
+    }
+  }
+
+  async convertDocument(): Promise<void> {
+    const picked = await vscode.window.showOpenDialog({
+      canSelectMany: false,
+      filters: { Documents: ["docx", "pdf", "doc"] },
+      title: "Pick a document to convert",
+    });
+    const file = picked?.[0];
+    if (!file) return;
+    const kind = docKindFor(file.fsPath);
+    if (kind === "doc") {
+      this.append("error", "That is a legacy .doc (binary Word). It cannot be converted here — LibreOffice would be needed. Save it as .docx in Word first, then convert it.");
+      return;
+    }
+    if (kind === null) {
+      this.append("error", "Only .docx and .pdf convert here.");
+      return;
+    }
+    try {
+      const buffer = Buffer.from(await vscode.workspace.fs.readFile(file));
+      const targetFormat = kind === "docx" ? "pdf" : "docx";
+      const bytes = kind === "docx" ? await docxToPdfBytes(buffer) : await pdfToDocxBytes(buffer);
+      const base = path.basename(file.fsPath).replace(/\.(docx|pdf)$/i, "");
+      const saved = await this.saveDocBytes(bytes, `${base}.${targetFormat}`);
+      if (!saved) return;
+      this.append("notice", `Converted to ${vscode.workspace.asRelativePath(saved, false)}. The words carry over; the original layout, fonts and images do not.`);
+      if (targetFormat === "pdf") await vscode.commands.executeCommand("vscode.open", saved);
+      else await vscode.commands.executeCommand("revealFileInOS", saved);
+    } catch (error) {
+      this.append("error", `Could not convert that document: ${error instanceof Error ? error.message : "unknown error"}`);
+    }
+  }
+
+  async editDocument(): Promise<void> {
+    const picked = await vscode.window.showOpenDialog({
+      canSelectMany: false,
+      filters: { Documents: ["docx", "pdf"] },
+      title: "Pick a document to edit as text",
+    });
+    const file = picked?.[0];
+    if (!file) return;
+    const kind = docKindFor(file.fsPath);
+    if (kind !== "docx" && kind !== "pdf") {
+      this.append("error", "Only .docx and .pdf edit as text here.");
+      return;
+    }
+    const format = await vscode.window.showQuickPick(
+      [
+        { label: "Save back as .docx", format: "docx" as const },
+        { label: "Save back as .pdf", format: "pdf" as const },
+      ],
+      { placeHolder: "Save the edited text back as…" },
+    );
+    if (!format) return;
+    try {
+      const buffer = Buffer.from(await vscode.workspace.fs.readFile(file));
+      const text = kind === "docx" ? await extractDocxText(buffer) : await extractPdfText(buffer);
+      const document = await vscode.workspace.openTextDocument({ content: text, language: "markdown" });
+      await vscode.window.showTextDocument(document);
+      this.pendingDocEdit = { documentUri: document.uri.toString(), kind, format: format.format };
+      const base = path.basename(file.fsPath);
+      this.append(
+        "notice",
+        `Editing ${base} as text. Change what you need, then save it back as .${format.format} — the words carry over; the original layout, fonts and images do not.${kind === "pdf" ? " A regenerated PDF is a new layout, not the old one with edits in place." : ""}`,
+        [{ id: "save-doc-edit", label: `Save as .${format.format}` }],
+      );
+    } catch (error) {
+      this.append("error", `Could not read that document: ${error instanceof Error ? error.message : "unknown error"}`);
+    }
+  }
+
+  async saveDocEdit(): Promise<void> {
+    const pending = this.pendingDocEdit;
+    if (!pending) {
+      this.append("error", "No document edit is open.");
+      return;
+    }
+    const document = vscode.workspace.textDocuments.find((item) => item.uri.toString() === pending.documentUri);
+    if (!document) {
+      this.append("error", "That edited text is no longer open.");
+      return;
+    }
+    try {
+      const bytes =
+        pending.format === "docx"
+          ? await generateDocxBytes("Edited document", markdownToBlocks(document.getText()))
+          : await generatePdfBytes("Edited document", markdownToBlocks(document.getText()));
+      const saved = await this.saveDocBytes(bytes, `edited-document.${pending.format}`);
+      if (!saved) return;
+      this.pendingDocEdit = null;
+      this.append("notice", `Saved ${vscode.workspace.asRelativePath(saved, false)}.`);
+      if (pending.format === "pdf") await vscode.commands.executeCommand("vscode.open", saved);
+      else await vscode.commands.executeCommand("revealFileInOS", saved);
+    } catch (error) {
+      this.append("error", `Could not save that document: ${error instanceof Error ? error.message : "unknown error"}`);
+    }
+  }
+
+  async analyseVideo(): Promise<void> {
+    const folders = this.workspaceFolders();
+    if (folders.length === 0) {
+      this.append("error", "Open a workspace folder first — the video is copied there so the bot can reach it.");
+      return;
+    }
+    const picked = await vscode.window.showOpenDialog({
+      canSelectMany: false,
+      filters: { Video: ["mp4", "webm", "mov"] },
+      title: "Pick a video to analyse",
+    });
+    const file = picked?.[0];
+    if (!file || !isVideoFile(file.fsPath)) return;
+    const folder = folders[0].uri.fsPath;
+    const videoDir = path.join(folder, VIDEO_DIR);
+    fs.mkdirSync(videoDir, { recursive: true });
+    const stem = path.basename(file.fsPath).replace(/\.(mp4|webm|mov)$/i, "");
+    const extension = path.extname(file.fsPath).slice(1);
+    let targetName = path.basename(file.fsPath);
+    let counter = 1;
+    while (fs.existsSync(path.join(videoDir, targetName))) {
+      targetName = `${stem}-${counter}.${extension}`;
+      counter += 1;
+    }
+    const target = path.join(videoDir, targetName);
+    const relativePath = `${VIDEO_DIR}/${targetName}`;
+    try {
+      fs.copyFileSync(file.fsPath, target);
+    } catch (error) {
+      this.append("error", `Could not copy the video into the workspace: ${error instanceof Error ? error.message : "unknown error"}`);
+      return;
+    }
+    const ffmpegAvailable = detectFfmpeg((command, args) => spawnSync(command, [...args], { encoding: "utf8" }));
+    let durationSeconds: number | undefined;
+    let width: number | undefined;
+    let height: number | undefined;
+    let frameTimes: number[] = [];
+    const frameUris: Array<{ at: number; uri: string }> = [];
+    if (ffmpegAvailable) {
+      try {
+        const probed = spawnSync("ffprobe", ffprobeArgs(target), { encoding: "utf8" });
+        const probe = parseFfprobeProbe(probed.stdout ?? "");
+        durationSeconds = probe.durationSeconds;
+        width = probe.width;
+        height = probe.height;
+      } catch {
+        // The facts stay unknown; the brief says so.
+      }
+      if (durationSeconds) {
+        frameTimes = keyframeTimes(durationSeconds, VIDEO_FRAME_COUNT);
+        const framesDir = path.join(videoDir, `${stem}-frames`);
+        fs.mkdirSync(framesDir, { recursive: true });
+        for (const [index, at] of frameTimes.entries()) {
+          const outPath = path.join(framesDir, `frame-${index}.jpg`);
+          const ran = spawnSync("ffmpeg", ffmpegFrameArgs(target, at, outPath), { encoding: "utf8" });
+          if (ran.status === 0 && fs.existsSync(outPath) && this.view) {
+            frameUris.push({ at, uri: this.view.webview.asWebviewUri(vscode.Uri.file(outPath)).toString() });
+          }
+        }
+      }
+    }
+    const facts: VideoFacts = {
+      fileName: path.basename(file.fsPath),
+      relativePath,
+      durationSeconds,
+      width,
+      height,
+      frameTimes,
+      ffmpegAvailable,
+    };
+    if (frameUris.length > 0) {
+      this.post({ type: "showFrames", file: facts.fileName, frames: frameUris });
+    }
+    if (!ffmpegAvailable) {
+      this.append("notice", "ffmpeg is not installed on this machine, so no duration or keyframes were read. Install ffmpeg to get them, or carry on with the file alone.");
+    }
+    this.append("notice", VIDEO_LIMIT_NOTE);
+    await this.send(videoBrief(facts));
+  }
+
   private async implementPlan(): Promise<void> {
     this.setPlan(false);
-    this.setStatus("Connected.", "ok");
+    this.setStatus(this.connectedStatus(), "ok");
     await this.send("Implement the plan above.");
   }
 
@@ -697,7 +1063,7 @@ class ChatProvider implements vscode.WebviewViewProvider {
         return;
       case "plan":
         this.setPlan(!this.planMode);
-        this.setStatus(this.planMode ? "Connected · Plan mode." : "Connected.", "ok");
+        this.setStatus(this.connectedStatus(), "ok");
         this.append(
           "notice",
           this.planMode
@@ -707,6 +1073,12 @@ class ChatProvider implements vscode.WebviewViewProvider {
         return;
       case "history":
         await this.showHistory();
+        return;
+      case "mode":
+        await this.pickPermissionMode();
+        return;
+      case "doc":
+        await this.makeDocumentFromChat();
         return;
       case "model": {
         const settings = vscode.workspace.getConfiguration("sanremes");
@@ -765,7 +1137,7 @@ class ChatProvider implements vscode.WebviewViewProvider {
     this.entries = picked.session.entries.map((entry) => ({ ...entry }));
     for (const entry of this.entries) this.registerActionHandlers(entry);
     this.loadCheckpoints();
-    this.setStatus(this.planMode ? "Connected · Plan mode." : "Connected.", "ok");
+    this.setStatus(this.connectedStatus(), "ok");
     this.refresh();
   }
 
@@ -877,7 +1249,7 @@ class ChatProvider implements vscode.WebviewViewProvider {
     this.entries = [];
     this.checkpoints = [];
     this.pendingDiagnostics = [];
-    this.setStatus(this.planMode ? "Connected · Plan mode." : "Connected.", "ok");
+    this.setStatus(this.connectedStatus(), "ok");
     this.post({ type: "showEmpty" });
     if (this.view) this.refresh();
   }
@@ -926,6 +1298,12 @@ export function activate(context: vscode.ExtensionContext): void {
     vscode.commands.registerCommand("sanremes.togglePlan", () => provider.togglePlan()),
     vscode.commands.registerCommand("sanremes.attachFile", () => provider.attachFile()),
     vscode.commands.registerCommand("sanremes.attachProblems", () => provider.attachProblems()),
+    vscode.commands.registerCommand("sanremes.setPermissionMode", () => provider.pickPermissionMode()),
+    vscode.commands.registerCommand("sanremes.makeDocument", () => provider.makeDocumentFromChat()),
+    vscode.commands.registerCommand("sanremes.convertDocument", () => provider.convertDocument()),
+    vscode.commands.registerCommand("sanremes.editDocument", () => provider.editDocument()),
+    vscode.commands.registerCommand("sanremes.saveDocument", () => provider.saveDocEdit()),
+    vscode.commands.registerCommand("sanremes.analyseVideo", () => provider.analyseVideo()),
   );
 }
 

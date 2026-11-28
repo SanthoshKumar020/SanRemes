@@ -42,20 +42,55 @@
   only on a click, in a visible terminal named SanRemes, via a temp script
   file whose output is captured to a temp log file; both are deleted after.
 
+## What version 3 adds over version 2
+
+- `src/permissions.ts`: permission modes `ask` / `always` / `full`
+  (Claude Code `default` / `acceptEdits` / `bypassPermissions`). Ask =
+  every edit/shell asks first; Always allow = edits auto-apply inside the
+  workspace, shell still asks; Full control = edits and shell auto-run with
+  a warning banner, and a destructive-shell deny list (recursive deletes,
+  disk formats, `git push --force` / `reset --hard`, `DROP TABLE`) still
+  asks in every mode. Persisted per workspace in workspaceState, default
+  Ask. The mode is also sent to the bot in the message footer.
+- `src/documents.ts`: local document work — DOCX via `docx`, PDF via
+  `pdf-lib`, DOCX text via `mammoth`, PDF text via `pdfjs-dist` (legacy
+  build, no worker). Make a PDF/DOCX from the chat, DOCX↔PDF conversion,
+  edit-as-text round trip (extract → edit in VS Code → regenerate). Words
+  survive; layout, fonts and images do not. Legacy `.doc` is refused
+  plainly (needs LibreOffice). The bot's own filegen tools
+  (`filegen_document` / `filegen_pdf` / `filegen_presentation`) are taught
+  in the message footer; the panel offers Open on generated `.pdf` / `.docx`
+  / `.pptx` paths in replies (PDF opens in VS Code; Word/PowerPoint files
+  are shown in the file manager — VS Code has no built-in editor for them).
+- `src/video.ts`: video analysis, honest subset. The panel copies a picked
+  video into `<workspace>/sanremes-videos/`, reads duration/size with
+  ffprobe and extracts up to 4 keyframes with ffmpeg (both need ffmpeg on
+  PATH), shows the frames in the panel, and briefs the bot with the facts
+  and the path. The bot cannot see the frames and there is no transcript:
+  **there is no Bot API upload route** (`server/bot-api-host.ts` accepts
+  text-only `{message, thread?, wait?}`) and no turn transcription tool
+  (Whisper lives only in `server/meetings/speech.ts`). Building either is a
+  server change for its own verified turn — recorded as a gap, not built
+  here. Vision is engine-dependent (Copilot ACP accepts image input, but
+  images only enter a turn via message attachments, which the Bot API
+  defuses).
+
 ## Verification
 
-- `npm test`: the client against a fake HTTP server (10 tests) plus the new
-  pure modules against temp dirs (22 tests).
+- `npm test`: the client against a fake HTTP server plus the pure modules
+  against temp dirs (60 tests).
 - `scripts/verify-live.mts`: the compiled client against a real isolated
   fixture server with a fake engine (`launchVerificationServer`), mirroring
   `server/bot-api.e2e.test.ts`, plus the composed-message shape over the
-  wire and snapshot/diff/restore on real files. Never verify against the
+  wire, snapshot/diff/restore on real files, the permission-mode line in
+  the composed message, permission gating decisions, video keyframe times,
+  and document round-trips on real files on disk. Never verify against the
   live app or data.
 - VS Code itself cannot be launched on this Linux VM, so the panel UI is
   verified by packaging + tests, not by clicking through it. Say so in
   release notes; do not claim a live UI test. The end-to-end "bot edits a
   file" flow cannot run here either: the fixture's fake engine never edits
-  files.
+  files. End-to-end video understanding cannot be verified here either.
 
 ## Rules
 
@@ -63,4 +98,9 @@
   for what the code cannot say; Lucide icons only, no emoji as icons.
 - The key lives in SecretStorage only. Never log it, never write it to a
   file, never put it in a test. The per-bot key map is SecretStorage too.
-- Never apply an edit or run a command without the user's click.
+- Never apply an edit or run a command without the user's click — unless
+  the current permission mode allows it: Ask always requires the click;
+  Always allow auto-applies edits inside the workspace (shell still asks);
+  Full control auto-runs edits and shell, with the destructive-shell deny
+  list still asking in every mode. Every auto action is logged in the
+  panel and covered by the turn checkpoint, so it stays undoable.

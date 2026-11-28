@@ -2,13 +2,13 @@
  * innerHTML, so a bot reply cannot inject markup into the panel. Icons are the
  * extension's own Lucide files, inlined by the provider. */
 
-export function chatHtml(icons: Record<string, string>, nonce: string): string {
+export function chatHtml(icons: Record<string, string>, nonce: string, cspSource: string): string {
   const icon = (name: string): string => icons[name] ?? "";
   return `<!DOCTYPE html>
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'nonce-${nonce}';">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'nonce-${nonce}'; img-src ${cspSource};">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <style>
   * { box-sizing: border-box; }
@@ -25,6 +25,18 @@ export function chatHtml(icons: Record<string, string>, nonce: string): string {
   }
   header .title { font-weight: 600; flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   header svg { width: 16px; height: 16px; flex: none; }
+  .mode-label { font-size: 11px; font-weight: 600; color: var(--vscode-descriptionForeground); flex: none; }
+  .mode-btn.warn { color: var(--vscode-testing-iconFailed); }
+  .warn-strip {
+    display: none; padding: 6px 10px; font-size: 11px; line-height: 1.4;
+    color: var(--vscode-errorForeground); background: var(--vscode-inputValidation-errorBackground);
+    border-bottom: 1px solid var(--vscode-inputValidation-errorBorder, transparent);
+  }
+  .warn-strip.on { display: block; }
+  .warn-strip button {
+    border: none; background: none; color: inherit; font: inherit; font-weight: 600;
+    text-decoration: underline; cursor: pointer; padding: 0;
+  }
   .dot { width: 8px; height: 8px; border-radius: 50%; flex: none; background: var(--vscode-charts-gray); }
   .dot.ok { background: var(--vscode-testing-iconPassed); }
   .dot.working { background: var(--vscode-charts-yellow); }
@@ -58,6 +70,9 @@ export function chatHtml(icons: Record<string, string>, nonce: string): string {
   .msg.notice .text { color: var(--vscode-descriptionForeground); font-size: 12px; border-left: 2px solid var(--vscode-charts-yellow); padding-left: 8px; }
   .msg.error .text { color: var(--vscode-errorForeground); font-size: 12px; border-left: 2px solid var(--vscode-testing-iconFailed); padding-left: 8px; }
   .msg .actions { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
+  .frames { display: flex; flex-direction: column; gap: 6px; margin-top: 6px; }
+  .frames img { max-width: 100%; border-radius: 4px; border: 1px solid var(--vscode-sideBar-border); }
+  .frames figcaption { font-size: 11px; color: var(--vscode-descriptionForeground); }
   .action-btn {
     border: 1px solid var(--vscode-button-border, transparent); border-radius: 4px;
     background: var(--vscode-button-secondaryBackground); color: var(--vscode-button-secondaryForeground);
@@ -106,7 +121,11 @@ export function chatHtml(icons: Record<string, string>, nonce: string): string {
   <span class="dot" id="dot"></span>
   <span class="title">SanRemes</span>
   <span class="plan-badge" id="planBadge">PLAN</span>
+  <button class="icon-btn mode-btn" id="modeBtn" title="Permission mode: what the panel may do without asking">${icon("shield")}</button>
+  <span class="mode-label" id="modeLabel">Ask</span>
   <button class="icon-btn" id="planBtn" title="Plan mode: the bot plans, you approve, then it builds">${icon("clipboard-list")}</button>
+  <button class="icon-btn" id="docBtn" title="Make a document from this chat (PDF or Word)">${icon("file-text")}</button>
+  <button class="icon-btn" id="videoBtn" title="Analyse a video">${icon("video")}</button>
   <button class="icon-btn" id="historyBtn" title="Earlier chats">${icon("history")}</button>
   <button class="icon-btn" id="attachBtn" title="Attach a file (@-mention)">${icon("paperclip")}</button>
   <button class="icon-btn" id="problemsBtn" title="Attach Problems panel diagnostics">${icon("bug")}</button>
@@ -114,6 +133,7 @@ export function chatHtml(icons: Record<string, string>, nonce: string): string {
   <button class="icon-btn" id="retryBtn" title="Retry connection">${icon("refresh-cw")}</button>
   <button class="icon-btn" id="keyBtn" title="Set Bot API key">${icon("key-round")}</button>
 </header>
+<div id="warnStrip" class="warn-strip">Full control is on — edits and commands run without asking. Dangerous commands still ask. <button id="warnModeBtn">Back to Ask</button></div>
 <div id="status"></div>
 <div id="messages"></div>
 <div id="composer">
@@ -129,6 +149,9 @@ export function chatHtml(icons: Record<string, string>, nonce: string): string {
   const dotEl = document.getElementById('dot');
   const planBtn = document.getElementById('planBtn');
   const planBadge = document.getElementById('planBadge');
+  const modeBtn = document.getElementById('modeBtn');
+  const modeLabel = document.getElementById('modeLabel');
+  const warnStrip = document.getElementById('warnStrip');
   const ICONS = ${JSON.stringify({ bot: icon("bot"), alert: icon("triangle-alert"), send: icon("send") })};
 
   function renderText(el, text) {
@@ -215,6 +238,39 @@ export function chatHtml(icons: Record<string, string>, nonce: string): string {
     inputEl.placeholder = on ? 'Plan with your bot… (no edits until you approve)' : 'Message your bot… (@file, /help)';
   }
 
+  function setMode(mode, label) {
+    modeLabel.textContent = label || mode;
+    modeBtn.classList.toggle('warn', mode === 'full');
+    warnStrip.classList.toggle('on', mode === 'full');
+  }
+
+  function showFrames(file, frames) {
+    const wrap = document.createElement('div');
+    wrap.className = 'msg notice';
+    const who = document.createElement('div');
+    who.className = 'who';
+    who.innerHTML = ICONS.alert;
+    who.appendChild(document.createTextNode('Keyframes from ' + file));
+    wrap.appendChild(who);
+    const grid = document.createElement('div');
+    grid.className = 'frames';
+    (frames || []).forEach((frame) => {
+      const figure = document.createElement('figure');
+      figure.style.margin = '0';
+      const img = document.createElement('img');
+      img.src = frame.uri;
+      img.alt = 'Keyframe at ' + frame.at + 's';
+      const caption = document.createElement('figcaption');
+      caption.textContent = frame.at + 's into the video';
+      figure.appendChild(img);
+      figure.appendChild(caption);
+      grid.appendChild(figure);
+    });
+    wrap.appendChild(grid);
+    messagesEl.appendChild(wrap);
+    messagesEl.scrollTop = messagesEl.scrollHeight;
+  }
+
   function send() {
     const text = inputEl.value.trim();
     if (!text) return;
@@ -227,6 +283,10 @@ export function chatHtml(icons: Record<string, string>, nonce: string): string {
     if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); send(); }
   });
   planBtn.addEventListener('click', () => vscode.postMessage({ type: 'command', command: 'sanremes.togglePlan' }));
+  modeBtn.addEventListener('click', () => vscode.postMessage({ type: 'command', command: 'sanremes.setPermissionMode' }));
+  document.getElementById('docBtn').addEventListener('click', () => vscode.postMessage({ type: 'command', command: 'sanremes.makeDocument' }));
+  document.getElementById('videoBtn').addEventListener('click', () => vscode.postMessage({ type: 'command', command: 'sanremes.analyseVideo' }));
+  document.getElementById('warnModeBtn').addEventListener('click', () => vscode.postMessage({ type: 'command', command: 'sanremes.setPermissionMode' }));
   document.getElementById('historyBtn').addEventListener('click', () => vscode.postMessage({ type: 'command', command: 'sanremes.showHistory' }));
   document.getElementById('attachBtn').addEventListener('click', () => vscode.postMessage({ type: 'command', command: 'sanremes.attachFile' }));
   document.getElementById('problemsBtn').addEventListener('click', () => vscode.postMessage({ type: 'command', command: 'sanremes.attachProblems' }));
@@ -250,6 +310,10 @@ export function chatHtml(icons: Record<string, string>, nonce: string): string {
       document.getElementById('retryBtn').classList.toggle('spin', !!m.busy);
     } else if (m.type === 'setPlan') {
       setPlanMode(!!m.on);
+    } else if (m.type === 'setMode') {
+      setMode(m.mode, m.label);
+    } else if (m.type === 'showFrames') {
+      showFrames(m.file, m.frames);
     } else if (m.type === 'insertText') {
       inputEl.value = (inputEl.value + (inputEl.value && !inputEl.value.endsWith(' ') ? ' ' : '') + m.text);
       inputEl.focus();

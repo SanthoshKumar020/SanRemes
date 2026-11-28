@@ -12,6 +12,8 @@ export const SLASH_COMMANDS: SlashCommand[] = [
   { name: "clear", description: "Clear this chat's messages (the thread stays on the server)" },
   { name: "history", description: "Pick an earlier chat to reopen" },
   { name: "model", description: "Show which bot and model answer, and switch bots" },
+  { name: "mode", description: "Pick the permission mode: Ask, Always allow, or Full control" },
+  { name: "doc", description: "Make a PDF or Word document from this chat" },
   { name: "usage", description: "Show the connection, the thread, and the call limit" },
   { name: "retry", description: "Retry the connection to SanRemes" },
   { name: "help", description: "List these commands" },

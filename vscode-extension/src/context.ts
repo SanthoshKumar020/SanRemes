@@ -114,6 +114,7 @@ export function formatContextBlock(parts: ContextParts): string {
  * it cannot. */
 export const EDIT_FORMAT_NOTE = [
   "You are chatting from VS Code. When you can, change files and run commands with your own tools. When you cannot reach a file, reply with its complete new contents in a fenced block marked edit: followed by the workspace-relative path, for example ```edit:src/app.ts. When you want the user to run a command in VS Code instead of running it yourself, put it in a ```shell fenced block.",
+  "When the user asks for a document, build it with your document tools (filegen_document for .docx, filegen_pdf for .pdf, filegen_presentation for .pptx) and reply with the saved file path. When the user asks to convert a document, say which tool you used and the saved path of the result.",
 ].join(" ");
 
 /** Instruction prepended in plan mode: the bot plans, the user approves. */
@@ -126,10 +127,11 @@ export const PLAN_INSTRUCTION =
 export function composeMessage(
   text: string,
   parts: ContextParts,
-  opts: { planMode?: boolean; includeFormatNote?: boolean } = {},
+  opts: { planMode?: boolean; includeFormatNote?: boolean; permissionModeLine?: string } = {},
 ): { message: string; contextAttached: boolean } {
   const chunks: string[] = [text];
   if (opts.planMode) chunks.push(PLAN_INSTRUCTION);
+  if (opts.permissionModeLine) chunks.push(opts.permissionModeLine);
   if (opts.includeFormatNote) chunks.push(EDIT_FORMAT_NOTE);
   let message = chunks.join("\n\n");
   const block = formatContextBlock(parts);

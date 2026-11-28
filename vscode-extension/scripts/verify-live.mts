@@ -3,14 +3,17 @@
  * the way server/bot-api.e2e.test.ts does. Nothing here touches the live app
  * or the user's data. Run: node --experimental-strip-types scripts/verify-live.mts
  * Exit 0 prints PASS; any failed check prints FAIL and exits 1. */
-import { mkdtemp, rm, writeFile } from "node:fs/promises";
+import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import * as path from "node:path";
 import { launchVerificationServer, runControlOmb } from "../../scripts/control-sanremes.ts";
 import { pollThread, probe, sendMessage, waitForReply } from "../out/botApi.js";
 import { checkpointFromChanges, diffSnapshots, restoreCheckpoint, snapshotDir } from "../out/changes.js";
 import { composeMessage, formatContextBlock } from "../out/context.js";
+import { docxToPdfBytes, extractDocxText, extractPdfText, generateDocxBytes, generatePdfBytes, markdownToBlocks } from "../out/documents.js";
 import { parseEditBlocks, parseShellBlocks } from "../out/edits.js";
+import { isDestructiveShell, modeAllowsEdit, modeAllowsShell, permissionModeLine } from "../out/permissions.js";
+import { keyframeTimes } from "../out/video.js";
 
 const checks: Array<[string, boolean]> = [];
 function check(name: string, ok: boolean, extra?: unknown): void {
@@ -124,6 +127,37 @@ try {
     check("live tree matches the before snapshot after restore", diffSnapshots(before, back).length === 0);
   } finally {
     await rm(tree, { recursive: true, force: true });
+  }
+
+  // v0.3.0: permission modes travel in the composed message, and the panel's
+  // document round-trips work on real files on disk.
+  const { message: modeComposed } = composeMessage(
+    "Make a PDF of this chat",
+    {},
+    { includeFormatNote: true, permissionModeLine: permissionModeLine("always") },
+  );
+  check("composed message carries the permission-mode line", modeComposed.includes("Panel permission mode: Always allow"), modeComposed);
+  check("composed message teaches the bot its document tools", modeComposed.includes("document tools"), modeComposed);
+  check("permission gating: ask asks, always auto-applies edits, full auto-runs shell", modeAllowsEdit("ask") === false && modeAllowsEdit("always") === true && modeAllowsShell("full") === true && modeAllowsShell("always") === false);
+  check("permission gating: destructive shell still asks in full control", isDestructiveShell("rm -rf /") === true && isDestructiveShell("npm test") === false);
+  check("video keyframe times spread across a 100s clip", JSON.stringify(keyframeTimes(100, 4)) === JSON.stringify([12.5, 37.5, 62.5, 87.5]), keyframeTimes(100, 4));
+
+  const docs = await mkdtemp(path.join(tmpdir(), "sanremes-docs-"));
+  try {
+    const docx = await generateDocxBytes("Live doc", markdownToBlocks("# Live\n\nRound trip words."));
+    await writeFile(path.join(docs, "live.docx"), docx);
+    const pdf = await generatePdfBytes("Live doc", markdownToBlocks("# Live\n\nRound trip words."));
+    await writeFile(path.join(docs, "live.pdf"), pdf);
+    const docxText = await extractDocxText(new Uint8Array(await readFile(path.join(docs, "live.docx"))));
+    check("live docx round-trips its words from disk", /Round trip words/.test(docxText), docxText);
+    const pdfText = await extractPdfText(new Uint8Array(await readFile(path.join(docs, "live.pdf"))));
+    check("live pdf round-trips its words from disk", /Round trip words/.test(pdfText), pdfText);
+    const converted = await docxToPdfBytes(new Uint8Array(await readFile(path.join(docs, "live.docx"))));
+    await writeFile(path.join(docs, "converted.pdf"), converted);
+    const convertedText = await extractPdfText(converted);
+    check("live docx to pdf conversion keeps its words", /Round trip words/.test(convertedText), convertedText);
+  } finally {
+    await rm(docs, { recursive: true, force: true });
   }
 } finally {
   await fixture.close();
