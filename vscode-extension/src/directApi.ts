@@ -2,8 +2,13 @@
  * pastes in — no desktop app, no bot, no engine sign-in. Keys live in
  * SecretStorage only; this module never logs one, not even masked. */
 
-export type DirectProvider = "groq" | "gemini" | "openai" | "copilot";
-export type KeyProvider = "groq" | "gemini" | "openai";
+export type DirectProvider = "groq" | "gemini" | "openai" | "anthropic" | "deepseek" | "xai" | "mistral" | "copilot";
+export type KeyProvider = "groq" | "gemini" | "openai" | "anthropic" | "deepseek" | "xai" | "mistral";
+
+/** How the provider is called: most share OpenAI-compatible chat
+ * completions, Gemini and Claude have their own shapes, Copilot goes
+ * through VS Code's Language Model API and takes no key at all. */
+export type DirectClient = "chatCompletions" | "gemini" | "anthropic" | "copilot";
 
 export interface DirectProviderInfo {
   id: DirectProvider;
@@ -16,35 +21,92 @@ export interface DirectProviderInfo {
   models: readonly string[];
   defaultModel: string;
   needsKey: boolean;
+  client: DirectClient;
+  /** Chat-completions base URL; empty for Gemini, Claude and Copilot. */
+  baseUrl: string;
 }
 
+/** Model IDs verified against each provider's docs on 2026-11-29. The
+ * landscape moves fast, and this table already caught three live breaks:
+ * Groq's Llama models went enterprise-only on 2026-08-16, Gemini 2.5
+ * retires on 2026-12-01, and Claude Sonnet 4.5 retires on 2026-11-30. */
 export const DIRECT_PROVIDERS: readonly DirectProviderInfo[] = [
   {
     id: "groq",
     label: "Groq",
     keyUrl: "https://console.groq.com/keys",
     detail: "Free tier — fast. Key from console.groq.com",
-    models: ["openai/gpt-oss-120b", "llama-3.3-70b-versatile"],
+    models: ["openai/gpt-oss-120b", "openai/gpt-oss-20b"],
     defaultModel: "openai/gpt-oss-120b",
     needsKey: true,
+    client: "chatCompletions",
+    baseUrl: "https://api.groq.com/openai/v1",
   },
   {
     id: "gemini",
     label: "Google Gemini",
     keyUrl: "https://aistudio.google.com/apikey",
     detail: "Free tier — key from Google AI Studio",
-    models: ["gemini-2.5-flash", "gemini-2.5-flash-lite", "gemini-2.0-flash"],
-    defaultModel: "gemini-2.5-flash",
+    models: ["gemini-3.8-flash", "gemini-3.5-flash-lite", "gemini-4-neon"],
+    defaultModel: "gemini-3.8-flash",
     needsKey: true,
+    client: "gemini",
+    baseUrl: "",
   },
   {
     id: "openai",
     label: "OpenAI",
     keyUrl: "https://platform.openai.com/api-keys",
     detail: "Pay-as-you-go — key from platform.openai.com",
-    models: ["gpt-4o-mini", "gpt-4o"],
-    defaultModel: "gpt-4o-mini",
+    models: ["gpt-6-luna", "gpt-4o-mini"],
+    defaultModel: "gpt-6-luna",
     needsKey: true,
+    client: "chatCompletions",
+    baseUrl: "https://api.openai.com/v1",
+  },
+  {
+    id: "anthropic",
+    label: "Anthropic Claude",
+    keyUrl: "https://console.anthropic.com/settings/keys",
+    detail: "Pay-as-you-go — key from console.anthropic.com",
+    models: ["claude-sonnet-5-5", "claude-opus-4-8"],
+    defaultModel: "claude-sonnet-5-5",
+    needsKey: true,
+    client: "anthropic",
+    baseUrl: "",
+  },
+  {
+    id: "deepseek",
+    label: "DeepSeek",
+    keyUrl: "https://platform.deepseek.com/api_keys",
+    detail: "Very cheap — key from platform.deepseek.com",
+    models: ["deepseek-chat", "deepseek-reasoner", "deepseek-v4-pro"],
+    defaultModel: "deepseek-chat",
+    needsKey: true,
+    client: "chatCompletions",
+    baseUrl: "https://api.deepseek.com/v1",
+  },
+  {
+    id: "xai",
+    label: "xAI Grok",
+    keyUrl: "https://console.x.ai",
+    detail: "Pay-as-you-go — key from console.x.ai",
+    models: ["grok-4.7", "grok-4.3"],
+    defaultModel: "grok-4.7",
+    needsKey: true,
+    client: "chatCompletions",
+    baseUrl: "https://api.x.ai/v1",
+  },
+  {
+    id: "mistral",
+    label: "Mistral",
+    keyUrl: "https://console.mistral.ai/api-keys",
+    detail: "Pay-as-you-go — key from console.mistral.ai",
+    models: ["mistral-large-4", "mistral-small-latest"],
+    defaultModel: "mistral-large-4",
+    needsKey: true,
+    client: "chatCompletions",
+    baseUrl: "https://api.mistral.ai/v1",
   },
   {
     id: "copilot",
@@ -54,8 +116,31 @@ export const DIRECT_PROVIDERS: readonly DirectProviderInfo[] = [
     models: [],
     defaultModel: "",
     needsKey: false,
+    client: "copilot",
+    baseUrl: "",
   },
 ];
+
+/** Model IDs that no longer answer (or stop within days of 2026-11-29):
+ * Groq's Llama models went enterprise-only 2026-08-16, Gemini 2.0 retired
+ * 2026-02-13 and Gemini 2.5 retires 2026-12-01, Claude Sonnet 4.5 retires
+ * 2026-11-30. A stored one falls back to the provider's default instead
+ * of failing every turn. gpt-4o-mini and gpt-4o are NOT here — they still
+ * answer until 2027-01-14, so a stored one keeps working. */
+export const RETIRED_DIRECT_MODELS: ReadonlySet<string> = new Set([
+  "llama-3.3-70b-versatile",
+  "llama-3.1-8b-instant",
+  "gemini-2.0-flash",
+  "gemini-2.0-flash-lite",
+  "gemini-2.5-flash",
+  "gemini-2.5-flash-lite",
+  "claude-sonnet-4-5",
+  "claude-sonnet-4-5-20250929",
+]);
+
+export function isRetiredDirectModel(model: string): boolean {
+  return RETIRED_DIRECT_MODELS.has(model);
+}
 
 export function directProviderInfo(id: DirectProvider): DirectProviderInfo {
   return DIRECT_PROVIDERS.find((entry) => entry.id === id) ?? DIRECT_PROVIDERS[0];
@@ -63,7 +148,16 @@ export function directProviderInfo(id: DirectProvider): DirectProviderInfo {
 
 /** An unknown stored value fails closed to Groq, the free default. */
 export function parseDirectProvider(value: unknown): DirectProvider {
-  if (value === "gemini" || value === "openai" || value === "copilot") return value;
+  if (
+    value === "gemini" ||
+    value === "openai" ||
+    value === "anthropic" ||
+    value === "deepseek" ||
+    value === "xai" ||
+    value === "mistral" ||
+    value === "copilot"
+  )
+    return value;
   return "groq";
 }
 
@@ -108,18 +202,39 @@ export function maskKey(key: string): string {
   return `••••${key.slice(-4)}`;
 }
 
-const GROQ_BASE = "https://api.groq.com/openai/v1";
-const OPENAI_BASE = "https://api.openai.com/v1";
 const GEMINI_BASE = "https://generativelanguage.googleapis.com/v1beta";
+const ANTHROPIC_BASE = "https://api.anthropic.com/v1";
+/** Anthropic's version header for the Messages API. No temperature or
+ * sampling options are sent: newer API versions reject them on recent
+ * Claude models. */
+const ANTHROPIC_VERSION = "2023-06-01";
+/** Claude's Messages API requires max_tokens on every call. */
+const ANTHROPIC_MAX_TOKENS = 8192;
 
-export function chatCompletionsEndpoint(provider: "groq" | "openai", baseUrl?: string): string {
-  const base = (baseUrl ?? (provider === "groq" ? GROQ_BASE : OPENAI_BASE)).replace(/\/+$/, "");
+/** Providers that share OpenAI-compatible chat completions. */
+export type ChatCompletionsProvider = "groq" | "openai" | "deepseek" | "xai" | "mistral";
+
+const CHAT_COMPLETIONS_BASES: Record<ChatCompletionsProvider, string> = {
+  groq: "https://api.groq.com/openai/v1",
+  openai: "https://api.openai.com/v1",
+  deepseek: "https://api.deepseek.com/v1",
+  xai: "https://api.x.ai/v1",
+  mistral: "https://api.mistral.ai/v1",
+};
+
+export function chatCompletionsEndpoint(provider: ChatCompletionsProvider, baseUrl?: string): string {
+  const base = (baseUrl ?? CHAT_COMPLETIONS_BASES[provider]).replace(/\/+$/, "");
   return `${base}/chat/completions`;
 }
 
 export function geminiEndpoint(model: string, baseUrl?: string): string {
   const base = (baseUrl ?? GEMINI_BASE).replace(/\/+$/, "");
   return `${base}/models/${encodeURIComponent(model)}:generateContent`;
+}
+
+export function anthropicEndpoint(baseUrl?: string): string {
+  const base = (baseUrl ?? ANTHROPIC_BASE).replace(/\/+$/, "");
+  return `${base}/messages`;
 }
 
 type ErrorBody = { error?: { message?: unknown; status?: unknown } | string };
@@ -152,27 +267,28 @@ async function postJson(url: string, init: RequestInit, timeoutMs: number): Prom
   return { status: response.status, body };
 }
 
-function chatCompletionsError(provider: "groq" | "openai", status: number, body: unknown): DirectApiError {
+function chatCompletionsError(provider: ChatCompletionsProvider, status: number, body: unknown): DirectApiError {
   const detail = errorDetail(body, `The provider answered ${status}.`);
+  const info = directProviderInfo(provider);
   if (status === 401) {
     return new DirectApiError(
       "invalid_key",
       provider === "groq"
         ? "The Groq key was rejected. Check it at console.groq.com — Groq keys start with gsk_."
-        : "The OpenAI key was rejected. Check it at platform.openai.com.",
+        : `The ${info.label} key was rejected. Check it at ${info.keyUrl}.`,
       401,
     );
   }
   if (status === 429) {
-    return new DirectApiError("rate_limited", "Rate limited — the provider is throttling this key. Wait a bit and send again.", 429);
+    return new DirectApiError("rate_limited", `Rate limited — ${info.label} is throttling this key. Wait a bit and send again.`, 429);
   }
   if (status >= 400 && status < 500) return new DirectApiError("bad_request", detail, status);
   return new DirectApiError("http_error", detail, status);
 }
 
-/** Groq and OpenAI share the chat-completions shape. */
+/** Groq, OpenAI, DeepSeek, xAI and Mistral share the chat-completions shape. */
 export interface ChatCompletionsConfig {
-  provider: "groq" | "openai";
+  provider: ChatCompletionsProvider;
   model: string;
   key: string;
   baseUrl?: string;
@@ -265,16 +381,68 @@ export async function sendGemini(
   throw geminiError(status, body);
 }
 
-/** One entry point for the key providers: Gemini takes its own shape, Groq
- * and OpenAI share chat completions. Copilot has no key and never reaches
- * here — it goes through the Language Model API instead. */
+function anthropicError(status: number, body: unknown): DirectApiError {
+  const detail = errorDetail(body, `Claude answered ${status}.`);
+  if (status === 401) {
+    return new DirectApiError("invalid_key", "The Claude key was rejected. Check it at console.anthropic.com.", 401);
+  }
+  if (status === 429) {
+    return new DirectApiError("rate_limited", "Rate limited — Anthropic is throttling this key. Wait a bit and send again.", 429);
+  }
+  if (status === 400) return new DirectApiError("bad_request", detail, 400);
+  return new DirectApiError("http_error", detail, status);
+}
+
+/** Claude's Messages API: key and version in headers, system prompt as a
+ * top-level field, turns as user/assistant messages, and the reply as
+ * content blocks — only text blocks carry the answer. max_tokens is
+ * required on every call. */
+export async function sendAnthropic(
+  config: DirectConfig,
+  messages: DirectChatMessage[],
+  opts: { timeoutMs?: number } = {},
+): Promise<string> {
+  const system = messages.find((message) => message.role === "system")?.content ?? "";
+  const turns = messages
+    .filter((message) => message.role !== "system")
+    .map((message) => ({ role: message.role, content: message.content }));
+  const { status, body } = await postJson(
+    anthropicEndpoint(config.baseUrl),
+    {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        "x-api-key": config.key,
+        "anthropic-version": ANTHROPIC_VERSION,
+      },
+      body: JSON.stringify({ model: config.model, max_tokens: ANTHROPIC_MAX_TOKENS, system, messages: turns }),
+    },
+    opts.timeoutMs ?? 60_000,
+  );
+  if (status === 200) {
+    const content = (body as { content?: Array<{ type?: unknown; text?: unknown }> }).content ?? [];
+    const text = content
+      .filter((block): block is { type: "text"; text: string } => block.type === "text" && typeof block.text === "string")
+      .map((block) => block.text)
+      .join("");
+    if (text) return text;
+    throw new DirectApiError("http_error", "Claude answered without any text.");
+  }
+  throw anthropicError(status, body);
+}
+
+/** One entry point for the key providers, routed by the provider's client
+ * kind. Copilot has no key and never reaches here — it goes through the
+ * Language Model API instead. */
 export async function sendDirectMessage(
   config: DirectConfig,
   messages: DirectChatMessage[],
   opts: { timeoutMs?: number } = {},
 ): Promise<string> {
-  if (config.provider === "gemini") return sendGemini(config, messages, opts);
-  return sendChatCompletions({ provider: config.provider, model: config.model, key: config.key, baseUrl: config.baseUrl }, messages, opts);
+  const client = directProviderInfo(config.provider).client;
+  if (client === "gemini") return sendGemini(config, messages, opts);
+  if (client === "anthropic") return sendAnthropic(config, messages, opts);
+  return sendChatCompletions({ provider: config.provider as ChatCompletionsProvider, model: config.model, key: config.key, baseUrl: config.baseUrl }, messages, opts);
 }
 
 export type DirectProbeResult = { ok: true } | { ok: false; code: DirectApiErrorCode; message: string };

@@ -26,6 +26,8 @@
     "src/sessions.test.ts",
     "src/slash.ts",
     "src/slash.test.ts",
+    "src/webview.ts",
+    "src/webview.test.ts",
     "src/documents.ts",
     "src/documents-io.ts",
     "src/documents.test.ts",

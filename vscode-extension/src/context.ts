@@ -119,22 +119,58 @@ export const EDIT_FORMAT_NOTE = [
   "When the user asks for a document, build it with your document tools (filegen_document for .docx, filegen_pdf for .pdf, filegen_presentation for .pptx) and reply with the saved file path. When the user asks to convert a document, say which tool you used and the saved path of the result.",
 ].join(" ");
 
+/** What a turn may do. Chat answers only; Plan proposes, never applies;
+ * Build applies edits and commands behind the permission-mode gates. The
+ * default is Build, which is what the panel did before modes existed. */
+export type WorkMode = "chat" | "plan" | "build";
+
+export interface WorkModeInfo {
+  mode: WorkMode;
+  /** Short label shown in the composer picker. */
+  label: string;
+  /** One line for the picker and the slash help. */
+  description: string;
+}
+
+export const WORK_MODES: readonly WorkModeInfo[] = [
+  { mode: "chat", label: "Chat", description: "Ask and discuss — nothing changes, nothing runs." },
+  { mode: "plan", label: "Plan", description: "Plan first, change nothing — approve with Implement, then it builds." },
+  { mode: "build", label: "Build", description: "Build directly — edits and commands run behind the permission mode." },
+];
+
+export function workModeInfo(mode: WorkMode): WorkModeInfo {
+  return WORK_MODES.find((entry) => entry.mode === mode) ?? WORK_MODES[2];
+}
+
+/** A stored value that is not a mode fails closed to Build, the old behaviour. */
+export function parseWorkMode(value: unknown): WorkMode {
+  return value === "chat" || value === "plan" ? value : "build";
+}
+
+/** Instruction for Chat mode: answer only, and say what a change would
+ * take instead of making it. */
+export const CHAT_INSTRUCTION =
+  "Answer only: do not change any files and do not run any commands. If the user asks for a change, explain what you would do and which files it touches, and offer to switch to Plan or Build.";
+
 /** Instruction prepended in plan mode: the bot plans, the user approves. */
 export const PLAN_INSTRUCTION =
   "Plan only: do not change any files and do not run any commands. Write a concrete step-by-step plan for this task, naming the files each step touches. End with one line: 'Ready to implement — say so and I will do it.'";
 
-/** Builds the full message the bot receives: the user's text, the plan
- * instruction when plan mode is on, and the context block, kept under the
- * Bot API's message limit. */
+/** Builds the full message the bot receives: the user's text, the mode
+ * instruction, and the context block, kept under the Bot API's message
+ * limit. The edit-format note only goes out in Build mode, when the bot
+ * may actually write edit blocks. */
 export function composeMessage(
   text: string,
   parts: ContextParts,
-  opts: { planMode?: boolean; includeFormatNote?: boolean; permissionModeLine?: string } = {},
+  opts: { workMode?: WorkMode; includeFormatNote?: boolean; permissionModeLine?: string } = {},
 ): { message: string; contextAttached: boolean } {
+  const mode = opts.workMode ?? "build";
   const chunks: string[] = [text];
-  if (opts.planMode) chunks.push(PLAN_INSTRUCTION);
+  if (mode === "chat") chunks.push(CHAT_INSTRUCTION);
+  if (mode === "plan") chunks.push(PLAN_INSTRUCTION);
   if (opts.permissionModeLine) chunks.push(opts.permissionModeLine);
-  if (opts.includeFormatNote) chunks.push(EDIT_FORMAT_NOTE);
+  if (opts.includeFormatNote && mode === "build") chunks.push(EDIT_FORMAT_NOTE);
   let message = chunks.join("\n\n");
   const block = formatContextBlock(parts);
   const contextAttached = block.trim().length > "---\n[VS Code context]".length;
@@ -149,21 +185,31 @@ export function composeMessage(
 export const DIRECT_SYSTEM_PROMPT =
   "You are SanRemes, a coding helper inside VS Code. Answer plainly and concisely. When you change a file, write the change as an edit block (```edit:relative/path, the full new contents of the file). When you want a command run, write it as a shell block (```shell). Only one action per turn. Do not invent files, commands, or facts.";
 
+/** The Direct system prompt per work mode. Chat answers only and never
+ * mentions edit blocks; Plan plans only; Build is the full prompt. */
+export const DIRECT_SYSTEM_PROMPTS: Record<WorkMode, string> = {
+  chat: "You are SanRemes, a coding helper inside VS Code. Answer plainly and concisely. Do not change any files and do not run any commands. If the user asks for a change, explain what you would do and which files it touches, and offer to switch to Plan or Build.",
+  plan: "You are SanRemes, a coding helper inside VS Code. Plan only: do not change any files and do not run any commands. Write a concrete step-by-step plan for the task, naming the files each step touches. End with one line: 'Ready to implement — say so and I will do it.'",
+  build: DIRECT_SYSTEM_PROMPT,
+};
+
 /** Cap on a Direct-mode request, so a long history cannot push the call over
  * the provider's limit. The current message is already capped by
  * composeMessage; history is dropped oldest-first when it would overflow. */
 export const MAX_DIRECT_CHARS = 30_000;
 
-/** Builds the messages a Direct provider receives: the system prompt, the
- * recent history, and the current message with its context block. */
+/** Builds the messages a Direct provider receives: the system prompt for
+ * the work mode, the recent history, and the current message with its
+ * context block. */
 export function composeDirectMessages(
   text: string,
   parts: ContextParts,
   history: Array<{ role: "user" | "assistant"; content: string }>,
-  opts: { planMode?: boolean; includeFormatNote?: boolean; permissionModeLine?: string } = {},
+  opts: { workMode?: WorkMode; includeFormatNote?: boolean; permissionModeLine?: string } = {},
 ): DirectChatMessage[] {
   const { message } = composeMessage(text, parts, opts);
-  const messages: DirectChatMessage[] = [{ role: "system", content: DIRECT_SYSTEM_PROMPT }];
+  const mode = opts.workMode ?? "build";
+  const messages: DirectChatMessage[] = [{ role: "system", content: DIRECT_SYSTEM_PROMPTS[mode] }];
   for (const entry of history.slice(-10)) {
     messages.push({ role: entry.role, content: entry.content.slice(0, 4000) });
   }

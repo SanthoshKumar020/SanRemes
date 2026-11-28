@@ -82,8 +82,11 @@
 
 ## What version 3.3 adds: Direct mode (no desktop app)
 
-- `src/directApi.ts`: the API-key providers — Groq and OpenAI over
-  OpenAI-compatible chat completions, Gemini over `generateContent`.
+- `src/directApi.ts`: the API-key providers — Groq, OpenAI, DeepSeek,
+  xAI Grok and Mistral over OpenAI-compatible chat completions, Gemini
+  over `generateContent`, Claude over the Messages API. (The full
+  eight-provider table and the model IDs are under "What version 3.4
+  changes" below.)
   `DirectKeyStore` keeps one key per provider in SecretStorage
   (`sanremes.directKey.<provider>`); keys are masked to the last 4
   characters for display and never logged. Error mapping distinguishes a
@@ -112,10 +115,58 @@
   documents). `scripts/verify-live.mts` covers Bot API flows only and is
   unaffected — it does not import `extension.ts`.
 
+## What version 3.4 changes: chat-first Direct mode, Alpme-style
+
+- The 0.3.3 Direct mode worked but hid providers behind a note and a key
+  icon — the user had to hunt for them. 0.3.4 rebuilds the panel around
+  the composer bar: a **work-mode picker** (Chat / Plan / Build) and a
+  **model picker** (one dropdown, all models grouped by provider, each
+  group labelled with its status — key set / needs key / signed in).
+  Picking a provider without a key shows its key field **inline in the
+  panel**, with the page that issues the key; Copilot shows its sign-in
+  state instead of a key field. The setup screen still offers both paths
+  up front (Bot API key + bot ID; Direct with all eight provider buttons,
+  each running `sanremes.setupDirect` with the provider id as the arg).
+  The header toggle stays a segmented control showing both labels
+  (`Bot API / Direct`) with the active one highlighted; `SanRemes: Switch
+  Chat Mode` is unchanged.
+- Providers (`src/directApi.ts`): Groq, Gemini and OpenAI, Claude over the
+  Messages API (`sendAnthropic`, `x-api-key` + `anthropic-version:
+  2023-06-01`, `max_tokens` 8192, text-block assembly), DeepSeek, xAI
+  Grok and Mistral over OpenAI-compatible chat completions, Copilot over
+  `vscode.lm`. Provider ids are `groq`, `gemini`, `openai`, `anthropic`,
+  `deepseek`, `xai`, `mistral`, `copilot` — the setup screen and the
+  picker must pass these ids, not display names. Model IDs were verified
+  against each provider's docs on 2026-11-29 (defaults: Groq
+  `openai/gpt-oss-120b`, Gemini `gemini-3.8-flash`, OpenAI `gpt-6-luna`,
+  Claude `claude-sonnet-5-5`, DeepSeek `deepseek-chat`, xAI `grok-4.7`,
+  Mistral `mistral-large-4`). `RETIRED_DIRECT_MODELS` holds ids that
+  stopped answering (Groq Llama models enterprise-only 2026-08-16,
+  Gemini 2.0/2.5, Claude Sonnet 4.5); a stored retired model falls back
+  to the provider default instead of failing every turn.
+- Modes (`src/context.ts`): `WorkMode = "chat" | "plan" | "build"`,
+  persisted per workspace in `sanremes.workMode`, default Build. Each
+  mode has its own system prompt (`DIRECT_SYSTEM_PROMPTS`); the
+  edit-format note only goes out in Build mode. Chat never applies
+  anything and shows no Apply/Run buttons; Plan offers Apply/Run buttons
+  but never auto-applies; only Build auto-applies behind the permission
+  gates. `setWorkMode` / `togglePlan` / `/chat` / `/plan` / `/build`
+  all route through the same host method, which starts a fresh session.
+  Sessions are tagged `direct:<provider>:<mode>` and
+  `bot:<botId>:<mode>`, with a legacy-tag fallback so sessions filed
+  before modes still resume once.
+- Deliberately NOT built: video/image generation from chat (Alpme has
+  it; it needs paid image/video APIs). The panel still briefs the bot on
+  video keyframes as before.
+- Command messages from the panel carry an optional `arg`, passed through
+  by the host to `executeCommand`. `src/webview.test.ts` pins the panel
+  copy, the toggle segments, the composer bar, the model picker grouping
+  and status, the inline key form and the Copilot setup.
+
 ## Verification
 
 - `npm test`: the client against a fake HTTP server plus the pure modules
-  against temp dirs (90 tests, including a DOM-free load test that requires
+  against temp dirs (117 tests, including a DOM-free load test that requires
   the compiled documents modules in a plain Node child process — the guard
   against another activation crash like the 0.3.0 pdfjs-dist one).
 - `scripts/verify-live.mts`: the compiled client against a real isolated

@@ -8,7 +8,9 @@ export interface SlashCommand {
 
 export const SLASH_COMMANDS: SlashCommand[] = [
   { name: "new", description: "Start a new chat" },
-  { name: "plan", description: "Toggle plan mode: the bot plans, you approve, then it builds" },
+  { name: "chat", description: "Chat mode: ask and discuss — nothing changes, nothing runs" },
+  { name: "plan", description: "Plan mode: the bot plans, you approve, then it builds" },
+  { name: "build", description: "Build mode: the bot builds directly, behind the permission mode" },
   { name: "clear", description: "Clear this chat's messages (the thread stays on the server)" },
   { name: "history", description: "Pick an earlier chat to reopen" },
   { name: "model", description: "Show which bot or provider and model answer, and switch bots" },

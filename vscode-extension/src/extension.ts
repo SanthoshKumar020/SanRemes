@@ -26,9 +26,12 @@ import {
   composeDirectMessages,
   composeMessage,
   parseMentions,
+  parseWorkMode,
   resolveMentions,
+  workModeInfo,
   type ContextParts,
   type DiagnosticsEntry,
+  type WorkMode,
 } from "./context";
 import {
   COPILOT_INSTALL_HINT,
@@ -44,6 +47,7 @@ import {
   DirectApiError,
   DirectKeyStore,
   directProviderInfo,
+  isRetiredDirectModel,
   maskKey,
   parseChatMode,
   parseDirectProvider,
@@ -110,6 +114,8 @@ const CHAT_MODE_KEY = "sanremes.chatMode";
 const DIRECT_PROVIDER_KEY = "sanremes.directProvider";
 /** workspaceState key for the Direct model chosen per provider. */
 const DIRECT_MODELS_KEY = "sanremes.directModels";
+/** workspaceState key for the work mode: Chat, Plan or Build. */
+const WORK_MODE_KEY = "sanremes.workMode";
 /** URI scheme the diff viewer reads a checkpoint's before-state through. */
 const BEFORE_SCHEME = "sanremes-before";
 const MAX_CHECKPOINTS_PER_THREAD = 8;
@@ -197,7 +203,7 @@ class ChatProvider implements vscode.WebviewViewProvider {
   private busy = false;
   private abort?: AbortController;
   private icons: Record<string, string>;
-  private planMode = false;
+  private workMode: WorkMode = "build";
   private permissionMode: PermissionMode = "ask";
   private chatMode: ChatMode = "bot";
   private directProvider: DirectProvider = "groq";
@@ -246,38 +252,166 @@ class ChatProvider implements vscode.WebviewViewProvider {
     }
     this.sessions = new SessionStore(context.globalState);
     this.permissionMode = parsePermissionMode(context.workspaceState.get<unknown>(PERMISSION_MODE_KEY));
+    this.workMode = parseWorkMode(context.workspaceState.get<unknown>(WORK_MODE_KEY));
     this.directKeys = new DirectKeyStore(context.secrets);
     this.chatMode = parseChatMode(context.workspaceState.get<unknown>(CHAT_MODE_KEY));
     this.directProvider = parseDirectProvider(context.workspaceState.get<unknown>(DIRECT_PROVIDER_KEY));
     const storedModels = context.workspaceState.get<Record<string, string>>(DIRECT_MODELS_KEY, {});
     for (const entry of DIRECT_PROVIDERS) {
       const model = storedModels[entry.id];
-      if (typeof model === "string" && model.trim()) this.directModels[entry.id] = model.trim();
+      if (typeof model === "string" && model.trim() && !isRetiredDirectModel(model.trim())) this.directModels[entry.id] = model.trim();
     }
   }
 
-  /** The tag sessions are filed under: the bot ID in Bot API mode, the
-   * provider in Direct mode, so switching modes never resumes the other
-   * mode's chat. */
+  /** The tag sessions are filed under: the mode and the bot ID in Bot API
+   * mode, the mode and the provider in Direct mode, so switching modes or
+   * providers never resumes the other chat. */
   private sessionTag(): string {
+    return this.chatMode === "direct"
+      ? `direct:${this.directProvider}:${this.workMode}`
+      : `${vscode.workspace.getConfiguration("sanremes").get<string>("botId") ?? ""}:${this.workMode}`;
+  }
+
+  /** Sessions filed before modes existed carry no mode suffix. A legacy
+   * session resumes once under the new tag instead of being orphaned. */
+  private legacySessionTag(): string {
     return this.chatMode === "direct" ? `direct:${this.directProvider}` : (vscode.workspace.getConfiguration("sanremes").get<string>("botId") ?? "");
   }
 
+  /** The newest session for this mode and provider/bot, falling back to a
+   * legacy session filed before modes existed. */
+  private findSession() {
+    const tag = this.sessionTag();
+    const legacy = this.legacySessionTag();
+    const sessions = this.sessions.list();
+    return sessions.find((session) => session.botId === tag) ?? sessions.find((session) => !session.botId || session.botId === legacy);
+  }
+
   private directModel(): string {
-    return this.directModels[this.directProvider] ?? directProviderInfo(this.directProvider).defaultModel;
+    const stored = this.directModels[this.directProvider];
+    if (stored && !isRetiredDirectModel(stored)) return stored;
+    return directProviderInfo(this.directProvider).defaultModel;
   }
 
   private chatModeLabel(): string {
     return this.chatMode === "direct" ? `Direct · ${directProviderInfo(this.directProvider).label}` : "Bot API";
   }
 
-  /** The connected status line: plan mode and the permission mode, so the
-   * person always sees what the panel will do on its own. */
+  /** The connected status line: the work mode and the permission mode, so
+   * the person always sees what the panel will do on its own. Build is the
+   * default and needs no mention; Chat and Plan are called out. */
   private connectedStatus(): string {
     const parts = [this.chatMode === "direct" ? `Direct · ${directProviderInfo(this.directProvider).label} · ${this.directModel()}` : "Connected"];
-    if (this.planMode) parts.push("Plan mode");
+    if (this.workMode !== "build") parts.push(workModeInfo(this.workMode).label);
     if (this.permissionMode !== "ask") parts.push(permissionModeInfo(this.permissionMode).label);
     return `${parts.join(" · ")}.`;
+  }
+
+  /** The model picker payload: every provider as a group, each model as an
+   * option, each group labelled with whether its key is set — or, for
+   * Copilot, whether a model is signed in. A stored model outside the
+   * provider's fixed list is shown as its own option so the picker never
+   * lies about what is selected. */
+  private async postModelPicker(): Promise<void> {
+    const groups: Array<{ id: DirectProvider; label: string; status: string; models: Array<{ id: string; label: string }> }> = [];
+    for (const info of DIRECT_PROVIDERS) {
+      if (info.id === "copilot") {
+        const models = await this.refreshCopilotModels();
+        groups.push({
+          id: "copilot",
+          label: info.label,
+          status: models.length > 0 ? "signed in" : "not signed in",
+          models: models.map((model) => ({ id: model.id, label: model.family || model.name })),
+        });
+        continue;
+      }
+      const saved = await this.directKeys.get(info.id);
+      const current = this.directModelFor(info.id);
+      const models = [...info.models];
+      if (current && !models.includes(current)) models.push(current);
+      groups.push({
+        id: info.id,
+        label: info.label,
+        status: saved ? `key set ${maskKey(saved)}` : "needs key",
+        models: models.map((model) => ({ id: model, label: model })),
+      });
+    }
+    this.post({ type: "setModelPicker", groups, selected: `${this.directProvider}:${this.directModel()}` });
+  }
+
+  private directModelFor(provider: DirectProvider): string {
+    const stored = this.directModels[provider];
+    if (stored && !isRetiredDirectModel(stored)) return stored;
+    return directProviderInfo(provider).defaultModel;
+  }
+
+  /** Switching the work mode starts a fresh session under the new tag, so a
+   * plan never resumes as a build that applies edits on its own. */
+  private async setWorkMode(mode: WorkMode, announce: boolean): Promise<void> {
+    if (mode === this.workMode) {
+      this.post({ type: "setWorkMode", mode });
+      return;
+    }
+    await this.saveSession();
+    this.workMode = mode;
+    await this.context.workspaceState.update(WORK_MODE_KEY, mode);
+    this.newChat();
+    this.post({ type: "setWorkMode", mode });
+    this.setStatus(this.connectedStatus(), "ok");
+    if (announce) {
+      const info = workModeInfo(mode);
+      this.append(
+        "notice",
+        mode === "chat"
+          ? "Chat mode: ask and discuss — nothing changes and nothing runs."
+          : mode === "plan"
+            ? "Plan mode on: the bot plans first and changes nothing until you approve with Implement this plan."
+            : `Build mode: ${info.description}`,
+      );
+    }
+  }
+
+  /** From the composer bar: the mode picker posts the mode straight to the
+   * host. */
+  private async onWorkModeMessage(mode: unknown): Promise<void> {
+    await this.setWorkMode(parseWorkMode(mode), true);
+  }
+
+  /** From the composer bar: "provider:modelId". Switching provider or
+   * model starts a fresh session under the new tag. A provider without a
+   * key shows its key field inline in the panel instead of an error. */
+  private async onPickModelMessage(value: unknown): Promise<void> {
+    if (typeof value !== "string") return;
+    const separator = value.indexOf(":");
+    if (separator < 1) return;
+    const provider = parseDirectProvider(value.slice(0, separator));
+    const model = value.slice(separator + 1);
+    if (!model) return;
+    if (provider !== this.directProvider) await this.setDirectProvider(provider);
+    await this.setDirectModel(provider, model);
+    await this.postModelPicker();
+    if (provider === "copilot") {
+      const models = await this.refreshCopilotModels();
+      if (models.length === 0) this.post({ type: "showCopilotSetup", text: `No Copilot model is available. ${COPILOT_INSTALL_HINT}` });
+      return;
+    }
+    const key = await this.directKeys.get(provider);
+    if (!key) {
+      const info = directProviderInfo(provider);
+      this.post({ type: "showKeyForm", provider, label: info.label, keyUrl: info.keyUrl });
+    }
+  }
+
+  /** From the inline key form in the panel: the key goes straight to
+   * SecretStorage, never to a file or a log, and the form closes. */
+  private async saveDirectKeyInline(provider: unknown, key: unknown): Promise<void> {
+    const parsed = parseDirectProvider(provider);
+    if (parsed === "copilot" || typeof key !== "string" || !key.trim()) return;
+    await this.directKeys.set(parsed, key.trim());
+    this.post({ type: "hideProviderSetup" });
+    this.append("notice", `Saved the ${directProviderInfo(parsed).label} key.`);
+    await this.postModelPicker();
+    await this.checkConnection();
   }
 
   private async setPermissionMode(mode: PermissionMode, announce: boolean): Promise<void> {
@@ -322,7 +456,7 @@ class ChatProvider implements vscode.WebviewViewProvider {
         {
           label: "Direct (API key)",
           description: this.chatMode === "direct" ? "current" : "",
-          detail: "Chat with Groq, Gemini, OpenAI or GitHub Copilot directly from an API key — no desktop app, no bot setup.",
+          detail: "Chat with Groq, Gemini, OpenAI, Claude, DeepSeek, xAI Grok, Mistral or GitHub Copilot directly from an API key — no desktop app, no bot setup.",
           mode: "direct" as ChatMode,
         },
       ],
@@ -342,6 +476,8 @@ class ChatProvider implements vscode.WebviewViewProvider {
     await this.context.workspaceState.update(CHAT_MODE_KEY, mode);
     this.newChat();
     this.post({ type: "setChatMode", mode, label: this.chatModeLabel() });
+    this.post({ type: "setWorkMode", mode: this.workMode });
+    await this.postModelPicker();
     this.setStatus(this.connectedStatus(), "ok");
     if (announce) {
       this.append(
@@ -379,7 +515,25 @@ class ChatProvider implements vscode.WebviewViewProvider {
     await this.saveSession();
     this.newChat();
     this.post({ type: "setChatMode", mode: this.chatMode, label: this.chatModeLabel() });
+    await this.postModelPicker();
     await this.checkConnection();
+  }
+
+  /** From the setup screen: pick a Direct provider, switch the panel to
+   * Direct mode with it, then set its key — or, for Copilot, check the
+   * Language Model API and show the sign-in guidance. */
+  async startDirectSetup(provider: DirectProvider): Promise<void> {
+    if (this.chatMode === "direct") {
+      await this.setDirectProvider(provider);
+    } else {
+      if (provider !== this.directProvider) {
+        this.directProvider = provider;
+        await this.context.workspaceState.update(DIRECT_PROVIDER_KEY, provider);
+      }
+      await this.setChatMode("direct", false);
+    }
+    if (provider === "copilot") return;
+    await this.setDirectKey();
   }
 
   async setDirectKey(): Promise<void> {
@@ -397,6 +551,7 @@ class ChatProvider implements vscode.WebviewViewProvider {
     });
     if (!key?.trim()) return;
     await this.directKeys.set(provider, key.trim());
+    await this.postModelPicker();
     await this.checkConnection();
   }
 
@@ -408,6 +563,7 @@ class ChatProvider implements vscode.WebviewViewProvider {
     }
     await this.directKeys.delete(provider);
     this.append("notice", `Cleared the saved ${directProviderInfo(provider).label} key.`);
+    await this.postModelPicker();
     await this.checkConnection();
   }
 
@@ -454,7 +610,7 @@ class ChatProvider implements vscode.WebviewViewProvider {
     if (picked.label === "Custom model…") {
       const custom = await vscode.window.showInputBox({
         title: `${info.label} model`,
-        prompt: "The exact model ID, for example llama-3.1-8b-instant.",
+        prompt: "The exact model ID, for example openai/gpt-oss-20b.",
         ignoreFocusOut: true,
       });
       if (!custom?.trim()) return;
@@ -469,6 +625,7 @@ class ChatProvider implements vscode.WebviewViewProvider {
     await this.context.workspaceState.update(DIRECT_MODELS_KEY, { ...this.directModels });
     this.setStatus(this.connectedStatus(), "ok");
     this.append("notice", `${directProviderInfo(provider).label} model: ${model}.`);
+    await this.postModelPicker();
   }
 
   async testDirectConnection(): Promise<void> {
@@ -515,10 +672,14 @@ class ChatProvider implements vscode.WebviewViewProvider {
     };
     const nonce = [...crypto.getRandomValues(new Uint8Array(16))].map((b) => b.toString(16).padStart(2, "0")).join("");
     view.webview.html = chatHtml(this.icons, nonce, view.webview.cspSource);
-    view.webview.onDidReceiveMessage((message: { type: string; text?: string; command?: string; id?: string }) => {
+    view.webview.onDidReceiveMessage((message: { type: string; text?: string; command?: string; arg?: string; id?: string; mode?: string; value?: string; provider?: string; key?: string }) => {
       if (message.type === "ready") void this.onReady();
       else if (message.type === "send" && message.text) void this.send(message.text);
-      else if (message.type === "command" && message.command) void vscode.commands.executeCommand(message.command);
+      else if (message.type === "setWorkMode") void this.onWorkModeMessage(message.mode);
+      else if (message.type === "pickModel") void this.onPickModelMessage(message.value);
+      else if (message.type === "saveKey") void this.saveDirectKeyInline(message.provider, message.key);
+      else if (message.type === "cancelKey") this.post({ type: "hideProviderSetup" });
+      else if (message.type === "command" && message.command) void vscode.commands.executeCommand(message.command, message.arg);
       else if (message.type === "action" && message.id) void this.runAction(message.id);
     });
     view.onDidDispose(() => {
@@ -537,11 +698,6 @@ class ChatProvider implements vscode.WebviewViewProvider {
   private setBusy(busy: boolean): void {
     this.busy = busy;
     this.post({ type: "setBusy", busy });
-  }
-
-  private setPlan(on: boolean): void {
-    this.planMode = on;
-    this.post({ type: "setPlan", on });
   }
 
   private append(role: Entry["role"], text: string, actions?: Action[]): void {
@@ -633,8 +789,9 @@ class ChatProvider implements vscode.WebviewViewProvider {
   private async onReady(): Promise<void> {
     this.post({ type: "setMode", mode: this.permissionMode, label: permissionModeInfo(this.permissionMode).label });
     this.post({ type: "setChatMode", mode: this.chatMode, label: this.chatModeLabel() });
-    const tag = this.sessionTag();
-    const latest = this.sessions.list().find((session) => !session.botId || session.botId === tag);
+    this.post({ type: "setWorkMode", mode: this.workMode });
+    await this.postModelPicker();
+    const latest = this.findSession();
     if (latest && latest.entries.length > 0) {
       this.threadId = latest.threadId;
       this.entries = latest.entries.map((entry) => ({ ...entry }));
@@ -704,20 +861,8 @@ class ChatProvider implements vscode.WebviewViewProvider {
       const models = await this.refreshCopilotModels();
       if (models.length === 0) {
         this.setStatus("No Copilot model available.", "error");
-        if (this.entries.length === 0) {
-          this.post({
-            type: "showDirectSetup",
-            title: "Set up GitHub Copilot",
-            text: `No Copilot model is available. ${COPILOT_INSTALL_HINT}`,
-            buttons: [
-              { label: "Install Copilot Chat", command: "sanremes.openCopilotChat" },
-              { label: "Pick another provider", command: "sanremes.setDirectProvider", secondary: true },
-              { label: "Switch to Bot API", command: "sanremes.switchChatMode", secondary: true },
-            ],
-          });
-        } else {
-          this.append("error", `No Copilot model is available. ${COPILOT_INSTALL_HINT}`);
-        }
+        this.post({ type: "showCopilotSetup", text: `No Copilot model is available. ${COPILOT_INSTALL_HINT}` });
+        this.refresh();
         return false;
       }
       this.setStatus(this.connectedStatus(), "ok");
@@ -727,21 +872,8 @@ class ChatProvider implements vscode.WebviewViewProvider {
     const key = await this.directKeys.get(provider);
     if (!key) {
       this.setStatus(`Set up needed: ${info.label} API key.`, "error");
-      if (this.entries.length === 0) {
-        this.post({
-          type: "showDirectSetup",
-          title: "Set up Direct chat",
-          text: `Direct mode chats with ${info.label} using your own API key — no desktop app, no bot. Get a key at ${info.keyUrl}, then set it here.`,
-          buttons: [
-            { label: `Set ${info.label} API key`, command: "sanremes.setDirectKey" },
-            { label: "Test connection", command: "sanremes.testDirectConnection", secondary: true },
-            { label: "Pick another provider", command: "sanremes.setDirectProvider", secondary: true },
-            { label: "Switch to Bot API", command: "sanremes.switchChatMode", secondary: true },
-          ],
-        });
-      } else {
-        this.append("notice", `Set up needed: add your ${info.label} API key first (key icon above, or the SanRemes commands).`);
-      }
+      this.post({ type: "showKeyForm", provider, label: info.label, keyUrl: info.keyUrl });
+      this.refresh();
       return false;
     }
     this.setStatus(this.connectedStatus(), "ok");
@@ -854,7 +986,7 @@ class ChatProvider implements vscode.WebviewViewProvider {
     }
     const isFirstMessage = !this.threadId;
     const { message } = composeMessage(trimmed, parts, {
-      planMode: this.planMode,
+      workMode: this.workMode,
       includeFormatNote: isFirstMessage,
       permissionModeLine: isFirstMessage ? permissionModeLine(this.permissionMode) : undefined,
     });
@@ -890,7 +1022,7 @@ class ChatProvider implements vscode.WebviewViewProvider {
       .filter((entry) => entry.role === "user" || entry.role === "bot")
       .map((entry) => ({ role: entry.role === "user" ? ("user" as const) : ("assistant" as const), content: entry.text }));
     const messages = composeDirectMessages(text, parts, history, {
-      planMode: this.planMode,
+      workMode: this.workMode,
       includeFormatNote: isFirstMessage,
       permissionModeLine: isFirstMessage ? permissionModeLine(this.permissionMode) : undefined,
     });
@@ -973,14 +1105,15 @@ class ChatProvider implements vscode.WebviewViewProvider {
     const actions: Action[] = [];
     const autoNotes: string[] = [];
     const editBlocks = parseEditBlocks(reply);
-    // The permission mode decides whether a proposal runs itself or waits
-    // for a click. Auto-applied edits and commands still go through the
-    // same checkpointed, logged paths as clicked ones.
+    // What happens to a proposal depends on the work mode, not just the
+    // permission mode: Chat never applies anything and shows no Apply
+    // buttons; Plan offers Apply/Run buttons but never auto-applies; only
+    // Build auto-applies behind the permission-mode gates.
     for (const [index, block] of editBlocks.entries()) {
-      if (modeAllowsEdit(this.permissionMode)) {
+      if (this.workMode === "build" && modeAllowsEdit(this.permissionMode)) {
         await this.applyEdit(JSON.stringify(block), false);
         autoNotes.push(`Applied ${block.path} automatically (${permissionModeInfo(this.permissionMode).label}).`);
-      } else {
+      } else if (this.workMode !== "chat") {
         actions.push({ id: `apply:${turnId}-${index}`, label: `Apply ${block.path}`, data: JSON.stringify(block) });
       }
     }
@@ -988,11 +1121,11 @@ class ChatProvider implements vscode.WebviewViewProvider {
     for (const [index, block] of shellBlocks.entries()) {
       const firstLine = block.command.split("\n")[0];
       const label = `Run: ${firstLine.length > 40 ? `${firstLine.slice(0, 37)}…` : firstLine}`;
-      if (modeAllowsShell(this.permissionMode) && !isDestructiveShell(block.command)) {
+      if (this.workMode === "build" && modeAllowsShell(this.permissionMode) && !isDestructiveShell(block.command)) {
         await this.runShellCommand(block.command);
         autoNotes.push(`Ran automatically (${permissionModeInfo(this.permissionMode).label}): ${firstLine}`);
-      } else {
-        if (modeAllowsShell(this.permissionMode)) autoNotes.push(`Still asking, even in Full control — this command deletes or reformats: ${firstLine}`);
+      } else if (this.workMode !== "chat") {
+        if (this.workMode === "build" && modeAllowsShell(this.permissionMode)) autoNotes.push(`Still asking, even in Full control — this command deletes or reformats: ${firstLine}`);
         actions.push({ id: `run:${turnId}-${index}`, label, data: block.command });
       }
     }
@@ -1003,7 +1136,7 @@ class ChatProvider implements vscode.WebviewViewProvider {
       const exists = folders.some((folder) => fs.existsSync(path.join(folder.uri.fsPath, docPath)));
       if (exists) actions.push({ id: `open:${turnId}:${docPath}`, label: `Open ${docPath}`, data: docPath });
     }
-    if (this.planMode) actions.push({ id: `implement:${turnId}`, label: "Implement this plan" });
+    if (this.workMode === "plan") actions.push({ id: `implement:${turnId}`, label: "Implement this plan" });
     this.append("bot", reply, actions.length > 0 ? actions : undefined);
     for (const note of autoNotes) this.append("notice", note);
     if (reply.includes("can only answer from what this bot already knows")) {
@@ -1464,7 +1597,7 @@ class ChatProvider implements vscode.WebviewViewProvider {
   }
 
   private async implementPlan(): Promise<void> {
-    this.setPlan(false);
+    await this.setWorkMode("build", false);
     this.setStatus(this.connectedStatus(), "ok");
     await this.send("Implement the plan above.");
   }
@@ -1478,15 +1611,14 @@ class ChatProvider implements vscode.WebviewViewProvider {
         this.entries = [];
         this.refresh();
         return;
+      case "chat":
+        await this.setWorkMode("chat", true);
+        return;
       case "plan":
-        this.setPlan(!this.planMode);
-        this.setStatus(this.connectedStatus(), "ok");
-        this.append(
-          "notice",
-          this.planMode
-            ? "Plan mode on: the bot plans first and changes nothing until you approve with Implement this plan."
-            : "Plan mode off: the bot builds directly.",
-        );
+        await this.setWorkMode("plan", true);
+        return;
+      case "build":
+        await this.setWorkMode("build", true);
         return;
       case "history":
         await this.showHistory();
@@ -1566,7 +1698,8 @@ class ChatProvider implements vscode.WebviewViewProvider {
 
   async showHistory(): Promise<void> {
     const tag = this.sessionTag();
-    const sessions = this.sessions.list().filter((session) => !session.botId || session.botId === tag);
+    const legacy = this.legacySessionTag();
+    const sessions = this.sessions.list().filter((session) => !session.botId || session.botId === tag || session.botId === legacy);
     if (sessions.length === 0) {
       this.append("notice", "No earlier chats yet.");
       return;
@@ -1592,7 +1725,7 @@ class ChatProvider implements vscode.WebviewViewProvider {
   }
 
   async togglePlan(): Promise<void> {
-    await this.handleSlash("plan");
+    await this.setWorkMode(this.workMode === "plan" ? "build" : "plan", true);
   }
 
   async attachFile(): Promise<void> {
@@ -1751,6 +1884,7 @@ export function activate(context: vscode.ExtensionContext): void {
     vscode.commands.registerCommand("sanremes.switchBot", () => provider.switchBot()),
     vscode.commands.registerCommand("sanremes.switchChatMode", () => provider.pickChatMode()),
     vscode.commands.registerCommand("sanremes.setDirectProvider", () => provider.pickDirectProvider()),
+    vscode.commands.registerCommand("sanremes.setupDirect", (providerArg: unknown) => provider.startDirectSetup(parseDirectProvider(providerArg))),
     vscode.commands.registerCommand("sanremes.setDirectKey", () => provider.setDirectKey()),
     vscode.commands.registerCommand("sanremes.setDirectModel", () => provider.pickDirectModel()),
     vscode.commands.registerCommand("sanremes.testDirectConnection", () => provider.testDirectConnection()),

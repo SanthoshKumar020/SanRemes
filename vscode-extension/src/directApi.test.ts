@@ -5,20 +5,24 @@ import {
   DIRECT_PROVIDERS,
   DirectApiError,
   DirectKeyStore,
+  anthropicEndpoint,
   chatCompletionsEndpoint,
   directKeySecretName,
   directProviderInfo,
   geminiContents,
   geminiEndpoint,
+  isRetiredDirectModel,
   maskKey,
   parseChatMode,
   parseDirectProvider,
   probeDirect,
+  sendAnthropic,
   sendChatCompletions,
   sendDirectMessage,
   sendGemini,
   type ChatCompletionsConfig,
   type DirectChatMessage,
+  type DirectProvider,
   type SecretStorageShape,
 } from "./directApi";
 
@@ -44,17 +48,67 @@ function json(res: ServerResponse, status: number, body: unknown): void {
 test("endpoints use the provider base and trim a trailing slash", () => {
   assert.equal(chatCompletionsEndpoint("groq"), "https://api.groq.com/openai/v1/chat/completions");
   assert.equal(chatCompletionsEndpoint("openai", "https://api.openai.com/v1/"), "https://api.openai.com/v1/chat/completions");
-  assert.equal(geminiEndpoint("gemini-2.5-flash"), "https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent");
+  assert.equal(chatCompletionsEndpoint("deepseek"), "https://api.deepseek.com/v1/chat/completions");
+  assert.equal(chatCompletionsEndpoint("xai"), "https://api.x.ai/v1/chat/completions");
+  assert.equal(chatCompletionsEndpoint("mistral"), "https://api.mistral.ai/v1/chat/completions");
+  assert.equal(geminiEndpoint("gemini-3.8-flash"), "https://generativelanguage.googleapis.com/v1beta/models/gemini-3.8-flash:generateContent");
+  assert.equal(anthropicEndpoint(), "https://api.anthropic.com/v1/messages");
 });
 
-test("provider table: Groq first, Copilot needs no key", () => {
-  assert.equal(DIRECT_PROVIDERS[0].id, "groq");
+test("provider table: eight providers, Groq first, Copilot needs no key", () => {
+  assert.deepEqual(
+    DIRECT_PROVIDERS.map((entry) => entry.id),
+    ["groq", "gemini", "openai", "anthropic", "deepseek", "xai", "mistral", "copilot"],
+  );
   assert.equal(directProviderInfo("groq").defaultModel, "openai/gpt-oss-120b");
-  assert.ok(directProviderInfo("groq").models.includes("llama-3.3-70b-versatile"));
-  assert.equal(directProviderInfo("gemini").defaultModel, "gemini-2.5-flash");
-  assert.equal(directProviderInfo("openai").defaultModel, "gpt-4o-mini");
+  assert.deepEqual(directProviderInfo("groq").models, ["openai/gpt-oss-120b", "openai/gpt-oss-20b"]);
+  assert.equal(directProviderInfo("gemini").defaultModel, "gemini-3.8-flash");
+  assert.equal(directProviderInfo("openai").defaultModel, "gpt-6-luna");
+  assert.equal(directProviderInfo("anthropic").defaultModel, "claude-sonnet-5-5");
+  assert.equal(directProviderInfo("deepseek").defaultModel, "deepseek-chat");
+  assert.equal(directProviderInfo("xai").defaultModel, "grok-4.7");
+  assert.equal(directProviderInfo("mistral").defaultModel, "mistral-large-4");
   assert.equal(directProviderInfo("copilot").needsKey, false);
   assert.equal(directProviderInfo("copilot").models.length, 0);
+  for (const entry of DIRECT_PROVIDERS) assert.ok(entry.models.includes(entry.defaultModel) || entry.id === "copilot");
+});
+
+test("provider key pages point at the console that issues the key", () => {
+  assert.equal(directProviderInfo("groq").keyUrl, "https://console.groq.com/keys");
+  assert.equal(directProviderInfo("gemini").keyUrl, "https://aistudio.google.com/apikey");
+  assert.equal(directProviderInfo("openai").keyUrl, "https://platform.openai.com/api-keys");
+  assert.equal(directProviderInfo("anthropic").keyUrl, "https://console.anthropic.com/settings/keys");
+  assert.equal(directProviderInfo("deepseek").keyUrl, "https://platform.deepseek.com/api_keys");
+  assert.equal(directProviderInfo("xai").keyUrl, "https://console.x.ai");
+  assert.equal(directProviderInfo("mistral").keyUrl, "https://console.mistral.ai/api-keys");
+  assert.equal(directProviderInfo("copilot").keyUrl, "");
+});
+
+test("an unknown provider id falls back to Groq, the free default", () => {
+  assert.equal(directProviderInfo("watson" as DirectProvider).id, "groq");
+  assert.equal(parseDirectProvider("watson"), "groq");
+  assert.equal(parseDirectProvider("anthropic"), "anthropic");
+  assert.equal(parseDirectProvider("xai"), "xai");
+});
+
+test("provider bases: chat-completions providers carry one, Gemini/Claude/Copilot do not", () => {
+  assert.equal(directProviderInfo("groq").baseUrl, "https://api.groq.com/openai/v1");
+  assert.equal(directProviderInfo("deepseek").baseUrl, "https://api.deepseek.com/v1");
+  assert.equal(directProviderInfo("xai").baseUrl, "https://api.x.ai/v1");
+  assert.equal(directProviderInfo("mistral").baseUrl, "https://api.mistral.ai/v1");
+  assert.equal(directProviderInfo("gemini").baseUrl, "");
+  assert.equal(directProviderInfo("anthropic").baseUrl, "");
+  assert.equal(directProviderInfo("copilot").baseUrl, "");
+});
+
+test("retired models are flagged and none of them is listed anywhere", () => {
+  for (const retired of ["llama-3.3-70b-versatile", "llama-3.1-8b-instant", "gemini-2.0-flash", "gemini-2.0-flash-lite", "gemini-2.5-flash", "gemini-2.5-flash-lite", "claude-sonnet-4-5", "claude-sonnet-4-5-20250929"]) {
+    assert.equal(isRetiredDirectModel(retired), true);
+    for (const entry of DIRECT_PROVIDERS) assert.ok(!entry.models.includes(retired));
+  }
+  for (const current of ["openai/gpt-oss-120b", "gemini-3.8-flash", "gpt-6-luna", "claude-sonnet-5-5", "deepseek-chat", "grok-4.7", "mistral-large-4"]) {
+    assert.equal(isRetiredDirectModel(current), false);
+  }
 });
 
 test("parseDirectProvider and parseChatMode fail closed", () => {
@@ -105,7 +159,7 @@ test("sendChatCompletions maps 401, 429 and 500", async () => {
     const { server, baseUrl } = await startFake((_req, res) => json(res, status, body));
     try {
       await assert.rejects(
-        sendChatCompletions({ provider: "openai", model: "gpt-4o-mini", key: "sk_test", baseUrl }, [{ role: "user", content: "Hi" }]),
+        sendChatCompletions({ provider: "openai", model: "gpt-6-luna", key: "sk_test", baseUrl }, [{ role: "user", content: "Hi" }]),
         (error: unknown) => error instanceof DirectApiError && error.code === code,
       );
     } finally {
@@ -139,9 +193,9 @@ test("sendGemini posts contents and systemInstruction with the key header", asyn
       { role: "assistant", content: "Hello!" },
       { role: "user", content: "Again" },
     ];
-    const reply = await sendGemini({ provider: "gemini", model: "gemini-2.5-flash", key: "AIza_test", baseUrl }, messages);
+    const reply = await sendGemini({ provider: "gemini", model: "gemini-3.8-flash", key: "AIza_test", baseUrl }, messages);
     assert.equal(reply, "Hello from Gemini.");
-    assert.equal(seen.url, "/models/gemini-2.5-flash:generateContent");
+    assert.equal(seen.url, "/models/gemini-3.8-flash:generateContent");
     assert.equal(seen.keyHeader, "AIza_test");
     assert.deepEqual(seen.body, {
       contents: [
@@ -166,7 +220,7 @@ test("sendGemini maps an invalid key, rate limit and unknown model", async () =>
     const { server, baseUrl } = await startFake((_req, res) => json(res, status, body));
     try {
       await assert.rejects(
-        sendGemini({ provider: "gemini", model: "gemini-2.5-flash", key: "AIza_test", baseUrl }, [{ role: "user", content: "Hi" }]),
+        sendGemini({ provider: "gemini", model: "gemini-3.8-flash", key: "AIza_test", baseUrl }, [{ role: "user", content: "Hi" }]),
         (error: unknown) => error instanceof DirectApiError && error.code === code,
       );
     } finally {
@@ -195,13 +249,36 @@ test("sendDirectMessage routes Gemini and chat completions", async () => {
   });
   try {
     assert.equal(
-      await sendDirectMessage({ provider: "gemini", model: "gemini-2.5-flash", key: "AIza_test", baseUrl }, [{ role: "user", content: "Hi" }]),
+      await sendDirectMessage({ provider: "gemini", model: "gemini-3.8-flash", key: "AIza_test", baseUrl }, [{ role: "user", content: "Hi" }]),
       "Gemini ok.",
     );
     assert.equal(
       await sendDirectMessage({ provider: "groq", model: "openai/gpt-oss-120b", key: "gsk_test", baseUrl }, [{ role: "user", content: "Hi" }]),
       "Groq ok.",
     );
+  } finally {
+    server.close();
+  }
+});
+
+test("sendDirectMessage routes each chat-completions provider to its own base", async () => {
+  const seenUrls: string[] = [];
+  const { server, baseUrl } = await startFake((req, res) => {
+    seenUrls.push(req.url ?? "");
+    return json(res, 200, { choices: [{ message: { content: "ok" } }] });
+  });
+  try {
+    for (const [provider, model] of [
+      ["deepseek", "deepseek-chat"],
+      ["xai", "grok-4.7"],
+      ["mistral", "mistral-large-4"],
+      ["openai", "gpt-6-luna"],
+    ] as const) {
+      assert.equal(await sendDirectMessage({ provider, model, key: "k", baseUrl }, [{ role: "user", content: "Hi" }]), "ok");
+    }
+    // One fake server answers all four, so every call lands on the same
+    // chat-completions path — the base URL is what differs in production.
+    assert.deepEqual(seenUrls, ["/chat/completions", "/chat/completions", "/chat/completions", "/chat/completions"]);
   } finally {
     server.close();
   }
@@ -257,4 +334,81 @@ test("DirectKeyStore keeps one secret per provider and clears it", async () => {
   await keys.delete("groq");
   assert.equal(await keys.get("groq"), undefined);
   assert.equal(await keys.get("openai"), "sk_xyz");
+});
+
+test("sendAnthropic posts the Messages API shape with x-api-key and anthropic-version", async () => {
+  let seen: { url?: string; apiKey?: string; version?: string; body?: unknown } = {};
+  const { server, baseUrl } = await startFake((req, res, body) => {
+    seen = { url: req.url, apiKey: req.headers["x-api-key"] as string | undefined, version: req.headers["anthropic-version"] as string | undefined, body: JSON.parse(body) };
+    json(res, 200, { content: [{ type: "text", text: "Hello " }, { type: "text", text: "from Claude." }] });
+  });
+  try {
+    const reply = await sendAnthropic(
+      { provider: "anthropic", model: "claude-sonnet-5-5", key: "sk-ant-test", baseUrl },
+      [
+        { role: "system", content: "Be brief." },
+        { role: "user", content: "Hi" },
+      ],
+    );
+    assert.equal(reply, "Hello from Claude.");
+    assert.equal(seen.url, "/messages");
+    assert.equal(seen.apiKey, "sk-ant-test");
+    assert.equal(seen.version, "2023-06-01");
+    assert.deepEqual(seen.body, {
+      model: "claude-sonnet-5-5",
+      max_tokens: 8192,
+      system: "Be brief.",
+      messages: [{ role: "user", content: "Hi" }],
+    });
+  } finally {
+    server.close();
+  }
+});
+
+test("sendAnthropic assembles text blocks and skips non-text blocks", async () => {
+  const { server, baseUrl } = await startFake((_req, res) =>
+    json(res, 200, { content: [{ type: "thinking", thinking: "hmm" }, { type: "text", text: "First." }, { type: "text", text: " Second." }] }),
+  );
+  try {
+    assert.equal(
+      await sendAnthropic({ provider: "anthropic", model: "claude-sonnet-5-5", key: "sk-ant-test", baseUrl }, [{ role: "user", content: "Hi" }]),
+      "First. Second.",
+    );
+  } finally {
+    server.close();
+  }
+});
+
+test("sendAnthropic maps 401, 429 and an overloaded error", async () => {
+  const cases: Array<[number, unknown, string]> = [
+    [401, { error: { type: "authentication_error", message: "invalid x-api-key" } }, "invalid_key"],
+    [429, { error: { type: "rate_limit_error", message: "Too many requests" } }, "rate_limited"],
+    [529, { error: { type: "overloaded_error", message: "Overloaded" } }, "http_error"],
+  ];
+  for (const [status, body, code] of cases) {
+    const { server, baseUrl } = await startFake((_req, res) => json(res, status, body));
+    try {
+      await assert.rejects(
+        sendAnthropic({ provider: "anthropic", model: "claude-sonnet-5-5", key: "sk-ant-test", baseUrl }, [{ role: "user", content: "Hi" }]),
+        (error: unknown) => error instanceof DirectApiError && error.code === code,
+      );
+    } finally {
+      server.close();
+    }
+  }
+});
+
+test("sendDirectMessage routes Claude through the Messages API", async () => {
+  const { server, baseUrl } = await startFake((req, res) => {
+    if (req.url?.endsWith("/messages")) return json(res, 200, { content: [{ type: "text", text: "Claude ok." }] });
+    return json(res, 200, { choices: [{ message: { content: "Other ok." } }] });
+  });
+  try {
+    assert.equal(
+      await sendDirectMessage({ provider: "anthropic", model: "claude-sonnet-5-5", key: "sk-ant-test", baseUrl }, [{ role: "user", content: "Hi" }]),
+      "Claude ok.",
+    );
+  } finally {
+    server.close();
+  }
 });

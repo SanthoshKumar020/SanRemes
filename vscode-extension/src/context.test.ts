@@ -1,14 +1,16 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import {
-  DIRECT_SYSTEM_PROMPT,
+  DIRECT_SYSTEM_PROMPTS,
   MAX_DIRECT_CHARS,
   composeDirectMessages,
   composeMessage,
   formatContextBlock,
   parseMentions,
+  parseWorkMode,
   resolveMentions,
   sliceLines,
+  workModeInfo,
 } from "./context";
 
 test("parseMentions finds paths, line ranges and single lines", () => {
@@ -45,19 +47,48 @@ test("formatContextBlock lists the open file, selection, mentions and problems",
   assert.match(block, /src\/app\.ts:3:7 error: x is unused/);
 });
 
-test("composeMessage adds the plan instruction and the format note only when asked", () => {
+test("parseWorkMode fails closed to build", () => {
+  assert.equal(parseWorkMode("chat"), "chat");
+  assert.equal(parseWorkMode("plan"), "plan");
+  assert.equal(parseWorkMode("build"), "build");
+  assert.equal(parseWorkMode("nope"), "build");
+  assert.equal(parseWorkMode(undefined), "build");
+  assert.equal(workModeInfo("chat").label, "Chat");
+  assert.equal(workModeInfo("plan").label, "Plan");
+  assert.equal(workModeInfo("build").label, "Build");
+});
+
+test("each work mode has its own system prompt and its own behaviour note", () => {
+  assert.match(DIRECT_SYSTEM_PROMPTS.chat, /Do not change any files/i);
+  assert.match(DIRECT_SYSTEM_PROMPTS.chat, /switch to Plan or Build/i);
+  assert.doesNotMatch(DIRECT_SYSTEM_PROMPTS.chat, /edit block/i);
+  assert.match(DIRECT_SYSTEM_PROMPTS.plan, /Plan only/i);
+  assert.match(DIRECT_SYSTEM_PROMPTS.plan, /Ready to implement/i);
+  assert.match(DIRECT_SYSTEM_PROMPTS.build, /edit block/i);
+  assert.match(DIRECT_SYSTEM_PROMPTS.build, /Do not invent files/i);
+});
+
+test("composeMessage adds the mode instruction and the format note only when asked", () => {
   const plain = composeMessage("hi", {});
   assert.equal(plain.message, "hi");
   assert.equal(plain.contextAttached, false);
-  const planned = composeMessage("add a test", {}, { planMode: true, includeFormatNote: true });
+  const planned = composeMessage("add a test", {}, { workMode: "plan", includeFormatNote: true });
   assert.match(planned.message, /Plan only/);
-  assert.match(planned.message, /marked edit: followed by/);
+  // The edit-format note only goes out in Build mode, when the bot may
+  // actually write edit blocks — a plan never carries it.
+  assert.doesNotMatch(planned.message, /marked edit: followed by/);
+  const chatting = composeMessage("what does this do?", {}, { workMode: "chat", includeFormatNote: true });
+  assert.match(chatting.message, /Answer only/);
+  assert.doesNotMatch(chatting.message, /marked edit:/);
+  const building = composeMessage("add a test", {}, { workMode: "build", includeFormatNote: true });
+  assert.match(building.message, /marked edit: followed by/);
+  assert.doesNotMatch(building.message, /Plan only/);
   const withContext = composeMessage("fix it", { openFile: "src/app.ts" });
   assert.equal(withContext.contextAttached, true);
   assert.match(withContext.message, /Open file: src\/app\.ts/);
 });
 
-test("composeDirectMessages leads with the system prompt and keeps history in order", () => {
+test("composeDirectMessages leads with the build system prompt by default and keeps history in order", () => {
   const messages = composeDirectMessages(
     "fix it",
     { openFile: "src/app.ts" },
@@ -67,12 +98,19 @@ test("composeDirectMessages leads with the system prompt and keeps history in or
     ],
     {},
   );
-  assert.deepEqual(messages[0], { role: "system", content: DIRECT_SYSTEM_PROMPT });
+  assert.deepEqual(messages[0], { role: "system", content: DIRECT_SYSTEM_PROMPTS.build });
   assert.deepEqual(messages[1], { role: "user", content: "hello" });
   assert.deepEqual(messages[2], { role: "assistant", content: "hi there" });
   assert.equal(messages[3].role, "user");
   assert.match(messages[3].content, /fix it/);
   assert.match(messages[3].content, /Open file: src\/app\.ts/);
+});
+
+test("composeDirectMessages uses the chat and plan system prompts per mode", () => {
+  const chatting = composeDirectMessages("what is this?", {}, [], { workMode: "chat" });
+  assert.deepEqual(chatting[0], { role: "system", content: DIRECT_SYSTEM_PROMPTS.chat });
+  const planning = composeDirectMessages("plan the refactor", {}, [], { workMode: "plan" });
+  assert.deepEqual(planning[0], { role: "system", content: DIRECT_SYSTEM_PROMPTS.plan });
 });
 
 test("composeDirectMessages drops the oldest history first over the cap", () => {
