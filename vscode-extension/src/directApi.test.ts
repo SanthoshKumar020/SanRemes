@@ -64,7 +64,7 @@ test("provider table: eight providers, Groq first, Copilot needs no key", () => 
   assert.deepEqual(directProviderInfo("groq").models, ["openai/gpt-oss-120b", "openai/gpt-oss-20b"]);
   assert.equal(directProviderInfo("gemini").defaultModel, "gemini-3.8-flash");
   assert.equal(directProviderInfo("openai").defaultModel, "gpt-6-luna");
-  assert.equal(directProviderInfo("anthropic").defaultModel, "claude-sonnet-5-5");
+  assert.equal(directProviderInfo("anthropic").defaultModel, "claude-sonnet-5");
   assert.equal(directProviderInfo("deepseek").defaultModel, "deepseek-chat");
   assert.equal(directProviderInfo("xai").defaultModel, "grok-4.7");
   assert.equal(directProviderInfo("mistral").defaultModel, "mistral-large-4");
@@ -102,11 +102,14 @@ test("provider bases: chat-completions providers carry one, Gemini/Claude/Copilo
 });
 
 test("retired models are flagged and none of them is listed anywhere", () => {
-  for (const retired of ["llama-3.3-70b-versatile", "llama-3.1-8b-instant", "gemini-2.0-flash", "gemini-2.0-flash-lite", "gemini-2.5-flash", "gemini-2.5-flash-lite", "claude-sonnet-4-5", "claude-sonnet-4-5-20250929"]) {
+  for (const retired of ["llama-3.3-70b-versatile", "llama-3.1-8b-instant", "gemini-2.0-flash", "gemini-2.0-flash-lite", "gemini-2.5-flash", "claude-sonnet-4-5", "claude-sonnet-4-5-20250929"]) {
     assert.equal(isRetiredDirectModel(retired), true);
     for (const entry of DIRECT_PROVIDERS) assert.ok(!entry.models.includes(retired));
   }
-  for (const current of ["openai/gpt-oss-120b", "gemini-3.8-flash", "gpt-6-luna", "claude-sonnet-5-5", "deepseek-chat", "grok-4.7", "mistral-large-4"]) {
+  // gemini-2.5-flash-lite is NOT retired: Google says it is not deprecated
+  // and remains available through the API until further notice.
+  assert.equal(isRetiredDirectModel("gemini-2.5-flash-lite"), false);
+  for (const current of ["openai/gpt-oss-120b", "gemini-3.8-flash", "gpt-6-luna", "claude-sonnet-5", "deepseek-chat", "grok-4.7", "mistral-large-4"]) {
     assert.equal(isRetiredDirectModel(current), false);
   }
 });
@@ -344,7 +347,7 @@ test("sendAnthropic posts the Messages API shape with x-api-key and anthropic-ve
   });
   try {
     const reply = await sendAnthropic(
-      { provider: "anthropic", model: "claude-sonnet-5-5", key: "sk-ant-test", baseUrl },
+      { provider: "anthropic", model: "claude-sonnet-5", key: "sk-ant-test", baseUrl },
       [
         { role: "system", content: "Be brief." },
         { role: "user", content: "Hi" },
@@ -355,7 +358,7 @@ test("sendAnthropic posts the Messages API shape with x-api-key and anthropic-ve
     assert.equal(seen.apiKey, "sk-ant-test");
     assert.equal(seen.version, "2023-06-01");
     assert.deepEqual(seen.body, {
-      model: "claude-sonnet-5-5",
+      model: "claude-sonnet-5",
       max_tokens: 8192,
       system: "Be brief.",
       messages: [{ role: "user", content: "Hi" }],
@@ -371,7 +374,7 @@ test("sendAnthropic assembles text blocks and skips non-text blocks", async () =
   );
   try {
     assert.equal(
-      await sendAnthropic({ provider: "anthropic", model: "claude-sonnet-5-5", key: "sk-ant-test", baseUrl }, [{ role: "user", content: "Hi" }]),
+      await sendAnthropic({ provider: "anthropic", model: "claude-sonnet-5", key: "sk-ant-test", baseUrl }, [{ role: "user", content: "Hi" }]),
       "First. Second.",
     );
   } finally {
@@ -389,7 +392,7 @@ test("sendAnthropic maps 401, 429 and an overloaded error", async () => {
     const { server, baseUrl } = await startFake((_req, res) => json(res, status, body));
     try {
       await assert.rejects(
-        sendAnthropic({ provider: "anthropic", model: "claude-sonnet-5-5", key: "sk-ant-test", baseUrl }, [{ role: "user", content: "Hi" }]),
+        sendAnthropic({ provider: "anthropic", model: "claude-sonnet-5", key: "sk-ant-test", baseUrl }, [{ role: "user", content: "Hi" }]),
         (error: unknown) => error instanceof DirectApiError && error.code === code,
       );
     } finally {
@@ -405,7 +408,7 @@ test("sendDirectMessage routes Claude through the Messages API", async () => {
   });
   try {
     assert.equal(
-      await sendDirectMessage({ provider: "anthropic", model: "claude-sonnet-5-5", key: "sk-ant-test", baseUrl }, [{ role: "user", content: "Hi" }]),
+      await sendDirectMessage({ provider: "anthropic", model: "claude-sonnet-5", key: "sk-ant-test", baseUrl }, [{ role: "user", content: "Hi" }]),
       "Claude ok.",
     );
   } finally {

@@ -69,8 +69,8 @@ export const DIRECT_PROVIDERS: readonly DirectProviderInfo[] = [
     label: "Anthropic Claude",
     keyUrl: "https://console.anthropic.com/settings/keys",
     detail: "Pay-as-you-go — key from console.anthropic.com",
-    models: ["claude-sonnet-5-5", "claude-opus-4-8"],
-    defaultModel: "claude-sonnet-5-5",
+    models: ["claude-sonnet-5", "claude-opus-4-8"],
+    defaultModel: "claude-sonnet-5",
     needsKey: true,
     client: "anthropic",
     baseUrl: "",
@@ -123,17 +123,19 @@ export const DIRECT_PROVIDERS: readonly DirectProviderInfo[] = [
 
 /** Model IDs that no longer answer (or stop within days of 2026-11-29):
  * Groq's Llama models went enterprise-only 2026-08-16, Gemini 2.0 retired
- * 2026-02-13 and Gemini 2.5 retires 2026-12-01, Claude Sonnet 4.5 retires
- * 2026-11-30. A stored one falls back to the provider's default instead
- * of failing every turn. gpt-4o-mini and gpt-4o are NOT here — they still
- * answer until 2027-01-14, so a stored one keeps working. */
+ * 2026-06-01 and Gemini 2.5 Pro/Flash stop 2026-12-01 (requests are routed
+ * to newer models), Claude Sonnet 4.5 retires 2026-11-30. A stored one
+ * falls back to the provider's default instead of failing every turn.
+ * gemini-2.5-flash-lite is NOT here — Google says it is not deprecated and
+ * remains available. gpt-4o-mini and gpt-4o are NOT here either — they
+ * still answer on the OpenAI API until 2027-01-14, so a stored one keeps
+ * working. */
 export const RETIRED_DIRECT_MODELS: ReadonlySet<string> = new Set([
   "llama-3.3-70b-versatile",
   "llama-3.1-8b-instant",
   "gemini-2.0-flash",
   "gemini-2.0-flash-lite",
   "gemini-2.5-flash",
-  "gemini-2.5-flash-lite",
   "claude-sonnet-4-5",
   "claude-sonnet-4-5-20250929",
 ]);

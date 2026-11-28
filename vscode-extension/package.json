@@ -178,7 +178,7 @@
     "test": "npm run compile-tests && node --test out-test/botApi.test.js out-test/changes.test.js out-test/context.test.js out-test/copilotChat.test.js out-test/directApi.test.js out-test/documents.test.js out-test/edits.test.js out-test/manifest.test.js out-test/permissions.test.js out-test/sessions.test.js out-test/slash.test.js out-test/video.test.js out-test/webview.test.js",
     "typecheck": "tsc -p tsconfig.json --noEmit"
   },
-  "version": "0.3.4",
+  "version": "0.3.5",
   "dependencies": {
     "docx": "9.16.1",
     "mammoth": "1.13.0",

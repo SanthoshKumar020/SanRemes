@@ -139,7 +139,7 @@
   picker must pass these ids, not display names. Model IDs were verified
   against each provider's docs on 2026-11-29 (defaults: Groq
   `openai/gpt-oss-120b`, Gemini `gemini-3.8-flash`, OpenAI `gpt-6-luna`,
-  Claude `claude-sonnet-5-5`, DeepSeek `deepseek-chat`, xAI `grok-4.7`,
+  Claude `claude-sonnet-5`, DeepSeek `deepseek-chat`, xAI `grok-4.7`,
   Mistral `mistral-large-4`). `RETIRED_DIRECT_MODELS` holds ids that
   stopped answering (Groq Llama models enterprise-only 2026-08-16,
   Gemini 2.0/2.5, Claude Sonnet 4.5); a stored retired model falls back
@@ -162,6 +162,25 @@
   by the host to `executeCommand`. `src/webview.test.ts` pins the panel
   copy, the toggle segments, the composer bar, the model picker grouping
   and status, the inline key form and the Copilot setup.
+
+## What version 3.5 changes: provider model-ID corrections
+
+- Claude default `claude-sonnet-5-5` was unverified and is replaced by the
+  canonical `claude-sonnet-5` (Anthropic's model-IDs docs); alternate
+  `claude-opus-4-8` confirmed. Every other default and alternate was
+  re-verified against the provider's own docs on 2026-11-29: Groq
+  `openai/gpt-oss-120b` / `gpt-oss-20b`, Gemini `gemini-3.8-flash` /
+  `gemini-3.5-flash-lite` / `gemini-4-neon`, OpenAI `gpt-6-luna` /
+  `gpt-4o-mini`, DeepSeek `deepseek-chat` / `deepseek-reasoner` /
+  `deepseek-v4-pro`, xAI `grok-4.7` / `grok-4.3`, Mistral
+  `mistral-large-4` / `mistral-small-latest`.
+- `gemini-2.5-flash-lite` removed from `RETIRED_DIRECT_MODELS`: Google
+  says it is not deprecated and remains available through the API until
+  further notice. Gemini 2.0 retirement date corrected to 2026-06-01
+  (was 2026-02-13). The other retirement dates in the retired-models
+  comment were verified the same day: Groq Llama enterprise-only
+  2026-08-16, Gemini 2.5 Pro/Flash 2026-12-01, Claude Sonnet 4.5
+  2026-11-30, GPT-4o/GPT-4o mini on the OpenAI API until 2027-01-14.
 
 ## Verification
 

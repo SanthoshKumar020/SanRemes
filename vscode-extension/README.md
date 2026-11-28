@@ -34,7 +34,7 @@ no hunting for icons or command-palette commands.
 1. **Pick a model** in the composer bar — Groq, Google Gemini, OpenAI,
    Anthropic Claude, DeepSeek, xAI Grok, Mistral, or GitHub Copilot.
    Defaults: Groq `openai/gpt-oss-120b`, Gemini `gemini-3.8-flash`, OpenAI
-   `gpt-6-luna`, Claude `claude-sonnet-5-5`, DeepSeek `deepseek-chat`, xAI
+   `gpt-6-luna`, Claude `claude-sonnet-5`, DeepSeek `deepseek-chat`, xAI
    `grok-4.7`, Mistral `mistral-large-4`. You can also type a custom model
    ID (the command is still **SanRemes: Set Direct Model**).
 2. **Get a key and paste it in the panel.** The key field tells you where:
