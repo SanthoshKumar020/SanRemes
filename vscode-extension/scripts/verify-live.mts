@@ -3,8 +3,14 @@
  * the way server/bot-api.e2e.test.ts does. Nothing here touches the live app
  * or the user's data. Run: node --experimental-strip-types scripts/verify-live.mts
  * Exit 0 prints PASS; any failed check prints FAIL and exits 1. */
+import { mkdtemp, rm, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import * as path from "node:path";
 import { launchVerificationServer, runControlOmb } from "../../scripts/control-sanremes.ts";
 import { pollThread, probe, sendMessage, waitForReply } from "../out/botApi.js";
+import { checkpointFromChanges, diffSnapshots, restoreCheckpoint, snapshotDir } from "../out/changes.js";
+import { composeMessage, formatContextBlock } from "../out/context.js";
+import { parseEditBlocks, parseShellBlocks } from "../out/edits.js";
 
 const checks: Array<[string, boolean]> = [];
 function check(name: string, ok: boolean, extra?: unknown): void {
@@ -64,6 +70,61 @@ try {
     (error: any) => error?.code === "invalid_key",
   );
   check("sendMessage with a wrong key fails invalid_key", refused);
+
+  // The composed message a turn actually sends: user text, the edit-format
+  // note, and a file-context block. The fake engine answers anything, so
+  // this proves the shape and length the panel sends are accepted.
+  const { message: composed } = composeMessage(
+    "Fix the login in @src/app.ts",
+    {
+      openFile: "src/app.ts",
+      mentions: [{ path: "src/app.ts", resolvedPath: "src/app.ts", content: "export const x = 1;" }],
+    },
+    { includeFormatNote: true },
+  );
+  check("composed message stays under the Bot API limit", composed.length < 20_000, composed.length);
+  check("composed message carries the context block", composed.includes("File src/app.ts:"));
+  const composedReply = await sendMessage(config, composed, { thread });
+  check("composed message with context gets a reply", composedReply.kind === "reply", composedReply);
+
+  // The bot's reply shape the panel acts on: edit and shell blocks.
+  const sampleReply = [
+    "Here is the fix:",
+    "```edit:src/app.ts",
+    "export const x = 2;",
+    "```",
+    "Then run the tests:",
+    "```shell",
+    "npm test",
+    "```",
+  ].join("\n");
+  const edits = parseEditBlocks(sampleReply);
+  const shells = parseShellBlocks(sampleReply);
+  check("reply edit block parses to one proposal", edits.length === 1 && edits[0].path === "src/app.ts" && edits[0].content === "export const x = 2;", edits);
+  check("reply shell block parses to one command", shells.length === 1 && shells[0].command === "npm test", shells);
+  check("context block formats a mention", formatContextBlock({ mentions: [{ path: "a.ts", resolvedPath: "a.ts", content: "hi" }] }).includes("File a.ts:"));
+
+  // Change detection on real files on disk. The fake engine never edits
+  // files, so no bot turn changes a folder here; this drives the same
+  // snapshot/diff/restore code the panel uses, against a real temp tree.
+  const tree = await mkdtemp(path.join(tmpdir(), "sanremes-live-"));
+  try {
+    await writeFile(path.join(tree, "a.ts"), "one", "utf8");
+    await writeFile(path.join(tree, "b.ts"), "two", "utf8");
+    const before = await snapshotDir(tree);
+    await writeFile(path.join(tree, "a.ts"), "ONE", "utf8");
+    await writeFile(path.join(tree, "c.ts"), "three", "utf8");
+    const after = await snapshotDir(tree);
+    const changes = diffSnapshots(before, after);
+    check("live diff finds the modified and added files", changes.length === 2, changes);
+    const checkpoint = checkpointFromChanges("cp-live", "live turn", changes);
+    const restored = await restoreCheckpoint(tree, checkpoint);
+    check("live restore puts the tree back", restored.restored.length === 2 && restored.skipped.length === 0, restored);
+    const back = await snapshotDir(tree);
+    check("live tree matches the before snapshot after restore", diffSnapshots(before, back).length === 0);
+  } finally {
+    await rm(tree, { recursive: true, force: true });
+  }
 } finally {
   await fixture.close();
 }

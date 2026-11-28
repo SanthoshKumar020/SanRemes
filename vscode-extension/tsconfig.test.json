@@ -1,1 +1,1 @@
-{"compilerOptions":{"outDir":"out-test","types":["node"]},"exclude":["node_modules"],"extends":"./tsconfig.json","include":["src/botApi.ts","src/botApi.test.ts"]}
+{"compilerOptions":{"outDir":"out-test","types":["node"]},"exclude":["node_modules"],"extends":"./tsconfig.json","include":["src/botApi.ts","src/botApi.test.ts","src/changes.ts","src/changes.test.ts","src/context.ts","src/context.test.ts","src/edits.ts","src/edits.test.ts","src/sessions.ts","src/sessions.test.ts","src/slash.ts","src/slash.test.ts"]}

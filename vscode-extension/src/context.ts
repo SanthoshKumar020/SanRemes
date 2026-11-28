@@ -1,0 +1,177 @@
+/** File context for a chat message: @-mentions, the open file, the selection and
+ * the Problems panel. Pure functions; the provider supplies file reads. The
+ * block built here is appended to the message the bot sees, never shown as
+ * the user's own text in the panel. */
+
+export interface Mention {
+  /** File path as typed, without the leading @. */
+  path: string;
+  /** 1-based first line, when the mention carries :12 or :12-34. */
+  startLine?: number;
+  /** 1-based last line, when the mention carries :12-34. */
+  endLine?: number;
+}
+
+export interface ResolvedMention extends Mention {
+  /** Workspace-relative path the file was found at. */
+  resolvedPath: string;
+  /** File contents, or the requested line range. */
+  content: string;
+}
+
+export interface DiagnosticsEntry {
+  file: string;
+  line: number;
+  column: number;
+  severity: string;
+  message: string;
+}
+
+export interface ContextParts {
+  openFile?: string;
+  selection?: { file: string; startLine: number; endLine: number; text: string };
+  mentions?: ResolvedMention[];
+  diagnostics?: DiagnosticsEntry[];
+  /** A file the bot should know about but whose contents were too large to send. */
+  truncatedFiles?: string[];
+}
+
+/** Cap on the whole context block, so the message stays under the Bot API's
+ * 20,000-character limit with room for the user's own words. */
+export const MAX_CONTEXT_CHARS = 12_000;
+/** Cap on one file's contents inside the context block. */
+export const MAX_FILE_CHARS = 4_000;
+
+const MENTION_PATTERN = /(?:^|\s)@([^\s]+)/g;
+
+/** Mentions in the text: @path, @path:12, @path:12-34. An @ that starts an
+ * email address or a URL is not a mention. */
+export function parseMentions(text: string): Mention[] {
+  const mentions: Mention[] = [];
+  for (const match of text.matchAll(MENTION_PATTERN)) {
+    const token = match[1];
+    if (!token || token.includes("://") || token.startsWith("@")) continue;
+    const lineMatch = token.match(/^(.*?):(\d+)(?:-(\d+))?$/);
+    if (lineMatch) {
+      const startLine = Number(lineMatch[2]);
+      const endLine = lineMatch[3] === undefined ? startLine : Number(lineMatch[3]);
+      if (startLine < 1 || endLine < startLine) continue;
+      mentions.push({ path: lineMatch[1], startLine, endLine });
+    } else if (token.includes("/") || token.includes(".")) {
+      mentions.push({ path: token });
+    }
+  }
+  return mentions;
+}
+
+/** Lines of a file, 1-based inclusive. A missing range returns the whole file. */
+export function sliceLines(content: string, startLine?: number, endLine?: number): string {
+  if (startLine === undefined) return content;
+  const lines = content.split("\n");
+  const from = Math.max(0, startLine - 1);
+  const to = endLine === undefined ? from + 1 : Math.min(lines.length, endLine);
+  return lines.slice(from, to).join("\n");
+}
+
+function truncate(text: string, max: number): { text: string; truncated: boolean } {
+  if (text.length <= max) return { text, truncated: false };
+  return { text: text.slice(0, max), truncated: true };
+}
+
+/** The footer the extension appends to a message, telling the bot what it is
+ * looking at and how to propose changes back. */
+export function formatContextBlock(parts: ContextParts): string {
+  const lines: string[] = ["", "---", "[VS Code context]"];
+  if (parts.openFile) lines.push(`Open file: ${parts.openFile}`);
+  if (parts.selection) {
+    const { file, startLine, endLine, text } = parts.selection;
+    lines.push(`Selection (${file}:${startLine}-${endLine}):`);
+    lines.push("```");
+    lines.push(text);
+    lines.push("```");
+  }
+  for (const mention of parts.mentions ?? []) {
+    lines.push(`File ${mention.resolvedPath}${mention.startLine !== undefined ? `:${mention.startLine}${mention.endLine !== undefined && mention.endLine !== mention.startLine ? `-${mention.endLine}` : ""}` : ""}:`);
+    lines.push("```");
+    lines.push(mention.content);
+    lines.push("```");
+  }
+  for (const file of parts.truncatedFiles ?? []) {
+    lines.push(`File ${file}: contents too large to include; ask for a smaller range if you need it.`);
+  }
+  if (parts.diagnostics && parts.diagnostics.length > 0) {
+    lines.push("Problems:");
+    for (const entry of parts.diagnostics) {
+      lines.push(`- ${entry.file}:${entry.line}:${entry.column} ${entry.severity}: ${entry.message}`);
+    }
+  }
+  return lines.join("\n");
+}
+
+/** Instruction appended to the first message of a thread, so the bot knows
+ * how to hand changes back to the panel. When the bot can reach the files
+ * itself it uses its own tools; the blocks below are the fallback for when
+ * it cannot. */
+export const EDIT_FORMAT_NOTE = [
+  "You are chatting from VS Code. When you can, change files and run commands with your own tools. When you cannot reach a file, reply with its complete new contents in a fenced block marked edit: followed by the workspace-relative path, for example ```edit:src/app.ts. When you want the user to run a command in VS Code instead of running it yourself, put it in a ```shell fenced block.",
+].join(" ");
+
+/** Instruction prepended in plan mode: the bot plans, the user approves. */
+export const PLAN_INSTRUCTION =
+  "Plan only: do not change any files and do not run any commands. Write a concrete step-by-step plan for this task, naming the files each step touches. End with one line: 'Ready to implement — say so and I will do it.'";
+
+/** Builds the full message the bot receives: the user's text, the plan
+ * instruction when plan mode is on, and the context block, kept under the
+ * Bot API's message limit. */
+export function composeMessage(
+  text: string,
+  parts: ContextParts,
+  opts: { planMode?: boolean; includeFormatNote?: boolean } = {},
+): { message: string; contextAttached: boolean } {
+  const chunks: string[] = [text];
+  if (opts.planMode) chunks.push(PLAN_INSTRUCTION);
+  if (opts.includeFormatNote) chunks.push(EDIT_FORMAT_NOTE);
+  let message = chunks.join("\n\n");
+  const block = formatContextBlock(parts);
+  const contextAttached = block.trim().length > "---\n[VS Code context]".length;
+  if (contextAttached) {
+    const room = 19_000 - message.length;
+    if (room > 200) message += block.slice(0, room);
+  }
+  return { message, contextAttached };
+}
+
+/** Resolves parsed mentions against workspace folders. The provider passes
+ * its own existence check so this stays testable without VS Code. */
+export function resolveMentions(
+  mentions: Mention[],
+  folders: string[],
+  readFile: (absolutePath: string) => string | null,
+): { resolved: ResolvedMention[]; missing: string[]; truncated: string[] } {
+  const resolved: ResolvedMention[] = [];
+  const missing: string[] = [];
+  const truncated: string[] = [];
+  const seen = new Set<string>();
+  for (const mention of mentions) {
+    if (seen.has(mention.path)) continue;
+    seen.add(mention.path);
+    let found: { relative: string; content: string } | null = null;
+    for (const folder of folders) {
+      const candidate = `${folder.replace(/\/+$/, "")}/${mention.path}`;
+      const content = readFile(candidate);
+      if (content !== null) {
+        found = { relative: mention.path, content };
+        break;
+      }
+    }
+    if (!found) {
+      missing.push(mention.path);
+      continue;
+    }
+    const ranged = sliceLines(found.content, mention.startLine, mention.endLine);
+    const { text, truncated: wasTruncated } = truncate(ranged, MAX_FILE_CHARS);
+    if (wasTruncated) truncated.push(found.relative);
+    resolved.push({ ...mention, resolvedPath: found.relative, content: text });
+  }
+  return { resolved, missing, truncated };
+}

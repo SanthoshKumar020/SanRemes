@@ -20,7 +20,7 @@ export function chatHtml(icons: Record<string, string>, nonce: string): string {
     font-family: var(--vscode-font-family); font-size: var(--vscode-font-size);
   }
   header {
-    display: flex; align-items: center; gap: 8px; padding: 8px 10px;
+    display: flex; align-items: center; gap: 4px; padding: 8px 10px;
     border-bottom: 1px solid var(--vscode-sideBar-border);
   }
   header .title { font-weight: 600; flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -29,6 +29,12 @@ export function chatHtml(icons: Record<string, string>, nonce: string): string {
   .dot.ok { background: var(--vscode-testing-iconPassed); }
   .dot.working { background: var(--vscode-charts-yellow); }
   .dot.error { background: var(--vscode-testing-iconFailed); }
+  .plan-badge {
+    display: none; flex: none; font-size: 10px; font-weight: 600; padding: 2px 6px;
+    border-radius: 8px; color: var(--vscode-badge-foreground);
+    background: var(--vscode-badge-background);
+  }
+  .plan-badge.on { display: inline-block; }
   .icon-btn {
     display: inline-flex; align-items: center; justify-content: center;
     width: 26px; height: 26px; padding: 0; border: none; border-radius: 4px;
@@ -36,6 +42,7 @@ export function chatHtml(icons: Record<string, string>, nonce: string): string {
   }
   .icon-btn:hover { background: var(--vscode-toolbar-hoverBackground); }
   .icon-btn:disabled { opacity: 0.4; cursor: default; }
+  .icon-btn.active { background: var(--vscode-toolbar-hoverBackground); color: var(--vscode-charts-blue); }
   .icon-btn svg { width: 16px; height: 16px; }
   #status {
     padding: 6px 10px; font-size: 12px; color: var(--vscode-descriptionForeground);
@@ -50,6 +57,14 @@ export function chatHtml(icons: Record<string, string>, nonce: string): string {
   .msg.user .text { background: var(--vscode-input-background); border: 1px solid var(--vscode-input-border, transparent); border-radius: 6px; padding: 7px 9px; }
   .msg.notice .text { color: var(--vscode-descriptionForeground); font-size: 12px; border-left: 2px solid var(--vscode-charts-yellow); padding-left: 8px; }
   .msg.error .text { color: var(--vscode-errorForeground); font-size: 12px; border-left: 2px solid var(--vscode-testing-iconFailed); padding-left: 8px; }
+  .msg .actions { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
+  .action-btn {
+    border: 1px solid var(--vscode-button-border, transparent); border-radius: 4px;
+    background: var(--vscode-button-secondaryBackground); color: var(--vscode-button-secondaryForeground);
+    font-family: inherit; font-size: 11px; padding: 3px 9px; cursor: pointer;
+  }
+  .action-btn:hover { background: var(--vscode-button-secondaryHoverBackground); }
+  .action-btn:disabled { opacity: 0.4; cursor: default; }
   .panel { margin: auto 0; padding: 16px 12px; text-align: center; color: var(--vscode-descriptionForeground); }
   .panel h2 { font-size: 13px; color: var(--vscode-sideBar-foreground); margin: 0 0 6px; }
   .panel p { font-size: 12px; line-height: 1.5; margin: 0 0 12px; }
@@ -90,6 +105,11 @@ export function chatHtml(icons: Record<string, string>, nonce: string): string {
 <header>
   <span class="dot" id="dot"></span>
   <span class="title">SanRemes</span>
+  <span class="plan-badge" id="planBadge">PLAN</span>
+  <button class="icon-btn" id="planBtn" title="Plan mode: the bot plans, you approve, then it builds">${icon("clipboard-list")}</button>
+  <button class="icon-btn" id="historyBtn" title="Earlier chats">${icon("history")}</button>
+  <button class="icon-btn" id="attachBtn" title="Attach a file (@-mention)">${icon("paperclip")}</button>
+  <button class="icon-btn" id="problemsBtn" title="Attach Problems panel diagnostics">${icon("bug")}</button>
   <button class="icon-btn" id="newBtn" title="New chat">${icon("plus")}</button>
   <button class="icon-btn" id="retryBtn" title="Retry connection">${icon("refresh-cw")}</button>
   <button class="icon-btn" id="keyBtn" title="Set Bot API key">${icon("key-round")}</button>
@@ -97,7 +117,7 @@ export function chatHtml(icons: Record<string, string>, nonce: string): string {
 <div id="status"></div>
 <div id="messages"></div>
 <div id="composer">
-  <textarea id="input" rows="1" placeholder="Message your bot…" aria-label="Message your bot"></textarea>
+  <textarea id="input" rows="1" placeholder="Message your bot… (@file, /help)" aria-label="Message your bot"></textarea>
   <button id="sendBtn" title="Send">${icon("send")}</button>
 </div>
 <script nonce="${nonce}">
@@ -107,6 +127,8 @@ export function chatHtml(icons: Record<string, string>, nonce: string): string {
   const sendBtn = document.getElementById('sendBtn');
   const statusEl = document.getElementById('status');
   const dotEl = document.getElementById('dot');
+  const planBtn = document.getElementById('planBtn');
+  const planBadge = document.getElementById('planBadge');
   const ICONS = ${JSON.stringify({ bot: icon("bot"), alert: icon("triangle-alert"), send: icon("send") })};
 
   function renderText(el, text) {
@@ -118,7 +140,7 @@ export function chatHtml(icons: Record<string, string>, nonce: string): string {
     });
   }
 
-  function addMessage(role, text) {
+  function addMessage(role, text, actions) {
     const wrap = document.createElement('div');
     wrap.className = 'msg ' + role;
     const who = document.createElement('div');
@@ -137,6 +159,22 @@ export function chatHtml(icons: Record<string, string>, nonce: string): string {
     renderText(body, text);
     wrap.appendChild(who);
     wrap.appendChild(body);
+    (actions || []).forEach((action) => {
+      const row = wrap.querySelector('.actions') || (() => {
+        const r = document.createElement('div');
+        r.className = 'actions';
+        wrap.appendChild(r);
+        return r;
+      })();
+      const btn = document.createElement('button');
+      btn.className = 'action-btn';
+      btn.textContent = action.label;
+      btn.addEventListener('click', () => {
+        btn.disabled = true;
+        vscode.postMessage({ type: 'action', id: action.id });
+      });
+      row.appendChild(btn);
+    });
     messagesEl.appendChild(wrap);
     messagesEl.scrollTop = messagesEl.scrollHeight;
   }
@@ -171,6 +209,12 @@ export function chatHtml(icons: Record<string, string>, nonce: string): string {
     if (enabled) inputEl.focus();
   }
 
+  function setPlanMode(on) {
+    planBadge.classList.toggle('on', !!on);
+    planBtn.classList.toggle('active', !!on);
+    inputEl.placeholder = on ? 'Plan with your bot… (no edits until you approve)' : 'Message your bot… (@file, /help)';
+  }
+
   function send() {
     const text = inputEl.value.trim();
     if (!text) return;
@@ -182,6 +226,10 @@ export function chatHtml(icons: Record<string, string>, nonce: string): string {
   inputEl.addEventListener('keydown', (e) => {
     if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); send(); }
   });
+  planBtn.addEventListener('click', () => vscode.postMessage({ type: 'command', command: 'sanremes.togglePlan' }));
+  document.getElementById('historyBtn').addEventListener('click', () => vscode.postMessage({ type: 'command', command: 'sanremes.showHistory' }));
+  document.getElementById('attachBtn').addEventListener('click', () => vscode.postMessage({ type: 'command', command: 'sanremes.attachFile' }));
+  document.getElementById('problemsBtn').addEventListener('click', () => vscode.postMessage({ type: 'command', command: 'sanremes.attachProblems' }));
   document.getElementById('newBtn').addEventListener('click', () => vscode.postMessage({ type: 'command', command: 'sanremes.newChat' }));
   document.getElementById('retryBtn').addEventListener('click', () => vscode.postMessage({ type: 'command', command: 'sanremes.retryConnection' }));
   document.getElementById('keyBtn').addEventListener('click', () => vscode.postMessage({ type: 'command', command: 'sanremes.setApiKey' }));
@@ -190,18 +238,23 @@ export function chatHtml(icons: Record<string, string>, nonce: string): string {
     const m = event.data || {};
     if (m.type === 'restore') {
       messagesEl.textContent = '';
-      (m.entries || []).forEach((e) => addMessage(e.role, e.text));
+      (m.entries || []).forEach((e) => addMessage(e.role, e.text, e.actions));
       setComposerEnabled(!!m.composerEnabled);
     } else if (m.type === 'append') {
-      addMessage(m.role, m.text);
+      addMessage(m.role, m.text, m.actions);
     } else if (m.type === 'setStatus') {
       statusEl.textContent = m.text || '';
       dotEl.className = 'dot' + (m.kind ? ' ' + m.kind : '');
     } else if (m.type === 'setBusy') {
       setComposerEnabled(!m.busy);
       document.getElementById('retryBtn').classList.toggle('spin', !!m.busy);
+    } else if (m.type === 'setPlan') {
+      setPlanMode(!!m.on);
+    } else if (m.type === 'insertText') {
+      inputEl.value = (inputEl.value + (inputEl.value && !inputEl.value.endsWith(' ') ? ' ' : '') + m.text);
+      inputEl.focus();
     } else if (m.type === 'showSetup') {
-      showPanel('setup', 'Set up SanRemes chat', 'Add the Bot API key and bot ID from the desktop app: open your bot\\'s settings, open its Bot API card, mint a key, and copy the bot ID shown there.', [
+      showPanel('setup', 'Set up SanRemes chat', 'Add the Bot API key and bot ID from the desktop app: open your bot\\'s settings, open its Bot API card, mint a key, turn acts-as-owner on, and copy the bot ID shown there.', [
         { label: 'Set Bot API key', command: 'sanremes.setApiKey' },
         { label: 'Set bot ID', command: 'sanremes.setBotId', secondary: true },
       ]);
@@ -216,7 +269,7 @@ export function chatHtml(icons: Record<string, string>, nonce: string): string {
       const h = document.createElement('h2');
       h.textContent = 'Chat with your bot';
       const p = document.createElement('p');
-      p.textContent = 'Messages go to the bot on your laptop. Long answers can take a minute; approvals are answered in the desktop app.';
+      p.textContent = 'Messages go to the bot on your laptop. Mention files with @path, attach the open file and selection automatically, or use /plan to plan before building. Long answers can take a minute; approvals are answered in the desktop app.';
       panel.appendChild(h);
       panel.appendChild(p);
       messagesEl.appendChild(panel);
