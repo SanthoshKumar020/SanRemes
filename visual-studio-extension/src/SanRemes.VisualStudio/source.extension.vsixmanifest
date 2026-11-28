@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <PackageManifest Version="2.0.0" xmlns="http://schemas.microsoft.com/developer/vsx-schema/2011" xmlns:d="http://schemas.microsoft.com/developer/vsx-schema-design/2011">
   <Metadata>
-    <Identity Id="SanRemes.VisualStudio" Version="0.1.0" Language="en-US" Publisher="santhoshkumar020" />
+    <Identity Id="SanRemes.VisualStudio" Version="0.1.1" Language="en-US" Publisher="SanRemes" />
     <DisplayName>SanRemes for Visual Studio</DisplayName>
     <Description xml:space="preserve">Chat with your SanRemes bots from inside Visual Studio. File context from the open solution, apply-edits with diff view, run commands in a visible output window, checkpoints and undo, permission modes (Ask / Always allow / Full control), PDF and Word documents, and video briefs — all talking to the SanRemes desktop app on your laptop over its local Bot API.</Description>
     <MoreInfo>https://github.com/SanthoshKumar020/SanRemes</MoreInfo>
@@ -9,7 +9,7 @@
     <Icon>Resources\icon.png</Icon>
     <PreviewImage>Resources\icon.png</PreviewImage>
     <Tags>sanremes, ai, chat, bot, agent, code-assistant</Tags>
-    <ReleaseNotes>First release. Chat tool window over the local Bot API (port 8800). Same key handling as the VS Code extension: the Bot API key lives in Windows Credential Manager, never in a file or a log.</ReleaseNotes>
+    <ReleaseNotes>0.1.1: Marketplace upload fix — added the required Prerequisites section (Visual Studio core editor) and set the author name to SanRemes to match the Marketplace publisher display name. 0.1.0: first release. Chat tool window over the local Bot API (port 8800). Same key handling as the VS Code extension: the Bot API key lives in Windows Credential Manager, never in a file or a log.</ReleaseNotes>
   </Metadata>
   <Installation>
     <InstallationTarget Id="Microsoft.VisualStudio.Community" Version="[17.0,18.0)">
@@ -25,6 +25,9 @@
   <Dependencies>
     <Dependency Id="Microsoft.Framework.NDP" DisplayName="Microsoft .NET Framework" d:Source="Manual" Version="[4.7.2,)" />
   </Dependencies>
+  <Prerequisites>
+    <Prerequisite Id="Microsoft.VisualStudio.Component.CoreEditor" Version="[17.0,18.0)" DisplayName="Visual Studio core editor" />
+  </Prerequisites>
   <Assets>
     <Asset Type="Microsoft.VisualStudio.VsPackage" Path="SanRemes.VisualStudio.dll" />
   </Assets>

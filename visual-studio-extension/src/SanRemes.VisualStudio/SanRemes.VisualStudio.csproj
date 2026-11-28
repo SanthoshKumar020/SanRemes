@@ -7,7 +7,7 @@
     <AssemblyName>SanRemes.VisualStudio</AssemblyName>
     <RootNamespace>SanRemes.VisualStudio</RootNamespace>
     <SignAssembly>false</SignAssembly>
-    <Version>0.1.0</Version>
+    <Version>0.1.1</Version>
   </PropertyGroup>
   <ItemGroup>
     <PackageReference Include="Microsoft.NETFramework.ReferenceAssemblies.net472" Version="1.0.3" />

@@ -80,6 +80,17 @@ def main():
     print(f"extension: {ext_id} {version} publisher={publisher}")
     for target in targets:
         print(f"  target: {target.get('Id')} {target.get('Version')}")
+    # The Marketplace rejects a VSIX targeting VS 2017+ whose manifest has
+    # no Prerequisites section ("not built with an up-to-date VSSDK"), and
+    # it requires the manifest Publisher (the author name) to equal the
+    # Marketplace publisher display name, not the publisher ID.
+    prereqs = tree.getroot().findall("m:Prerequisites/m:Prerequisite", ns)
+    if not prereqs:
+        fail("manifest has no Prerequisites (Marketplace rejects VS 2017+ extensions without them)")
+    for prereq in prereqs:
+        print(f"  prerequisite: {prereq.get('Id')} {prereq.get('Version')}")
+    if publisher != "SanRemes":
+        fail(f"manifest Publisher is {publisher!r}, must be 'SanRemes' to match the Marketplace publisher display name")
     assets = tree.getroot().findall("m:Assets/m:Asset", ns)
     for asset in assets:
         path = asset.get("Path")
