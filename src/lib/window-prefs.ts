@@ -4,7 +4,10 @@
 import { WINDOW_PREFS, type WindowPrefFrame, type WindowPrefId, type WindowPrefValue } from "../../shared/app-settings";
 import { analyticsEnabled, setAnalyticsEnabled } from "./analytics";
 import { applyChatWidth, readChatWidth } from "./chat-width";
+import { applyDensity, readDensity } from "./density";
 import { applyFont, readFont } from "./fonts";
+import { readLandingPage, setLandingPage } from "./landing-page";
+import { applyFontSize, readFontSize } from "./font-size";
 import { readFollowUpDefault, setFollowUpDefault } from "./follow-up";
 import { readAdvancedMode, setAdvancedMode } from "./interface-mode";
 import { finishedNotificationsEnabled, notificationFeedEnabled, notificationSoundsEnabled, setFinishedNotifications, setNotificationFeed, setNotificationSounds } from "./notification-preferences";
@@ -30,8 +33,11 @@ const PREFS: { [I in WindowPrefId]: Pref<I> } = {
   "appearance.skin": { read: () => readSkinChoice(), write: (choice) => applySkinChoice(choice) },
   "appearance.advanced": { read: () => readAdvancedMode(), write: (on) => setAdvancedMode(on) },
   "appearance.font": { read: () => readFont(), write: (font) => applyFont(font) },
+  "appearance.fontSize": { read: () => readFontSize(), write: (size) => applyFontSize(size) },
+  "appearance.density": { read: () => readDensity(), write: (density) => applyDensity(density) },
   "appearance.chatWidth": { read: () => readChatWidth(), write: (width) => applyChatWidth(width) },
   "general.sendKey": { read: () => readSendKey(), write: (key) => setSendKey(key) },
+  "general.landingPage": { read: () => readLandingPage(), write: (page) => setLandingPage(page) },
   "general.notificationSounds": { read: () => notificationSoundsEnabled(), write: (on) => setNotificationSounds(on) },
   "appearance.userBubbles": { read: () => readColorUserBubbles(), write: (on) => setColorUserBubbles(on) },
   "appearance.showThreads": { read: () => showThreads(), write: (on) => setShowThreads(on) },

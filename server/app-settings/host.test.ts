@@ -130,15 +130,15 @@ describe("reads", () => {
   it("names real places only: find falls back to where a thing is, places lists them all", async () => {
     const { host, turn } = fixture();
     const owner = await host.handle({ action: "get", id: "vault.logins" }, turn);
-    expect(JSON.parse(String(owner.body.text))).toMatchObject({ where: "Settings → Vault", change: "only the person, in Settings → Vault" });
+    expect(JSON.parse(String(owner.body.text))).toMatchObject({ where: "Settings → Privacy & data → Vault", change: "only the person, in Settings → Privacy & data → Vault" });
     const none = await host.handle({ action: "find", query: "invoice" }, turn);
-    expect(none.body.text).toMatch(/^No setting you can change matches "invoice"\. Where the person finds it in the app: Settings → Plan & billing/);
-    expect((await host.handle({ action: "places", query: "spending" }, turn)).body.text).toMatch(/^Settings → Spending$/m);
-    expect((await host.handle({ action: "places", query: "storage" }, turn)).body.text).toMatch(/^Settings → Data.*\(shown in Advanced mode only/m);
+    expect(none.body.text).toMatch(/^No setting you can change matches "invoice"\. Where the person finds it in the app: Settings → General → Plan & billing/);
+    expect((await host.handle({ action: "places", query: "spending" }, turn)).body.text).toMatch(/^Settings → AI & models → Spending$/m);
+    expect((await host.handle({ action: "places", query: "storage" }, turn)).body.text).toMatch(/^Settings → Privacy & data → Storage \(shown in Advanced mode only/m);
     const every = String((await host.handle({ action: "places" }, turn)).body.text).split("\n");
     expect(every[0]).toMatch(/^Settings opens from/);
-    expect(every).toContain("Settings → AI → Other services");
-    expect(every.join("\n")).not.toMatch(/API keys|Computers\b/);
+    expect(every).toContain("Settings → AI & models → Other services");
+    expect(every.join("\n")).not.toMatch(/API keys|Devices\b/);
   });
 
   it("works in a turn that is not the owner's, where writes are refused", async () => {
@@ -338,7 +338,7 @@ describe("AI engines", () => {
   it("never removes an engine: the bot is told in one line that the person does that in Settings", async () => {
     const fx = fixture();
     const refused = await fx.set("engines", JSON.stringify({ kind: "remove", instanceId: "openai-compat-gw" }));
-    expect(refused).toMatchObject({ status: 409, body: { error: "Removing an AI engine is changed only by the person, in Settings → AI → Providers. Tell them where in one line; do not try another way." } });
+    expect(refused).toMatchObject({ status: 409, body: { error: "Removing an AI engine is changed only by the person, in Settings → AI & models → Providers. Tell them where in one line; do not try another way." } });
     expect(fx.engineCalls).toEqual([]);
     expect(fx.cards()).toEqual([]);
   });
@@ -367,7 +367,7 @@ describe("owner-only tier", () => {
   it("explains and refuses with where to change it: sign-in, logins, backups, the domain", async () => {
     const { host, set, turn, cards, saved, routeCalls } = fixture();
     const got = await host.handle({ action: "get", id: "vault.logins" }, turn);
-    expect(JSON.parse(String(got.body.text))).toMatchObject({ tier: "owner-only", change: "only the person, in Settings → Vault" });
+    expect(JSON.parse(String(got.body.text))).toMatchObject({ tier: "owner-only", change: "only the person, in Settings → Privacy & data → Vault" });
     for (const id of ["cloud.account", "vault.logins", "data.backups", "people.signIn", "remote.domain"]) {
       const refused = await set(id, "on");
       expect(refused.status, id).toBe(403);

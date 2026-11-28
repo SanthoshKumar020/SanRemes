@@ -545,7 +545,7 @@ describe("OpenCode catalog", () => {
         expect(text.length, `${code} ${model}`).toBeLessThanOrEqual(160);
         if (model?.startsWith("openrouter/")) {
           expect(text).toContain("OpenRouter");
-          expect(text).not.toMatch(/Zen|OpenCode Go|Settings → AI/u);
+          expect(text).not.toMatch(/Zen|OpenCode Go|Settings → AI & models/u);
         }
         if (model?.startsWith("anthropic/")) expect(text).toContain("Anthropic");
       }
@@ -553,7 +553,7 @@ describe("OpenCode catalog", () => {
   );
 
   it("points a rejected Zen key at the key OpenMaus saves", () => {
-    expect(describeOpenCodeAccountError("invalid_credentials", "opencode/big-pickle")).toContain("Settings → AI → Providers");
+    expect(describeOpenCodeAccountError("invalid_credentials", "opencode/big-pickle")).toContain("Settings → AI & models → Providers");
     for (const model of [undefined, "opencode/big-pickle", "opencode-go/minimax-m3"]) {
       expect(describeOpenCodeAccountError("invalid_credentials", model)).not.toContain("opencode auth login");
     }
@@ -565,7 +565,7 @@ describe("OpenCode catalog", () => {
     for (const model of ["openrouter/openai/gpt-4o-mini", "venice/llama-3.3-70b", `${"very-long-provider-name".repeat(4)}/model`]) {
       const cloud = describeOpenCodeAccountError("invalid_credentials", model, { cloudHome: true });
       expect(cloud).not.toContain("opencode auth login");
-      expect(cloud).toContain("Save it under Keys for other OpenCode providers in Settings → AI.");
+      expect(cloud).toContain("Save it under Keys for other OpenCode providers in Settings → AI & models.");
       expect(cloud.length, model).toBeLessThanOrEqual(160);
       expect(describeOpenCodeAccountError("invalid_credentials", model, { cloudHome: false })).toContain("opencode auth login");
     }
@@ -981,7 +981,7 @@ describe("OpenCode turns without a sign-in gate", () => {
       const { done, events } = await f.run("t-bad-key", "opencode/big-pickle");
       expect(done, `attempt ${attempt}`).toMatchObject({ ok: false, stopReason: "auth_required" });
       const error = events.find((event) => event.type === "runtime.error");
-      expect(error).toMatchObject({ setup: true, message: expect.stringContaining("Settings → AI → Providers") });
+      expect(error).toMatchObject({ setup: true, message: expect.stringContaining("Settings → AI & models → Providers") });
       expect(error).not.toMatchObject({ message: expect.stringContaining("Internal error") });
     }
     expect(f.launches()).toBe(1);

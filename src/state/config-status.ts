@@ -113,7 +113,7 @@ export interface ConfigStatus {
    * itself never comes back. `enabled` is the switch as it takes effect
    * (off while no key is saved). `included`: Cloud Pro's decisions, no key
    * saved. OpenRouter only: `keySource` says which key is in use (its own, or
-   * the one under Settings → API keys); `sharedKey`: that one is on file. */
+   * the one under Settings → AI & models → Other services); `sharedKey`: that one is on file. */
   decider?: {
     provider: "jev" | "workersai" | "openrouter" | "custom" | "gemini";
     /** Jev, when the person picked it but the shared OpenRouter key decides until a Jev key is saved; OpenRouter, when

@@ -134,7 +134,7 @@ sanremes computers sleep BOT            put it to sleep; it wakes when the bot n
   connect: `sanremes connect [URL] [--code CODE] --out FILE [--label NAME] [--client] [--force]
   Get a token for a workspace you reach over the network, saved to FILE (only you can read it). For yourself at a
   terminal, sanremes login is simpler. On a server you started with sanremes serve the code is made for you;
-  for the desktop app or a server elsewhere, get one from Settings → Devices.
+  for the desktop app or a server elsewhere, get one from Settings → Computers.
   Then use it: --url URL --token-file FILE (or OPENSANREMES_URL and OPENSANREMES_TOKEN).`,
   mcp: "sanremes mcp\n  Serve the SanRemes MCP tools on stdin and stdout, for an agent (docs/mcp-server.md).",
   token: "sanremes token create NAME --out FILE … | token list | token revoke ID   (see help token create)",

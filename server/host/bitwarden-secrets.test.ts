@@ -326,7 +326,7 @@ describe("Bitwarden Secrets Manager in the Vault", () => {
   });
 });
 
-describe("Settings → Vault → Bitwarden Secrets Manager", () => {
+describe("Settings → Privacy & data → Vault → Bitwarden Secrets Manager", () => {
   async function serve(team = true) {
     const dir = mkdtempSync(join(tmpdir(), "sanremes-bws-routes-"));
     dirs.push(dir);

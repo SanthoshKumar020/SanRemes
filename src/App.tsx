@@ -33,7 +33,7 @@ import { PHONE_LAYOUT, SIDEBAR_AND_BOT_PANEL_FIT, SIDEBAR_AND_NARROW_PANEL_FIT, 
 import { anySidePanel, botPanelFloats, panelsMovingSidebar, sidebarFoldsForPanel, type OpenSidePanels } from "@/lib/sidebar-fold";
 import { preloadConnectedApps } from "@/lib/connected-apps";
 import {
-  ActivityPanel, AnnouncementsPage, BotSettingsDialog, CloudAddDialog, ComputerPanel, FilesView, InboxPanel, InspectorPanel, KeyboardShortcutsModal, LocalVmWorkspace,
+  ActivityPanel, AnnouncementsPage, BotSettingsDialog, CloudAddDialog, ComputerPanel, FilesView, InboxPanel, InspectorPanel, LocalVmWorkspace,
   PluginsPanel, preloadScreens, PublishedAppsPage, RemoteAgentSettingsPanel, SkillBurgersPage, JobsPage, RunningTasksPage, ManagedAgentsPage, MeetingsPage, RemoteDesktopPanel, RoomPanel, SettingsModal, TeamFilesPage, TeamMapPage, TriggersPage,
 } from "@/components/lazy-screens";
 import { useAdvancedMode } from "@/lib/interface-mode";
@@ -97,6 +97,7 @@ import { usePresence } from "@/hooks/use-presence"; import { useFeature } from "
 import { ChatNotice } from "@/components/ChatErrorBanner";
 import { loadingLine } from "@/lib/app-loading";
 import { readLastConversation } from "@/lib/last-conversation";
+import { readLandingPage } from "@/lib/landing-page";
 import { useAiSwitchKeeper } from "@/lib/ai-switch";
 import { useChiefStepOpen } from "@/lib/default-bot";
 import { useSessionEnded } from "@/lib/session-ended";
@@ -256,10 +257,10 @@ function Shell({ viewer }: { viewer: WelcomeViewer | null }) {
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (e.defaultPrevented || e.isComposing || state.shortcutsOpen) return;
+      if (e.defaultPrevented || e.isComposing) return;
       if (shouldOpenKeyboardShortcuts(e)) {
         e.preventDefault();
-        dispatch({ type: "toggleShortcuts", open: true });
+        dispatch({ type: "toggleAppSettings", open: true, section: "shortcuts" });
         return;
       }
 
@@ -292,7 +293,7 @@ function Shell({ viewer }: { viewer: WelcomeViewer | null }) {
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [state.bots, state.selectedId, state.shortcutsOpen, showThreads, dispatch]);
+  }, [state.bots, state.selectedId, showThreads, dispatch]);
 
   useThreadCycleKeys();
   useReadShownChatOnFocus();
@@ -321,7 +322,9 @@ function Shell({ viewer }: { viewer: WelcomeViewer | null }) {
   useEffect(() => {
     if (landedHomeRef.current || state.hydrated !== true || state.activeView !== "chat" || resumedAtStart) return;
     landedHomeRef.current = true;
-    dispatch({ type: "showHome" });
+    const landing = readLandingPage();
+    if (landing === "team") dispatch({ type: "showTeam" });
+    else if (landing === "home") dispatch({ type: "showHome" });
   }, [state.hydrated, state.activeView, resumedAtStart, dispatch]);
 
   useEffect(() => {
@@ -559,12 +562,6 @@ function Shell({ viewer }: { viewer: WelcomeViewer | null }) {
       <WelcomeKeeper viewer={viewer} />
       {state.pluginsOpen && (team && viewer?.canSave === false ? <MemberApps /> : <PluginsPanel />)}
       <AppGrantNotice />
-      {state.shortcutsOpen && (
-        <KeyboardShortcutsModal
-          open={state.shortcutsOpen}
-          onClose={() => dispatch({ type: "toggleShortcuts", open: false })}
-        />
-      )}
       {/* After the modals: same z-50 tier, so DOM order keeps the palette on top. */}
       <CommandPalette onOpenChange={setPaletteOpen} />
       {/* Blink resolves -webkit-app-region in DOM order, so this no-drag twin after the headers cuts the drawer button back out. */}

@@ -4,17 +4,13 @@
 import type { SettingsPlace } from "../../../shared/settings-places.ts";
 import { ADVANCED_PAGES, fullContext, pageById, SETTINGS_INDEX, SETTINGS_PAGES, type SettingsContext, type SettingsIndexEntry, type SettingsPage } from "./settings-index.ts";
 
-const HOW_TO_OPEN = "Settings opens from the menu under the person's name at the bottom of the sidebar (or Cmd+, on a Mac, Ctrl+, elsewhere). Its first entry is named after the place (This computer, My Cloud, or the server's name).";
+const HOW_TO_OPEN = "Settings opens from the menu under the person's name at the bottom of the sidebar (or Cmd+, on a Mac, Ctrl+, elsewhere). Its first entry is General.";
 
 const ARROW = " → ";
 const JUMPS: Record<NonNullable<SettingsIndexEntry["jump"]>, string> = {
-  apps: "the Apps panel (Connect apps, at the bottom of the sidebar)",
   automations: "Automations, in the sidebar",
   bot: "a bot's own Settings (click the bot's name at the top of its chat)",
-  shortcuts: "the keyboard shortcut list (the menu under the person's name → Keyboard shortcuts)",
 };
-/** Pages shown under the place's own name, the account's or the app's, rather than a label of their own. */
-const IDENTITY_PAGE: Partial<Record<SettingsPage["id"], string>> = { overview: "(the place's own name, at the top)" };
 
 /** Where a page or row shows when it is not on every place: on this computer's own page in the desktop app, on another
  * place's page there, or in a browser; else the one kind of place that has it. */
@@ -48,7 +44,7 @@ export function buildSettingsPlaces(labels: Readonly<Record<string, string>>): S
     if (!text) throw new Error(`no English label for ${key}`);
     return fill(text);
   };
-  const pagePath = (page: SettingsPage) => `Settings${ARROW}${IDENTITY_PAGE[page.id] ?? label(page.labelKey)}`;
+  const pagePath = (page: SettingsPage) => `Settings${ARROW}${label(page.labelKey)}`;
   const places: SettingsPlace[] = [];
   for (const page of SETTINGS_PAGES) {
     const only = onlyOn(page.when);
@@ -67,15 +63,14 @@ export function buildSettingsPlaces(labels: Readonly<Record<string, string>>): S
     const section = entry.sectionKey && ![own, label(page.labelKey)].includes(label(entry.sectionKey)) ? label(entry.sectionKey) : null;
     const path = [pagePath(page), ...(section ? [section] : []), ...(own !== label(page.labelKey) ? [own] : [])].join(ARROW);
     const advanced = Boolean(entry.advanced) || ADVANCED_PAGES.includes(entry.page);
-    const simple = entry.simple ? [pagePath(pageById(entry.simple.page)), own].join(ARROW) : undefined;
     const only = onlyOn((ctx) => page.when(ctx) && (entry.when?.(ctx) ?? true));
     places.push({
       id: entry.id, path, words: [...new Set([...(entry.topFor ?? []), ...(entry.synonyms ?? [])])],
-      ...(advanced ? { advanced: true as const } : {}), ...(simple ? { simplePath: simple } : {}), ...(only ? { only } : {}),
+      ...(advanced ? { advanced: true as const } : {}), ...(only ? { only } : {}),
     });
   }
   places.push(
-    { id: "advanced-mode", path: `Settings${ARROW}${label("settings.advancedMode.title")} (the switch at the bottom of the list of pages)`, words: ["advanced", "simple", "advanced mode", "simple mode", "more settings"] },
+    { id: "advanced-mode", path: `Settings${ARROW}${label("settings.section.advanced")}${ARROW}${label("settings.advancedMode.title")}`, words: ["advanced", "simple", "advanced mode", "simple mode", "more settings"] },
     { id: "sidebar", path: "the sidebar", words: ["sidebar", "order", "pin", "group", "archive"] },
   );
   return places;
@@ -86,14 +81,13 @@ export function settingsPlacesFile(labels: Readonly<Record<string, string>>): st
   return [
     "// Written by scripts/gen-settings-places.ts from Settings' own index and the English catalog; edit those, then run it.",
     "",
-    "/** A real place in Settings, as the person reads it in English. `advanced`: only Advanced mode shows it; `simplePath`:",
-    " * where Simple mode shows it instead. `only`: the one kind of place or app it shows on. */",
+    "/** A real place in Settings, as the person reads it in English. `advanced`: only Advanced mode shows it;",
+    " * `only`: the one kind of place or app it shows on. */",
     "export interface SettingsPlace {",
     "  id: string;",
     "  path: string;",
     "  words: string[];",
     "  advanced?: true;",
-    "  simplePath?: string;",
     "  only?: string;",
     "}",
     "",

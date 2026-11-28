@@ -470,9 +470,10 @@ export interface InstanceInfo extends InstanceEndpointInfo {
 export type AppSettingsSection = SettingsPageId
   | "desktopWorkspaces" | "organization" | "cloudAccount" | "experimental" | "connections" | "decisionModel" | "imageGeneration"
   | "engines" | "companion" | "remote" | "computer" | "logins" | "botAccess" | "activity" | "backups" | "workspaces"
-  | "skills" | "import" | "updates" | "phone";
-export type SettingsPageId = "overview" | "devices" | "ai" | "bots" | "desktops" | "vault" | "usage" | "transfer" | "storage" | "data" | "people"
-  | "installations" | "account" | "plan" | "app" | "general" | "appearance" | "features";
+  | "skills" | "import" | "updates" | "phone" | "overview" | "devices" | "ai" | "bots" | "desktops" | "vault" | "usage"
+  | "transfer" | "storage" | "data" | "people" | "installations" | "account" | "plan" | "app";
+export type SettingsPageId = "general" | "appearance" | "ai-models" | "team-defaults" | "computers" | "connected-apps"
+  | "voice-sound" | "privacy-data" | "features" | "shortcuts" | "advanced" | "about";
 
 export type BotSettingsSection =
   | "overview"
@@ -536,7 +537,6 @@ export interface AppState {
   appSettingsOpen: boolean;
   appSettingsSection: AppSettingsSection;
   appSettingsCloudLink: number;
-  shortcutsOpen: boolean;
   cloudAdd: { source: import("@/lib/cloud-plan").CloudSource; signIn?: true } | null;
   cloudHowTo: boolean;
   welcomeOpen: boolean;
@@ -745,7 +745,6 @@ export type Action =
   | { type: "focusMessageConsumed"; nonce: number }
   | { type: "unreadDividerDone"; threadId: string }
   | { type: "toggleAppSettings"; open?: boolean; section?: AppSettingsSection; cloudLink?: boolean }
-  | { type: "toggleShortcuts"; open?: boolean }
   | { type: "openCloudAdd"; source: import("@/lib/cloud-plan").CloudSource; signIn?: true }
   | { type: "closeCloudAdd" }
   | { type: "cloudHowTo"; open: boolean }
@@ -1389,7 +1388,7 @@ function reduceApp(state: AppState, action: Action): AppState {
         ...state,
         pluginsOpen: open,
         pluginsSurface: action.surface ?? state.pluginsSurface,
-        ...(open ? { settingsOpen: false, appSettingsOpen: false, shortcutsOpen: false } : {}),
+        ...(open ? { settingsOpen: false, appSettingsOpen: false } : {}),
       };
     }
     case "botCreationPending":
@@ -1397,7 +1396,7 @@ function reduceApp(state: AppState, action: Action): AppState {
     case "notice":
       return { ...state, notice: action.notice };
     case "revealThread":
-      return { ...state, appSettingsOpen: false, shortcutsOpen: false, pluginsOpen: false, revealThread: { threadId: action.threadId, nonce: (state.revealThread?.nonce ?? 0) + 1 } };
+      return { ...state, appSettingsOpen: false, pluginsOpen: false, revealThread: { threadId: action.threadId, nonce: (state.revealThread?.nonce ?? 0) + 1 } };
     case "focusMessage":
       return {
         ...state,
@@ -1487,20 +1486,13 @@ function reduceApp(state: AppState, action: Action): AppState {
         ...state,
         appSettingsOpen: open,
         activityOpen: open ? false : state.activityOpen,
-        appSettingsSection: action.section ?? (open ? "overview" : state.appSettingsSection),
+        appSettingsSection: action.section ?? (open ? "general" : state.appSettingsSection),
         appSettingsCloudLink: action.cloudLink && open ? state.appSettingsCloudLink + 1 : 0,
         settingsOpen: open ? false : state.settingsOpen,
         computerOpen: open ? false : state.computerOpen,
         inspectorOpen: open ? false : state.inspectorOpen,
         pluginsOpen: open ? false : state.pluginsOpen,
         notificationsOpen: open && !state.notificationsPinned ? false : state.notificationsOpen,
-      };
-    }
-    case "toggleShortcuts": {
-      const open = action.open ?? !state.shortcutsOpen;
-      return {
-        ...state,
-        shortcutsOpen: open,
       };
     }
     case "openCloudAdd":
@@ -1519,7 +1511,6 @@ function reduceApp(state: AppState, action: Action): AppState {
         ...state,
         welcomeOpen: open,
         appSettingsOpen: open ? false : state.appSettingsOpen,
-        shortcutsOpen: open ? false : state.shortcutsOpen,
       };
     }
     case "updateBot": {
@@ -1722,7 +1713,7 @@ function reduceApp(state: AppState, action: Action): AppState {
       return reconcileModelVariantSessions(reconcileSnapshotQueues(switched, [action.bot]));
     }
     case "newBot":
-      return action.preserveSelection ? state : { ...state, settingsOpen: false, appSettingsOpen: false, pluginsOpen: false, shortcutsOpen: false };
+      return action.preserveSelection ? state : { ...state, settingsOpen: false, appSettingsOpen: false, pluginsOpen: false };
     case "duplicateBot":
     case "createProject":
     case "updateProject":
@@ -1829,9 +1820,8 @@ export const initialState: AppState = {
   notificationsPinned: false,
   notifications: [],
   appSettingsOpen: false,
-  appSettingsSection: "overview",
+  appSettingsSection: "general",
   appSettingsCloudLink: 0,
-  shortcutsOpen: false,
   cloudAdd: null,
   cloudHowTo: false,
   welcomeOpen: false,

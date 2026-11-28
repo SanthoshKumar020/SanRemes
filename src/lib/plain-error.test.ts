@@ -39,7 +39,7 @@ describe("plainErrorLine", () => {
 
   it.each([
     "Clipboard has no image",
-    "Add your key in Settings → API keys",
+    "Add your key in Settings → AI & models → Other services",
     "Not logged in · Please run /login",
     "rate limited",
     "Your Pro plan includes 2 cloud computers at once. Delete one to start another.",

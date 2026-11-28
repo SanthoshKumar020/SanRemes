@@ -386,17 +386,18 @@ describe("independent bot threads", () => {
   });
 });
 
-describe("keyboard shortcuts dialog state", () => {
+describe("keyboard shortcuts section state", () => {
   it("opens and closes without replacing bot settings navigation", () => {
-    expect(initialState.shortcutsOpen).toBe(false);
+    expect(initialState.appSettingsSection).toBe("general");
     expect(initialState.botSettingsSection).toBe("overview");
     expect(initialState.botSettingsExpandAccordion).toBe(false);
     const state = { ...initialState, botSettingsSection: "soul" as const };
-    const opened = reducer(state, { type: "toggleShortcuts", open: true });
-    expect(opened.shortcutsOpen).toBe(true);
+    const opened = reducer(state, { type: "toggleAppSettings", open: true, section: "shortcuts" });
+    expect(opened.appSettingsOpen).toBe(true);
+    expect(opened.appSettingsSection).toBe("shortcuts");
     expect(opened.botSettingsSection).toBe("soul");
-    const closed = reducer(opened, { type: "toggleShortcuts" });
-    expect(closed.shortcutsOpen).toBe(false);
+    const closed = reducer(opened, { type: "toggleAppSettings", open: false });
+    expect(closed.appSettingsOpen).toBe(false);
     expect(closed.botSettingsSection).toBe("soul");
   });
 });
@@ -883,8 +884,8 @@ describe("notification routing", () => {
     });
 
     it("takes down what covers the chat, so the click is seen to land", () => {
-      const covered = { ...initialState, appSettingsOpen: true, shortcutsOpen: true, pluginsOpen: true };
-      expect(reducer(covered, { type: "revealThread", threadId: "t" })).toMatchObject({ appSettingsOpen: false, shortcutsOpen: false, pluginsOpen: false });
+      const covered = { ...initialState, appSettingsOpen: true, pluginsOpen: true };
+      expect(reducer(covered, { type: "revealThread", threadId: "t" })).toMatchObject({ appSettingsOpen: false, pluginsOpen: false });
     });
 
     it("selects the bot, switches the view to the thread and reveals its row", () => {

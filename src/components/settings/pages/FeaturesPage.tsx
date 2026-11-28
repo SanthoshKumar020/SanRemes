@@ -4,7 +4,9 @@ import { t } from "@/lib/i18n";
 import { useFeature, type Feature } from "@/lib/use-feature";
 import { api, type ConfigStatus } from "@/state/store";
 import { useStoreDispatch, useStoreSelector } from "@/state/store-select";
+import { ExperimentalFeaturesRow } from "../../AppSettingsRows";
 import { SettingRow, SettingsGroup, SettingsRows, Switch } from "../../SettingsPrimitives";
+import { AdvancedSection } from "../AdvancedSection";
 
 const COPY: Record<Feature, { title: LocaleKey; line: LocaleKey }> = {
   skillBurger: { title: "settings.features.skillBurger", line: "settings.features.skillBurgerLine" },
@@ -45,7 +47,7 @@ function FeatureRow({ name }: { name: Feature }) {
 }
 
 export function FeaturesPage() {
-  return (
+  return <>
     <SettingsGroup block="features">
       <SettingsRows>
         <FeatureRow name="skillBurger" />
@@ -55,5 +57,7 @@ export function FeaturesPage() {
         <FeatureRow name="jobBot" />
       </SettingsRows>
     </SettingsGroup>
-  );
+    {/* Experimental switches live here, not on the bots page: this is the only place for feature flags. */}
+    <AdvancedSection anchor="early"><div data-settings-block="early"><ExperimentalFeaturesRow /></div></AdvancedSection>
+  </>;
 }

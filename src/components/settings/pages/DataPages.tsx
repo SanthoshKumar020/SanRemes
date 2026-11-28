@@ -39,14 +39,16 @@ export function ImportExportPage() {
   </AdminOnly>;
 }
 
-export function DataPage() {
+/** `listed` is the Privacy & Data section's own listing of the data source, so an anchor-opened page part does not
+ * leak the other Advanced-only parts into Simple. */
+export function DataPage({ listed }: { listed?: boolean }) {
   const { ctx } = useSettingsShell();
   return <>
-    <AdvancedPagePart anchor="storage"><SettingsGroup label={t("settings.data.storage")} block="storage">
+    <AdvancedPagePart anchor="storage" listed={listed}><SettingsGroup label={t("settings.data.storage")} block="storage">
       <SettingsRows><AttachmentStorageSettings /></SettingsRows>
     </SettingsGroup></AdvancedPagePart>
     {ctx.advanced && <ThreadCleanupSettings />}
-    {!ctx.desktop && ctx.admin && <AdvancedPagePart anchor="activity"><ActivitySection /></AdvancedPagePart>}
+    {!ctx.desktop && ctx.admin && <AdvancedPagePart anchor="activity" listed={listed}><ActivitySection /></AdvancedPagePart>}
   </>;
 }
 

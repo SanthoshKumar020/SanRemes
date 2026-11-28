@@ -29,7 +29,7 @@ describe("Settings → Connections", () => {
     const { fullContext, searchSettings } = await import("./settings/settings-index");
     const { t } = await import("@/lib/i18n");
     const hits = searchSettings(typed, fullContext(), (entry) => t(entry.labelKey), (page) => t(page.labelKey));
-    expect(hits.some((hit) => hit.entry.page === "ai" && hit.entry.anchor === "ai-keys")).toBe(true);
+    expect(hits.some((hit) => hit.entry.page === "ai-models" && hit.entry.anchor === "ai-keys")).toBe(true);
   });
 
   it("points OpenCode users at `opencode auth login` for other providers", async () => {

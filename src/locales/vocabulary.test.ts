@@ -193,7 +193,7 @@ describe("one name per thing", () => {
     for (const good of [
       "Sign in to SanRemes Cloud", "Pro active · verified by SanRemes Cloud", "Restart SanRemes", "locked by another SanRemes process",
       "set SANREMES_PUBLIC_IPV4", "Open My Cloud", "Open the Cloud", "Choose Cloud desktop to wake", "Auto, Cloud desktop or Browser",
-      "Included with your Cloud plan", "Add a Boat API key in Settings → API keys", "Connect Boat", "Check boat.dev",
+      "Included with your Cloud plan", "Add a Boat API key in Settings → AI & models → Other services", "Connect Boat", "Check boat.dev",
       "Bots here can get their own cloud desktops from Boat, a paid service", "Cloud desktops by Boat",
       "Local VM", "Open your Plan page",
     ]) expect(retiredIn(good), good).toEqual([]);

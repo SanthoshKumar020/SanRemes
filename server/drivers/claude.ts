@@ -261,7 +261,7 @@ export function claudeCliUpdate(version: string | null, cli: string): ProviderSn
 
 const DRIVER_KIND = "claudeAgent";
 
-const NO_ANTHROPIC_KEY = "No Anthropic API key — open Settings → AI → Providers.";
+const NO_ANTHROPIC_KEY = "No Anthropic API key — open Settings → AI & models → Providers.";
 
 export interface ClaudeConfig {
   cli: string;

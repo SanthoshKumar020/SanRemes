@@ -323,7 +323,7 @@ export interface WireBot extends DefaultBotFields, BotAccessFields {
   /** Auto mode may prepare/start this bot's managed VPS container. */
   autoStartVps?: boolean;
   /** This bot's own SSH config alias for its managed VPS computer; absent
-   * means the default server from Settings → API keys. */
+   * means the default server from Settings → AI & models → Other services. */
   vpsAlias?: string;
   /** where its tasks run their tools; absent = each task's own folder. Its .claude/settings.json (else the bot folder's) applies in all. */
   cwd?: string;

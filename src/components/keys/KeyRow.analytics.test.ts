@@ -91,7 +91,7 @@ describe("the ModelGo row", () => {
   });
 });
 
-describe("a key saved in Settings → API keys", () => {
+describe("a key saved in Settings → AI & models → Other services", () => {
   it.each([
     ["ok", { ok: true, check: "authentication" }],
     ["rejected", { ok: false, reason: "rejected" }],

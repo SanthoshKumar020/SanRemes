@@ -12,7 +12,7 @@ const fixture = vi.hoisted(() => ({
   config: {} as Record<string, unknown>,
   setAdvancedMode: vi.fn(),
   dispatch: vi.fn(),
-  switches: [] as Array<{ "aria-labelledby"?: string; checked: boolean; onClick?: (event: never) => void }>,
+  switches: [] as Array<{ "aria-labelledby"?: string; "aria-label"?: string; "data-settings-advanced-switch"?: string; checked: boolean; onClick?: (event: never) => void }>,
 }));
 vi.mock("@/state/store", async (importOriginal) => ({
   ...await importOriginal<typeof import("@/state/store")>(),
@@ -49,66 +49,65 @@ beforeEach(() => {
 afterEach(() => { vi.unstubAllGlobals(); setLocale("en"); });
 
 const render = (section: AppSettingsSection = fixture.section) => { fixture.section = section; return renderToStaticMarkup(createElement(SettingsModal)); };
-const navPages = (html: string) => [...html.matchAll(/data-settings-page="([a-z]+)"/g)].map((match) => match[1]);
+const navPages = (html: string) => [...html.matchAll(/data-settings-page="([a-z-]+)"/g)].map((match) => match[1]);
+const ALL = ["general", "appearance", "ai-models", "team-defaults", "computers", "connected-apps", "voice-sound", "privacy-data", "features", "shortcuts", "advanced", "about"];
+const SIMPLE_ELEVEN = ["general", "appearance", "ai-models", "computers", "connected-apps", "voice-sound", "privacy-data", "features", "shortcuts", "advanced", "about"];
 
 describe("the Settings window", () => {
-  it("opens with the place, Your account and This app, each headed by an identity row", () => {
+  it("opens with the twelve sections in one flat list, headed by the place's name", () => {
     fixture.advanced = true;
     const html = render();
-    expect(navPages(html)).toEqual(["overview", "devices", "ai", "bots", "desktops", "vault", "usage", "transfer", "data", "features", "account", "app", "general", "appearance"]);
+    expect(navPages(html)).toEqual(ALL);
     expect(html).toContain("This computer");
-    expect(html).toContain("Your account");
-    expect(html).toContain("This app");
+    expect(html).not.toContain("Your account");
+    expect(html).not.toContain("This app");
     expect(html).toContain('aria-current="page"');
   });
 
-  it("titles Overview with the place's name and its status line, never For …", () => {
-    const html = render("overview");
-    expect(html).toMatch(/<h2[^>]*>This computer<\/h2>/);
-    expect(html).toContain("Updates with the app");
+  it("titles General with its name and a scope line, never For …", () => {
+    const html = render("general");
+    expect(html).toMatch(/<h2[^>]*>General<\/h2>/);
+    expect(html).toContain("SanRemes on this device");
     expect(html).not.toMatch(/data-settings-scope[^>]*>[^<]*For /);
   });
 
-  it("says which place a place page changes, and that account and app pages stay the same, without “place” for a person with one place", () => {
-    expect(render("devices")).toContain("This computer");
-    const account = render("account");
-    expect(account).toContain("Your SanRemes account");
-    expect(account).not.toContain("Same on every place");
+  it("says which place a place section changes, and that app sections stay on this device", () => {
+    expect(render("computers")).toContain("This computer");
+    expect(render("general")).toContain("SanRemes on this device");
     expect(render("appearance")).toContain("SanRemes on this device");
   });
 
-  const SIMPLE_NAV = ["overview", "devices", "ai", "vault", "usage", "transfer", "features", "account", "plan", "app", "appearance"];
   const SIMPLE_PEOPLE: Array<[string, () => void]> = [
     ["a person with only this computer", () => vi.stubGlobal("window", desktopHere({ cloudAccount: { state: () => new Promise(() => {}), onState: () => () => {} } }))],
     ["This computer's rail, with My Cloud", () => vi.stubGlobal("window", desktopHere({ cloudAccount: { state: () => new Promise(() => {}), onState: () => () => {} }, workspaces: { state: () => new Promise(() => {}), places: () => new Promise(() => {}) } }))],
     ["My Cloud's rail in the desktop window", () => { vi.stubGlobal("window", { ogb: { platform: "darwin", cloudPlan: { state: () => new Promise(() => {}) }, workspaces: { state: () => new Promise(() => {}), places: () => new Promise(() => {}) } } }); fixture.config = { cloudHome: true }; }],
     ["My Cloud in a browser", () => { vi.stubGlobal("window", {}); fixture.config = { cloudHome: true }; }],
   ];
-  it.each(SIMPLE_PEOPLE)("shows Simple's ten entries for %s", (_who, set) => {
+  it.each(SIMPLE_PEOPLE)("shows Simple's eleven sections for %s", (_who, set) => {
     set();
     fixture.advanced = false;
-    expect(navPages(render("overview"))).toEqual(SIMPLE_NAV);
+    expect(navPages(render("overview"))).toEqual(SIMPLE_ELEVEN);
     fixture.advanced = true;
-    const advanced = navPages(render("overview"));
-    for (const page of ["bots", "desktops", "data", "general"]) expect(advanced).toContain(page);
+    expect(navPages(render("overview"))).toContain("team-defaults");
   });
 
-  it("keeps the rows a Simple person needs: language and notifications on This app", () => {
+  it("keeps the rows a Simple person needs: language and notifications on General", () => {
     fixture.advanced = false;
-    const app = render("app");
-    expect(app).toContain('data-settings-block="typing"');
-    expect(app).toContain("Updates, language, notifications and help.");
+    const general = render("general");
+    expect(general).toContain('data-settings-block="typing"');
+    expect(general).toContain("Language");
+    expect(render("about")).toContain("Updates, language, notifications and help.");
     fixture.advanced = true;
-    expect(render("app")).not.toContain('data-settings-block="typing"');
+    expect(render("general")).toContain('data-settings-block="typing"');
   });
 
-  it("lands a link to a page Simple doesn't list there, marked as an Advanced setting, and stays in Simple", () => {
+  it("opens General in Simple with no Advanced mark, and an old Activity link on Privacy & data", () => {
     fixture.advanced = false;
     const general = render("general");
     expect(general).toMatch(/data-settings-page-open="general"/);
-    expect(general).toMatch(/data-settings-header[\s\S]*?Advanced setting/);
+    expect(general).not.toContain("Advanced setting");
     expect(general).not.toContain("data-settings-advanced=");
-    expect(render("activity")).toMatch(/data-settings-page-open="data"/);
+    expect(render("activity")).toMatch(/data-settings-page-open="privacy-data"/);
     expect(render("appearance")).not.toContain("Advanced setting");
     expect(fixture.setAdvancedMode).not.toHaveBeenCalled();
   });
@@ -119,16 +118,16 @@ describe("the Settings window", () => {
     beforeEach(() => { fixture.advanced = advanced; });
 
     it("is in the menu and holds Bring things in, then Take things out, in the owner's order", () => {
-      const html = render("transfer");
-      expect(html).toMatch(/data-settings-page="transfer"[^>]*>[\s\S]*?Import &amp; export/);
-      expect(html).toMatch(/<h2[^>]*>Import &amp; export<\/h2>/);
+      const html = render("privacy-data");
+      expect(html).toMatch(/data-settings-page="privacy-data"[^>]*>[\s\S]*?Privacy &amp; data/);
+      expect(html).toMatch(/<h2[^>]*>Privacy &amp; data<\/h2>/);
       expect(ascending(order(html, ['data-settings-block="bring-in"', 'data-import-section="grok"', "Move from Grok Bot", 'data-import-section="apps"',
         "From your AI apps", "Import backup", 'data-settings-block="take-out"', "Export full backup"]))).toBe(true);
       expect(html).not.toContain("Bring in a bot from another app");
     });
 
     it("draws the Grok Bot mark in the row's leading slot, and opens nothing until Start is pressed", () => {
-      const html = render("transfer");
+      const html = render("privacy-data");
       const row = html.slice(html.indexOf('data-import-section="grok"'), html.indexOf('data-import-section="apps"'));
       expect(row).toMatch(/data-settings-slot=""[^>]*>\s*<span aria-hidden="true"[^>]*>\s*<svg[^>]*viewBox="0 0 70 70"/);
       expect(row).toContain("fill-[var(--color-ink)]");
@@ -137,30 +136,27 @@ describe("the Settings window", () => {
     });
 
     it("opens from the helper's link and an old backups link", () => {
-      expect(render("import")).toMatch(/data-settings-page-open="transfer"/);
-      expect(render("backups")).toMatch(/data-settings-page-open="transfer"/);
+      expect(render("import")).toMatch(/data-settings-page-open="privacy-data"/);
+      expect(render("backups")).toMatch(/data-settings-page-open="privacy-data"/);
     });
 
     it("shows on My Cloud in a browser, to a team's admin, and not at all to a team's member", () => {
       vi.stubGlobal("window", {});
       fixture.config = { cloudHome: true };
-      expect(render("transfer")).toContain("Move from Grok Bot");
+      expect(render("privacy-data")).toContain("Move from Grok Bot");
       fixture.config = { cloudHome: true, team: { name: "Acme" } };
-      expect(navPages(render("overview"))).toContain("transfer");
-      expect(render("transfer")).toContain("Move from Grok Bot");
+      expect(navPages(render("overview"))).toContain("privacy-data");
+      expect(render("privacy-data")).toContain("Move from Grok Bot");
       fixture.admin = false;
-      expect(navPages(render("overview"))).not.toContain("transfer");
       const member = render("import");
-      expect(member).toMatch(/data-settings-page-open="overview"/);
+      expect(member).toMatch(/data-settings-page-open="privacy-data"/);
       expect(member).not.toContain("Move from Grok Bot");
       expect(member).not.toContain("data-backup-export");
     });
 
-    it("leaves no import, export or backup row on Overview or Data", () => {
-      for (const page of ["overview", "data"] as const) {
-        const html = render(page);
-        for (const gone of ["data-backup-export", "data-backup-import", "data-import-section", "Your data"]) expect(html, `${page}: ${gone}`).not.toContain(gone);
-      }
+    it("leaves no import, export or backup row on General", () => {
+      const html = render("general");
+      for (const gone of ["data-backup-export", "data-backup-import", "data-import-section", "Your data"]) expect(html, gone).not.toContain(gone);
     });
   });
 
@@ -175,35 +171,36 @@ describe("the Settings window", () => {
     expect(simple).toContain("Browse themes");
   });
 
-  it("keeps the Advanced mode switch in the nav footer on every page, and flips it from there", () => {
-    for (const page of ["overview", "devices", "appearance"] as const) expect(render(page)).toContain('id="settings-advanced-mode"');
-    const toggle = fixture.switches.find((props) => props["aria-labelledby"] === "settings-advanced-mode")!;
+  it("keeps the Advanced mode switch in the Advanced section, and flips it from there", () => {
+    expect(render("general")).not.toContain('data-settings-advanced-switch=""');
+    expect(render("advanced")).toContain('data-settings-advanced-switch=""');
+    const toggle = fixture.switches.find((props) => props["data-settings-advanced-switch"] === "")!;
     toggle.onClick!({} as never);
     expect(fixture.setAdvancedMode).toHaveBeenCalledWith(true);
   });
 
-  it("opens an old phone link on Devices, under its title", () => {
+  it("opens an old phone link on Computers, under its title", () => {
     vi.stubGlobal("ogb", desktopHere().ogb);
     const html = render("phone");
-    expect(html).toMatch(/data-settings-page-open="devices"/);
-    expect(html).toMatch(/<h2[^>]*>Devices<\/h2>/);
+    expect(html).toMatch(/data-settings-page-open="computers"/);
+    expect(html).toMatch(/<h2[^>]*>Computers<\/h2>/);
   });
 
-  it("on My Cloud's page in the window: Devices keeps its name, and This app rows it can't reach say so", () => {
+  it("on My Cloud's page in the window: Computers keeps its name, and General rows it can't reach say so", () => {
     vi.stubGlobal("window", { ogb: { platform: "darwin", workspaces: { state: () => new Promise(() => {}), places: () => new Promise(() => {}) } } });
     fixture.config = { cloudHome: true };
     const phone = render("phone");
-    expect(phone).toMatch(/<h2[^>]*>Devices<\/h2>/);
+    expect(phone).toMatch(/<h2[^>]*>Computers<\/h2>/);
     expect(phone).not.toContain("This server");
     expect(phone).toContain("My Cloud");
-    expect(render("overview")).toContain("Always on");
+    expect(render("general")).toContain("Always on");
     fixture.advanced = true;
-    const app = render("general");
-    expect(app).toContain("Open at login");
-    expect(app).toContain('data-settings-inert=""');
+    const general = render("general");
+    expect(general).toContain("Open at login");
+    expect(general).toContain('data-settings-inert=""');
   });
 
-  it("decides This app's rows and the account's place from one home: a Cloud page that is the app's home has them live", () => {
+  it("decides General's rows and the account's place from one home: a Cloud page that is the app's home has them live", () => {
     fixture.advanced = true;
     fixture.config = { cloudHome: true };
     const cloudPage = (home: boolean) => vi.stubGlobal("window", { ogb: { platform: "darwin", workspaces: { state: () => new Promise(() => {}), places: () => new Promise(() => {}) },
@@ -211,38 +208,38 @@ describe("the Settings window", () => {
       ...(home ? { home: {}, openAtLogin: { state: () => new Promise(() => {}), set: () => new Promise(() => {}) }, exportDiagnostics: () => Promise.resolve() } : {}) } });
     cloudPage(false);
     expect(render("general")).toContain('data-settings-inert=""');
-    expect(render("app")).toMatch(/Logs and diagnostics[\s\S]*data-settings-reason/);
+    expect(render("advanced")).toMatch(/Logs and diagnostics[\s\S]*data-settings-reason/);
     cloudPage(true);
     expect(render("general")).not.toContain('data-settings-inert=""');
-    expect(render("account")).not.toContain("On This computer");
+    expect(render("general")).not.toContain("On This computer");
   });
 
-  it("in a browser: This browser, saved in this browser, with no startup or window rows", () => {
+  it("in a browser: General is scoped to this browser, with no startup or window rows", () => {
     vi.stubGlobal("window", {});
     fixture.advanced = true;
     fixture.config = { cloudHome: true };
     const general = render("general");
-    expect(general).toContain("This browser");
     expect(general).toContain("Saved in this browser");
     expect(general).not.toContain("Open at login");
     expect(render("appearance")).not.toContain("Window frame");
   });
 
-  it("offers a team's member no AI page (an old link lands on Overview and says so), and shows People to admins only", () => {
+  it("offers a team's member no AI & models section (an old link lands on General and says so), and shows Team Defaults to admins only", () => {
     vi.stubGlobal("window", {});
     fixture.config = { cloudHome: true, team: { name: "Acme" } };
     fixture.admin = false;
-    expect(render("ai")).toContain("AI isn&#x27;t on Acme.");
-    expect(navPages(render("overview"))).not.toContain("ai");
-    expect(navPages(render("overview"))).not.toContain("people");
+    expect(render("ai")).toContain("AI &amp; models isn&#x27;t on Acme.");
+    expect(navPages(render("overview"))).not.toContain("ai-models");
+    expect(navPages(render("overview"))).not.toContain("team-defaults");
     fixture.admin = true;
-    expect(navPages(render("overview"))).toContain("people");
+    expect(navPages(render("overview"))).toContain("team-defaults");
+    expect(navPages(render("overview"))).toContain("ai-models");
   });
 
   it("opens an old page's link on its new page", () => {
-    expect(render("decisionModel")).toMatch(/data-settings-page-open="ai"/);
-    expect(render("companion")).toMatch(/data-settings-page-open="devices"/);
-    expect(render("logins")).toMatch(/data-settings-page-open="vault"/);
+    expect(render("decisionModel")).toMatch(/data-settings-page-open="ai-models"/);
+    expect(render("companion")).toMatch(/data-settings-page-open="computers"/);
+    expect(render("logins")).toMatch(/data-settings-page-open="privacy-data"/);
   });
 
   it("uses one switch and one button family: the window draws every row in the Settings look", () => {

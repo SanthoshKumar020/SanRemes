@@ -83,7 +83,12 @@ teaser for an unbuilt page.
   (Skill Burger, thread tabs, room feed). It's there so
   Simple mode can turn off one feature at a time without switching to
   Advanced. A switch goes there only when its off state is clean: the feature
-  is hidden whole, and nothing the person made is lost.
+  is hidden whole, and nothing the person made is lost. A second, closed
+  exception: the unified Settings restructure added exactly three settings
+  because the sections need a real choice there and no automatic default
+  covers it — density (Appearance, Comfortable default), font size
+  (Appearance, Standard default) and default landing page (General, Home
+  default). No further setting may be added under this exception.
 - **No new asks.** No new permission asks, approval cards, confirm dialogs,
   nags or waits that interrupt the person, and no default below Full access.
   A bot gets on with the work; a change that needs undoing gets **Undo**.

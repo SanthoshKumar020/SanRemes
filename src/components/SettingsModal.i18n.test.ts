@@ -33,9 +33,12 @@ afterEach(() => {
 });
 
 describe("Settings in another language", () => {
-  const NAV = ["settings.page.bots", "settings.page.desktops", "settings.page.spending", "settings.page.data", "settings.page.account",
-    "settings.page.browser", "settings.section.general", "settings.section.appearance", "settings.page.devices",
-    "settings.advancedMode.title"] as const;
+  // The nav's labels, in the language the picker selected: three predate the restructure and are translated, the nine
+  // new sections fall back to English until they are translated.
+  const NAV = ["settings.section.general", "settings.section.appearance", "settings.page.features"] as const;
+  const NAV_FALLBACK = ["settings.section.aiModels", "settings.section.teamDefaults", "settings.section.computers",
+    "settings.section.connectedApps", "settings.section.voiceSound", "settings.section.privacyData",
+    "settings.section.shortcuts", "settings.section.advanced", "settings.section.about"] as const;
 
   it("renders in the language the picker selected, and re-renders in the next one", async () => {
     for (const locale of ["pt-br", "ja"] as const) {
@@ -45,19 +48,21 @@ describe("Settings in another language", () => {
         expect(locales[locale][key], `${locale} ${key}`).toBeTruthy();
         expect(html, `${locale} ${key}`).toContain(locales[locale][key]!.replaceAll("&", "&amp;"));
       }
+      for (const key of NAV_FALLBACK) expect(html, `${locale} ${key}`).toContain(en[key].replaceAll("&", "&amp;"));
     }
-    expect(await renderSettings()).not.toContain(locales["pt-br"]["settings.page.bots"]!);
+    expect(await renderSettings()).not.toContain(locales["pt-br"]["settings.section.general"]!);
   });
 
   it("stays English when no language is picked", async () => {
     setLocale("en");
     const html = await renderSettings();
-    for (const key of NAV) expect(html, key).toContain(en[key].replaceAll("&", "&amp;"));
+    for (const key of [...NAV, ...NAV_FALLBACK]) expect(html, key).toContain(en[key].replaceAll("&", "&amp;"));
   });
 
   it("has no page picker of its own: the nav is the list, and the dialog keeps its name", async () => {
     const html = await renderSettings();
-    expect(html).not.toContain("<select");
+    const nav = html.match(/<nav[^>]*aria-label="Settings"[\s\S]*?<\/nav>/)?.[0] ?? "";
+    expect(nav, "the nav lists pages; it picks none").not.toContain("<select");
     expect(html).toMatch(/<nav[^>]*aria-label="Settings"/);
     expect(html).toContain('id="app-settings-title" class="sr-only"');
   });

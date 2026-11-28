@@ -548,7 +548,7 @@ let connectorToolsCache: { at: number; identity: string; services: Record<string
  * there the panel shows the catalog's tool count instead. */
 export async function listToolkitTools(cfg: AppConfig, slug: string): Promise<ConnectorToolListing[]> {
   const apiKey = projectApiKey(cfg);
-  if (!apiKey) throw inputError("Tool lists need your own Composio project key. Add it in Settings → API keys.", 503);
+  if (!apiKey) throw inputError("Tool lists need your own Composio project key. Add it in Settings → AI & models → Other services.", 503);
   const normalized = canonicalToolkitSlug(slug);
   if (!normalized) throw inputError("A toolkit slug is required", 400);
   const params = new URLSearchParams({ toolkit_slug: normalized, limit: "100" });

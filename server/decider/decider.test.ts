@@ -687,7 +687,7 @@ describe("OpenRouter as the provider", () => {
     expect(describeDecider({ decider: { enabled: true, key: KEY } })).toEqual({ provider: "jev", configured: true, enabled: true, jobs: { roomRouting: true } });
   });
 
-  describe("the OpenRouter key from Settings → API keys", () => {
+  describe("the OpenRouter key from Settings → AI & models → Other services", () => {
     const SHARED_KEY = "sk-or-v1-unit-shared-key-0123456789";
     const shared = (decider: NonNullable<AppConfig["decider"]> = {}): AppConfig => ({
       openrouter: { key: SHARED_KEY },

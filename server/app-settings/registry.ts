@@ -89,7 +89,7 @@ export interface RegistryDeps {
   paused(): string[];
   credentials(): CredentialConfig;
   window: { read(id: WindowPrefId): unknown; write(id: WindowPrefId, value: unknown): string | null };
-  /** The engines Settings → AI lists; never a key. */
+  /** The engines Settings → AI & models lists; never a key. */
   engines(): Array<{ instanceId: string; name: string; working: boolean }>;
   /** POST /api/instances/<path> and DELETE /api/instances/<id>, as Settings does; a refusal comes back as its text. */
   addEngine(path: "openai-compat" | "claude-bedrock", body: Record<string, unknown>): Promise<string | null>;

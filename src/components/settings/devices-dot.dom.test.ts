@@ -23,7 +23,7 @@ beforeEach(() => {
   root = createRoot(host);
   const ctx = fullContext({ advanced: false });
   act(() => root.render(createElement(StoreContext.Provider, { value: { state: initialState, dispatch: vi.fn() } as never },
-    createElement(SettingsNav, { ctx, place, pages: visiblePages(ctx), current: "devices", query: "", hits: [], keyHits: [], narrow: false,
+    createElement(SettingsNav, { ctx, place, pages: visiblePages(ctx), current: "computers", query: "", hits: [], keyHits: [], narrow: false,
       onQuery: vi.fn(), onOpen: vi.fn(), onHit: vi.fn(), onKey: vi.fn(), onClose: vi.fn() }))));
 });
 
@@ -34,18 +34,18 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-const dot = () => host.querySelector<HTMLElement>("[data-settings-page=devices] [data-settings-dot]");
+const dot = () => host.querySelector<HTMLElement>("[data-settings-page=computers] [data-settings-dot]");
 const tell = (next: Parameters<typeof setDevicesSignal>[0]) => act(() => setDevicesSignal(next));
 
-describe("the mark beside Devices", () => {
-  it("is amber while anything on Devices needs the person, and says so", () => {
+describe("the mark beside Computers", () => {
+  it("is amber while anything on Computers needs the person, and says so", () => {
     tell({ place: "computer:This computer", needsYou: true });
     expect(dot()?.getAttribute("data-settings-dot")).toBe("warning");
     expect(dot()?.getAttribute("aria-label")).toBe("A device needs you");
     expect(dot()?.title).toBe("A device needs you");
   });
 
-  it("is not there with nothing to say, nor for what another place's Devices saw", () => {
+  it("is not there with nothing to say, nor for what another place's Computers saw", () => {
     tell({ place: "computer:This computer", needsYou: false });
     expect(dot()).toBeNull();
     tell({ place: "cloud:My Cloud", needsYou: true });

@@ -12,7 +12,7 @@ import { SettingsDialog } from "./settings/SettingsDialog";
 
 const SELF_HOSTED = "self-hosted";
 
-/** Bitwarden in Settings → Vault, beside 1Password: one row with its state, and a small dialog to connect it. */
+/** Bitwarden in Settings → Privacy & data → Vault, beside 1Password: one row with its state, and a small dialog to connect it. */
 export function BitwardenConnection({ status, disabled, team, onChange }: {
   status: BitwardenStatus;
   disabled: boolean;

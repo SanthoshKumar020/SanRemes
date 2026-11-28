@@ -44,7 +44,7 @@ export const GroqDriver: ProviderDriver<GroqConfig> = {
   install: {
     docsUrl: "https://console.groq.com",
     settings: "connections",
-    signInCommand: "Get a free Groq API key at console.groq.com (free tier, no card), then save it in Settings → AI → Providers, or set GROQ_API_KEY. No Claude, Codex or Grok subscription is needed.",
+    signInCommand: "Get a free Groq API key at console.groq.com (free tier, no card), then save it in Settings → AI & models → Providers, or set GROQ_API_KEY. No Claude, Codex or Grok subscription is needed.",
   },
   decodeConfig,
   defaultConfig: () => decodeConfig({}),
@@ -90,8 +90,8 @@ export const GroqDriver: ProviderDriver<GroqConfig> = {
       reasoningReplayField: "reasoning", computerUse: true, imageInput: () => false,
       requestBody: (model, messages, stream) => ({ model, messages, stream }),
       httpErrorLabel: "Groq",
-      missingKeyError: "Save a Groq API key in Settings → AI → Providers, or set GROQ_API_KEY.",
-      unavailableReason: "No Groq API key — open Settings → AI → Providers.",
+      missingKeyError: "Save a Groq API key in Settings → AI & models → Providers, or set GROQ_API_KEY.",
+      unavailableReason: "No Groq API key — open Settings → AI & models → Providers.",
       timeoutMs: 180_000, billing: "metered", includeUsageInCompleted: true,
       nativeLog: {
         source: "groq.chat.completions",

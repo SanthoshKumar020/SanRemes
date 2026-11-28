@@ -11,7 +11,7 @@ vi.mock("@/state/store", () => ({ useStore: () => ({ state: { config: {} }, disp
 
 const { RichMessageRow, richRowKind } = await import("./RichMessageRow");
 
-const TEXT = "Your other computers: this is turned on in SanRemes on the computer itself, in Settings → Devices, with the switch on the Private network row.";
+const TEXT = "Your other computers: this is turned on in SanRemes on the computer itself, in Settings → Computers, with the switch on the Private network row.";
 const message = { id: "m1", role: "bot", kind: "text", text: TEXT, settingsCard: { id: "ai-sign-in" } } as unknown as Message;
 
 let host: HTMLDivElement;

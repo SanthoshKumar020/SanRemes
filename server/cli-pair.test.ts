@@ -146,7 +146,7 @@ describe("sanremes pair", () => {
     expect(failure).toBeInstanceOf(Error);
     const message = (failure as Error).message;
     expect(message).toContain("The SanRemes desktop app runs this server");
-    expect(message).toContain("Settings → Devices");
+    expect(message).toContain("Settings → Computers");
     // A terminal `serve` would not get the keys the app keeps in its own credential store, so it is not offered.
     expect(message).not.toContain("sanremes serve");
     expect(message).not.toContain("server refused to mint a pairing code");

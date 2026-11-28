@@ -1,4 +1,4 @@
-// Cerebras and Mistral as decision providers, borrowing the engine key saved under Settings → API keys.
+// Cerebras and Mistral as decision providers, borrowing the engine key saved under Settings → AI & models → Other services.
 // No live calls: every fetch is a fake.
 import { afterEach, describe, expect, it, vi } from "vitest";
 

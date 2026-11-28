@@ -99,7 +99,7 @@ fleet   many client workspaces on one Linux server, each its own account,
         --dry-run always prints. Install the package permanently first.
         init --operator USER also installs the fleet agent, a root service
         on a Unix socket only USER may open, so the workspace running as
-        USER manages the others from Settings → Installations.
+        USER manages the others from Settings → Computers.
 
 Ways in (pick one; --lan can join any):
 --public-url you already have HTTPS in front (cloudflared, Caddy, nginx):

@@ -1732,7 +1732,7 @@ describe("Update SanRemes on your phone", () => {
   const OTHER = { ...OLD, id: "7c7c7c7c-1111-4222-8333-444455556666", name: "Old Android" };
   let devices: unknown[], retired: boolean;
   let companion: ReturnType<typeof vi.fn>, linked: ReturnType<typeof vi.fn>;
-  /** This computer's phone link and its account, as Settings → Devices reads them through the same two bridges. */
+  /** This computer's phone link and its account, as Settings → Computers reads them through the same two bridges. */
   const bridgesOn = () => {
     companion = vi.fn(async () => ({ enabled: true, keepAwake: false, port: 1, devices, pairing: null }));
     linked = vi.fn(async () => ({ available: true, status: "ready", ...(retired ? { tunnelRetired: true } : {}) }));
@@ -1796,7 +1796,7 @@ describe("Update SanRemes on your phone", () => {
     expect(await relaunch(), "a plain browser").not.toContain(TITLE);
   });
 
-  it("shows on a branded build too, as Settings → Devices explains it there", async () => {
+  it("shows on a branded build too, as Settings → Computers explains it there", async () => {
     f.brand = "file";
     expect(await launch()).toContain(TITLE);
   });

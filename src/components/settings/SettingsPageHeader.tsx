@@ -3,18 +3,16 @@ import { ChevronLeft } from "lucide-react";
 import { cn } from "@/lib/cn";
 import { t } from "@/lib/i18n";
 import { productName } from "@/lib/brand";
-import { desktopAppVersion } from "@/lib/app-links";
-import { versionLine, type SettingsPlace } from "./settings-context";
+import type { SettingsPlace } from "./settings-context";
 import type { SettingsContext, SettingsPage } from "./settings-index";
 import type { SettingsSub } from "./settings-shell";
 import { AppIcon, PlaceBadge, YouAvatar, pageLabel } from "./SettingsNav";
 import { AdvancedSettingTag } from "./AdvancedSection";
 
 const INTRO: Partial<Record<SettingsPage["id"], Parameters<typeof t>[0]>> = {
-  bots: "settings.bots.intro",
-  desktops: "settings.desktops.intro",
-  vault: "settings.vault.intro",
-  app: "settings.app.intro",
+  "team-defaults": "settings.bots.intro",
+  computers: "settings.desktops.intro",
+  "privacy-data": "settings.vault.intro",
 };
 
 /** "For My Cloud" with "For" quiet and the place's name in ink, in any word order a language needs. */
@@ -28,20 +26,7 @@ function everyPlace(ctx: SettingsContext): ReactNode {
   return ctx.places && ctx.desktop ? <span className="text-ink-secondary"> · {t("settings.scope.everyPlace")}</span> : null;
 }
 
-export function overviewStatus(place: SettingsPlace): string {
-  if (place.kind === "computer") return `${versionLine(desktopAppVersion())} · ${t("settings.overview.updatesWithApp")}`;
-  return `${place.kind === "server" ? t("settings.place.running") : t("settings.place.alwaysOn")} · ${versionLine()}`;
-}
-
 export function ScopeLine({ page, ctx, place }: { page: SettingsPage; ctx: SettingsContext; place: SettingsPlace }) {
-  if (page.id === "overview") {
-    return (
-      <p data-settings-scope="" className="flex items-center gap-1.5 text-[13px] leading-[18px] text-ink-secondary">
-        {place.kind !== "computer" && <span aria-hidden="true" className="size-1.5 shrink-0 rounded-full bg-success" />}
-        {overviewStatus(place)}
-      </p>
-    );
-  }
   const badge = page.owner === "place" ? <PlaceBadge place={place} size={14} /> : page.owner === "account" ? <YouAvatar size={14} /> : <AppIcon size={14} />;
   const text = page.owner === "place" ? forPlace(place.name)
     : page.owner === "account"
@@ -66,11 +51,12 @@ export function SettingsPageHeader({ page, ctx, place, narrow, missing, peek = f
   /** The page's one action: on the title's line, or beside the scope line where the window's own header holds the title. */
   action?: ReactNode;
 }) {
-  // A browser has no updates of its own, so its This app intro leaves them out.
-  const intro = page.id !== "app" ? INTRO[page.id]
-    : !ctx.desktop ? ctx.advanced ? "settings.app.introBrowserAdvanced" : "settings.app.introBrowser"
-    : ctx.advanced ? INTRO.app : "settings.app.introSimple";
-  const title = page.id === "account" ? t("settings.page.account") : pageLabel(page, place, ctx.desktop);
+  // A browser has no updates of its own, so its About intro leaves them out.
+  const intro = page.id === "about"
+    ? !ctx.desktop ? ctx.advanced ? "settings.app.introBrowserAdvanced" : "settings.app.introBrowser"
+    : ctx.advanced ? "settings.app.intro" : "settings.app.introSimple"
+    : INTRO[page.id];
+  const title = pageLabel(page);
   const shownAction = action && !sub ? <span data-settings-header-action="" className={cn("ms-auto flex shrink-0 items-center", !narrow && "pe-4")}>{action}</span> : null;
   return (
     // No fill and not sticky: on a glass skin any opaque fill reads as a white block over the sheet.

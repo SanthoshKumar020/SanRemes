@@ -141,15 +141,15 @@ test("a Settings page name from Switch to This computer reaches Settings, also b
   const calls = [];
   const unsubscribe = exposed.api.onOpenAppSettings(section => calls.push(section));
   try {
-    emit("app:open-settings", "app");
-    emit("app:open-settings", "account");
-    emit("app:open-settings", "devices");
+    emit("app:open-settings", "general");
+    emit("app:open-settings", "about");
+    emit("app:open-settings", "computers");
   } finally { unsubscribe(); }
-  assert.deepEqual(calls, ["app", "account", "devices"]);
-  emit("app:open-settings", "account");
+  assert.deepEqual(calls, ["general", "about", "computers"]);
+  emit("app:open-settings", "about");
   const later = exposed.api.onOpenAppSettings(section => calls.push(section));
   await Promise.resolve();
-  assert.deepEqual(calls.slice(3), ["account"]);
+  assert.deepEqual(calls.slice(3), ["about"]);
   later();
 });
 

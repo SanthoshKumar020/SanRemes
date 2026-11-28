@@ -71,7 +71,7 @@ export const CLOUD_COMPUTER_REPLACED =
 /** Told once, on the bot's first computer call after its silent computer was set aside, kept until `date`. */
 export const cloudComputerSetAsideNotice = (date: string): string =>
   `This bot's cloud computer stopped responding, so SanRemes set it aside and gave this bot a new one. The old computer is kept, stopped and with its files, until ${date}; `
-  + "the person finds it in Settings → Desktops & browser → Desktops. Files, programs and sign-ins that were only on the old computer are not on the new one: "
+  + "the person finds it in Settings → Computers. Files, programs and sign-ins that were only on the old computer are not on the new one: "
   + "clone, download or install again, and sign in again, as this task needs.";
 export const CLOUD_COMPUTER_REPLACED_BY_PERSON =
   "This bot's cloud computer was replaced with a new one. Files that were only on the old computer are gone.";
@@ -86,7 +86,7 @@ export const CLOUD_COMPUTER_NEEDS_PERSON =
   "This bot's cloud computer isn't responding. The person can replace it from the computer panel. Do not retry computer work in this turn; tell the person.";
 /** A team's shared computer is never restarted or deleted by itself: every teammate's work is on it. */
 export const CLOUD_COMPUTER_TEAM_NOT_RESPONDING =
-  "This team's shared cloud computer isn't responding. A team admin can delete it in Settings → Desktops & browser → Desktops and create it again from the Team map. Do not retry computer work in this turn; tell the person.";
+  "This team's shared cloud computer isn't responding. A team admin can delete it in Settings → Computers and create it again from the Team map. Do not retry computer work in this turn; tell the person.";
 /** The provider says the machine is gone, but not yet for long enough to delete it by itself. */
 export const CLOUD_COMPUTER_DEAD_WAITING =
   "This bot's cloud computer isn't responding. SanRemes replaces it if it is still down in half an hour; the person can replace it now from the computer panel. Do not retry computer work in this turn; tell the person.";

@@ -31,9 +31,16 @@ export function AdvancedSection({ anchor, also = [], children }: { anchor: strin
 }
 
 /** A section of a page only Advanced lists. Opened from Simple at one section, only that section shows, marked;
- * opened as a page, the page shows whole. */
-export function AdvancedPagePart({ anchor, also = [], children }: { anchor: string; also?: string[]; children: ReactNode }) {
-  const { ctx, listed, asked, matches } = useAsked(anchor, also);
+ * opened as a page, the page shows whole. `listed` overrides the page's own listing when a merged section lists
+ * only one of the page's sources. */
+export function AdvancedPagePart({ anchor, also = [], listed: listedOverride, children }: {
+  anchor: string;
+  also?: string[];
+  listed?: boolean;
+  children: ReactNode;
+}) {
+  const { ctx, listed: listedPage, asked, matches } = useAsked(anchor, also);
+  const listed = listedOverride ?? listedPage;
   if (ctx.advanced || listed || !asked) return <>{children}</>;
   return matches ? <Marked anchor={anchor}>{children}</Marked> : null;
 }

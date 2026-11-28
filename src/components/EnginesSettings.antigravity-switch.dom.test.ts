@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-// Settings → AI → Google Gemini: no runtime selector on an Antigravity account, and one way from the Classic runtime to
+// Settings → AI & models → Google Gemini: no runtime selector on an Antigravity account, and one way from the Classic runtime to
 // Google's Antigravity CLI.
 import { act, createElement } from "react";
 import { createRoot, type Root } from "react-dom/client";

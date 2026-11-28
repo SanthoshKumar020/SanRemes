@@ -105,7 +105,7 @@ describe("live call media", () => {
   });
 
   it("asks for a key and releases the microphone", async () => {
-    request.mockRejectedValueOnce(new ApiError("Live calls use your own OpenAI key. Add it in Settings → API keys.", 409, { needsKey: true }));
+    request.mockRejectedValueOnce(new ApiError("Live calls use your own OpenAI key. Add it in Settings → AI & models → Other services.", 409, { needsKey: true }));
     await startLiveCall({ botId: "b1", threadId: "t1" });
     expect(liveMedia()).toMatchObject({ phase: "idle", needsKey: true });
     expect(track.stopped).toBe(true);
@@ -491,7 +491,7 @@ describe("live call media", () => {
   });
 
   it("drops the key prompt only for the bot it was left for", async () => {
-    request.mockRejectedValueOnce(new ApiError("Live calls use your own OpenAI key. Add it in Settings → API keys.", 409, { needsKey: true }));
+    request.mockRejectedValueOnce(new ApiError("Live calls use your own OpenAI key. Add it in Settings → AI & models → Other services.", 409, { needsKey: true }));
     await startLiveCall({ botId: "b1", threadId: "t1" });
     dismissStartPrompt("b2");
     expect(liveMedia()).toMatchObject({ needsKey: true, botId: "b1" });

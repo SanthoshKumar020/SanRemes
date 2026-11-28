@@ -135,7 +135,7 @@ function WithHeader({ shell }: { shell: SettingsShell }) {
     createElement("header", { "data-settings-header": "" }, action), createElement(DevicesPage));
 }
 async function render(over: Partial<SettingsShell["ctx"]> = {}, shellOver: Partial<SettingsShell> = {}, header = true) {
-  const shell: SettingsShell = { ctx: fullContext({ advanced: false, ...over }), place: { name: "This computer", kind: "computer", color: null, named: false }, page: "devices", anchor: null, go, ...shellOver };
+  const shell: SettingsShell = { ctx: fullContext({ advanced: false, ...over }), place: { name: "This computer", kind: "computer", color: null, named: false }, page: "computers", anchor: null, go, ...shellOver };
   const state = { ...initialState, config: config as never, bots: BOTS as never };
   dispatch = vi.fn();
   act(() => root.render(createElement(StoreContext.Provider, { value: { state, dispatch } as never },
@@ -394,7 +394,7 @@ describe("Add a device, in the page", () => {
   });
 
   it("shows no device as just joined that was already there when Add opened before the lists answered", async () => {
-    const shell: SettingsShell = { ctx: fullContext({ advanced: false }), place: { name: "This computer", kind: "computer", color: null, named: false }, page: "devices", anchor: null, go };
+    const shell: SettingsShell = { ctx: fullContext({ advanced: false }), place: { name: "This computer", kind: "computer", color: null, named: false }, page: "computers", anchor: null, go };
     act(() => root.render(createElement(StoreContext.Provider, { value: { state: { ...initialState, config: config as never, bots: BOTS as never }, dispatch: vi.fn() } as never },
       createElement(SettingsShellContext.Provider, { value: shell }, createElement(DevicesPage)))));
     act(() => $("[data-add-device]")!.click());

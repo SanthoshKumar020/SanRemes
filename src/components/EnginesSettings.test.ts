@@ -340,7 +340,7 @@ describe("Settings → Engines → setup cards", () => {
 
     vi.stubGlobal("window", { ogb: { remoteClient: { active: true } } });
     const remote = renderToStaticMarkup(createElement(EnginesSettings));
-    expect(remote).toContain("open Settings → AI on the computer running SanRemes");
+    expect(remote).toContain("open Settings → AI & models on the computer running SanRemes");
     expect(remote).not.toContain("data-key-row");
 
     vi.stubGlobal("window", {});
@@ -462,7 +462,7 @@ describe("Settings → Engines → Claude accounts", () => {
 
 });
 
-describe("Settings → AI in Simple mode", () => {
+describe("Settings → AI & models in Simple mode", () => {
   const engine = (instanceId: string, driverKind: string, authenticated: boolean, extra: Partial<InstanceInfo> = {}): InstanceInfo => ({
     instanceId, driverKind, displayName: instanceId, cliDefault: instanceId,
     snapshot: { state: "available", authenticated }, models: { default: "model", options: [] }, ...extra,

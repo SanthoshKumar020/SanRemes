@@ -148,7 +148,7 @@ function TeammateRow({ teammate, onRemoved }: { teammate: RemoteTeammate; onRemo
   );
 }
 
-/** Settings → You and your bots: bots on another server this server's bots may hand work to, each with its Bot API key.
+/** Settings → Team defaults: bots on another server this server's bots may hand work to, each with its Bot API key.
  * Admin only, as the routes are. */
 export function RemoteTeammatesSettings() {
   const [teammates, setTeammates] = useState<RemoteTeammate[] | null>(null);

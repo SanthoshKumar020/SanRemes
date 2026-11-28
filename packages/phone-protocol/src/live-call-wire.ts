@@ -61,10 +61,10 @@ export interface LiveCallRecord {
  * "custom": an OpenAI-compatible server the person names (a gateway that serves the GPT-Live API), reached like OpenAI. */
 export type LiveProvider = "openai" | "azure" | "fish" | "gemini" | "elevenlabs" | "custom";
 
-/** `live`: the key saved for Live calls only; `openai`: the OpenAI API key from Settings → API keys, used when there is no `live` key;
- * `fishAudio`: the Fish Audio key from Settings → API keys, the only key a Fish Audio call uses;
- * `gemini`: the Gemini key from Settings → API keys, the only key a Gemini call uses;
- * `elevenlabs`: the person's own ElevenLabs key from Settings → API keys, the only key an ElevenLabs call uses. */
+/** `live`: the key saved for Live calls only; `openai`: the OpenAI API key from Settings → AI & models → Other services, used when there is no `live` key;
+ * `fishAudio`: the Fish Audio key from Settings → AI & models → Other services, the only key a Fish Audio call uses;
+ * `gemini`: the Gemini key from Settings → AI & models → Other services, the only key a Gemini call uses;
+ * `elevenlabs`: the person's own ElevenLabs key from Settings → AI & models → Other services, the only key an ElevenLabs call uses. */
 export type LiveKeySource = "live" | "openai" | "fishAudio" | "gemini" | "elevenlabs";
 
 /** Non-secret Live settings, as GET /api/config and PATCH /api/live/settings report them. */

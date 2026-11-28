@@ -17,7 +17,7 @@ export function nextCycleThread(order: readonly string[], open: string, step: 1 
 }
 
 function cycleTarget(state: AppState): CycleTarget | null {
-  if (state.activeView !== "chat" || state.shortcutsOpen) return null;
+  if (state.activeView !== "chat") return null;
   const bot = state.bots.find((candidate) => candidate.id === state.selectedId && !candidate.hidden);
   if (!bot) return null;
   const open = state.newChat?.botId === bot.id ? newChatThreadId(bot.id) : openTabId(bot);

@@ -14,7 +14,7 @@ export interface HelperAccount extends ServiceCredential {
   provider: DeciderProvider;
   /** Workers AI: the Cloudflare account the token belongs to. */
   accountId?: string;
-  /** OpenRouter: the decision model's own key, or the engine's from Settings → API keys. */
+  /** OpenRouter: the decision model's own key, or the engine's from Settings → AI & models → Other services. */
   keySource?: "own" | "shared";
 }
 
@@ -25,7 +25,7 @@ export function sharedOpenRouterKey(cfg: AppConfig): string | undefined {
   return cfg.openrouter?.key?.trim() || undefined;
 }
 
-/** The OpenRouter key the decider uses: its own, else the one under Settings → API keys. */
+/** The OpenRouter key the decider uses: its own, else the one under Settings → AI & models → Other services. */
 export function deciderOpenRouterKey(cfg: AppConfig, draft?: string): { token: string; source: "own" | "shared" } | null {
   const own = draft?.trim() || cfg.decider?.openrouterKey?.trim();
   if (own) return { token: own, source: "own" };

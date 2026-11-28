@@ -212,6 +212,6 @@ describe("LentChromeDoors", () => {
     const notLent = lentChromeGuidance("not-lent", null);
     expect(notLent, "the app lends its Chrome by itself, and an older one needs updating").toContain("open SanRemes on their Mac or PC, which lends its Chrome by itself (updating SanRemes there if it is an older version)");
     expect(notLent, "no switch to send the person to").not.toMatch(/turn on|Settings → SanRemes Cloud/u);
-    expect(notLent, "or the way back to the built-in browser").toContain("switch this profile to Built-in under Settings → Desktops & browser");
+    expect(notLent, "or the way back to the built-in browser").toContain("switch this profile to Built-in under Settings → Computers");
   });
 });

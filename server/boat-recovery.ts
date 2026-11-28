@@ -141,7 +141,7 @@ const KEPT_WHY: Record<Exclude<SetAsideResult, "set-aside" | "deleted" | "deleti
   "stop-refused": `the cloud computer is still not answering after a restart; SanRemes asked to set it aside, but the provider would not stop it, so nothing else was changed. ${LATER}`,
   "rename-failed": `the cloud computer is still not answering after a restart; SanRemes stopped it to set it aside but could not, so it stays this bot's computer with its files and wakes again on its next use. ${LATER}`,
   "create-failed": `the cloud computer is still not answering after a restart, and SanRemes could not make a new one beside it, so the old one stays this bot's computer, stopped and with its files; it wakes again on its next use. ${LATER}`,
-  lost: `the cloud computer is still not answering after a restart; SanRemes set it aside, with its files, but could not make a new one or give the old one back, so the person finds it in Settings → Desktops & browser → Desktops. ${LATER}`,
+  lost: `the cloud computer is still not answering after a restart; SanRemes set it aside, with its files, but could not make a new one or give the old one back, so the person finds it in Settings → Computers. ${LATER}`,
   failed: `the cloud computer is still not answering, and replacing it failed: the old computer's deletion was not confirmed. ${LATER}`,
 };
 
@@ -743,7 +743,7 @@ export function createBoatRecovery(deps: BoatRecoveryDeps) {
       const held = entries.filter((entry) => entry.setAside && !entry.undone && entry.setAside.until > now());
       if (!held.length) return undefined;
       return `The plan's cloud computers are all in use, ${held.length === 1 ? "one of them by an old computer" : "some of them by old computers"} SanRemes set aside, with their files, `
-        + `until ${dateOf(Math.min(...held.map((entry) => entry.setAside!.until)))}. The person can delete ${held.length === 1 ? "it" : "them"} in Settings → Desktops & browser → Desktops to free the place. `
+        + `until ${dateOf(Math.min(...held.map((entry) => entry.setAside!.until)))}. The person can delete ${held.length === 1 ? "it" : "them"} in Settings → Computers to free the place. `
         + "Do not retry computer work in this turn; tell the person.";
     },
     /** Its computer is dead at the provider, has stopped answering, or is being handled here: what lets the person act

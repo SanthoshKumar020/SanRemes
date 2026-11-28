@@ -100,7 +100,7 @@ export function deciderReady(cfg: AppConfig, job: DeciderJob): boolean {
   return deciderEnabled(cfg) && deciderJobOn(cfg, job) && Boolean(deciderAccount(cfg, job));
 }
 
-/** Whether Settings → API keys holds an OpenRouter key the decision model may use. */
+/** Whether Settings → AI & models → Other services holds an OpenRouter key the decision model may use. */
 export function deciderSharedKeyUsable(cfg: AppConfig): boolean {
   return Boolean(sharedOpenRouterKey(cfg));
 }
@@ -144,7 +144,7 @@ export function describeDecider(cfg: AppConfig) {
 export interface DeciderKeyFallback {
   /** Cloud's included decisions. */
   included?: boolean;
-  /** The OpenRouter key under Settings → API keys. */
+  /** The OpenRouter key under Settings → AI & models → Other services. */
   shared?: boolean;
 }
 

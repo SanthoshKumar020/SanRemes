@@ -24,26 +24,24 @@ beforeEach(() => {
 afterEach(() => { vi.unstubAllGlobals(); });
 const render = () => renderToStaticMarkup(createElement(SettingsModal));
 
-describe.each(["Simple", "Advanced"] as const)("%s Settings → Plan & billing on a server open in the app's window", (mode) => {
+describe.each(["Simple", "Advanced"] as const)("%s Settings → General → Plan & billing on a server open in the app's window", (mode) => {
   beforeEach(() => { fixture.advanced = mode === "Advanced"; });
-  const reachable = 'data-settings-page="plan"';
   it("is not offered on a server that is not an SanRemes Cloud home", () => {
     vi.stubGlobal("window", { ogb: { cloudPlan: plan } });
     const html = render();
-    expect(html).not.toContain("CLOUD_PLAN_MARKER"); expect(html).not.toContain(reachable);
+    expect(html).not.toContain("CLOUD_PLAN_MARKER");
   });
   it("shows the plan, read only, on the person's own Cloud", () => {
     vi.stubGlobal("window", { ogb: { cloudPlan: plan } });
     fixture.config = { cloudHome: true };
     const html = render();
-    expect(html).toContain("CLOUD_PLAN_MARKER home"); expect(html).toContain(reachable);
-    expect(html).toContain('data-settings-page-open="plan"');
+    expect(html).toContain("CLOUD_PLAN_MARKER home");
+    expect(html).toContain('data-settings-page-open="general"');
   });
   it("is the full plan page in the app on this computer, with the offer in both modes", () => {
     vi.stubGlobal("window", { ogb: { cloudAccount: {}, cloudPlan: plan } });
     const html = render();
     expect(html).toContain("CLOUD_PLAN_MARKER offer");
     expect(html).not.toContain("CLOUD_PLAN_MARKER home");
-    expect(html).toContain(reachable);
   });
 });

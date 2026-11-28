@@ -1267,6 +1267,27 @@
   line-height: 22px;
   font-family: "sanremes-chat", var(--font-sans);
 }
+
+/* Large chat text (Settings → Appearance → Font size): the bubble's own 15px utility loses to the two-attribute
+ * selector below, so the choice holds wherever chat text renders. */
+:root[data-font-size="large"] .chat-text,
+:root[data-font-size="large"] .chat-md {
+  font-size: 17px;
+  line-height: 26px;
+}
+
+/* Compact density (Settings → Appearance → Density): tighter sidebar bot rows and settings rows. The attribute
+ * selector outranks the rows' own utilities, so the choice holds in both modes. */
+:root[data-density="compact"] [data-setting-row] {
+  min-height: 36px;
+  padding-top: 8px;
+  padding-bottom: 8px;
+}
+@media (min-width: 768px) {
+  :root[data-density="compact"] [data-sidebar-bot-row] {
+    height: 46px;
+  }
+}
 .chat-md :is(strong, b) {
   font-weight: 600;
 }

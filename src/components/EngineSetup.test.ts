@@ -87,10 +87,10 @@ describe("managed engine setup errors", () => {
 });
 
 describe("engines set up with a key in Settings", () => {
-  it("opens Settings → API keys instead of offering a terminal command", () => {
+  it("opens Settings → AI & models → Other services instead of offering a terminal command", () => {
     vi.stubGlobal("window", { ogb: { platform: "darwin" } });
     const engine: InstanceInfo = {
-      ...instance({ state: "unavailable", reason: "No API key — open Settings → API keys." }),
+      ...instance({ state: "unavailable", reason: "No API key — open Settings → AI & models → Other services." }),
       instanceId: "openaiCompat",
       driverKind: "openai-compat",
       displayName: "Other (OpenAI-compatible)",
@@ -318,7 +318,7 @@ describe("API-key engine setup", () => {
   };
 
   it("takes a missing key in place, in the same key row as Settings, not in a config file", () => {
-    const html = render(keyEngine("grok", { state: "unavailable", reason: "No xAI API key — open Settings → API keys." }));
+    const html = render(keyEngine("grok", { state: "unavailable", reason: "No xAI API key — open Settings → AI & models → Other services." }));
     expect(html).toContain("data-engine-setup-api-key");
     expect(html).toContain("Grok (API) needs an API key");
     expect(html).toContain("Paste it here. It saves and checks itself");
@@ -334,7 +334,7 @@ describe("API-key engine setup", () => {
     expect(render(keyEngine("grok", { state: "unavailable" }))).not.toContain("rejected");
   });
 
-  it("still sends an engine with no key row of its own to Settings → API keys", () => {
+  it("still sends an engine with no key row of its own to Settings → AI & models → Other services", () => {
     const html = render(keyEngine("openai-compat", { state: "unavailable" }));
     expect(html).toContain("Open AI › Other services");
     expect(html).not.toContain("data-key-row");

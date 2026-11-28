@@ -1,118 +1,36 @@
 import { useEffect, useState } from "react";
-import { X } from "lucide-react";
 import { t } from "@/lib/i18n";
 import { productName } from "@/lib/brand";
 import { skillsLibraryEnabled } from "@/lib/feature-flags";
-import { useStoreDispatch, useStoreSelector } from "@/state/store-select";
-import { useTeamPeople } from "@/state/team-people";
+import { useStoreSelector } from "@/state/store-select";
 import { AdminOnly } from "../../AdminOnly";
 import { AutomaticRecoverySettings } from "../../AutomaticRecoverySettings";
 import { AwayEmailsSetting } from "../../AwayEmailsSetting";
 import { PausedBotsButton } from "../../AwakeBotsPicker";
 import { BrowserProxyRow, BuiltInBrowserRow, NewBrowserSettings, ServerSitesRow } from "../../BrowserSettingsRows";
 import { CacheKeepWarmSettings } from "../../CacheKeepWarmSettings";
-import { TeamPeopleCard } from "../../CloudAccountSettings";
 import { CloudKeepHere } from "../../CloudKeepHere";
-import { CustomDomainSettings } from "../../CustomDomainSettings";
-import { preloadConnectedApps } from "@/lib/connected-apps";
 import { DecisionModelSettings } from "../../DecisionModelSettings";
 import { DisplayNameSetting } from "../../DisplayNameSetting";
-import { DefaultBotSidebarRow } from "../../DefaultBotControls";
 import { EnginesSettings } from "../../EnginesSettings";
 import { ImageGenerationSettings } from "../../ImageGenerationSettings";
 import { LocalComputerSection } from "../../LocalComputerSection";
 import { McpCallTimeoutSettings } from "../../McpCallTimeoutSettings";
 import { DefaultBotSettings } from "../../NewBotDialog";
-import { PlaceLookRows } from "../../PlaceLookCard";
 import { ProfileFields } from "../../ProfileSettings";
 import { RemoteTeammatesSettings } from "../../RemoteTeammatesSettings";
 import { RoomTurnTimeoutSettings } from "../../RoomTurnTimeoutSettings";
 import { SavedStepsRow } from "../../SavedStepsRow";
-import { Card, SettingRow, SettingsDisclosureRow, SettingsFoldRow, SettingsGroup, SettingsLinkRow, SettingsRows } from "../../SettingsPrimitives";
+import { Card, SettingRow, SettingsDisclosureRow, SettingsFoldRow, SettingsGroup, SettingsRows } from "../../SettingsPrimitives";
 import { KEY_SECTIONS } from "../../keys/key-catalog";
 import { DesktopKinds } from "../DesktopKinds";
 import { SkillsSection } from "../../SkillsSection";
 import { ThreadConcurrencySettings } from "../../ThreadConcurrencySettings";
 import { KeysPage } from "../../keys/KeysPage";
 import { KEYS_ANCHOR_FOR_FOCUS } from "../../keys/key-focus";
-import { BrowserProfilesRow, ExperimentalFeaturesRow, NewBotEffortRow } from "../../AppSettingsRows";
-import { ServerUpdateRow } from "../../ServerUpdateRow";
-import { versionLine } from "../settings-context";
+import { BrowserProfilesRow, NewBotEffortRow } from "../../AppSettingsRows";
 import { useSettingsShell } from "../settings-shell";
 import { AdvancedPagePart, AdvancedSection } from "../AdvancedSection";
-
-const GROUPED_NOTE = "sanremes-settings-grouped-note";
-const GROUPED_DAYS = 30;
-
-/** Shown for 30 days to a device that used Settings before it was grouped; never on a new install. */
-function useGroupedNote(): [boolean, () => void] {
-  const [shown, setShown] = useState(false);
-  useEffect(() => {
-    try {
-      const raw = localStorage.getItem(GROUPED_NOTE);
-      if (raw === "dismissed") return;
-      const first = raw ? Number(raw) : null;
-      if (first === null) {
-        const before = ["sanremes-skin", "sanremes-advanced-mode", "sanremes-send-key"].some((key) => localStorage.getItem(key) !== null);
-        if (!before) { localStorage.setItem(GROUPED_NOTE, "dismissed"); return; }
-        localStorage.setItem(GROUPED_NOTE, String(Date.now()));
-        setShown(true);
-        return;
-      }
-      setShown(Date.now() - first < GROUPED_DAYS * 86_400_000);
-    } catch { /* storage may be blocked */ }
-  }, []);
-  return [shown, () => { setShown(false); try { localStorage.setItem(GROUPED_NOTE, "dismissed"); } catch { /* storage may be blocked */ } }];
-}
-
-export function OverviewPage() {
-  const { ctx, place, go } = useSettingsShell();
-  const team = useStoreSelector((state) => state.config?.team), dispatch = useStoreDispatch();
-  const engines = useStoreSelector((state) => state.instances.filter((instance) => instance.snapshot.state === "available").length);
-  const [note, dismiss] = useGroupedNote();
-  const teamOwner = useTeamPeople()?.me?.role === "owner";
-  const apps = useConnectedAppCount();
-  return <>
-    {note && (
-      <SettingsRows>
-        <div className="flex min-h-11 items-center gap-6 py-2 pl-4 pr-2" data-settings-grouped-note="">
-          <p className="min-w-0 flex-1 text-[14px] leading-5 text-ink">{t(ctx.desktop ? "settings.overview.grouped" : "settings.overview.groupedBrowser", { place: place.name })}</p>
-          <button type="button" aria-label={t("settings.dismiss")} onClick={dismiss} className="flex size-7 shrink-0 cursor-pointer items-center justify-center rounded-full text-ink-secondary hover:bg-menu-hover hover:text-ink focus-visible:outline-2 focus-visible:outline-focus"><X size={14} aria-hidden="true" /></button>
-        </div>
-      </SettingsRows>
-    )}
-    {place.kind === "server" && !ctx.client && !window.ogb?.updater && <SettingsGroup label={t("settings.updates.title")} block="version"><SettingsRows><ServerUpdateRow title={versionLine()} /></SettingsRows></SettingsGroup>}
-    <SettingsGroup label={t("settings.overview.glance")} block="glance">
-      <SettingsRows>
-        {!ctx.client && <SettingsLinkRow title={t("settings.page.devices")} onClick={() => go("devices")} data={{ "data-glance": "devices" }} />}
-        {!ctx.client && <SettingsLinkRow title={t("settings.group.ai")} onClick={() => go("ai", "providers")} data={{ "data-glance": "ai" }}
-          value={ctx.admin ? engines > 0 ? t("settings.glance.aiReady", { count: engines }) : t("settings.glance.aiStart") : t("settings.glance.aiAdmin")} />}
-        {/* Simple's sidebar footer has Connect apps right beside the avatar, so Simple's Overview leaves the jump out and
-            stays one window tall at 900 px even while the grouped note shows. */}
-        {ctx.advanced && <SettingsLinkRow title={t("settings.glance.apps")} external value={apps === null ? undefined : apps > 0 ? t("settings.glance.appsConnected", { count: apps }) : t("settings.glance.appsNone")}
-          onClick={() => { dispatch({ type: "toggleAppSettings", open: false }); dispatch({ type: "togglePlugins", open: true }); }} data={{ "data-glance": "apps" }} />}
-      </SettingsRows>
-    </SettingsGroup>
-    <SettingsGroup label={t("settings.overview.sidebar")} block="sidebar">
-      <SettingsRows><PlaceLookRows /><DefaultBotSidebarRow simple /></SettingsRows>
-    </SettingsGroup>
-    {ctx.desktop && ctx.cloud && team && team.cloudPage && <div data-settings-block="people-and-plan"><TeamPeopleCard team={team} admin={ctx.admin} owner={teamOwner} /></div>}
-    {/* Address: a self-hosted server's own web address, Advanced only. A Cloud's address is SanRemes's to manage, so it
-        has none here (no administrator or proxy steps for a person who has no server to set up). */}
-    {place.kind === "server" && !ctx.client && <AdvancedSection anchor="address"><CustomDomainSettings /></AdvancedSection>}
-  </>;
-}
-
-/** How many apps this place has connected, for At a glance; null until it is known. */
-function useConnectedAppCount(): number | null {
-  const [count, setCount] = useState<number | null>(null);
-  useEffect(() => {
-    let alive = true;
-    void preloadConnectedApps().then((inventory) => { if (alive) setCount(Object.values(inventory.services).filter((status) => status.connected).length); }).catch(() => {});
-    return () => { alive = false; };
-  }, []);
-  return count;
-}
 
 export function AiPage() {
   const { ctx, anchor } = useSettingsShell();
@@ -147,20 +65,22 @@ export function AiPage() {
   </>;
 }
 
-export function BotsPage() {
+/** `listed` is the Team Defaults section's own listing of the bots source, so an anchor-opened page part does not
+ * leak the other Advanced-only parts into Simple. */
+export function BotsPage({ listed }: { listed?: boolean }) {
   const { ctx } = useSettingsShell();
   const config = useStoreSelector((state) => state.config);
   const paused = (config?.pausedBots?.length ?? 0) > 0;
   return <>
-    {paused && <AdvancedPagePart anchor="awake"><SettingsGroup block="awake"><SettingsRows><SettingRow title={t("settings.bots.awakeTitle")} subtitle={t("settings.bots.awakeLine")}><PausedBotsButton /></SettingRow></SettingsRows></SettingsGroup></AdvancedPagePart>}
-    <AdvancedPagePart anchor="about-you"><SettingsGroup label={t("settings.bots.aboutYou")} block="about-you"
+    {paused && <AdvancedPagePart anchor="awake" listed={listed}><SettingsGroup block="awake"><SettingsRows><SettingRow title={t("settings.bots.awakeTitle")} subtitle={t("settings.bots.awakeLine")}><PausedBotsButton /></SettingRow></SettingsRows></SettingsGroup></AdvancedPagePart>}
+    <AdvancedPagePart anchor="about-you" listed={listed}><SettingsGroup label={t("settings.bots.aboutYou")} block="about-you"
       footnote={ctx.here || !ctx.desktop ? t("settings.bots.aboutYouHome", { app: productName() }) : undefined}>
       <div className="flex flex-col gap-2">
         <Card><ProfileFields /></Card>
         <SettingsRows><DisplayNameSetting /><AwayEmailsSetting row /></SettingsRows>
       </div>
     </SettingsGroup></AdvancedPagePart>
-    <AdvancedPagePart anchor="new-bots"><SettingsGroup label={t("settings.bots.newBots")} block="new-bots">
+    <AdvancedPagePart anchor="new-bots" listed={listed}><SettingsGroup label={t("settings.bots.newBots")} block="new-bots">
       <SettingsRows><NewBotEffortRow /><DefaultBotSettings simple /></SettingsRows>
     </SettingsGroup></AdvancedPagePart>
     {!(ctx.team && !ctx.admin) && <AdvancedSection anchor="remote-teammates"><AdminOnly><RemoteTeammatesSettings /></AdminOnly></AdvancedSection>}
@@ -172,20 +92,19 @@ export function BotsPage() {
         <div data-settings-block="keep-warm" className="contents"><CacheKeepWarmSettings /></div>
       </SettingsRows>
     </SettingsGroup></AdvancedSection>}
-    {skillsLibraryEnabled(config) && <AdvancedPagePart anchor="skills"><div data-settings-block="skills"><SkillsSection /></div></AdvancedPagePart>}
-    <AdvancedSection anchor="early"><div data-settings-block="early"><ExperimentalFeaturesRow /></div></AdvancedSection>
+    {skillsLibraryEnabled(config) && <AdvancedPagePart anchor="skills" listed={listed}><div data-settings-block="skills"><SkillsSection /></div></AdvancedPagePart>}
   </>;
 }
 
-export function DesktopsPage() {
+export function DesktopsPage({ listed }: { listed?: boolean }) {
   const { ctx, anchor } = useSettingsShell();
   const [details, setDetails] = useState(anchor === "desktop-details");
   return <>
-    <AdvancedPagePart anchor="browser"><SettingsGroup label={t("settings.desktops.browserSection")} block="browser">
+    <AdvancedPagePart anchor="browser" listed={listed}><SettingsGroup label={t("settings.desktops.browserSection")} block="browser">
       <SettingsRows><BuiltInBrowserRow /><ServerSitesRow /><BrowserProxyRow />{ctx.advanced && <div data-settings-block="new-browser" className="contents"><NewBrowserSettings /></div>}</SettingsRows>
     </SettingsGroup></AdvancedPagePart>
-    <AdvancedPagePart anchor="desktops"><AdminOnly><DesktopKinds /></AdminOnly></AdvancedPagePart>
-    <AdvancedPagePart anchor="browser"><BrowserProfilesRow /></AdvancedPagePart>
+    <AdvancedPagePart anchor="desktops" listed={listed}><AdminOnly><DesktopKinds /></AdminOnly></AdvancedPagePart>
+    <AdvancedPagePart anchor="browser" listed={listed}><BrowserProfilesRow /></AdvancedPagePart>
     {ctx.advanced && (
       <AdminOnly>
         <SettingsDisclosureRow id="desktop-details" block="desktop-details" title={t("settings.desktops.detailsTitle")} subtitle={t("settings.desktops.detailsLine")}

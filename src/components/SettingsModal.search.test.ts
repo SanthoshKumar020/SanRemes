@@ -5,7 +5,7 @@ import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { setLocale } from "@/lib/i18n";
 
-const fixture = vi.hoisted(() => ({ dispatch: vi.fn(), scrolled: [] as Element[], section: "overview" }));
+const fixture = vi.hoisted(() => ({ dispatch: vi.fn(), scrolled: [] as Element[], section: "general" }));
 vi.mock("@/lib/scroll-within", () => ({ scrollWithin: (_scroller: unknown, target: Element) => { fixture.scrolled.push(target); }, scrollParent: () => null }));
 vi.mock("@/state/store", async (importOriginal) => ({
   ...await importOriginal<typeof import("@/state/store")>(),
@@ -40,7 +40,7 @@ beforeAll(() => {
 
 beforeEach(async () => {
   vi.clearAllMocks();
-  fixture.section = "overview";
+  fixture.section = "general";
   setLocale("en");
   scrolled.length = 0;
   vi.stubGlobal("fetch", vi.fn(async () => new Response("{}", { status: 404 })));
@@ -75,12 +75,12 @@ describe("Settings search in Simple mode", () => {
     type("notifications");
     const first = document.querySelector<HTMLButtonElement>("[data-settings-hit]")!;
     expect(first.getAttribute("data-settings-hit")).toBe("notifications");
-    // Simple keeps notifications on This app (This browser in a tab), not on General.
+    // Notifications live on General, on This app (This browser in a tab).
     expect(first.textContent, "a browser tab is This browser").toContain("This browser");
-    expect(first.textContent).not.toContain("General");
+    expect(first.textContent).toContain("General");
     type("devices");
-    expect(document.querySelector("[data-settings-hit]")!.getAttribute("data-settings-hit")).toBe("page:devices");
-    expect(document.querySelector("[data-settings-hit]")!.textContent).toContain("Devices");
+    expect(document.querySelector("[data-settings-hit]")!.getAttribute("data-settings-hit")).toBe("page:computers");
+    expect(document.querySelector("[data-settings-hit]")!.textContent).toContain("Computers");
   });
 
   it("tags an Advanced row from Simple; choosing it lands on the row and Simple mode stays on", () => {
@@ -89,15 +89,15 @@ describe("Settings search in Simple mode", () => {
     expect(hit.textContent).toContain("Advanced");
     flushSync(() => hit.click());
     expect(vi.mocked(setAdvancedMode)).not.toHaveBeenCalled();
-    expect(fixture.dispatch).toHaveBeenCalledWith({ type: "toggleAppSettings", open: true, section: "bots" });
+    expect(fixture.dispatch).toHaveBeenCalledWith({ type: "toggleAppSettings", open: true, section: "team-defaults" });
   });
 
   it("says plainly when nothing matches, with the Help Center beside it", () => {
     type("zzqx");
     expect(document.querySelector("[data-settings-no-match]")!.textContent).toContain("Nothing matches “zzqx”");
     expect(document.querySelector("[data-settings-hit]")).toBeNull();
-    type("phone");
-    expect(document.querySelector("[data-settings-no-match]")!.textContent).toContain("Nothing matches “phone”");
+    type("toaster");
+    expect(document.querySelector("[data-settings-no-match]")!.textContent).toContain("Nothing matches “toaster”");
     expect(document.querySelector("[data-settings-hit]")).toBeNull();
   });
 
@@ -105,6 +105,6 @@ describe("Settings search in Simple mode", () => {
     type("vault");
     expect(document.querySelector("[data-settings-results]")).not.toBeNull();
     type("");
-    expect(document.querySelector('[data-settings-page="vault"]')).not.toBeNull();
+    expect(document.querySelector('[data-settings-page="privacy-data"]')).not.toBeNull();
   });
 });

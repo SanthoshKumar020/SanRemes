@@ -78,23 +78,22 @@ afterAll(() => {
 const open = async () => {
   forgetSharedSession();
   requests.length = 0;
-  flushSync(() => dispatch({ type: "toggleAppSettings", open: true, section: "overview" }));
+  flushSync(() => dispatch({ type: "toggleAppSettings", open: true, section: "computers" }));
   await settle();
-  expect(document.querySelector("[data-settings-page-body='overview']")).not.toBeNull();
+  expect(document.querySelector("[data-settings-page-body='computers']")).not.toBeNull();
 };
 const close = async () => {
   flushSync(() => dispatch({ type: "toggleAppSettings", open: false }));
   await settle();
 };
 
-describe("opening Settings on Overview", () => {
+describe("opening Settings on Computers", () => {
   it("asks for the session once, and once each for what the phone row needs", async () => {
     expect(seen.config, "the store holds the config before Settings opens").not.toBeNull();
     await open();
     expect(gets("/api/auth/session")).toBe(1);
     expect(gets("/api/auth/sessions")).toBe(1);
     expect(gets("/api/config")).toBe(1);
-    expect(document.querySelector("[data-glance='devices']")?.textContent).toContain("Not set up");
     await close();
   });
 

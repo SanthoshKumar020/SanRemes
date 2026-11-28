@@ -6,7 +6,7 @@ description: "Why the SanRemes phone app can't reach the person's computer, and 
 # When the phone can't reach their computer
 
 The SanRemes phone app reaches the person's computer, where the SanRemes
-desktop app runs, in the ways turned on in Settings → Devices:
+desktop app runs, in the ways turned on in Settings → Computers:
 
 - **Same Wi-Fi**: the phone and the computer are on the same network. Every
   version of the phone app can use it.
@@ -27,12 +27,12 @@ can't tell why.
    paired phone still has an older app. Then that is the cause. Tell them to
    update the SanRemes app on that phone from its app store, then open it once
    on the same Wi-Fi as this computer: that upgrades its pairing by itself. If
-   that doesn't reconnect it, they pair it again in Settings → Devices
+   that doesn't reconnect it, they pair it again in Settings → Computers
    (the phone's row there has Pair again), then remove its old entry.
 2. With no such line, never say the link ended or that their app is too old.
    Check the usual things, one at a time: the computer is on and awake with
    SanRemes open; on the same Wi-Fi the phone connects; Anywhere, through
-   SanRemes is on in Settings → Devices; the phone is in the paired list
+   SanRemes is on in Settings → Computers; the phone is in the paired list
    and its Connect from is Anywhere, not Wi-Fi and Tailscale only.
 3. If you run on My Cloud, phones reach the Cloud through its own web address,
    not these ways: this guide is about the desktop app on their computer.

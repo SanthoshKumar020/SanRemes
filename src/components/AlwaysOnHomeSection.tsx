@@ -1,4 +1,4 @@
-// Settings → Devices → Always-on home: a spare computer (a Mac mini, say) as the person's own Cloud at home. On
+// Settings → Computers → Always-on home: a spare computer (a Mac mini, say) as the person's own Cloud at home. On
 // that computer, one switch makes it one; on their main computer, the steps to add it and what it then does for them.
 import { useEffect, useId, useState } from "react";
 import { Check, ChevronRight } from "lucide-react";

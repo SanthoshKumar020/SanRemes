@@ -41,7 +41,7 @@ function useUnhide() {
   return { busy, error, unhide };
 }
 
-/** The hidden providers as the last rows of Settings → AI → More providers: each with its mark, a status saying it is
+/** The hidden providers as the last rows of Settings → AI & models → More providers: each with its mark, a status saying it is
  * hidden, and Unhide. */
 export function HiddenProviderRows({ hidden }: { hidden: HiddenProvider[] }) {
   const { busy, error, unhide } = useUnhide();

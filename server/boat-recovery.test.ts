@@ -842,7 +842,7 @@ describe("a start the Admin refuses for computers at once", () => {
     await deadTwice(botId);
     await expect(boat.provisionBoat(cfg, botId, "Bot")).rejects.toMatchObject({ code: journal.BOAT_DELETION_FINISHED });
     expect(setAside(box.id)).toBe(true);
-    expect(recovery.claimSentence("another-bot", refusal)).toMatch(/set aside, with their files, until \d{4}-\d{2}-\d{2}.*Settings → Desktops & browser → Desktops/);
+    expect(recovery.claimSentence("another-bot", refusal)).toMatch(/set aside, with their files, until \d{4}-\d{2}-\d{2}.*Settings → Computers/);
     expect(recovery.claimSentence("another-bot", new Error("something else"))).toBeUndefined();
   });
 });

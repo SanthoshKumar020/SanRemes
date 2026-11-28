@@ -1,6 +1,6 @@
 // A bot's cloud computer that stopped answering is never deleted by itself: it is set aside. It is stopped (the provider
 // keeps its disk), renamed so it is no longer the bot's, and a new computer is made for the bot. The old one is kept for
-// DEAD_COMPUTER.setAsideKeepMs, listed in Settings → Desktops & browser → Desktops, and only then deleted
+// DEAD_COMPUTER.setAsideKeepMs, listed in Settings → Computers, and only then deleted
 // (deleteExpiredSetAside). If the new computer cannot be made (the plan has no room for one more, say), the old one gets
 // its name back and stays the bot's: nothing is lost either way.
 //

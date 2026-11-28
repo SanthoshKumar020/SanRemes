@@ -1,31 +1,23 @@
 import type { SettingsPageId } from "../settings-index";
-import { AccountPage, PlanPage } from "./AccountPages";
-import { AppPage, AppearancePage, GeneralPage } from "./AppPages";
-import { DataPage, ImportExportPage, InstallationsPage, PeoplePage, SpendingPage, VaultPage } from "./DataPages";
-import { DevicesPage } from "./DevicesPage";
-import { FeaturesPage } from "./FeaturesPage";
-import { AiPage, BotsPage, DesktopsPage, OverviewPage } from "./PlacePages";
-import { StoragePage } from "./StoragePage";
+import {
+  AboutSection, AdvancedSettingsSection, AiModelsSection, AppearanceSection, ComputersSection,
+  ConnectedAppsSection, FeaturesSection, GeneralSection, PrivacyDataSection, ShortcutsSection,
+  TeamDefaultsSection, VoiceSoundSection,
+} from "./UnifiedSections";
 
 const PAGES: Record<SettingsPageId, () => React.ReactNode> = {
-  overview: OverviewPage,
-  devices: DevicesPage,
-  ai: AiPage,
-  bots: BotsPage,
-  desktops: DesktopsPage,
-  vault: VaultPage,
-  usage: SpendingPage,
-  transfer: ImportExportPage,
-  storage: StoragePage,
-  data: DataPage,
-  people: PeoplePage,
-  installations: InstallationsPage,
-  account: AccountPage,
-  plan: PlanPage,
-  app: AppPage,
-  general: GeneralPage,
-  appearance: AppearancePage,
-  features: FeaturesPage,
+  general: GeneralSection,
+  appearance: AppearanceSection,
+  "ai-models": AiModelsSection,
+  "team-defaults": TeamDefaultsSection,
+  computers: ComputersSection,
+  "connected-apps": ConnectedAppsSection,
+  "voice-sound": VoiceSoundSection,
+  "privacy-data": PrivacyDataSection,
+  features: FeaturesSection,
+  shortcuts: ShortcutsSection,
+  advanced: AdvancedSettingsSection,
+  about: AboutSection,
 };
 
 export function SettingsPageBody({ page }: { page: SettingsPageId }) {

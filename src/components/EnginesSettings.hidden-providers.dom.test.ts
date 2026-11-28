@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-// Settings → AI → Providers against a small model of the server: a hidden provider leaves /api/instances (as
+// Settings → AI & models → Providers against a small model of the server: a hidden provider leaves /api/instances (as
 // withInstanceConfig does) and is listed only by /api/instances/hidden.
 import { act, createElement } from "react";
 import { createRoot, type Root } from "react-dom/client";
@@ -89,7 +89,7 @@ const click = async (target: Element | null | undefined) => {
 const rowButton = (instanceId: string) => container.querySelector(`[data-simple-engine="${instanceId}"] button`);
 const moreCount = () => container.querySelector('[data-settings-disclosure="ai-more"]')?.textContent;
 
-describe("Settings → AI: a provider hidden from its own card", () => {
+describe("Settings → AI & models: a provider hidden from its own card", () => {
   it("stays listed under More providers → Hidden, and Unhide brings it back with its row", async () => {
     await render();
     expect(rows()).toContain("kimi");
@@ -179,7 +179,7 @@ describe("Settings → AI: a provider hidden from its own card", () => {
   });
 });
 
-describe("Settings → AI: Sign out on other CLI sign-ins", () => {
+describe("Settings → AI & models: Sign out on other CLI sign-ins", () => {
   const grok: InstanceInfo = {
     instanceId: "grok", driverKind: "grokAgent", displayName: "Grok", cliDefault: "grok",
     snapshot: { state: "available", authenticated: true }, models: { default: "grok", options: [] },
@@ -240,7 +240,7 @@ const STATES: Record<string, InstanceInfo["snapshot"] | "hidden"> = {
   hidden: "hidden",
 };
 
-describe("Settings → AI lists every provider the app knows", () => {
+describe("Settings → AI & models lists every provider the app knows", () => {
   const catalog = Object.entries(BUILT_IN_INSTANCE_DRIVERS);
   const instance = ([instanceId, driverKind]: [string, string], index: number, snapshot: InstanceInfo["snapshot"]): InstanceInfo => ({
     instanceId, driverKind, displayName: instanceId, snapshot, models: { default: "model", options: [] },
@@ -269,7 +269,7 @@ describe("Settings → AI lists every provider the app knows", () => {
   });
 });
 
-describe("Settings → AI → ChatGPT: the built-in account rows can be hidden", () => {
+describe("Settings → AI & models → ChatGPT: the built-in account rows can be hidden", () => {
   const codexAccount: InstanceInfo = { ...codex, authentication: { method: "device-code", signOut: true } };
   const plan: InstanceInfo = {
     instanceId: "chatgpt", driverKind: "codex", displayName: "ChatGPT plan", cliDefault: "codex",

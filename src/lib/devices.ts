@@ -27,7 +27,7 @@ export type DeviceAction =
   | { type: "pair-again"; placeId: string; address: string }
   | { type: "retry"; placeId: string }
   | { type: "copy-update"; install: ServerInstall | null }
-  | { type: "manage"; page: "ai" | "desktops" | "app"; anchor?: string }
+  | { type: "manage"; page: "ai-models" | "computers" | "general"; anchor?: string }
   | { type: "turn-on-way" };
 
 export interface Device {

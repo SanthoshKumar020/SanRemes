@@ -43,7 +43,7 @@ describe("failed turn text", () => {
   it("keeps the engine's words when there is no sign-in to offer", () => {
     expect(activityPreview(loginRow, engine({}, { authenticated: true }))).toBe("Not logged in · Please run /login");
     const keyed = engine({ driverKind: "opencode", access: "api" } as Partial<InstanceInfo>, { version: "1" });
-    expect(activityPreview({ ...loginRow, name: "error: Add your key in Settings → API keys" }, keyed)).toBe("Add your key in Settings → API keys");
+    expect(activityPreview({ ...loginRow, name: "error: Add your key in Settings → AI & models → Other services" }, keyed)).toBe("Add your key in Settings → AI & models → Other services");
     expect(signedOutEngine(loginRow, keyed)).toBeUndefined();
     expect(activityPreview({ name: "error: rate limited", ok: false }, engine())).toBe("rate limited");
     expect(activityPreview(loginRow, undefined)).toBe("Not logged in · Please run /login");

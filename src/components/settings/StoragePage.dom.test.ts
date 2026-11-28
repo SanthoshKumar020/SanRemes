@@ -81,14 +81,14 @@ async function openSettings({ storage, sessionAnswer = ADMIN, config = CONFIG, s
   flushSync(() => dispatch({ type: "toggleAppSettings", open: true, section } as never));
   await settle();
 }
-const storageInNav = () => document.querySelector("button[data-settings-page='storage']");
+const storageRow = () => document.querySelector("[data-storage-summary]");
 const storageReads = () => requests.filter((request) => request === `GET ${STORAGE}`).length;
 
-describe("who gets Settings → Storage", () => {
+describe("who gets Storage in Settings → Privacy & data", () => {
   it("an owner or admin of a Cloud home: Storage is in the list, and opens on how full it is and its largest bots", async () => {
-    await openSettings({ storage: REPORT, section: "storage" });
-    expect(storageInNav()?.textContent).toContain("Storage");
-    expect(document.querySelector("[data-settings-page-body='storage']")).not.toBeNull();
+    await openSettings({ storage: REPORT, section: "privacy-data" });
+    expect(document.querySelector("[data-settings-page-body='privacy-data']")).not.toBeNull();
+    expect(storageRow()).not.toBeNull();
     expect(document.querySelector("[data-storage-summary]")?.getAttribute("data-band")).toBe("near");
     expect(document.querySelector("[data-storage-bot]")?.textContent).toBe("Chief7 GB");
     // Seeing it here is what keeps the sidebar's line for this band away.
@@ -97,14 +97,14 @@ describe("who gets Settings → Storage", () => {
   });
 
   it("opening Storage reads the report and never starts a measurement", async () => {
-    await openSettings({ storage: REPORT, section: "storage" });
+    await openSettings({ storage: REPORT, section: "privacy-data" });
     expect(storageReads()).toBeGreaterThan(0);
     expect(requests.filter((request) => request.startsWith("POST /api/diagnostics/storage"))).toEqual([]);
   });
 
   it("a Team Cloud's admin: their own SanRemes keeps its name, and a bot the app isn't shown reads as a private bot", async () => {
     const answers = { ...REPORT, storage: storageReport({ bots: [{ id: "mine", bytes: 7 * GB, files: 1 }, { id: "theirs", bytes: 3 * GB, files: 1 }] }) };
-    await openSettings({ storage: answers, section: "storage", config: { ...CONFIG, team: { id: "team-1", name: "Studio" } },
+    await openSettings({ storage: answers, section: "privacy-data", config: { ...CONFIG, team: { id: "team-1", name: "Studio" } },
       bots: [{ id: "mine", name: "SanRemes", threadId: "t1", defaultBot: { person: "ada@example.com" } }] });
     expect([...document.querySelectorAll("[data-storage-bot]")].map((row) => row.textContent)).toEqual(["SanRemes7 GB", "Private bot3 GB", "Deleted bots1.5 GB", "Other bots512 MB"]);
   });
@@ -112,7 +112,7 @@ describe("who gets Settings → Storage", () => {
   it("a team member who is not an admin: no Storage page, and the route is never asked", async () => {
     await openSettings({ storage: REPORT, sessionAnswer: session(["client"]), config: { ...CONFIG, team: { id: "team-1", name: "Acme" } } });
     expect(document.querySelector("[data-settings-page-body]")).not.toBeNull();
-    expect(storageInNav()).toBeNull();
+    expect(storageRow()).toBeNull();
     expect(storageReads()).toBe(0);
   });
 
@@ -121,9 +121,9 @@ describe("who gets Settings → Storage", () => {
     ["an older Cloud without the route", 404],
     ["a refusal", 403],
   ])("%s: no Storage page", async (_name, storage) => {
-    await openSettings({ storage, section: "storage" });
+    await openSettings({ storage, section: "privacy-data" });
     expect(storageReads()).toBe(1);
-    expect(storageInNav()).toBeNull();
-    expect(document.querySelector("[data-settings-page-body='storage']")).toBeNull();
+    expect(storageRow()).toBeNull();
+    expect(document.querySelector("[data-settings-page-body='privacy-data']")).not.toBeNull();
   });
 });

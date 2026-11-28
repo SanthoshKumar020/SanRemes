@@ -100,7 +100,7 @@ function AccountMenu({ group, instance, onRename }: { group: AccountGroup; insta
     setError(null);
     try {
       const path = `/api/instances/${encodeURIComponent(instance.instanceId)}${action === "signOut" ? "/auth/sign-out" : ""}`;
-      // Hide leaves the account out of every model list until Unhide (Settings → AI → More providers).
+      // Hide leaves the account out of every model list until Unhide (Settings → AI & models → More providers).
       const init = action === "signOut" ? { method: "POST" } : action === "remove" ? { method: "DELETE" } : { method: "PATCH", body: JSON.stringify({ hidden: true }) };
       await showInstances(await api(path, init)).catch(() => {});
     } catch (cause) {

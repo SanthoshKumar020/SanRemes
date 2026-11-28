@@ -7,7 +7,7 @@ const byId = new Map(PLACES.map((place) => [place.id, place]));
 
 function described(place: SettingsPlace): string {
   const notes = [
-    ...(place.advanced ? [place.simplePath ? `in Simple mode it is at ${place.simplePath}` : "shown in Advanced mode only; app_settings set appearance.advanced true turns it on"] : []),
+    ...(place.advanced ? ["shown in Advanced mode only; app_settings set appearance.advanced true turns it on"] : []),
     ...(place.only ? [`only in ${place.only}`] : []),
   ];
   return notes.length ? `${place.path} (${notes.join("; ")})` : place.path;

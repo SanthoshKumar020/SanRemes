@@ -47,7 +47,7 @@ const click = async (target: Element | undefined) => { expect(target).toBeTruthy
 const row = (instanceId: string) => container.querySelector(`[data-simple-engine="${instanceId}"]`)!;
 const fold = (instanceId: string) => container.querySelector(`[data-provider-fold="${instanceId}"]`)!;
 
-describe("Settings → AI → an added server's Manage", () => {
+describe("Settings → AI & models → an added server's Manage", () => {
   it("removes a duplicate LM Studio after asking, and keeps the other one", async () => {
     await render();
     await click(row("openai-compat-b").querySelector("button")!);

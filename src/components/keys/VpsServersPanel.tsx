@@ -70,11 +70,11 @@ function AddDefault({ onNotice }: { onNotice: (notice: string | null) => void })
   );
 }
 
-/** A named server, as a row that opens it on Devices, where it is edited and removed. */
+/** A named server, as a row that opens it on Computers, where it is edited and removed. */
 function ServerLink({ server }: { server: VpsNamedServer }) {
   const shell = useContext(SettingsShellContext);
   const dispatch = useStoreDispatch();
-  const open = () => (shell ? shell.go("devices", sshServerAnchor(server.sshAlias)) : dispatch({ type: "toggleAppSettings", open: true, section: "devices" }));
+  const open = () => (shell ? shell.go("computers", sshServerAnchor(server.sshAlias)) : dispatch({ type: "toggleAppSettings", open: true, section: "computers" }));
   return (
     <button type="button" data-vps-server-link={server.sshAlias} onClick={open} aria-label={t("keys.vps.servers.editIn", { name: server.name })}
       className="-mx-2 flex min-h-10 w-[calc(100%+16px)] cursor-pointer items-center gap-3 rounded-md px-2 py-2 text-start hover:bg-ink/[0.03] focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus">

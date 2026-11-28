@@ -56,7 +56,7 @@ async function submit() {
   await act(async () => { await new Promise((resolve) => setTimeout(resolve, 0)); });
 }
 
-describe("Settings → Vault: logins", () => {
+describe("Settings → Privacy & data → Vault: logins", () => {
   it("lists each login by site, the sign-in hosts it also fills on, username, 2FA, source, who may use it and last use", async () => {
     fixture.api.mockResolvedValueOnce({ logins: [CARD_LOGIN, SHARED_LOGIN, TENANT_LOGIN], onePassword: OFF });
     await render();
@@ -342,7 +342,7 @@ describe("Settings → Vault: logins", () => {
   });
 });
 
-describe("Settings → Vault: keys and secrets", () => {
+describe("Settings → Privacy & data → Vault: keys and secrets", () => {
   const SAVED = { id: "s1", name: "Stripe secret key", source: "card", bots: ["pepper"], createdAt: 1, updatedAt: 1 };
   const LINKED = { id: "1password:v1:i9", name: "Notion token", fields: [], source: "linked", provider: "1password", bots: "all", readOnly: true };
   const listed = (secrets: unknown[] = [SAVED, LINKED]) => ({ logins: [CARD_LOGIN], secrets, onePassword: OFF });
@@ -440,7 +440,7 @@ describe("Settings → Vault: keys and secrets", () => {
   });
 });
 
-describe("Settings → Vault with My Cloud", () => {
+describe("Settings → Privacy & data → Vault with My Cloud", () => {
   afterEach(() => { delete (window as { ogb?: unknown }).ogb; });
   const where = (site: string) => host.querySelector(`[data-login-row="${site}"] [data-login-where]`)?.textContent;
 

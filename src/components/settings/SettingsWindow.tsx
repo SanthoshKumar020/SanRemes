@@ -5,7 +5,6 @@ import { t } from "@/lib/i18n";
 import { glassPopupFrameStyle, glassPopupTopInset, GLASS_POPUP_GUTTER } from "@/lib/glass-popup";
 import { scrollWithin } from "@/lib/scroll-within";
 import { useMediaQuery } from "@/lib/use-media-query";
-import { setAdvancedMode } from "@/lib/interface-mode";
 import { api, type ConfigStatus } from "@/state/store";
 import { useStoreDispatch, useStoreSelector } from "@/state/store-select";
 import { useIsTopLayer } from "../Layer";
@@ -58,7 +57,7 @@ export function SettingsWindow() {
   const narrow = useMediaQuery(NARROW, false);
   const target = resolveSettingsTarget(section, ctx);
   const [anchor, setAnchor] = useState<string | null>(target.anchor ?? null);
-  const [narrowPage, setNarrowPage] = useState(section !== "overview");
+  const [narrowPage, setNarrowPage] = useState(section !== "general");
   const [query, setQuery] = useState("");
   const [sub, setSub] = useState<SettingsSub | null>(null);
   const [headerAction, setHeaderAction] = useState<ReactNode | null>(null);
@@ -67,7 +66,7 @@ export function SettingsWindow() {
   const dialogRef = useRef<HTMLDivElement>(null);
   const scrollRef = useRef<HTMLDivElement>(null);
 
-  useEffect(() => { setAnchor(target.anchor ?? null); setNarrowPage((open) => open || section !== "overview"); }, [section, target.anchor]);
+  useEffect(() => { setAnchor(target.anchor ?? null); setNarrowPage((open) => open || section !== "general"); }, [section, target.anchor]);
   useEffect(() => {
     const frame = window.requestAnimationFrame(() => {
       if (anchor) revealAnchor(scrollRef.current, anchor);
@@ -78,8 +77,8 @@ export function SettingsWindow() {
   useEffect(() => window.ogb?.onOpenAppSettings?.(() => setQuery("")), []);
   useEffect(markOpened, []);
 
-  const hits = useMemo(() => searchSettings(query, ctx, (entry) => hitLabel({ entry, elsewhere: false, score: 0 }, place, ctx.desktop),
-    (candidate) => pageLabel(candidate, place, ctx.desktop)), [query, ctx, place]);
+  const hits = useMemo(() => searchSettings(query, ctx, (entry) => hitLabel({ entry, elsewhere: false, score: 0 }),
+    (candidate) => pageLabel(candidate)), [query, ctx, place]);
 
   const keyHits = useMemo(() => (ctx.client || !query.trim() ? [] : KEY_CATALOG.filter((entry) => !keyHidden(entry.id, config) && keyMatches(entry, query.trim().toLowerCase(), config)).slice(0, 8)), [ctx.client, query, config]);
   const openKey = (entry: KeyEntry) => { setQuery(""); setNarrowPage(true); dispatch(entry.uses ? openKeySettings(entry.uses, entry.id) : openKeySettings(entry.id)); };
@@ -93,9 +92,7 @@ export function SettingsWindow() {
   };
   const openHit = (hit: SearchHit) => {
     const entry = hit.entry;
-    if (entry.jump === "apps") { close(); dispatch({ type: "togglePlugins", open: true }); return; }
     if (entry.jump === "automations") { close(); dispatch({ type: "showRoutines", view: "list" }); return; }
-    if (entry.jump === "shortcuts") { close(); dispatch({ type: "toggleShortcuts", open: true }); return; }
     if (entry.jump === "bot") { close(); return; }
     if (hit.elsewhere) { computer.open?.(); return; }
     go(entry.page, entry.anchor);
@@ -104,15 +101,9 @@ export function SettingsWindow() {
   const search = (next: string) => {
     setQuery(next);
     if (next.trim() || ctx.advanced) return;
-    if (!page.when(ctx)) dispatch({ type: "toggleAppSettings", open: true, section: "overview" });
+    if (!page.when(ctx)) dispatch({ type: "toggleAppSettings", open: true, section: "general" });
     else if (anchor && needsAdvanced({ page: target.page, anchor }, ctx)) setAnchor(null);
   };
-  /** Turning Advanced off on a page Simple doesn't show lands on the place's Overview; anywhere else it stays put. */
-  const setAdvanced = (on: boolean) => {
-    if (!on && !pageById(target.page).when({ ...ctx, advanced: false })) dispatch({ type: "toggleAppSettings", open: true, section: "overview" });
-    setAdvancedMode(on);
-  };
-
   useEffect(() => {
     const previousFocus = document.activeElement instanceof HTMLElement ? document.activeElement : null;
     const dialog = dialogRef.current;
@@ -144,12 +135,12 @@ export function SettingsWindow() {
   }, [dispatch, isTop]);
 
   const shell: SettingsShell = { ctx, place, page: target.page, anchor, go, narrow, setSub, setHeaderAction };
-  const missing = target.missing ? pageLabel(pageById(target.missing), place, ctx.desktop) : undefined;
+  const missing = target.missing ? pageLabel(pageById(target.missing)) : undefined;
   const showList = narrow && !narrowPage;
   // Narrow header: the back label and the centred page title share 48 px of height; when the pair can't fit (half the
   // width each side of the centre), the back button says only "Back", and keeps only its chevron when even that can't.
   const backFull = sub ? sub.back : t("settings.title");
-  const headTitle = sub ? sub.short ?? sub.title : pageLabel(page, place, ctx.desktop);
+  const headTitle = sub ? sub.short ?? sub.title : pageLabel(page);
   const backFits = (label: string) => typeof window === "undefined" || window.innerWidth / 2 - 16 - (30 + label.length * 7) >= (headTitle.length * 9) / 2;
   const backLabel = !narrow || backFits(backFull) ? backFull : backFits(t("rail.back")) ? t("rail.back") : null;
   const closeButton = (
@@ -190,7 +181,7 @@ export function SettingsWindow() {
             <div className="flex min-h-0 flex-1">
               {(!narrow || showList) && (
                 <SettingsNav ctx={ctx} place={place} pages={pages} current={narrow ? null : target.page} query={query} hits={hits} narrow={narrow}
-                  onQuery={search} onOpen={(next) => go(next)} onHit={openHit} keyHits={keyHits} onKey={openKey} onClose={close} onAdvanced={setAdvanced} />
+                  onQuery={search} onOpen={(next) => go(next)} onHit={openHit} keyHits={keyHits} onKey={openKey} onClose={close} />
               )}
               {(!narrow || !showList) && (
                 <div className="relative flex min-h-0 min-w-0 flex-1 flex-col">

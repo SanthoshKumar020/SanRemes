@@ -86,7 +86,7 @@ describe("an Advanced setting found from Simple", () => {
     search("routing");
     expect(hit("routing").textContent).toContain("Advanced");
     flushSync(() => hit("routing").click());
-    expect(fx.section).toBe("ai");
+    expect(fx.section).toBe("ai-models");
     await vi.waitFor(() => expect(body().textContent).toContain("MARKER:routing;"));
     const peek = document.querySelector<HTMLElement>('[data-settings-peek="routing"]')!;
     expect(peek.textContent).toContain("Advanced setting");
@@ -96,35 +96,37 @@ describe("an Advanced setting found from Simple", () => {
 
     search("");
     expect(body().textContent).not.toContain("MARKER:routing;");
-    expect(fx.section).toBe("ai");
+    expect(fx.section).toBe("ai-models");
     expect(fx.setAdvancedMode).not.toHaveBeenCalled();
   });
 
-  it("opens a row on a page only Advanced lists with just its section, marked, and clearing the search goes back to Overview", async () => {
+  it("opens an Advanced row on General with just its section, marked, and clearing the search goes back to General", async () => {
     flushSync(() => root.render(createElement(SettingsModal)));
     search("analytics");
     flushSync(() => hit("analytics").click());
     expect(fx.section).toBe("general");
     await vi.waitFor(() => expect(document.querySelector('[data-settings-peek="privacy"]')?.textContent).toContain("Advanced setting"));
     expect(body().querySelector('[data-settings-block="privacy"]')).not.toBeNull();
-    expect(body().querySelector('[data-settings-block="typing"]')).toBeNull();
-    expect(body().querySelector('[data-settings-block="notifications"]')).toBeNull();
+    expect(body().querySelector('[data-settings-block="typing-more"]')).toBeNull();
+    expect(body().querySelector('[data-settings-block="open-at-login"]')).toBeNull();
     expect(header().textContent).not.toContain("Advanced setting");
-    expect(document.querySelector('[data-settings-page="general"]')).toBeNull();
     expect(fx.setAdvancedMode).not.toHaveBeenCalled();
 
     search("");
-    expect(fx.section).toBe("overview");
+    expect(fx.section).toBe("general");
     expect(document.querySelector("[data-settings-peek]")).toBeNull();
+    expect(document.querySelector('[data-settings-page="general"]')).not.toBeNull();
   });
 
-  it("opens a page only Advanced lists whole, at its Simple level, with the mark beside its title", async () => {
+  it("opens General whole, at its Simple level, with no mark beside its title", async () => {
     flushSync(() => root.render(createElement(SettingsModal)));
     search("general");
     flushSync(() => hit("page:general").click());
     await vi.waitFor(() => expect(body().getAttribute("data-settings-page-body")).toBe("general"));
-    expect(header().textContent).toContain("Advanced setting");
-    for (const block of ["typing", "notifications", "privacy"]) expect(body().querySelector(`[data-settings-block="${block}"]`)).not.toBeNull();
+    expect(header().textContent).not.toContain("Advanced setting");
+    expect(body().querySelector('[data-settings-block="typing"]')).not.toBeNull();
+    expect(body().querySelector('[data-settings-block="notifications"]')).not.toBeNull();
+    expect(body().querySelector('[data-settings-block="privacy"]')).toBeNull();
     expect(document.querySelector("[data-settings-peek]")).toBeNull();
     expect(fx.setAdvancedMode).not.toHaveBeenCalled();
   });
@@ -138,14 +140,14 @@ describe("an Advanced setting found from Simple", () => {
     expect(fx.setAdvancedMode).not.toHaveBeenCalled();
   });
 
-  it("opens an old link to Activity at the top of Data in the desktop app, where only a browser has Activity", async () => {
+  it("opens an old link to Activity at the top of Privacy & data in the desktop app, where only a browser has Activity", async () => {
     vi.stubGlobal("ogb", { platform: "darwin" });
     fx.section = "activity";
     flushSync(() => root.render(createElement(SettingsModal)));
-    await vi.waitFor(() => expect(body().getAttribute("data-settings-page-body")).toBe("data"));
+    await vi.waitFor(() => expect(body().getAttribute("data-settings-page-body")).toBe("privacy-data"));
     expect(body().querySelector('[data-settings-block="storage"]')).not.toBeNull();
     expect(body().querySelector('[data-settings-block="activity"]')).toBeNull();
-    expect(header().textContent).toContain("Advanced setting");
+    expect(header().textContent).not.toContain("Advanced setting");
     expect(fx.setAdvancedMode).not.toHaveBeenCalled();
   });
 

@@ -4,6 +4,8 @@ import { ChromeRail } from "./components/ChromeRail";
 import { PageBoundary } from "./components/PageBoundary";
 import { bootstrapBrand } from "./lib/brand";
 import { applyFont, readFont } from "./lib/fonts";
+import { applyDensity, readDensity } from "./lib/density";
+import { applyFontSize, readFontSize } from "./lib/font-size";
 import { settleInterfaceMode } from "./lib/new-look";
 import { loadPageLanguage } from "./lib/language-preference";
 import { applySkinChoice, readSkinChoice } from "./lib/skins";
@@ -18,6 +20,8 @@ if (window.ogb?.rail?.expand) {
   settleInterfaceMode();
   applySkinChoice(readSkinChoice());
   applyFont(readFont());
+  applyFontSize(readFontSize());
+  applyDensity(readDensity());
   startTheme();
   document.documentElement.style.background = document.body.style.background = "transparent";
   void Promise.all([bootstrapBrand(), loadPageLanguage(), loadTheme()]).then(() => {
