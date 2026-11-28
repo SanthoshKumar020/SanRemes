@@ -16,6 +16,7 @@ import { BOT_PROFILE_LIMITS } from "../../../shared/bot-profile";
 import { REPLY_STYLES, type ReplyStyle } from "../../../shared/reply-style";
 import { ApprovalChip } from "../ComposerPlusMenu";
 import { useDesktopCapabilities } from "../DesktopCapabilities";
+import { SystemsPanelCard } from "../SystemsPanelCard";
 import { DefaultBotHideRow } from "../DefaultBotControls";
 import { SoulField } from "../SoulField";
 import { BotApiCard } from "../bot-settings/BotApiCard";
@@ -143,6 +144,8 @@ export function SettingsPage({ bot, derived, onOpen, editingInstructions = false
           </button>
         )}
       </Card>
+
+      <SystemsPanelCard bot={bot} />
 
       <HeavyBotRow bot={bot} />
 

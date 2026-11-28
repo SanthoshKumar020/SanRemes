@@ -9,7 +9,9 @@ import { departmentNames } from "./bot-sections";
 import { BotAvatar } from "./Avatar";
 import { botModel } from "./BotModelBadge";
 import { openBotSettings } from "./bot-panel/panel-link";
+import { Segmented, type SegmentOption } from "./bot-panel/rows";
 import { Select } from "./Select";
+import { SystemsLibrary } from "./SystemsLibrary";
 
 export type TeamStatusFilter = "active" | "all";
 
@@ -52,6 +54,7 @@ export function filterTeamBots(bots: readonly Bot[], filters: TeamFilters): Bot[
 
 export function TeamPage() {
   const { state, dispatch } = useStore();
+  const [view, setView] = useState<"bots" | "systems">("bots");
   const [status, setStatus] = useState<TeamStatusFilter>("active");
   const [workspace, setWorkspace] = useState("");
   const bots = useMemo(() => state.bots.filter((bot) => !bot.hidden), [state.bots]);
@@ -67,12 +70,29 @@ export function TeamPage() {
       <div className="mx-auto flex w-full max-w-2xl flex-col gap-6 px-6 py-8">
         <header className="flex items-center justify-between gap-3">
           <h1 className="text-[20px] font-semibold leading-7 tracking-[-0.01em] text-ink">{t("team.title")}</h1>
-          <button type="button" className="ui-button ui-button-primary ui-button-pill touch:min-h-10" onClick={() => dispatch({ type: "newBot" })}>
-            <Plus size={16} aria-hidden="true" />
-            {t("sidebar.newBot")}
-          </button>
+          {view === "bots" && (
+            <button type="button" className="ui-button ui-button-primary ui-button-pill touch:min-h-10" onClick={() => dispatch({ type: "newBot" })}>
+              <Plus size={16} aria-hidden="true" />
+              {t("sidebar.newBot")}
+            </button>
+          )}
         </header>
 
+        <Segmented
+          attr="team-view"
+          label={t("team.title")}
+          value={view}
+          onChange={(next) => setView(next)}
+          options={[
+            { value: "bots", label: t("team.title") },
+            { value: "systems", label: "Systems" },
+          ] satisfies SegmentOption<"bots" | "systems">[]}
+        />
+
+        {view === "systems" ? (
+          <SystemsLibrary />
+        ) : (
+          <>
         <div className="flex flex-wrap gap-2">
           <Select variant="pill" size="sm" aria-label={t("team.filter.status")} value={status}
             onChange={(event) => setStatus(event.currentTarget.value as TeamStatusFilter)}>
@@ -133,6 +153,8 @@ export function TeamPage() {
             </ul>
           )}
         </section>
+          </>
+        )}
       </div>
     </main>
   );
