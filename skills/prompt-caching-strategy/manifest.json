@@ -1,0 +1,1 @@
+{"defaultEnabled":true,"description":"Arrange reusable prompt content to improve cache reuse, then measure input cost and latency.","id":"prompt-caching-strategy","name":"Prompt Caching Strategy","requiredCapabilities":[],"triggerTerms":["prompt cache","cache hit rate","reduce LLM cost","optimize token usage","cheaper LLM calls","prompt caching"],"version":"1.0.0"}

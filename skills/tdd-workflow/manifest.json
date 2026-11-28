@@ -1,0 +1,1 @@
+{"defaultEnabled":true,"description":"Test-driven development: write a failing test first, watch it fail, implement the smallest change to green, then refactor.","id":"tdd-workflow","name":"TDD Workflow","requiredCapabilities":[],"triggerTerms":["test-driven","write tests first","failing test","red green refactor","TDD","test coverage","write a failing test"],"version":"1.0.0"}
