@@ -31,11 +31,24 @@ Covered by `skills/ecc-skills.test.ts` (manifest valid, id matches
 folder, discovered by `loadBundledSkills`, frontmatter present,
 attribution present).
 
-### ECC agents — TODO (next commit in this workstream)
+### ECC agents (10) — `src/lib/agency-bots/ecc.ts` + `ecc-bots.test.ts`
 
-Up to 10 non-duplicate ready-bot templates in
-`src/lib/agency-bots/ecc.ts`, de-duped against the 34 agency-agents
-templates.
+Ready-bot templates, de-duped against the 34 agency-agents templates
+(`src/lib/agency-bots/agency-bots.test.ts` still asserts exactly 34):
+`ecc-harness-optimizer`, `ecc-silent-failure-hunter`, `ecc-spec-miner`,
+`ecc-loop-operator`, `ecc-performance-optimizer`, `ecc-agent-evaluator`,
+`ecc-conversation-analyzer`, `ecc-tdd-guide`, `ecc-planner`,
+`ecc-code-explorer`. Each carries a manifest entry (division, Lucide
+icon, brand colour, upstream source `agents/<name>.md`).
+
+**Not live yet.** They become ready bots the same way the agency
+templates do: spread `ECC_READY_BOTS` into `READY_BOTS` in
+`src/lib/ready-bots.ts` (see the header comment in `ecc.ts`). They are
+deliberately NOT added to `src/lib/agency-bots/index.ts`.
+
+**Dropped:** `architect` — duplicates the agency import's Software
+architect (Blueprint) and Backend architect (Bedrock). Per-language
+reviewers and build-resolvers were skipped for the same reason.
 
 ### ECC workflow loop System — TODO (next commit in this workstream)
 
