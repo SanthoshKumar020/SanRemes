@@ -1,5 +1,8 @@
 /** Documents: markdown parsing, local .docx/.pdf generation, and the
  * extract-edit-regenerate round trips. */
+import { execFileSync } from "node:child_process";
+import { readFileSync } from "node:fs";
+import * as path from "node:path";
 import { describe, test } from "node:test";
 import assert from "node:assert/strict";
 
@@ -123,5 +126,39 @@ describe("findDocPaths", () => {
   test("skips URLs, absolute paths and escapes", () => {
     assert.deepEqual(findDocPaths("see /etc/passwd.pdf and ../secret.docx"), []);
     assert.deepEqual(findDocPaths("nothing here"), []);
+  });
+});
+
+describe("dom-free loading", () => {
+  test("pdfjs-dist is gone from the dependencies", () => {
+    const manifest = JSON.parse(readFileSync(path.join(__dirname, "..", "package.json"), "utf8")) as {
+      dependencies?: Record<string, string>;
+    };
+    assert.ok(!("pdfjs-dist" in (manifest.dependencies ?? {})), "pdfjs-dist must not be a dependency: its legacy build reads DOMMatrix at module scope and crashed activation in 0.3.0");
+  });
+  test("compiled documents modules load and extract text in a DOM-free Node process", () => {
+    // The extension host is a DOM-free Node process; this is the closest
+    // reproduction of the 0.3.0 activation crash (DOMMatrix is not defined)
+    // that can run here. The child requires the compiled modules, asserts
+    // the browser globals are absent, and runs a real PDF round trip.
+    const documentsPath = path.join(__dirname, "documents.js");
+    const ioPath = path.join(__dirname, "documents-io.js");
+    const script = [
+      "const assert = require('node:assert/strict');",
+      "assert.equal(typeof DOMMatrix, 'undefined');",
+      "assert.equal(typeof window, 'undefined');",
+      "assert.equal(typeof document, 'undefined');",
+      `const docs = require(${JSON.stringify(documentsPath)});`,
+      `const io = require(${JSON.stringify(ioPath)});`,
+      "(async () => {",
+      "  const pdf = await io.textToPdfBytes('Dom free', '# Title\\n\\nHello world.');",      "  const text = await io.extractPdfText(pdf);",
+      "  assert.match(text, /Hello world/);",
+      "})().catch((error) => { console.error(error); process.exit(1); });",
+    ].join("\n");
+    execFileSync(process.execPath, ["-e", script], {
+      encoding: "utf8",
+      env: { ...process.env, PDF2JSON_DISABLE_LOGS: "1" },
+      stdio: "pipe",
+    });
   });
 });

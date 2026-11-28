@@ -52,16 +52,21 @@
   disk formats, `git push --force` / `reset --hard`, `DROP TABLE`) still
   asks in every mode. Persisted per workspace in workspaceState, default
   Ask. The mode is also sent to the bot in the message footer.
-- `src/documents.ts`: local document work — DOCX via `docx`, PDF via
-  `pdf-lib`, DOCX text via `mammoth`, PDF text via `pdfjs-dist` (legacy
-  build, no worker). Make a PDF/DOCX from the chat, DOCX↔PDF conversion,
-  edit-as-text round trip (extract → edit in VS Code → regenerate). Words
-  survive; layout, fonts and images do not. Legacy `.doc` is refused
-  plainly (needs LibreOffice). The bot's own filegen tools
-  (`filegen_document` / `filegen_pdf` / `filegen_presentation`) are taught
-  in the message footer; the panel offers Open on generated `.pdf` / `.docx`
-  / `.pptx` paths in replies (PDF opens in VS Code; Word/PowerPoint files
-  are shown in the file manager — VS Code has no built-in editor for them).
+- `src/documents.ts` + `src/documents-io.ts`: local document work — DOCX via `docx`, PDF via
+  `pdf-lib`, DOCX text via `mammoth`, PDF text via `pdf2json` (a fork of pdf.js ported to Node,
+  no DOM). Make a PDF/DOCX from the chat, DOCX↔PDF conversion, edit-as-text round trip
+  (extract → edit in VS Code → regenerate). Words survive; layout, fonts and images do not.
+  Legacy `.doc` is refused plainly (needs LibreOffice). The bot's own filegen tools
+  (`filegen_document` / `filegen_pdf` / `filegen_presentation`) are taught in the message
+  footer; the panel offers Open on generated `.pdf` / `.docx` / `.pptx` paths in replies
+  (PDF opens in VS Code; Word/PowerPoint files are shown in the file manager — VS Code has
+  no built-in editor for them). **documents.ts itself imports nothing heavy: the libraries
+  live in documents-io.ts, loaded by dynamic import at first use. pdfjs-dist was removed
+  in 0.3.1 because its legacy build read DOMMatrix at module scope and crashed activation
+  in 0.3.0 (the extension host is DOM-free Node, so `activate()` never ran and the chat
+  view showed "no data provider registered"). Any library that touches a browser global at
+  load time will do the same — keep heavy modules behind a dynamic import and prove it
+  with the DOM-free load test in documents.test.ts.**
 - `src/video.ts`: video analysis, honest subset. The panel copies a picked
   video into `<workspace>/sanremes-videos/`, reads duration/size with
   ffprobe and extracts up to 4 keyframes with ffmpeg (both need ffmpeg on
@@ -78,7 +83,9 @@
 ## Verification
 
 - `npm test`: the client against a fake HTTP server plus the pure modules
-  against temp dirs (60 tests).
+  against temp dirs (62 tests, including a DOM-free load test that requires
+  the compiled documents modules in a plain Node child process — the guard
+  against another activation crash like the 0.3.0 pdfjs-dist one).
 - `scripts/verify-live.mts`: the compiled client against a real isolated
   fixture server with a fake engine (`launchVerificationServer`), mirroring
   `server/bot-api.e2e.test.ts`, plus the composed-message shape over the

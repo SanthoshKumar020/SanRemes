@@ -112,7 +112,7 @@
       ]
     }
   },
-  "description": "Chat with your SanRemes bots from inside VS Code, over the local Bot API \u2014 file context, plan mode, diffs, checkpoints, terminal, permission modes, documents and video analysis.",
+  "description": "Chat with your SanRemes bots from inside VS Code, over the local Bot API — file context, plan mode, diffs, checkpoints, terminal, permission modes, documents and video analysis.",
   "devDependencies": {
     "@types/node": "^22.0.0",
     "@types/vscode": "^1.85.0",
@@ -145,11 +145,11 @@
     "test": "npm run compile-tests && node --test out-test/botApi.test.js out-test/changes.test.js out-test/context.test.js out-test/documents.test.js out-test/edits.test.js out-test/permissions.test.js out-test/sessions.test.js out-test/slash.test.js out-test/video.test.js",
     "typecheck": "tsc -p tsconfig.json --noEmit"
   },
-  "version": "0.3.0",
+  "version": "0.3.1",
   "dependencies": {
     "docx": "9.16.1",
     "mammoth": "1.13.0",
     "pdf-lib": "1.17.1",
-    "pdfjs-dist": "5.4.296"
+    "pdf2json": "^4.1.1"
   }
 }

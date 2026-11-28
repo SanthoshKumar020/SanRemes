@@ -23,6 +23,7 @@
     "src/slash.ts",
     "src/slash.test.ts",
     "src/documents.ts",
+    "src/documents-io.ts",
     "src/documents.test.ts",
     "src/permissions.ts",
     "src/permissions.test.ts",
