@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-// Settings → Computers in Simple mode: Your computers (where a server is added and its lend switch is) shows there too,
+// Settings → Computers in Default: Your computers (where a server is added and its lend switch is) shows there too,
 // on This computer's own page and on a server's own page, where that server's switch sits under its row.
 import { act, createElement, type ReactNode } from "react";
 import { createRoot, type Root } from "react-dom/client";
@@ -7,9 +7,9 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { setLocale } from "@/lib/i18n";
 import { initialState, StoreContext } from "@/state/store";
 
-let advanced = false;
+let power = false;
 vi.mock("../settings-shell", () => ({ useSettingsShell: () => ({
-  ctx: { desktop: true, advanced, client: false, home: false, here: true, cloud: false },
+  ctx: { desktop: true, power, client: false, home: false, here: true, cloud: false },
   place: { kind: "server", name: "hetzner-1", color: null, named: true }, page: "computers", anchor: null, go: vi.fn(),
 }) }));
 vi.mock("../settings-context", () => ({ useOtherPlaces: () => [], versionLine: () => "SanRemes 0.1.178" }));
@@ -30,24 +30,24 @@ const mount = async (children?: ReactNode) => {
 
 beforeEach(() => {
   setLocale("en");
-  advanced = false;
+  power = false;
   vi.stubGlobal("fetch", vi.fn(async () => Response.json({})));
   host = document.createElement("div");
   document.body.append(host);
 });
 afterEach(async () => { await act(async () => root?.unmount()); root = null; host.remove(); vi.unstubAllGlobals(); });
 
-it("Simple mode shows Your computers on This computer's own page, as Advanced does", async () => {
+it("Default shows Your computers on This computer's own page, as Advanced does", async () => {
   Object.assign(window, { ogb: { environments: { state: vi.fn(async () => ({})) } } });
   await mount();
   expect(host.querySelector("[data-your-computers]")?.getAttribute("data-your-computers")).toBe("Your computers");
   await act(async () => root!.unmount()); root = null;
-  advanced = true;
+  power = true;
   await mount();
   expect(host.querySelector("[data-your-computers]")).toBeTruthy();
 });
 
-it("on a server's own page in Simple mode, its lend switch sits under its row, and the inert environments group stays Advanced", async () => {
+it("on a server's own page in Default, its lend switch sits under its row, and the inert environments group stays Power mode", async () => {
   const lendComputer = { state: vi.fn(async () => ({ name: "hetzner-1", lendable: true, on: false, connected: false, paused: false })), set: vi.fn(), allowScreen: vi.fn() };
   Object.assign(window, { ogb: { workspaces: { add: vi.fn() }, lendComputer } });
   await mount();

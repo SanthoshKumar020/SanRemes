@@ -138,22 +138,22 @@ describe("local thread visibility", () => {
   });
 });
 
-describe("threads in Simple mode", () => {
+describe("threads in Default", () => {
   it.each([
     [true, true, true],
     [true, false, false],
     [false, true, false],
     [false, false, false],
-  ])("shows threads only when chosen and in Advanced mode (chosen %s, advanced %s → %s)", async (chosen, advanced, shown) => {
-    vi.doMock("./interface-mode", () => ({ useAdvancedMode: () => advanced }));
+  ])("shows threads only when chosen and in Power mode (chosen %s, advanced %s → %s)", async (chosen, power, shown) => {
+    vi.doMock("./interface-mode", () => ({ usePowerMode: () => power }));
     const preference = await import("./thread-preferences");
     local.setItem(preference.SHOW_THREADS_KEY, chosen ? "1" : "0");
     expect(preference.useShowThreads()).toBe(shown);
     vi.doUnmock("./interface-mode");
   });
 
-  it("leaves the stored choice alone, so Advanced mode gets the person's threads back", async () => {
-    vi.doMock("./interface-mode", () => ({ useAdvancedMode: () => false }));
+  it("leaves the stored choice alone, so Power mode gets the person's threads back", async () => {
+    vi.doMock("./interface-mode", () => ({ usePowerMode: () => false }));
     const preference = await import("./thread-preferences");
     local.setItem(preference.SHOW_THREADS_KEY, "1");
     local.setItem.mockClear();

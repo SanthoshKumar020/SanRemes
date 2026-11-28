@@ -5,12 +5,12 @@ import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Bot } from "@/state/store";
 
-const mode = vi.hoisted(() => ({ advanced: false }));
+const mode = vi.hoisted(() => ({ power: false }));
 vi.mock("@/lib/interface-mode", async (original) => ({
-  ...await original<typeof import("@/lib/interface-mode")>(), useAdvancedMode: () => mode.advanced,
+  ...await original<typeof import("@/lib/interface-mode")>(), usePowerMode: () => mode.power,
 }));
 vi.mock("@/lib/thread-preferences", async (original) => ({
-  ...await original<typeof import("@/lib/thread-preferences")>(), useShowThreads: () => mode.advanced,
+  ...await original<typeof import("@/lib/thread-preferences")>(), useShowThreads: () => mode.power,
 }));
 vi.mock("./DesktopCapabilities", async (original) => ({
   ...await original<typeof import("./DesktopCapabilities")>(),
@@ -93,9 +93,9 @@ function dragOnto(moving: string, onto: string, edge: "top" | "bottom") {
 }
 const saved = () => dispatch.mock.calls.map(([action]) => action).filter((action) => action.type === "botsOrdered");
 
-for (const advanced of [false, true]) {
-  describe(`dragging a bot in ${advanced ? "Advanced" : "Simple"} mode`, () => {
-    beforeEach(() => { mode.advanced = advanced; });
+for (const power of [false, true]) {
+  describe(`dragging a bot in ${power ? "Advanced" : "Simple"} mode`, () => {
+    beforeEach(() => { mode.power = power; });
 
     it("moves it below another bot and saves the order", () => {
       render([bot("alpha"), bot("bravo"), bot("charlie"), bot("delta")]);

@@ -29,8 +29,8 @@ vi.mock("mdast-util-from-markdown", async (importOriginal) => {
 });
 vi.mock("@/lib/interface-mode", async (importOriginal) => ({
   ...await importOriginal<typeof import("@/lib/interface-mode")>(),
-  useAdvancedMode: () => true,
-  readAdvancedMode: () => true,
+  usePowerMode: () => true,
+  readPowerMode: () => true,
 }));
 
 const { ChatMarkdown, clearChatMarkdownCache, normalizeMathDelimiters } = await import("./ChatMarkdown");

@@ -8,7 +8,7 @@ const loadTheme = vi.fn(async () => {});
 vi.mock("./lib/theme/runtime", () => ({ loadTheme, startTheme }));
 vi.mock("./lib/skins", () => ({ applySkinChoice: vi.fn(), readSkinChoice: () => "midnight" }));
 vi.mock("./lib/fonts", () => ({ applyFont: vi.fn(), readFont: () => null }));
-vi.mock("./lib/new-look", () => ({ settleInterfaceMode: vi.fn() }));
+vi.mock("./lib/interface-mode", () => ({ settlePowerMode: vi.fn() }));
 vi.mock("./lib/language-preference", () => ({ loadPageLanguage: vi.fn(async () => {}) }));
 vi.mock("./lib/brand", () => ({ bootstrapBrand: vi.fn(async () => {}) }));
 vi.mock("./components/ChromeRail", () => ({ ChromeRail: () => null }));

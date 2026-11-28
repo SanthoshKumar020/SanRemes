@@ -24,8 +24,8 @@ vi.mock("@/state/store", async (importOriginal) => ({
   }),
 }));
 
-// These cases cover the full picker; Simple mode has its own file.
-vi.mock("@/lib/interface-mode", () => ({ useAdvancedMode: () => true, setAdvancedMode: () => {} }));
+// These cases cover the full picker; Default has its own file.
+vi.mock("@/lib/interface-mode", () => ({ usePowerMode: () => true, setPowerMode: () => {} }));
 
 const { EffortRow, ModelPicker, ModelVariantRow } = await import("./ModelPicker");
 const { ClaudeAccountSelect, ModelEngineRail } = await import("./ModelPickerFull");

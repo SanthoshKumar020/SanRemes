@@ -244,7 +244,7 @@ export function SkillReviewDialog({
       className="fixed inset-0 z-[90] flex items-center justify-center bg-black/45 p-6"
     >
       <div className="flex max-h-[min(760px,90vh)] w-full max-w-2xl flex-col rounded-2xl bg-card p-5 shadow-2xl">
-        <div id="skill-review-title" className="text-[16px] font-semibold text-ink">
+        <div id="skill-review-title" className="text-[17px] font-semibold leading-6 text-ink">
           {t("skills.reviewTitle", { name: skill.name })}
         </div>
         <div className="mt-1 break-all text-[12px] text-ink-secondary">
@@ -558,7 +558,7 @@ export function SkillsSection({ bot }: { bot: Bot }) {
         >
           <div className="flex max-h-[min(760px,90vh)] w-full max-w-2xl flex-col rounded-2xl bg-card p-5 shadow-2xl">
             <div className="flex items-center justify-between gap-3">
-              <div id="skill-view-title" className="text-[16px] font-semibold text-ink">{viewing.name}</div>
+              <div id="skill-view-title" className="text-[17px] font-semibold leading-6 text-ink">{viewing.name}</div>
               <button
                 type="button"
                 onClick={() => setViewing(null)}

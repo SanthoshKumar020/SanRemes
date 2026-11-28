@@ -68,8 +68,8 @@ class QuietEventSource {
 Object.assign(window, { EventSource: QuietEventSource });
 try {
   for (const key of Object.keys(localStorage)) if (key.startsWith("sanremes.storageNotice.seen.v1")) localStorage.removeItem(key);
-  // Simple mode, the default for a new install, unless ?mode=advanced.
-  localStorage.setItem("sanremes-advanced-mode", params.get("mode") === "advanced" ? "1" : "0");
+  // Default, unless ?mode=power.
+  localStorage.setItem("sanremes-power-mode", params.get("mode") === "power" ? "1" : "0");
 } catch { /* blocked storage */ }
 
 const [{ StoreProvider }, { useStoreDispatch, useStoreSelector }, { SettingsModal }, { SidebarFooter }, { applySkin, readSkin, SKIN_IDS }, { loadLocale }] = await Promise.all([

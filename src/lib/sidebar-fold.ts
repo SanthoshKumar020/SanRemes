@@ -1,14 +1,14 @@
 /** The side panels open beside the chat, and which of them are 320px wide or less. */
 export interface OpenSidePanels {
-  /** Simple mode: the bot panel and the inbox are 320 wide; Advanced draws them wider. */
+  /** Default: the bot panel and the inbox are 320 wide; Power draws them wider. */
   simple: boolean;
   /** A remote client's bot panel is 400 wide. */
   remoteClient: boolean;
-  /** The bot panel (Simple 320, Advanced up to 420). */
+  /** The bot panel (Simple 320, Power up to 420). */
   bot: boolean;
   /** A room's panel, 320 in both modes. */
   room: boolean;
-  /** The inbox: 320 in Simple, 380 in Advanced, wider still when widened. */
+  /** The inbox: 320 in Simple, 380 in Power, wider still when widened. */
   inbox: boolean;
   inboxWide: boolean;
   /** Notifications, 300. */

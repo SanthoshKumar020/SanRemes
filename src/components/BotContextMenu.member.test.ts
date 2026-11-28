@@ -3,12 +3,12 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Bot } from "@/state/store";
 
-const fixture = vi.hoisted(() => ({ advanced: true, admin: false as boolean | null }));
+const fixture = vi.hoisted(() => ({ power: true, admin: false as boolean | null }));
 vi.mock("react", async (importOriginal) => ({ ...await importOriginal<typeof import("react")>(), useLayoutEffect: () => {} }));
 vi.mock("react-dom", async (importOriginal) => ({ ...await importOriginal<typeof import("react-dom")>(), createPortal: (node: ReactNode) => node }));
 vi.mock("./DesktopCapabilities", () => ({ useDesktopCapabilities: () => ({}) }));
 vi.mock("@/lib/thread-preferences", () => ({ useShowThreads: () => true }));
-vi.mock("@/lib/interface-mode", () => ({ useAdvancedMode: () => fixture.advanced }));
+vi.mock("@/lib/interface-mode", () => ({ usePowerMode: () => fixture.power }));
 vi.mock("@/lib/use-owner-or-admin", () => ({ useOwnerOrAdmin: () => fixture.admin }));
 vi.mock("@/state/store", async (importOriginal) => {
   const original = await importOriginal<typeof import("@/state/store")>();
@@ -21,7 +21,7 @@ const scout = { ...base, id: "scout", name: "Scout", tasks: [{ threadId: "thread
 const chief = { ...base, id: "luna", name: "Luna", chiefOfStaff: true } as unknown as Bot;
 
 beforeEach(() => {
-  fixture.advanced = true;
+  fixture.power = true;
   fixture.admin = false;
   vi.stubGlobal("document", { body: {} });
   vi.stubGlobal("window", { innerWidth: 1_000, innerHeight: 800, addEventListener: () => {}, removeEventListener: () => {} });
@@ -47,7 +47,7 @@ describe("a team bot's actions for a session without the admin scope", () => {
   });
 
   it("leaves Archive, Delete and Move to department out of the simple menu", () => {
-    fixture.advanced = false;
+    fixture.power = false;
     const html = render(scout);
     for (const refused of [">Archive</button>", ">Delete</button>", "Move to department"]) expect(html).not.toContain(refused);
   });

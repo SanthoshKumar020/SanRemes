@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { t } from "@/lib/i18n";
-import { useAdvancedMode } from "@/lib/interface-mode";
+import { usePowerMode } from "@/lib/interface-mode";
 import { hintSeen, hintSeenPatch } from "@/lib/onboarding";
 import { api, useStore } from "@/state/store";
 
@@ -16,14 +16,14 @@ function useStoreIfAny(): ReturnType<typeof useStore> | null {
   }
 }
 
-/** Simple mode's one-line hint on an approval or app card, the first time one shows (Advanced mode spotlights it
+/** Default's one-line hint on an approval or app card, the first time one shows (Power mode spotlights it
  * instead, FirstConversationTour). Seen once it shows, in the same record the spotlight uses. */
 export function CardHint({ id }: { id: keyof typeof COPY }) {
   const store = useStoreIfAny();
   const dispatch = store?.dispatch;
-  const advanced = useAdvancedMode();
+  const power = usePowerMode();
   const record = store?.state.config?.onboarding;
-  const [show] = useState(() => Boolean(dispatch) && !advanced && Boolean(record?.completedAt) && !hintSeen(record, id) && !shownHere.has(id));
+  const [show] = useState(() => Boolean(dispatch) && !power && Boolean(record?.completedAt) && !hintSeen(record, id) && !shownHere.has(id));
   useEffect(() => {
     if (!show) return;
     shownHere.add(id);

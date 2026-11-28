@@ -1,5 +1,5 @@
 import { useCallback, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { useAdvancedMode } from "@/lib/interface-mode";
+import { usePowerMode } from "@/lib/interface-mode";
 import { t } from "@/lib/i18n";
 import { openFeedThread } from "@/lib/room-feed";
 import { simpleRoomHeader } from "@/lib/room-panel";
@@ -49,9 +49,9 @@ export function RoomFeedView({ group }: { group: Group }) {
   const error = useStoreSelector((state) => state.error);
   const notice = useStoreSelector((state) => state.notice);
   const openThread = useStoreSelector((state) => (state.forkPanel?.kind === "group" && state.forkPanel.ownerId === group.id ? state.forkPanel.threadId : null));
-  const advanced = useAdvancedMode();
+  const power = usePowerMode();
   const remoteClient = window.ogb?.remoteClient?.active === true;
-  const simpleHeader = simpleRoomHeader({ advanced, remoteClient, group, setupPending: false });
+  const simpleHeader = simpleRoomHeader({ power, remoteClient, group, setupPending: false });
   const members = useMemo(() => group.memberIds.map((id) => bots.find((bot) => bot.id === id)).filter((bot): bot is Bot => Boolean(bot)), [group.memberIds, bots]);
   const [membersOpen, setMembersOpen] = useState(false);
   const [folderOpen, setFolderOpen] = useState(false);
@@ -99,7 +99,7 @@ export function RoomFeedView({ group }: { group: Group }) {
       <ChatBackdrop />
       {membersOpen && !remoteClient && <ManageMembersPanel group={group} onClose={closeMembers} triggerRef={membersTriggerRef} />}
       <GlassScrollFrame className="flex-1 [--glass-tint:var(--color-app)]">
-        <GlassBar edge="top" fade={!advanced && !remoteClient} className="z-[25]">
+        <GlassBar edge="top" fade={!power && !remoteClient} className="z-[25]">
           <RoomHeader group={group} members={members} simple={simpleHeader} setupPending={false} remoteClient={remoteClient} feed
             findOpen={false} onToggleFind={() => {}} onToggleFolder={() => setFolderOpen((shown) => !shown)} onOpenMembers={() => setMembersOpen(true)}
             membersTriggerRef={membersTriggerRef} />

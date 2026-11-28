@@ -14,7 +14,7 @@ describe("places", () => {
   it("name a place by its path, with when only Advanced mode or one kind of place shows it", () => {
     expect(placePath("keys")).toBe("Settings → AI & models → Other services");
     expect(placePath("language")).toBe("Settings → General → Language");
-    expect(placePath("send-key")).toBe("Settings → General → Send messages with (shown in Advanced mode only; app_settings set appearance.advanced true turns it on)");
+    expect(placePath("send-key")).toBe("Settings → General → Send messages with (shown in Power mode only; app_settings set appearance.advanced true turns it on)");
   });
 
   it("find a place by the person's words", () => {

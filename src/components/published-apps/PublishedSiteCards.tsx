@@ -78,7 +78,7 @@ function PublishedSiteCard({ link }: { link: SiteCardLink }) {
   };
   const browser = () => void openExternalLink(link.url).catch(() => undefined);
   return (
-    <div role="group" aria-label={link.title} data-published-site={link.url} className="w-full max-w-md overflow-hidden rounded-xl border border-hairline/40 bg-panel text-sm max-md:max-w-none">
+    <div role="group" aria-label={link.title} data-published-site={link.url} className="w-full max-w-md overflow-hidden rounded-xl border border-hairline bg-panel text-sm max-md:max-w-none">
       <div className="relative border-b border-hairline/30">
         <SiteThumb url={link.url} title={link.title} loginOnly={link.loginOnly === true} sayLogin unloadOffScreen />
         <button type="button" onClick={preview} aria-label={t("publishedApps.card.previewOf", { name: link.title })}

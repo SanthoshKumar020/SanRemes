@@ -174,35 +174,35 @@ try {
   };
   type Shot = { name: string; who: Who; query: string; size?: { width: number; height: number }; act: () => Promise<void>; after?: () => Promise<void> };
   const SHOTS: Shot[] = before ? [
-    { name: "before-share-menu", who: "ada", query: "mode=simple", act: async () => {
+    { name: "before-share-menu", who: "ada", query: "mode=default", act: async () => {
       await openPayroll(); await openPanel(); await page.click("[data-panel-share]");
       await page.until("Boolean(document.querySelector('[role=menu]'))", "the Share menu");
     } },
-    { name: "before-visibility", who: "ada", query: "mode=advanced", act: async () => {
+    { name: "before-visibility", who: "ada", query: "mode=power", act: async () => {
       await openPayroll();
       await page.evaluate("document.querySelector('[data-chathead-pill] button')?.click(); true");
       await page.click("[data-bot-settings-section='visibility'] button", "the visibility section");
       await page.until("Boolean(document.querySelector('[data-bot-visibility]'))", "Who can see it");
       await page.evaluate("document.querySelector('[data-bot-visibility]').scrollIntoView({ block: 'center' }); true");
     } },
-    { name: "before-member-bob", who: "bob", query: "mode=simple", act: openPayroll },
+    { name: "before-member-bob", who: "bob", query: "mode=default", act: openPayroll },
   ] : [
-    { name: "share-dialog-admin", who: "ada", query: "mode=simple", act: openShare },
-    { name: "share-dialog-admin-dark", who: "ada", query: "mode=simple&skin=midnight", act: openShare },
-    { name: "share-dialog-level-menu", who: "ada", query: "mode=simple", act: async () => { await openShare(); await openMenu("What Bob can do"); } },
-    { name: "share-dialog-level-menu-dark", who: "ada", query: "mode=simple&skin=midnight", act: async () => { await openShare(); await openMenu("What Bob can do"); } },
-    { name: "share-dialog-more-menu", who: "bob", query: "mode=simple", act: async () => { await openShare(); await openMenu("More"); } },
-    { name: "share-dialog-make-owner", who: "ada", query: "mode=simple", act: async () => {
+    { name: "share-dialog-admin", who: "ada", query: "mode=default", act: openShare },
+    { name: "share-dialog-admin-dark", who: "ada", query: "mode=default&skin=midnight", act: openShare },
+    { name: "share-dialog-level-menu", who: "ada", query: "mode=default", act: async () => { await openShare(); await openMenu("What Bob can do"); } },
+    { name: "share-dialog-level-menu-dark", who: "ada", query: "mode=default&skin=midnight", act: async () => { await openShare(); await openMenu("What Bob can do"); } },
+    { name: "share-dialog-more-menu", who: "bob", query: "mode=default", act: async () => { await openShare(); await openMenu("More"); } },
+    { name: "share-dialog-make-owner", who: "ada", query: "mode=default", act: async () => {
       await openShare(); await openMenu("What Bob can do");
       await page.click('[role=menu] [data-menu-key="owner"]', "Make owner");
       await page.until("Boolean(document.querySelector('[data-share-make-owner]'))", "the confirmation");
     } },
-    { name: "share-dialog-add-person", who: "ada", query: "mode=simple", act: async () => {
+    { name: "share-dialog-add-person", who: "ada", query: "mode=default", act: async () => {
       await openShare();
       await page.evaluate(`(() => { const field = document.querySelector('[data-share-bot] input'); field.focus(); field.click(); return true; })()`);
       await page.until("Boolean(document.querySelector('[data-share-suggestion]'))", "Eve in the list");
     } },
-    { name: "share-dialog-undo-toast", who: "ada", query: "mode=simple", act: async () => {
+    { name: "share-dialog-undo-toast", who: "ada", query: "mode=default", act: async () => {
       await openShare(); await openMenu("What Bob can do");
       await page.click('[role=menu] [data-menu-key="chat"]', "Can chat");
       await page.until("Boolean(document.querySelector('[data-access-toast]'))", "the Undo toast");
@@ -210,81 +210,81 @@ try {
       await page.click("[data-access-toast] button", "Undo");
       await page.until("!document.querySelector('[data-access-toast]')", "the sharing put back");
     } },
-    { name: "share-dialog-advanced-dark", who: "ada", query: "mode=advanced&skin=midnight", act: async () => {
+    { name: "share-dialog-power-dark", who: "ada", query: "mode=power&skin=midnight", act: async () => {
       await openPayroll();
       await page.evaluate("document.querySelector('[data-chathead-pill] button')?.click(); true");
       await page.click("[data-share-bot-button]");
       await page.until("Boolean(document.querySelector('[data-share-bot]'))", "the Share dialog");
     } },
-    { name: "share-dialog-390", who: "ada", query: "mode=simple", size: PHONE, act: openShare },
-    { name: "share-dialog-level-menu-390", who: "ada", query: "mode=simple", size: PHONE, act: async () => { await openShare(); await openMenu("What Bob can do"); } },
-    { name: "member-view-bob", who: "bob", query: "mode=simple", act: async () => {
+    { name: "share-dialog-390", who: "ada", query: "mode=default", size: PHONE, act: openShare },
+    { name: "share-dialog-level-menu-390", who: "ada", query: "mode=default", size: PHONE, act: async () => { await openShare(); await openMenu("What Bob can do"); } },
+    { name: "member-view-bob", who: "bob", query: "mode=default", act: async () => {
       await openPayroll();
       await page.until("Boolean(document.querySelector('[data-testid=view-only-composer]'))", "the view-only line");
     } },
-    { name: "member-view-bob-share", who: "bob", query: "mode=simple", act: async () => {
+    { name: "member-view-bob-share", who: "bob", query: "mode=default", act: async () => {
       await openShare();
       await page.until("Boolean(document.querySelector('[data-share-yours]'))", "Bob's own level");
     } },
-    { name: "member-view-bob-share-dark", who: "bob", query: "mode=simple&skin=midnight", act: async () => {
+    { name: "member-view-bob-share-dark", who: "bob", query: "mode=default&skin=midnight", act: async () => {
       await openShare();
       await page.until("Boolean(document.querySelector('[data-share-yours]'))", "Bob's own level");
     } },
-    { name: "member-view-bob-share-390", who: "bob", query: "mode=simple", size: PHONE, act: async () => {
+    { name: "member-view-bob-share-390", who: "bob", query: "mode=default", size: PHONE, act: async () => {
       await openShare();
       await page.until("Boolean(document.querySelector('[data-share-yours]'))", "Bob's own level");
     } },
-    { name: "member-chat-cara", who: "cara", query: "mode=simple", act: openPayroll },
-    { name: "member-edit-dan-share", who: "dan", query: "mode=simple", act: async () => {
+    { name: "member-chat-cara", who: "cara", query: "mode=default", act: openPayroll },
+    { name: "member-edit-dan-share", who: "dan", query: "mode=default", act: async () => {
       await openShare();
       await page.until("Boolean(document.querySelector('[data-share-bot] input'))", "Dan's Share dialog");
     } },
-    { name: "member-none-eve", who: "eve", query: "mode=simple", act: async () => {
+    { name: "member-none-eve", who: "eve", query: "mode=default", act: async () => {
       await page.until(`!document.querySelector(${JSON.stringify(row)})`, "a sidebar without Payroll");
     } },
-    { name: "overview-admin", who: "ada", query: "mode=simple", act: openSettings },
-    { name: "overview-admin-advanced-dark", who: "ada", query: "mode=advanced&skin=midnight", act: openSettings },
-    { name: "overview-admin-390", who: "ada", query: "mode=simple", size: PHONE, act: openSettings },
-    { name: "overview-share-everyone", who: "ada", query: "mode=simple", act: async () => {
+    { name: "overview-admin", who: "ada", query: "mode=default", act: openSettings },
+    { name: "overview-admin-power-dark", who: "ada", query: "mode=power&skin=midnight", act: openSettings },
+    { name: "overview-admin-390", who: "ada", query: "mode=default", size: PHONE, act: openSettings },
+    { name: "overview-share-everyone", who: "ada", query: "mode=default", act: async () => {
       await openSettings();
       await page.click(`[data-access-row="${sales.id}"]`, "the Sales notes row");
       await page.until("Boolean(document.querySelector('[data-share-bot]'))", "the Share dialog");
     } },
-    { name: "overview-by-person", who: "ada", query: "mode=simple", act: byPerson },
-    { name: "overview-by-person-dark", who: "ada", query: "mode=simple&skin=midnight", act: byPerson },
-    { name: "overview-by-person-390", who: "ada", query: "mode=simple", size: PHONE, act: byPerson },
-    { name: "overview-person-bots", who: "ada", query: "mode=simple", act: async () => { await bobsBots(); await delay(500); await openMenu("What Bob can do with Payroll"); } },
-    { name: "overview-person-bots-dark", who: "ada", query: "mode=simple&skin=midnight", act: bobsBots },
-    { name: "overview-person-bots-390", who: "ada", query: "mode=simple", size: PHONE, act: bobsBots },
-    { name: "ask-bob", who: "bob", query: "mode=simple", act: async () => {
+    { name: "overview-by-person", who: "ada", query: "mode=default", act: byPerson },
+    { name: "overview-by-person-dark", who: "ada", query: "mode=default&skin=midnight", act: byPerson },
+    { name: "overview-by-person-390", who: "ada", query: "mode=default", size: PHONE, act: byPerson },
+    { name: "overview-person-bots", who: "ada", query: "mode=default", act: async () => { await bobsBots(); await delay(500); await openMenu("What Bob can do with Payroll"); } },
+    { name: "overview-person-bots-dark", who: "ada", query: "mode=default&skin=midnight", act: bobsBots },
+    { name: "overview-person-bots-390", who: "ada", query: "mode=default", size: PHONE, act: bobsBots },
+    { name: "ask-bob", who: "bob", query: "mode=default", act: async () => {
       await openPayroll();
       await page.until("Boolean(document.querySelector('[data-ask-to-chat]'))", "Ask to chat");
     } },
-    { name: "ask-bob-asked", who: "bob", query: "mode=simple", act: async () => {
+    { name: "ask-bob-asked", who: "bob", query: "mode=default", act: async () => {
       await openPayroll();
       await page.click("[data-ask-to-chat]", "Ask to chat");
       await page.until("Boolean(document.querySelector('[data-ask-to-chat=asked]'))", "Asked");
     } },
-    { name: "ask-card-ada-inbox", who: "ada", query: "mode=simple", act: async () => {
+    { name: "ask-card-ada-inbox", who: "ada", query: "mode=default", act: async () => {
       await page.click('[data-sidebar-people] [data-person="ada@acme.test"]', "Ada's own row");
       await page.until("Boolean([...document.querySelectorAll('[data-inbox-choice], button')].find((entry) => entry.textContent.trim() === 'Allow'))", "the Allow button");
     }, after: async () => {
       await page.evaluate("[...document.querySelectorAll('[data-inbox-choice], button')].find((entry) => entry.textContent.trim() === 'Allow').click(); true");
       await page.until("![...document.querySelectorAll('[data-inbox-choice], button')].some((entry) => entry.textContent.trim() === 'Allow' && !entry.disabled)", "the ask answered");
     } },
-    { name: "ask-allowed-bob", who: "bob", query: "mode=simple", act: async () => {
+    { name: "ask-allowed-bob", who: "bob", query: "mode=default", act: async () => {
       await openPayroll();
       await page.until("!document.querySelector('[data-testid=view-only-composer]') && Boolean(document.querySelector('textarea'))", "Bob's composer");
     } },
-    { name: "share-dialog-many-people", who: "ada", query: "mode=simple", act: async () => {
+    { name: "share-dialog-many-people", who: "ada", query: "mode=default", act: async () => {
       await crowd();
-      await page.open(`${ui!.previewUrl}?mode=simple`);
+      await page.open(`${ui!.previewUrl}?mode=default`);
       await openShare();
     } },
-    { name: "share-dialog-many-people-390", who: "ada", query: "mode=simple", size: PHONE, act: async () => { await crowd(); await openShare(); } },
-    { name: "overview-many-bots", who: "ada", query: "mode=simple", act: async () => { await crowd(); await openSettings(); } },
-    { name: "overview-many-bots-390", who: "ada", query: "mode=simple", size: PHONE, act: async () => { await crowd(); await openSettings(); } },
-    { name: "share-dialog-made-owner", who: "ada", query: "mode=simple", act: async () => {
+    { name: "share-dialog-many-people-390", who: "ada", query: "mode=default", size: PHONE, act: async () => { await crowd(); await openShare(); } },
+    { name: "overview-many-bots", who: "ada", query: "mode=default", act: async () => { await crowd(); await openSettings(); } },
+    { name: "overview-many-bots-390", who: "ada", query: "mode=default", size: PHONE, act: async () => { await crowd(); await openSettings(); } },
+    { name: "share-dialog-made-owner", who: "ada", query: "mode=default", act: async () => {
       await openSettings();
       await page.click(`[data-access-row="${recruiting.id}"]`, "the Recruiting row");
       await page.until("Boolean(document.querySelector('[data-share-bot]'))", "the Share dialog");
@@ -294,12 +294,12 @@ try {
       await page.evaluate("[...document.querySelectorAll('[data-share-make-owner] button')].find((entry) => entry.textContent === 'Make owner').click(); true");
       await page.until("!document.querySelector('[data-share-make-owner]') && document.querySelector('[data-share-person]')?.getAttribute('data-share-person') === 'bob@acme.test' && Boolean(document.querySelector('[data-share-person=\"ada@acme.test\"] [aria-haspopup=menu]'))", "Bob as owner, Ada still able to edit");
     } },
-    { name: "overview-search-many-people", who: "ada", query: "mode=simple", act: async () => {
+    { name: "overview-search-many-people", who: "ada", query: "mode=default", act: async () => {
       await crowd(); await openSettings();
       await page.evaluate(`(() => { const field = document.querySelector("[data-access-search]"); Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value").set.call(field, "payroll"); field.dispatchEvent(new Event("input", { bubbles: true })); return true; })()`);
       await page.until("document.querySelectorAll('[data-access-row]').length === 1", "the search");
     } },
-    { name: "department-access-preview", who: "ada", query: "mode=simple", act: async () => {
+    { name: "department-access-preview", who: "ada", query: "mode=default", act: async () => {
       for (const id of [payroll.id, helpdesk.id]) await as("ada", "PATCH", `/api/bots/${id}`, { section: "Finance" });
       await page.click('[aria-label="Actions for Finance department"]', "Finance's menu");
       await page.until(`(() => { const item = [...document.querySelectorAll('[role=menuitem]')].find((entry) => entry.textContent.includes("Set for all bots")); item?.click(); return Boolean(item); })()`, "Set for all bots");
@@ -309,7 +309,7 @@ try {
       await pick("A person", PEOPLE.eve.email);
       await page.until("Boolean(document.querySelector('[data-testid=team-settings-rows]'))", "the preview");
     } },
-    { name: "department-access-applied", who: "ada", query: "mode=simple", act: async () => {
+    { name: "department-access-applied", who: "ada", query: "mode=default", act: async () => {
       for (const id of [payroll.id, helpdesk.id]) await as("ada", "PATCH", `/api/bots/${id}`, { section: "Finance" });
       await page.click('[aria-label="Actions for Finance department"]', "Finance's menu");
       await page.until(`(() => { const item = [...document.querySelectorAll('[role=menuitem]')].find((entry) => entry.textContent.includes("Set for all bots")); item?.click(); return Boolean(item); })()`, "Set for all bots");

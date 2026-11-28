@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { AppState, Bot, Group } from "@/state/store";
 
 const fixture = vi.hoisted(() => ({
-  values: [] as unknown[], index: 0, effects: [] as EffectCallback[], advanced: false,
+  values: [] as unknown[], index: 0, effects: [] as EffectCallback[], power: false,
   state: {} as AppState, dispatch: vi.fn(), storage: new Map<string, string>(),
 }));
 vi.mock("react", async (original) => ({
@@ -35,8 +35,8 @@ vi.mock("./DesktopCapabilities", async () => {
   const { initialDesktopCapabilities } = await import("@/lib/desktop");
   return { useDesktopCapabilities: () => ({ capabilities: initialDesktopCapabilities() }), windowFramed: () => false };
 });
-vi.mock("@/lib/thread-preferences", () => ({ useShowThreads: () => fixture.advanced }));
-vi.mock("@/lib/interface-mode", () => ({ useAdvancedMode: () => fixture.advanced, setAdvancedMode: () => {} }));
+vi.mock("@/lib/thread-preferences", () => ({ useShowThreads: () => fixture.power }));
+vi.mock("@/lib/interface-mode", () => ({ usePowerMode: () => fixture.power, setPowerMode: () => {} }));
 vi.mock("@/state/store-select", async (importOriginal) => (await import("@/testing/plain-store-select")).plainStoreSelect(await importOriginal()));
 vi.mock("@/state/store", async (importOriginal) => {
   const original = await importOriginal<typeof import("@/state/store")>();
@@ -88,7 +88,7 @@ const labelled = (tree: ReactElement<Props>[], label: string) => tree.some((node
 
 beforeEach(() => {
   fixture.values = [];
-  fixture.advanced = false;
+  fixture.power = false;
   fixture.storage = new Map();
   fixture.dispatch.mockClear();
   fixture.state = {
@@ -144,14 +144,14 @@ describe("Simple-mode sidebar layout", () => {
     const list = simple.tree.find((node) => node.type === GlassScroller)!;
     expect(nodes(list.props.children).some((node) => node.type === SidebarTileGrid)).toBe(false);
     expect(simple.root.props.className).toContain("max-md:[--scroll-fade-surface:var(--color-app)]");
-    fixture.advanced = true;
-    const advanced = render();
-    expect(advanced.tree.find((node) => node.type === GlassScrollFrame)!.props.fade).toBe(true);
-    expect(advanced.root.props.className).toContain("max-md:[--scroll-fade-surface:var(--color-app)]");
+    fixture.power = true;
+    const power = render();
+    expect(power.tree.find((node) => node.type === GlassScrollFrame)!.props.fade).toBe(true);
+    expect(power.root.props.className).toContain("max-md:[--scroll-fade-surface:var(--color-app)]");
   });
 
   it("keeps Advanced's Pinned heading and rows, with the Chief as a row", () => {
-    fixture.advanced = true;
+    fixture.power = true;
     fixture.state = { ...fixture.state, bots: [bot("chief", { chiefOfStaff: true }), bot("atlas", { pinned: true }), bot("bea")] };
     const { tree } = render();
     expect(tree.some((node) => node.type === SidebarTileGrid)).toBe(false);
@@ -162,17 +162,17 @@ describe("Simple-mode sidebar layout", () => {
     expect(headers(tree).map((header) => header.props.name)).toContain("Pinned");
   });
 
-  it("draws the same faint edge in both modes, with the Simple footer in Simple mode and Advanced's footer in Advanced", () => {
+  it("draws the same faint edge in both modes, with the Simple footer in Default and Advanced's footer in Advanced", () => {
     const footer = (tree: ReactElement<Props>[]) => (tree.find((node) => node.type === SidebarFooter)!.props as Parameters<typeof SidebarFooter>[0]).simple;
     const simple = render();
     expect(simple.root.props.className).toContain("border-r-[0.5px] border-edge");
     expect(simple.root.props.className).not.toContain("border-hairline");
     expect(footer(simple.tree)).toBe(true);
     fixture.values = [];
-    fixture.advanced = true;
-    const advanced = render();
-    expect(advanced.root.props.className).toContain("border-r-[0.5px] border-edge");
-    expect(footer(advanced.tree)).toBe(false);
+    fixture.power = true;
+    const power = render();
+    expect(power.root.props.className).toContain("border-r-[0.5px] border-edge");
+    expect(footer(power.tree)).toBe(false);
   });
 
   it("still offers Add bots under an empty team", () => {
@@ -184,7 +184,7 @@ describe("Simple-mode sidebar layout", () => {
   });
 
   it("keeps Advanced's headings, trash button and order", () => {
-    fixture.advanced = true;
+    fixture.power = true;
     const { tree } = render();
     expect(sectionOrder(tree)).toEqual([CHANNELS_SECTION_ID, BOTS_SECTION_ID, userSectionId("Work")]);
     const all = headers(tree);
@@ -269,14 +269,14 @@ describe("Simple-mode sidebar layout", () => {
     expect(width()).toBe("280px");
     expect(render().root.props.className).toContain("w-[280px]");
     fixture.values = [];
-    fixture.advanced = true;
+    fixture.power = true;
     expect(width()).toBe("280px");
     fixture.storage.set(SIDEBAR_WIDTH_KEY, "360");
     fixture.storage.set(SIMPLE_SIDEBAR_WIDTH_KEY, "300");
     fixture.values = [];
     expect(width()).toBe("360px");
     fixture.values = [];
-    fixture.advanced = false;
+    fixture.power = false;
     expect(width()).toBe("300px");
     const handle = render().tree.find((node) => node.type === SidebarResizeHandle)!.props as Parameters<typeof SidebarResizeHandle>[0];
     expect(handle.sizing.defaultWidth).toBe(280);
@@ -286,7 +286,7 @@ describe("Simple-mode sidebar layout", () => {
     expect(width()).toBe("400px");
     fixture.storage.set(SIMPLE_SIDEBAR_WIDTH_KEY, "300");
     fixture.values = [];
-    fixture.advanced = true;
+    fixture.power = true;
     render();
     for (const effect of fixture.effects) {
       try { effect(); } catch {}
@@ -376,7 +376,7 @@ describe("Simple-mode sidebar layout", () => {
     expect(fixture.dispatch.mock.calls.map(([action]) => action)).toEqual([{ type: "newBot" }]);
     fixture.dispatch.mockClear();
     fixture.values = [];
-    fixture.advanced = true;
+    fixture.power = true;
     const item = openMenu();
     expect(item("Add department")).toBeDefined();
     expect(item("Templates")).toBeDefined();
@@ -597,7 +597,7 @@ describe("the sidebar's Unread section", () => {
     expect(sectionOrder(tree).slice(0, 2)).toEqual([UNREAD_SECTION_ID, BOTS_SECTION_ID]);
     expect(listedBots(tree)).toEqual(["bea", "cora"]);
 
-    fixture.advanced = true;
+    fixture.power = true;
     tree = render().tree;
     expect(sectionOrder(tree).slice(0, 2)).toEqual([PINNED_SECTION_ID, UNREAD_SECTION_ID]);
     expect(listedBots(tree)).toEqual(["chief", "bea", "cora"]);

@@ -7,7 +7,7 @@ import type { SidebarMenuItem } from "./SidebarPopoverMenu";
 const fixture = vi.hoisted(() => {
   vi.stubGlobal("window", {});
   return {
-    advanced: false,
+    power: false,
     threadsChosen: true,
     menus: [] as { ariaLabel: string; items: SidebarMenuItem[]; placement?: string; openOnHover?: boolean; trigger: string }[],
     dispatch: vi.fn(),
@@ -26,8 +26,8 @@ vi.mock("./conversation-share/conversation-share", async (importOriginal) => ({
   ...await importOriginal<typeof import("./conversation-share/conversation-share")>(),
   openConversationDialog: fixture.open,
 }));
-vi.mock("@/lib/interface-mode", () => ({ useAdvancedMode: () => fixture.advanced, setAdvancedMode: vi.fn() }));
-vi.mock("@/lib/thread-preferences", () => ({ useShowThreads: () => fixture.advanced && fixture.threadsChosen }));
+vi.mock("@/lib/interface-mode", () => ({ usePowerMode: () => fixture.power, setPowerMode: vi.fn() }));
+vi.mock("@/lib/thread-preferences", () => ({ useShowThreads: () => fixture.power && fixture.threadsChosen }));
 vi.mock("@/lib/chat-find", async (importOriginal) => ({
   ...await importOriginal<typeof import("@/lib/chat-find")>(),
   requestChatFind: fixture.find,
@@ -70,7 +70,7 @@ function menuOf(element: ReturnType<typeof createElement>) {
 const keys = (items: SidebarMenuItem[]) => items.map((item) => item.key);
 
 beforeEach(() => {
-  fixture.advanced = false;
+  fixture.power = false;
   fixture.threadsChosen = true;
   fixture.inspectorOpen = false;
   fixture.team = false;
@@ -80,22 +80,22 @@ beforeEach(() => {
 });
 
 describe("ChatMoreMenu, the round ⋯ for the bot panel", () => {
-  it("is a round 36px button labelled More, on the raised surface in Simple mode", () => {
+  it("is a round 36px button labelled More, on the raised surface in Default", () => {
     const menu = menuOf(createElement(ChatMoreMenu, { bot }));
     expect(menu.ariaLabel).toBe("More");
     expect(menu.placement).toBeUndefined();
     expect(menu.trigger).toContain('data-testid="chat-more"');
     expect(menu.trigger).toMatch(/class="[^"]*\bsize-9\b[^"]*\brounded-full\b[^"]*\bbg-composer\b[^"]*\bring-inset\b/);
-    fixture.advanced = true;
+    fixture.power = true;
     expect(menuOf(createElement(ChatMoreMenu, { bot })).trigger).toMatch(/class="[^"]*\bsize-9\b[^"]*\brounded-full\b[^"]*\bbg-raised\/50\b/);
   });
 
-  it("offers threads in Simple mode, and Usage and the Inspector unlocked", () => {
+  it("offers threads in Default, and Usage and the Inspector unlocked", () => {
     const menu = menuOf(createElement(ChatMoreMenu, { bot }));
     expect(keys(menu.items)).toEqual(["find", "new-thread", "threads", "start-fresh", "as-template", "copy", "download", "activity", "inspector"]);
     for (const item of menu.items) {
       expect(item.disabled, item.key).toBeFalsy();
-      expect(item.heading ?? "", item.key).not.toBe("In Advanced mode");
+      expect(item.heading ?? "", item.key).not.toMatch(/In (Advanced|Power) mode/);
     }
     expect(menu.items.find((item) => item.key === "new-thread")).toMatchObject({ label: "New thread", heading: "Threads", separatorBefore: true });
     expect(menu.items.find((item) => item.key === "inspector")?.separatorBefore).toBe(false);
@@ -153,7 +153,7 @@ describe("ChatMoreMenu, the round ⋯ for the bot panel", () => {
     expect(fixture.find).toHaveBeenCalledWith("side");
   });
 
-  it("shows Usage when the thread has some, and opens the inspector from Simple mode", () => {
+  it("shows Usage when the thread has some, and opens the inspector from Default", () => {
     fixture.inspectorOpen = true;
     const withUsage: Bot = { ...bot, tasks: bot.tasks!.map((entry) => entry.threadId === "side"
       ? { ...entry, usage: { input: 1200, output: 300, costUsd: null, turns: 2 } }
@@ -162,6 +162,13 @@ describe("ChatMoreMenu, the round ⋯ for the bot panel", () => {
     const usage = menu.items.find((item) => item.key === "usage");
     expect(usage?.disabled).toBeFalsy();
     expect(usage?.heading).toBeUndefined();
+    usage!.onSelect();
+    expect(fixture.dispatch).toHaveBeenCalledWith({ type: "toggleAppSettings", open: true, section: "usage" });
+    fixture.dispatch.mockClear();
+    fixture.power = true;
+    menuOf(createElement(ChatMoreMenu, { bot: withUsage })).items.find((item) => item.key === "usage")!.onSelect();
+    expect(fixture.dispatch).toHaveBeenCalledWith({ type: "toggleSettings", open: true, section: "usage" });
+    fixture.power = false;
     const inspector = menu.items.find((item) => item.key === "inspector")!;
     expect(inspector.active).toBe(true);
     inspector.onSelect();
@@ -173,9 +180,9 @@ describe("ChatMoreMenu, the round ⋯ for the bot panel", () => {
 describe("the phone header's ⋯", () => {
   const modelRow = () => menuOf(createElement(ChatMoreMenu, { bot, phoneHeader: true })).items.find((item) => item.key === "model")!;
   const trailing = () => renderToStaticMarkup(createElement("div", null, modelRow().trailing));
-  for (const advanced of [false, true]) {
-    it(`shows the model's usage bars on its Model row (${advanced ? "Advanced" : "Simple"})`, () => {
-      fixture.advanced = advanced;
+  for (const power of [false, true]) {
+    it(`shows the model's usage bars on its Model row (${power ? "Power" : "Default"})`, () => {
+      fixture.power = power;
       rememberLimits({ checkedAt: 1, engines: [
         { engine: "test", name: "Test", driver: "codex", window: "5-hour", usedPercent: 92, resetsAt: null, blocked: false },
         { engine: "other", name: "Other", driver: "claude", window: "5-hour", usedPercent: 10, resetsAt: null, blocked: false },
@@ -198,24 +205,24 @@ describe("ChatShareMenu, the bot panel's Share", () => {
   });
 });
 
-describe("ChatHeaderMenu, Advanced mode's header ⋯", () => {
+describe("ChatHeaderMenu, Power mode's header ⋯", () => {
   it("keeps main's items, trigger and hover menu below the header", () => {
-    fixture.advanced = true;
+    fixture.power = true;
     const menu = menuOf(createElement(ChatHeaderMenu, { bot }));
     expect(keys(menu.items)).toEqual(["find", "start-fresh", "as-template", "copy", "download", "activity", "inspector"]);
     expect(menu.items.find((item) => item.key === "inspector")).toMatchObject({ separatorBefore: true });
-    expect(menu.items.every((item) => !item.disabled && item.heading !== "In Advanced mode")).toBe(true);
+    expect(menu.items.every((item) => !item.disabled && item.heading !== "In Power mode")).toBe(true);
     expect(menu).toMatchObject({ placement: "below", openOnHover: true });
     expect(menu.trigger).toMatch(/data-testid="chat-more" class="flex size-9 items-center justify-center rounded-full /);
   });
 
-  it("has no thread items even if rendered by ChatMoreMenu in Advanced mode", () => {
-    fixture.advanced = true;
+  it("has no thread items even if rendered by ChatMoreMenu in Power mode", () => {
+    fixture.power = true;
     expect(keys(menuOf(createElement(ChatMoreMenu, { bot })).items)).not.toContain("threads");
   });
 
   it("lists the threads when the Threads setting hides them from the sidebar", () => {
-    fixture.advanced = true;
+    fixture.power = true;
     fixture.threadsChosen = false;
     const items = menuOf(createElement(ChatHeaderMenu, { bot })).items;
     expect(keys(items)).toEqual(expect.arrayContaining(["new-thread", "threads"]));

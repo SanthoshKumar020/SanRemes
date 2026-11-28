@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Bot } from "@/state/store";
 
 const fixture = vi.hoisted(() => ({
-  advanced: false,
+  power: false,
   effects: [] as Array<() => void | (() => void)>,
   portal: null as { node: ReactElement<{ ref: RefObject<HTMLDivElement | null> }>; target: unknown } | null,
 }));
@@ -21,7 +21,7 @@ vi.mock("react-dom", async (importOriginal) => {
 });
 vi.mock("./DesktopCapabilities", () => ({ useDesktopCapabilities: () => ({}) }));
 vi.mock("@/lib/thread-preferences", () => ({ useShowThreads: () => true }));
-vi.mock("@/lib/interface-mode", () => ({ useAdvancedMode: () => fixture.advanced }));
+vi.mock("@/lib/interface-mode", () => ({ usePowerMode: () => fixture.power }));
 vi.mock("@/state/store", async (importOriginal) => {
   const original = await importOriginal<typeof import("@/state/store")>();
   return { ...original, useStore: () => ({ state: { ...original.initialState, bots: [bot, { ...bot, id: "other" }] }, dispatch: vi.fn() }) };
@@ -36,7 +36,7 @@ const bot: Bot = {
 };
 const listeners = new Map<string, () => void>();
 beforeEach(() => {
-  fixture.advanced = false;
+  fixture.power = false;
   fixture.effects = [];
   fixture.portal = null;
   listeners.clear();
@@ -119,7 +119,7 @@ describe("bot actions menu viewport placement", () => {
   });
 
   it("keeps Advanced's flat list of bot actions, drawn on the shared menu sheet", () => {
-    fixture.advanced = true;
+    fixture.power = true;
     const html = render();
     for (const key of ["task.newShort", "folder.new", "task.deleteAll", "sidebar.bot.pin", "sidebar.bot.makeChief", "sidebar.bot.moveToSection", "sidebar.bot.markUnread", "sidebar.bot.editProfile", "sidebar.bot.duplicate", "sidebar.copyConversationId", "sidebar.bot.archive", "common.delete"] as const) {
       expect(html, key).toContain(t(key));
@@ -130,7 +130,7 @@ describe("bot actions menu viewport placement", () => {
   });
 
   it("offers no Chief of Staff crown on a team, where each person's SanRemes is their Chief", () => {
-    fixture.advanced = true;
+    fixture.power = true;
     setTeamPeople({ people: [{ email: "ada@acme.test", name: "Ada", role: "admin", you: true }], me: { email: "ada@acme.test", name: "Ada", role: "admin", you: true }, admin: true, needsYou: [] });
     const html = render();
     expect(html).not.toContain(t("sidebar.bot.makeChief"));

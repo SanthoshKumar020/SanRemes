@@ -10,7 +10,7 @@ import { setLocale } from "@/lib/i18n";
 const fixture = vi.hoisted(() => {
   vi.stubGlobal("window", {});
   vi.stubGlobal("localStorage", { getItem: () => null, setItem: () => {} });
-  return { dispatch: vi.fn(), bots: [] as Bot[], admin: true as boolean | null, advanced: true, phone: false };
+  return { dispatch: vi.fn(), bots: [] as Bot[], admin: true as boolean | null, power: true, phone: false };
 });
 vi.mock("@/state/store", async (importOriginal) => {
   const original = await importOriginal<typeof import("@/state/store")>();
@@ -25,7 +25,7 @@ vi.mock("./DesktopCapabilities", async (importOriginal) => ({
   useCaptionChrome: () => ({}),
 }));
 vi.mock("@/lib/use-owner-or-admin", () => ({ useOwnerOrAdmin: () => fixture.admin }));
-vi.mock("@/lib/interface-mode", async (importOriginal) => ({ ...await importOriginal<typeof import("@/lib/interface-mode")>(), useAdvancedMode: () => fixture.advanced }));
+vi.mock("@/lib/interface-mode", async (importOriginal) => ({ ...await importOriginal<typeof import("@/lib/interface-mode")>(), usePowerMode: () => fixture.power }));
 vi.mock("@/lib/use-media-query", async (importOriginal) => ({ ...await importOriginal<typeof import("@/lib/use-media-query")>(), useMediaQuery: () => fixture.phone }));
 vi.mock("@/lib/analytics", () => ({ track: vi.fn() }));
 
@@ -39,7 +39,7 @@ const buttons = (html: string) => (html.match(/<button[^>]*>[\s\S]*?<\/button>/g
 
 beforeEach(() => {
   setLocale("en");
-  Object.assign(fixture, { admin: true, advanced: true, phone: false });
+  Object.assign(fixture, { admin: true, power: true, phone: false });
   fixture.bots = [{ id: "scout", name: "Scout", threadId: "t-scout", modelSelection: { instanceId: "openrouter", model: "free-model" } } as Bot];
 });
 
@@ -59,12 +59,12 @@ describe("a failed turn one setting fixes", () => {
     expect(show(failedTurnTool(CREDITS))).not.toContain("data-failed-turn-fix");
   });
 
-  it("opens Spending for an admin in Advanced mode, and says the way in plain words to anyone else", () => {
+  it("opens Spending for an admin in Power mode, and says the way in plain words to anyone else", () => {
     expect(buttons(show(failedTurnTool(SPEND)))).toEqual(["Open Spending"]);
-    fixture.advanced = false;
+    fixture.power = false;
     const simple = show(failedTurnTool(SPEND));
     expect(buttons(simple)).toEqual([]);
-    expect(simple).toContain("Turn on Advanced mode at the bottom of Settings, then raise the spend limit in Settings → AI & models → Spending.");
+    expect(simple).toContain("Turn on Power mode at the bottom of Settings, then raise the spend limit in Settings → AI & models → Spending.");
     fixture.admin = false;
     const member = show(failedTurnTool(SPEND));
     expect(buttons(member)).toEqual([]);

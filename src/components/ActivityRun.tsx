@@ -3,7 +3,7 @@ import { ChevronRight, Check } from "lucide-react";
 import type { Message } from "@/state/store";
 import { describeRun } from "@/lib/activity-runs";
 import { t } from "@/lib/i18n";
-import { useAdvancedMode } from "@/lib/interface-mode";
+import { usePowerMode } from "@/lib/interface-mode";
 import { toolStepLabel } from "@/lib/tool-step-label";
 
 export function ActivityRun({
@@ -16,8 +16,8 @@ export function ActivityRun({
   children: React.ReactNode;
 }) {
   const [open, setOpen] = useState(forceOpen);
-  const advanced = useAdvancedMode();
-  const summary = advanced ? describeRun(messages) : describeRun(messages, toolStepLabel);
+  const power = usePowerMode();
+  const summary = power ? describeRun(messages) : describeRun(messages, toolStepLabel);
   useEffect(() => {
     if (forceOpen) setOpen(true);
   }, [forceOpen]);

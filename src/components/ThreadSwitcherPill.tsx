@@ -58,7 +58,7 @@ function useGlidingWidth(key: unknown) {
 }
 
 /**
- * Simple mode's pill for a bot with two threads or more: its face and name open the bot panel as ever, and the open
+ * Default's pill for a bot with two threads or more: its face and name open the bot panel as ever, and the open
  * thread's name beside them widens the pill in place into the bot's threads, to pick one or start one. A pick, Escape
  * or a click elsewhere folds it back.
  */

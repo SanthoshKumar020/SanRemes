@@ -31,7 +31,7 @@ export interface SettingsContext {
   environments: boolean;
   installations: boolean;
   skills: boolean;
-  advanced: boolean;
+  power: boolean;
   /** this place's server answers with a storage report (a Cloud home), read only by an owner or admin */
   storage?: boolean;
   /** this place's server can repeat a computer task's saved steps (a Mac) */
@@ -52,24 +52,24 @@ const notClient = (ctx: SettingsContext) => !ctx.client;
 const browserAdmin = (ctx: SettingsContext) => !ctx.desktop && ctx.admin;
 /** What only an admin can use: a team's member isn't offered it at all (the installation's AI, desktops, spending, data). */
 const adminPage = (ctx: SettingsContext) => !ctx.client && !(ctx.team && !ctx.admin);
-/** A page Simple mode leaves out: its everyday rows show elsewhere in Simple (Overview, This app, Plan & billing). */
-const advancedOnly = (when: (ctx: SettingsContext) => boolean) => (ctx: SettingsContext) => ctx.advanced && when(ctx);
-/** The old You and your bots page: Advanced only. */
-const botsWhen = advancedOnly(notClient);
+/** A page Default leaves out: its everyday rows show elsewhere in Default (Overview, This app, Plan & billing). */
+const powerOnly = (when: (ctx: SettingsContext) => boolean) => (ctx: SettingsContext) => ctx.power && when(ctx);
+/** The old You and your bots page: Power only. */
+const botsWhen = powerOnly(notClient);
 /** The old People page: a team's admin, or an admin on a self-hosted server in a browser. */
 const peopleWhen = (ctx: SettingsContext) => !ctx.client && ctx.admin && (ctx.team || (!ctx.desktop && !ctx.cloud));
-/** The old Desktops & browser page: Advanced only, for admins. */
-const desktopsWhen = advancedOnly(adminPage);
+/** The old Desktops & browser page: Power only, for admins. */
+const desktopsWhen = powerOnly(adminPage);
 /** The old Import & export page, for admins. */
 const transferWhen = adminPage;
-/** The old Data page: Advanced only, for admins. */
-const dataWhen = advancedOnly(adminPage);
+/** The old Data page: Power only, for admins. */
+const dataWhen = powerOnly(adminPage);
 /** The old Storage page: a Cloud home, read only by an owner or admin. */
 const storageWhen = (ctx: SettingsContext) => ctx.storage === true && adminPage(ctx);
 
-/** No section is Advanced-only: every section lists in Simple when its rows can show there, and the rows only
- * Advanced adds stay behind their own gates inside the section. */
-export const ADVANCED_PAGES: readonly SettingsPageId[] = [];
+/** No section is Power-only: every section lists in Default when its rows can show there, and the rows only
+ * Power adds stay behind their own gates inside the section. */
+export const POWER_PAGES: readonly SettingsPageId[] = [];
 
 export const SETTINGS_PAGES: readonly SettingsPage[] = [
   { id: "general", owner: "app", labelKey: "settings.section.general", icon: SlidersHorizontal, when: () => true,
@@ -89,7 +89,7 @@ export const SETTINGS_PAGES: readonly SettingsPage[] = [
   { id: "privacy-data", owner: "place", labelKey: "settings.section.privacyData", icon: LockKeyhole, when: notClient,
     synonyms: ["privacy", "data", "vault", "password", "passwords", "login", "logins", "secrets", "1password", "2fa", "storage", "attachments", "activity", "audit", "import", "export", "backup", "backups", "restore", "retention", "delete data", "disk", "disk space"] },
   { id: "features", owner: "place", labelKey: "settings.page.features", icon: ToggleRight, when: adminPage,
-    synonyms: ["features", "turn off", "turn on", "hide", "skill burger", "skill burgers", "tabs", "thread tabs", "experimental", "early", "preview"] },
+    synonyms: ["features", "turn off", "turn on", "hide", "skill burger", "skill burgers", "tabs", "thread tabs", "experimental", "early", "preview", "power mode", "power", "more controls"] },
   { id: "shortcuts", owner: "app", labelKey: "settings.section.shortcuts", icon: Keyboard, when: () => true,
     synonyms: ["keyboard shortcuts", "shortcuts", "hotkeys", "cheat sheet", "keys", "rebind"] },
   { id: "advanced", owner: "app", labelKey: "settings.section.advanced", icon: Wrench, when: () => true,
@@ -153,27 +153,27 @@ export const LEGACY_SETTINGS: Record<Exclude<AppSettingsSection, SettingsPageId>
 
 export const isSettingsPage = (id: string | null | undefined): id is SettingsPageId => SETTINGS_PAGES.some((page) => page.id === id);
 
-/** True when a row or section is one Advanced mode adds (on a page Simple shows, or on an Advanced-only page). */
-export function needsAdvanced(target: SettingsTarget, ctx: SettingsContext): boolean {
-  if (ctx.advanced || !pageById(target.page).when({ ...ctx, advanced: true })) return false;
+/** True when a row or section is one Power mode adds (on a page Default shows, or on a Power-only page). */
+export function needsPower(target: SettingsTarget, ctx: SettingsContext): boolean {
+  if (ctx.power || !pageById(target.page).when({ ...ctx, power: true })) return false;
   if (!pageById(target.page).when(ctx)) return true;
-  return Boolean(target.anchor && SETTINGS_INDEX.some((entry) => entry.page === target.page && entry.anchor === target.anchor && entry.advanced));
+  return Boolean(target.anchor && SETTINGS_INDEX.some((entry) => entry.page === target.page && entry.anchor === target.anchor && entry.power));
 }
 
 /** Where a request for Settings lands here: its page (or General when that page can't exist on this place) and the
- * section to scroll to. A page or row only Advanced mode shows comes back with `advanced`: Simple shows it there,
- * marked, without turning Advanced mode on. */
-export function resolveSettingsTarget(requested: AppSettingsSection, ctx: SettingsContext): SettingsTarget & { missing?: SettingsPageId; advanced?: true } {
+ * section to scroll to. A page or row only Power mode shows comes back with `power`: Default shows it there,
+ * marked, without turning Power mode on. */
+export function resolveSettingsTarget(requested: AppSettingsSection, ctx: SettingsContext): SettingsTarget & { missing?: SettingsPageId; power?: true } {
   const target = isSettingsPage(requested) ? { page: requested } : LEGACY_SETTINGS[requested](ctx);
-  if (needsAdvanced(target, ctx)) return { ...target, advanced: true };
+  if (needsPower(target, ctx)) return { ...target, power: true };
   if (pageById(target.page).when(ctx)) return target;
   return { page: "general", missing: target.page };
 }
 
-/** A context with every page showing (Advanced mode), for tests and previews to narrow down. */
+/** A context with every page showing (Power mode), for tests and previews to narrow down. */
 export const fullContext = (over: Partial<SettingsContext> = {}): SettingsContext => ({
   desktop: true, here: true, home: true, cloud: false, team: false, client: false, admin: true, places: false, plan: true,
-  organization: false, environments: true, installations: false, skills: false, advanced: true, savedSteps: true, ...over,
+  organization: false, environments: true, installations: false, skills: false, power: true, savedSteps: true, ...over,
 });
 
 /** One row, section or page search can open. `label` beats `labelKey` where the name is not a string of the app's. */
@@ -189,7 +189,7 @@ export interface SettingsIndexEntry {
   synonyms?: string[];
   /** words for which this entry ranks first */
   topFor?: string[];
-  advanced?: boolean;
+  power?: boolean;
   when?: (ctx: SettingsContext) => boolean;
   /** opens something outside Settings instead of a row */
   jump?: "automations" | "bot";
@@ -213,30 +213,30 @@ export const SETTINGS_INDEX: readonly SettingsIndexEntry[] = [
     topFor: ["always on", "always-on", "home server", "spare computer", "mac mini"], synonyms: ["mini", "server at home", "run all day", "24/7", "open at login", "awake"] },
   { id: "add-always-on", page: "computers", anchor: "always-on", labelKey: "alwaysOn.add.title", sectionKey: "alwaysOn.section", when: hereOnly,
     topFor: ["add a mac mini", "add mac mini", "add a computer", "add always-on computer"], synonyms: ["mac mini", "mini", "home server", "spare computer", "move my bots"] },
-  { id: "domain", page: "advanced", anchor: "address", labelKey: "settings.overview.address", advanced: true, when: (ctx) => !ctx.here && !ctx.client, synonyms: ["domain", "dns", "https", "custom domain"] },
+  { id: "domain", page: "advanced", anchor: "address", labelKey: "settings.overview.address", power: true, when: (ctx) => !ctx.here && !ctx.client, synonyms: ["domain", "dns", "https", "custom domain"] },
   { id: "sidebar-color", page: "appearance", anchor: "sidebar", labelKey: "placeLook.sidebarColor", sectionKey: "settings.overview.sidebar", synonyms: ["color", "colour", "tint", "cloud color"] },
   { id: "sidebar-picture", page: "appearance", anchor: "sidebar", labelKey: "placeLook.sidebarPicture", sectionKey: "settings.overview.sidebar", topFor: ["wallpaper", "background", "sidebar image"], synonyms: ["picture", "banner", "image"] },
   { id: "show-helper", page: "appearance", anchor: "sidebar", labelKey: "settings.search.showHelper", sectionKey: "settings.overview.sidebar", synonyms: ["helper", "starter", "default bot"] },
   { id: "providers", page: "ai-models", anchor: "providers", labelKey: "settings.ai.providers", topFor: ["ollama", "lm studio", "local model", "model providers"], synonyms: ["models", "engines", "claude", "codex", "sign in", "subscription", "cli", "kimi", "cursor", "hidden providers", "unhide"] },
   { id: "keys", page: "ai-models", anchor: "ai-keys", labelKey: "settings.ai.otherServices", topFor: ["api keys", "api key"], synonyms: ["keys", "key", "openai", "anthropic", "xai", "openrouter", "router", "base url", "mistral", "groq", "cerebras", "deepseek", "opencode", "composio", "elevenlabs"] },
-  { id: "backup-model", page: "ai-models", anchor: "backup-model", labelKey: "settings.recovery.title", sectionKey: "settings.ai.backupModel", advanced: true, synonyms: ["backup model", "fallback", "recovery"] },
-  { id: "routing", page: "ai-models", anchor: "routing", labelKey: "settings.ai.routing", advanced: true, synonyms: ["decision and extraction", "decision", "extraction", "routing", "who answers", "jev", "typesafe", "cloudflare", "workers ai"] },
-  { id: "images", page: "ai-models", anchor: "images", labelKey: "settings.ai.images", advanced: true, synonyms: ["image generation", "images", "generate", "picture"] },
+  { id: "backup-model", page: "ai-models", anchor: "backup-model", labelKey: "settings.recovery.title", sectionKey: "settings.ai.backupModel", power: true, synonyms: ["backup model", "fallback", "recovery"] },
+  { id: "routing", page: "ai-models", anchor: "routing", labelKey: "settings.ai.routing", power: true, synonyms: ["decision and extraction", "decision", "extraction", "routing", "who answers", "jev", "typesafe", "cloudflare", "workers ai"] },
+  { id: "images", page: "ai-models", anchor: "images", labelKey: "settings.ai.images", power: true, synonyms: ["image generation", "images", "generate", "picture"] },
   { id: "json-mode", page: "ai-models", anchor: "json-mode", labelKey: "settings.aiModels.jsonMode", synonyms: ["json mode", "json", "structured output"] },
   { id: "model-ranking", page: "ai-models", anchor: "model-ranking", labelKey: "settings.aiModels.modelRanking", synonyms: ["model ranking", "preferred models", "prefer", "rank models", "favourite models", "favorite models"] },
-  { id: "about-you", page: "team-defaults", anchor: "about-you", labelKey: "settings.bots.aboutYou", advanced: true, topFor: ["name", "my name", "photo", "avatar", "picture", "profile", "profile picture", "about me"], synonyms: ["rules", "rules for every bot"] },
+  { id: "about-you", page: "team-defaults", anchor: "about-you", labelKey: "settings.bots.aboutYou", power: true, topFor: ["name", "my name", "photo", "avatar", "picture", "profile", "profile picture", "about me"], synonyms: ["rules", "rules for every bot"] },
   { id: "away-emails", page: "team-defaults", anchor: "about-you", labelKey: "settings.profile.awayEmails", sectionKey: "settings.bots.aboutYou", synonyms: ["away", "emails", "email me"] },
   { id: "new-bots", page: "team-defaults", anchor: "new-bots", labelKey: "settings.bots.newBots", synonyms: ["defaults", "effort", "reasoning", "preset", "share as preset"] },
-  { id: "remote-teammates", page: "team-defaults", anchor: "remote-teammates", labelKey: "settings.remoteTeammates.title", advanced: true, when: adminPage, synonyms: ["other servers", "remote", "another server", "bot api key", "teammates"] },
-  { id: "limits", page: "team-defaults", anchor: "limits", labelKey: "settings.simple.more.limits", advanced: true, synonyms: ["group turns", "timeout", "tool time limit", "parallel threads", "concurrency", "keep warm"] },
-  { id: "parallel", page: "team-defaults", anchor: "parallel", labelKey: "settings.threads.title", sectionKey: "settings.simple.more.limits", advanced: true, synonyms: ["parallel", "threads", "concurrency"] },
-  { id: "group-turns", page: "team-defaults", anchor: "group-turns", labelKey: "settings.roomTurns.title", sectionKey: "settings.simple.more.limits", advanced: true, synonyms: ["group", "turns"] },
-  { id: "skills", page: "team-defaults", anchor: "skills", labelKey: "settings.section.skills", advanced: true, when: (ctx) => ctx.skills, synonyms: ["skills", "library"] },
-  { id: "early", page: "features", anchor: "early", labelKey: "settings.bots.early", advanced: true, synonyms: ["experimental", "early", "preview", "write their own skills"] },
+  { id: "remote-teammates", page: "team-defaults", anchor: "remote-teammates", labelKey: "settings.remoteTeammates.title", power: true, when: adminPage, synonyms: ["other servers", "remote", "another server", "bot api key", "teammates"] },
+  { id: "limits", page: "team-defaults", anchor: "limits", labelKey: "settings.simple.more.limits", power: true, synonyms: ["group turns", "timeout", "tool time limit", "parallel threads", "concurrency", "keep warm"] },
+  { id: "parallel", page: "team-defaults", anchor: "parallel", labelKey: "settings.threads.title", sectionKey: "settings.simple.more.limits", power: true, synonyms: ["parallel", "threads", "concurrency"] },
+  { id: "group-turns", page: "team-defaults", anchor: "group-turns", labelKey: "settings.roomTurns.title", sectionKey: "settings.simple.more.limits", power: true, synonyms: ["group", "turns"] },
+  { id: "skills", page: "team-defaults", anchor: "skills", labelKey: "settings.section.skills", power: true, when: (ctx) => ctx.skills, synonyms: ["skills", "library"] },
+  { id: "early", page: "features", anchor: "early", labelKey: "settings.bots.early", power: true, synonyms: ["experimental", "early", "preview", "write their own skills"] },
   { id: "all-bots", page: "team-defaults", labelKey: "settings.page.bots", topFor: ["all bots"] },
   { id: "browser", page: "computers", anchor: "browser", labelKey: "settings.experimental.browser", synonyms: ["browser", "profiles", "browser profiles", "open sites", "new browser"] },
   { id: "desktop-kinds", page: "computers", anchor: "desktops", labelKey: "settings.desktops.title", topFor: ["private desktop", "sandbox", "docker", "podman", "container", "vps", "own server"], synonyms: ["cloud desktops", "desktop", "vm"] },
-  { id: "saved-steps", page: "computers", anchor: "automation", labelKey: "settings.savedSteps.title", advanced: true, when: (ctx) => ctx.savedSteps === true, synonyms: ["repeat", "saved steps", "without ai"] },
+  { id: "saved-steps", page: "computers", anchor: "automation", labelKey: "settings.savedSteps.title", power: true, when: (ctx) => ctx.savedSteps === true, synonyms: ["repeat", "saved steps", "without ai"] },
   { id: "vault", page: "privacy-data", labelKey: "settings.section.vault", topFor: ["password", "passwords", "login", "logins"], synonyms: ["secrets", "1password", "2fa", "totp"] },
   { id: "spending", page: "ai-models", labelKey: "settings.page.spending", topFor: ["spending", "cost", "costs", "tokens", "money"], synonyms: ["usage"] },
   { id: "grok-move", page: "privacy-data", anchor: "grok-move", labelKey: "settings.import.grokTitle", sectionKey: "settings.data.bringIn", topFor: ["grok", "grok bot", "move from"], when: adminPage, synonyms: ["import", "bring", "another app"] },
@@ -246,8 +246,8 @@ export const SETTINGS_INDEX: readonly SettingsIndexEntry[] = [
   { id: "backup-export", page: "privacy-data", anchor: "take-out", labelKey: "backup.export", sectionKey: "settings.data.takeOut", topFor: ["backup", "backups", "export"], when: adminPage, synonyms: ["full backup", "download"] },
   { id: "take-out", page: "privacy-data", anchor: "take-out", labelKey: "settings.data.takeOut", when: adminPage, synonyms: ["export", "backup"] },
   { id: "move", page: "privacy-data", anchor: "move", labelKey: "settings.data.move", when: hereOnly, topFor: ["keep here", "move back", "bring back", "move to cloud"] },
-  { id: "storage", page: "privacy-data", anchor: "storage", labelKey: "settings.data.storage", advanced: true, when: adminPage, synonyms: ["attachments", "clear attachments", "event log", "cleanup", "retention"] },
-  { id: "activity", page: "privacy-data", anchor: "activity", labelKey: "settings.section.activity", advanced: true, when: browserAdmin, topFor: ["activity", "audit", "audit log"], synonyms: ["history", "who did what"] },
+  { id: "storage", page: "privacy-data", anchor: "storage", labelKey: "settings.data.storage", power: true, when: adminPage, synonyms: ["attachments", "clear attachments", "event log", "cleanup", "retention"] },
+  { id: "activity", page: "privacy-data", anchor: "activity", labelKey: "settings.section.activity", power: true, when: browserAdmin, topFor: ["activity", "audit", "audit log"], synonyms: ["history", "who did what"] },
   { id: "members", page: "team-defaults", anchor: "members", labelKey: "settings.people.members", synonyms: ["invite", "roles", "admins"] },
   { id: "bot-access", page: "team-defaults", anchor: "bot-access", labelKey: "settings.section.botAccess", synonyms: ["who can", "share", "permissions"] },
   { id: "account", page: "general", anchor: "you", labelKey: "settings.page.account", topFor: ["sign in", "log in", "log out", "sign out", "email"], synonyms: ["account", "sanremes cloud"] },
@@ -260,21 +260,21 @@ export const SETTINGS_INDEX: readonly SettingsIndexEntry[] = [
   { id: "your-computers", page: "computers", anchor: "your-computers", labelKey: "settings.app.computers", when: desk, synonyms: ["servers", "connect to another computer", "connect to a server", "environments", "switch"] },
   { id: "help", page: "about", anchor: "help", labelKey: "sidebar.menu.helpShort", synonyms: ["help center", "feedback", "diagnostics", "logs", "tour", "welcome tour"] },
   { id: "language", page: "general", anchor: "typing", labelKey: "settings.language.title", synonyms: ["language", "translate"] },
-  { id: "send-key", page: "general", anchor: "typing", labelKey: "settings.sendKey.title", advanced: true, synonyms: ["enter", "return", "shift+enter", "new line", "keyboard"] },
+  { id: "send-key", page: "general", anchor: "typing", labelKey: "settings.sendKey.title", power: true, synonyms: ["enter", "return", "shift+enter", "new line", "keyboard"] },
   { id: "talk", page: "voice-sound", anchor: "talk", labelKey: "settings.search.talk", when: desk, topFor: ["voice", "microphone", "mic", "dictation", "talk"], synonyms: ["dictation", "voice input"] },
   { id: "call-mode", page: "voice-sound", anchor: "call", labelKey: "call.mode.menu", synonyms: ["calls", "call", "live call", "turns", "live"] },
   { id: "notifications", page: "general", anchor: "notifications", labelKey: "notifications.title", topFor: ["notifications", "notify", "alerts"], synonyms: ["feed"] },
   { id: "sounds", page: "voice-sound", anchor: "sounds", labelKey: "settings.notificationSounds.title", topFor: ["sounds", "sound effects", "chime"], synonyms: ["notification sounds", "mute", "silent"] },
   { id: "startup", page: "general", anchor: "startup", labelKey: "settings.general.startup", when: desk, synonyms: ["open at login", "startup", "launch"] },
   { id: "landing-page", page: "general", anchor: "startup", labelKey: "settings.landingPage.title", synonyms: ["landing page", "start page", "open on", "first screen", "home", "chats", "team"] },
-  { id: "analytics", page: "general", anchor: "privacy", labelKey: "settings.general.privacy", advanced: true, synonyms: ["analytics", "usage analytics", "privacy", "telemetry"] },
+  { id: "analytics", page: "general", anchor: "privacy", labelKey: "settings.general.privacy", power: true, synonyms: ["analytics", "usage analytics", "privacy", "telemetry"] },
   { id: "light-dark", page: "appearance", anchor: "look", labelKey: "settings.theme.lightOrDark", topFor: ["dark mode", "night mode", "light mode"], synonyms: ["dark", "light", "system"] },
   { id: "theme", page: "appearance", anchor: "look", labelKey: "settings.theme.title", synonyms: ["skin", "looks", "themes"] },
   { id: "density", page: "appearance", anchor: "look", labelKey: "settings.density.title", topFor: ["density", "compact"], synonyms: ["density", "compact", "comfortable", "spacing", "rows", "tight"] },
   { id: "font-size", page: "appearance", anchor: "chat", labelKey: "settings.fontSize.title", synonyms: ["font size", "text size", "bigger text", "large text", "chat text size"] },
   { id: "bubbles", page: "appearance", anchor: "look", labelKey: "settings.userBubbles.simpleTitle", synonyms: ["message color", "my messages", "bubbles"] },
   { id: "tool-calls", page: "appearance", anchor: "chat", labelKey: "settings.appearance.chat", synonyms: ["tool calls", "this run", "chat width", "font", "typeface"] },
-  { id: "layout", page: "appearance", anchor: "appearance", labelKey: "settings.appearance.layout", advanced: true, synonyms: ["show your computers", "rail", "window frame", "title bar", "threads", "tools layout", "pinned", "circles", "universal pins", "pinned panels"] },
+  { id: "layout", page: "appearance", anchor: "appearance", labelKey: "settings.appearance.layout", power: true, synonyms: ["show your computers", "rail", "window frame", "title bar", "threads", "tools layout", "pinned", "circles", "universal pins", "pinned panels"] },
   { id: "skill-burger-switch", page: "features", anchor: "features", labelKey: "settings.features.skillBurger", topFor: ["skill burger", "skill burgers"], synonyms: ["burger", "saved runs", "workflows"] },
   { id: "thread-tabs", page: "features", anchor: "features", labelKey: "settings.features.threadTabs", synonyms: ["tabs", "threads"] },
   { id: "room-feed", page: "features", anchor: "features", labelKey: "settings.features.roomFeed", synonyms: ["feed", "room threads", "rooms"] },
@@ -292,8 +292,8 @@ export interface SearchHit {
   /** the row exists only on another place on the rail */
   elsewhere: boolean;
   score: number;
-  /** only Advanced mode lists it: choosing it shows it in Simple, marked */
-  advanced?: boolean;
+  /** only Power mode lists it: choosing it shows it in Default, marked */
+  power?: boolean;
 }
 
 const norm = (text: string) => text.toLocaleLowerCase().replace(/\s+/g, " ").trim();
@@ -317,13 +317,13 @@ export function searchSettings(rawQuery: string, ctx: SettingsContext, label: (e
   const query = norm(rawQuery);
   if (!query) return [];
   const hits: SearchHit[] = [];
-  // Search finds everything Advanced mode would show; what Simple leaves out comes back marked `advanced`.
-  const every = { ...ctx, advanced: true };
-  const simpleHides = (page: SettingsPageId) => !pageById(page).when(ctx);
+  // Search finds everything Power mode would show; what Default leaves out comes back marked `power`.
+  const every = { ...ctx, power: true };
+  const defaultHides = (page: SettingsPageId) => !pageById(page).when(ctx);
   for (const page of visiblePages(every)) {
     const value = score(query, pageLabel(page), page.synonyms, []) - 1;
     if (value > 0) {
-      hits.push({ entry: { id: `page:${page.id}`, page: page.id, labelKey: page.labelKey }, elsewhere: false, score: value, advanced: simpleHides(page.id) || undefined });
+      hits.push({ entry: { id: `page:${page.id}`, page: page.id, labelKey: page.labelKey }, elsewhere: false, score: value, power: defaultHides(page.id) || undefined });
     }
   }
   for (const listed of SETTINGS_INDEX) {
@@ -331,8 +331,8 @@ export function searchSettings(rawQuery: string, ctx: SettingsContext, label: (e
     if (!value) continue;
     const pageHere = pageById(listed.page).when(every);
     const here = pageHere && (listed.when?.(every) ?? true);
-    const advanced = !ctx.advanced && (Boolean(listed.advanced) || simpleHides(listed.page));
-    if (here) hits.push({ entry: listed, elsewhere: false, score: value, advanced: advanced || undefined });
+    const power = !ctx.power && (Boolean(listed.power) || defaultHides(listed.page));
+    if (here) hits.push({ entry: listed, elsewhere: false, score: value, power: power || undefined });
     else if (ctx.places && ctx.desktop && listed.when === hereOnly && !ctx.here) hits.push({ entry: listed, elsewhere: true, score: value });
   }
   const seen = new Set<string>();

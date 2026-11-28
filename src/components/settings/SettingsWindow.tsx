@@ -16,7 +16,7 @@ import { useSwitchToComputer } from "./inert";
 import { KEY_CATALOG, keyHidden, keyMatches, type KeyEntry } from "../keys/key-catalog";
 import { openKeySettings } from "../keys/key-focus";
 import { useSettingsContext, useSettingsPlace } from "./settings-context";
-import { needsAdvanced, pageById, resolveSettingsTarget, searchSettings, visiblePages, type SearchHit, type SettingsPageId } from "./settings-index";
+import { needsPower, pageById, resolveSettingsTarget, searchSettings, visiblePages, type SearchHit, type SettingsPageId } from "./settings-index";
 import { SettingsShellContext, type SettingsShell, type SettingsSub } from "./settings-shell";
 import { SettingsNav, hitLabel, pageLabel } from "./SettingsNav";
 import { SettingsPageHeader } from "./SettingsPageHeader";
@@ -97,12 +97,12 @@ export function SettingsWindow() {
     if (hit.elsewhere) { computer.open?.(); return; }
     go(entry.page, entry.anchor);
   };
-  /** Clearing the search puts away an Advanced setting it showed in Simple. */
+  /** Clearing the search puts away an Power setting it showed in Simple. */
   const search = (next: string) => {
     setQuery(next);
-    if (next.trim() || ctx.advanced) return;
+    if (next.trim() || ctx.power) return;
     if (!page.when(ctx)) dispatch({ type: "toggleAppSettings", open: true, section: "general" });
-    else if (anchor && needsAdvanced({ page: target.page, anchor }, ctx)) setAnchor(null);
+    else if (anchor && needsPower({ page: target.page, anchor }, ctx)) setAnchor(null);
   };
   useEffect(() => {
     const previousFocus = document.activeElement instanceof HTMLElement ? document.activeElement : null;
@@ -156,21 +156,21 @@ export function SettingsWindow() {
         <div className="glass-popup-frame" data-settings-sheet data-settings-look="simple" style={{ ...glassPopupFrameStyle(), ["--settings-narrow-top" as string]: `${glassPopupTopInset() === GLASS_POPUP_GUTTER ? 12 : glassPopupTopInset()}px` }} onMouseDown={(event) => event.target === event.currentTarget && close()}>
           <div aria-hidden="true" className="glass-scrim pointer-events-none absolute inset-0" />
           <div ref={dialogRef} role="dialog" data-look="settings" aria-modal="true" aria-labelledby="app-settings-title" tabIndex={-1} style={{ outline: "none" }}
-            data-settings-page-open={target.page} data-settings-advanced={ctx.advanced ? "" : undefined}
+            data-settings-page-open={target.page} data-settings-power={ctx.power ? "" : undefined}
             className="glass-surface glass-popup animate-pop-in relative flex flex-col overflow-hidden text-ink">
             <span id="app-settings-title" className="sr-only">{t("settings.title")}</span>
             {narrow && (
               <div className="flex shrink-0 flex-col">
                 <span aria-hidden="true" className="mx-auto mt-2 h-1 w-8 rounded-full bg-ink/15" />
                 <div className="relative flex h-12 items-center justify-between gap-2 px-2">
-                  {showList ? <h2 className="flex-1 px-2 text-[16px] font-semibold leading-[22px] text-ink">{t("settings.title")}</h2> : (
+                  {showList ? <h2 className="flex-1 px-2 text-[17px] font-semibold leading-6 text-ink">{t("settings.title")}</h2> : (
                     <>
                       <button type="button" data-settings-back="" aria-label={backLabel === null ? sub?.back ?? t("settings.backTo") : undefined} title={backLabel === backFull ? undefined : backFull}
                         onClick={() => { if (sub) { sub.onBack(); return; } setNarrowPage(false); setQuery(""); }}
                         className={cn("flex h-8 shrink-0 cursor-pointer items-center gap-0.5 rounded-full text-[13px] font-medium leading-5 text-ink-secondary hover:bg-menu-hover hover:text-ink", backLabel === null ? "w-8 justify-center" : "pl-1 pr-2")}>
                         <ChevronLeft size={16} aria-hidden="true" className="rtl:-scale-x-100" />{backLabel}
                       </button>
-                      <h2 className={cn("pointer-events-none absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 truncate text-center text-[16px] font-semibold leading-[22px] text-ink",
+                      <h2 className={cn("pointer-events-none absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 truncate text-center text-[17px] font-semibold leading-6 text-ink",
                         backLabel === null ? "max-w-[calc(100%-96px)]" : backLabel === backFull ? "max-w-[calc(100%-224px)]" : "max-w-[calc(100%-160px)]")}>{headTitle}</h2>
                     </>
                   )}
@@ -189,7 +189,7 @@ export function SettingsWindow() {
                   <div ref={scrollRef} data-settings-scroll data-settings-content=""
                     className={cn("settings-scroll min-h-0 flex-1 overflow-y-auto [scrollbar-gutter:stable]", narrow ? "pb-12" : "pb-12 pl-8 pr-16")}>
                     <div className={cn("flex max-w-[640px] flex-col", narrow && "max-w-none")}>
-                      <SettingsPageHeader page={page} ctx={ctx} place={place} narrow={narrow} missing={missing} peek={!ctx.advanced && !page.when(ctx) && !anchor} sub={sub} action={headerAction} />
+                      <SettingsPageHeader page={page} ctx={ctx} place={place} narrow={narrow} missing={missing} peek={!ctx.power && !page.when(ctx) && !anchor} sub={sub} action={headerAction} />
                       <div key={target.page} data-settings-page-body={target.page} className={cn("flex flex-col gap-6", narrow && "px-4")}>
                         <LicenseExpiryBanner config={config} />
                         {page.owner === "place" && config === null

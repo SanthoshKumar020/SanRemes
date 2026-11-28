@@ -265,19 +265,43 @@ describe("HomeDashboard", () => {
     expect(host.querySelector('[data-home-section="guide-ready"]')).not.toBeNull();
   });
 
+  it("getting-started shows only the next step, with how many are done", () => {
+    render();
+    const guide = host.querySelector('[data-home-section="guide"]');
+    expect(guide?.textContent).toContain("Create your first bot");
+    expect(guide?.textContent).toContain("0 of 4 done");
+    expect(guide?.textContent).not.toContain("Connect a model");
+    expect(guide?.textContent).not.toContain("Send your first message");
+    expect(guide?.textContent).not.toContain("Open your computer");
+  });
+
   it("computer step opens the computer and checks itself off", () => {
-    state = { ...state, bots: [makeBot()], selectedId: "bot-1" };
+    state = {
+      ...state,
+      bots: [makeBot({ messages: [makeMessage()] })],
+      instances: [makeInstance("available")],
+      selectedId: "bot-1",
+    };
     render();
     expect(host.querySelector('[data-home-section="guide"]')?.textContent).toContain("Open your computer");
+    expect(host.querySelector('[data-home-section="guide"]')?.textContent).toContain("3 of 4 done");
     click(button("Open your computer"));
     expect(dispatched).toContainEqual({ type: "toggleComputer", open: true, botId: "bot-1" });
     expect(homeGuideComputerOpened()).toBe(true);
     expect(button("Open your computer")).toBeNull();
   });
 
-  it("computer step is disabled with no bot", () => {
+  it("computer step opens the first bot's computer when none is selected", () => {
+    state = {
+      ...state,
+      bots: [makeBot({ messages: [makeMessage()] })],
+      instances: [makeInstance("available")],
+    };
     render();
-    expect(button("Open your computer")?.disabled).toBe(true);
+    expect(button("Open your computer")?.disabled).toBe(false);
+    click(button("Open your computer"));
+    expect(dispatched).toContainEqual({ type: "toggleComputer", open: true, botId: "bot-1" });
+    expect(homeGuideComputerOpened()).toBe(true);
   });
 
   it("ready card dismisses and stays gone", () => {
@@ -299,11 +323,12 @@ describe("HomeDashboard", () => {
     expect(host.querySelector('[data-home-section="guide"]')).toBeNull();
   });
 
-  it("a done step shows a check and no step counts down", () => {
+  it("a done step counts in the total and the next step is shown", () => {
     state = { ...state, bots: [makeBot()] };
     render();
     const guide = host.querySelector('[data-home-section="guide"]');
-    expect(guide?.textContent).toContain("Create your first bot");
-    expect(guide?.textContent).not.toMatch(/of 3|1 \/ 3/);
+    expect(guide?.textContent).toContain("1 of 4 done");
+    expect(guide?.textContent).toContain("Connect a model");
+    expect(guide?.textContent).not.toContain("Create your first bot");
   });
 });

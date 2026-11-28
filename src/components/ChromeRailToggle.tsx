@@ -18,16 +18,16 @@ export function RailStripIcon({ size }: { size: number }) {
 
 /** The button that hides and shows the window's rail of places, while this window has one: in the window frame's top
  * bar (`bar`: that bar's button look), or else in the sidebar's top row, in the look of its other buttons: Simple's,
- * Advanced's, or Advanced's column when the sidebar shows only avatars. */
-export function ChromeRailToggle({ advanced = false, icons = false, bar, style }: { advanced?: boolean; icons?: boolean; bar?: string; style?: CSSProperties }) {
+ * Power's, or Advanced's column when the sidebar shows only avatars. */
+export function ChromeRailToggle({ power = false, icons = false, bar, style }: { power?: boolean; icons?: boolean; bar?: string; style?: CSSProperties }) {
   const rail = useChromeRail();
   if (!rail?.available) return null;
   const label = t(rail.hidden ? "rail.show" : "rail.hide");
   return <button type="button" data-rail-toggle aria-label={label} title={label} aria-expanded={!rail.hidden} style={style}
     onClick={() => setChromeRailHidden(!rail.hidden)}
-    className={bar ?? (advanced ? cn("flex shrink-0 items-center justify-center text-ink-secondary transition-colors hover:bg-ink/[0.06] hover:text-ink focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus",
+    className={bar ?? (power ? cn("flex shrink-0 items-center justify-center text-ink-secondary transition-colors hover:bg-ink/[0.06] hover:text-ink focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus",
       icons ? "size-[46px] rounded-xl" : "size-8 rounded-full") : SIMPLE_TOP_TOGGLE)}>
-    <RailStripIcon size={bar ? 15 : advanced && icons ? 20 : 18} />
+    <RailStripIcon size={bar ? 15 : power && icons ? 20 : 18} />
   </button>;
 }
 

@@ -14,7 +14,7 @@ const fixture = vi.hoisted(() => {
   vi.stubGlobal("window", {});
   vi.stubGlobal("localStorage", { getItem: () => null, setItem: () => {} });
   return {
-    advanced: false,
+    power: false,
     cloudHome: false,
     ownerOrAdmin: true as boolean | null,
     values: [] as unknown[],
@@ -40,7 +40,7 @@ vi.mock("react", async (original) => ({
   useEffect: () => {},
 }));
 vi.mock("./MenuMotion", () => ({ useMenuMotion: (open: boolean) => ({ shown: open, closing: false, className: "", exitProps: {} }) }));
-vi.mock("@/lib/interface-mode", () => ({ useAdvancedMode: () => fixture.advanced, setAdvancedMode: () => {} }));
+vi.mock("@/lib/interface-mode", () => ({ usePowerMode: () => fixture.power, setPowerMode: () => {} }));
 vi.mock("@/lib/use-owner-or-admin", () => ({ useOwnerOrAdmin: () => fixture.ownerOrAdmin }));
 vi.mock("@/state/store", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/state/store")>()),
@@ -155,7 +155,7 @@ const thinking = (rendered: Rendered) => pane(rendered)!.props.thinking as Extra
 const click = (node: Node | undefined) => (node!.props.onClick as (event: { detail: number }) => void)({ detail: 1 });
 
 beforeEach(() => {
-  fixture.advanced = false;
+  fixture.power = false;
   fixture.cloudHome = false;
   fixture.ownerOrAdmin = true;
   fixture.values = [];
@@ -168,7 +168,7 @@ beforeEach(() => {
   fixture.refreshInstances = vi.fn(() => Promise.resolve());
 });
 
-describe("the model picker in Simple mode", () => {
+describe("the model picker in Default", () => {
   it("opens one calm list: the current model on top, its provider's other models below, then Thinking and a way to accounts", () => {
     const opened = open(bot("high"));
     const html = menu(opened.html);
@@ -404,22 +404,22 @@ describe("the model picker in Simple mode", () => {
     expect(markup).not.toContain("@max-4xl/chathead");
     expect(markup).toContain('<span data-model-pill-words="" class="min-w-0 truncate max-w-[160px]">Opus 5.5</span>');
     expect(markup).toContain("opacity-60");
-    fixture.advanced = true;
-    const advanced = render(bot("high")).nodes.find((node) => node.props["data-tour"] === "model")!;
-    expect(renderToStaticMarkup(advanced)).toContain("· High");
-    expect(String(advanced.props.title)).toContain("High effort");
+    fixture.power = true;
+    const power = render(bot("high")).nodes.find((node) => node.props["data-tour"] === "model")!;
+    expect(renderToStaticMarkup(power)).toContain("· High");
+    expect(String(power.props.title)).toContain("High effort");
   });
 
   it("puts the header chip on an opaque surface, so scrolled transcript text cannot read through it", () => {
     const classes = () => buttonClass(render(bot()).nodes.find((node) => node.props["data-tour"] === "model")!);
     expect(classes().split(" ")).toEqual(expect.arrayContaining(["bg-composer", "ring-[0.5px]", "shadow-(--shadow-float)"]));
     expect(classes()).not.toMatch(/hover:bg-ink|aria-expanded:bg-ink/);
-    fixture.advanced = true;
+    fixture.power = true;
     try {
       expect(classes().split(" ")).toEqual(expect.arrayContaining(["bg-composer", "shadow-(--shadow-float)"]));
       expect(classes()).not.toMatch(/hover:bg-ink|aria-expanded:bg-ink/);
     } finally {
-      fixture.advanced = false;
+      fixture.power = false;
     }
   });
 
@@ -496,12 +496,12 @@ describe("the model picker in Simple mode", () => {
 
   it("does not reuse the full picker's bot scope for a Cloud guest's Simple choice", () => {
     fixture.cloudHome = true;
-    fixture.advanced = true;
+    fixture.power = true;
     const forBot = bot();
     const full = open(forBot);
     click(full.nodes.find((node) => node.type === "button" && node.props.children === "Thread + bot default"));
     fixture.ownerOrAdmin = false;
-    fixture.advanced = false;
+    fixture.power = false;
     pane(render(forBot))!.props.onPick(instance("claude"), "claude-sonnet-5-5");
     expect(fixture.dispatch).toHaveBeenLastCalledWith(expect.objectContaining({ updateBotDefault: false }));
   });
@@ -522,14 +522,14 @@ describe("the model picker in Simple mode", () => {
   });
 
   it("keeps the Advanced picker's own scope choice (this thread unless asked)", () => {
-    fixture.advanced = true;
+    fixture.power = true;
     const opened = open(bot());
     expect(pane(opened)).toBeUndefined();
     expect(opened.html).toContain("Only this thread");
   });
 
   it.each([false, null])("offers a guest no bot scope in the full picker and keeps its picks thread-only (owner status: %s)", (ownerOrAdmin) => {
-    fixture.advanced = true;
+    fixture.power = true;
     const forBot = bot();
     const asOwner = open(forBot);
     click(asOwner.nodes.find((node) => node.type === "button" && node.props.children === "Thread + bot default"));
@@ -903,8 +903,8 @@ describe("the model picker in Simple mode", () => {
     expect(plain).not.toContain("data-simple-thinking");
   });
 
-  it("leaves Advanced mode on the full picker", () => {
-    fixture.advanced = true;
+  it("leaves Power mode on the full picker", () => {
+    fixture.power = true;
     const opened = open(bot());
     expect(pane(opened)).toBeUndefined();
     expect(opened.nodes.some((node) => node.type === ModelEngineRail)).toBe(true);
@@ -949,7 +949,7 @@ describe("a thread's picker and its bot's model", () => {
   });
 
   it("keeps the full picker's follow row for Advanced", () => {
-    fixture.advanced = true;
+    fixture.power = true;
     const opened = open(scout(null));
     const row = opened.nodes.find((node) => node.type === FollowBotModelRow)!;
     expect(row.props.follows).toBe(true);
@@ -1016,7 +1016,7 @@ describe("every capability of the picker stays reachable", () => {
   }
   const missingFrom = (checks: Record<string, boolean>) => Object.entries(checks).filter(([, reached]) => !reached).map(([name]) => name);
 
-  it("in Simple mode, from the chip, its menu and the full picker behind Set up", () => {
+  it("in Default, from the chip, its menu and the full picker behind Set up", () => {
     fixture.instances = rich();
     const forBot = followed();
     const chip = render(forBot).nodes.find((node) => node.props["data-tour"] === "model")!;
@@ -1064,8 +1064,8 @@ describe("every capability of the picker stays reachable", () => {
     expect(list(onMissing).current).toMatchObject({ meta: "Setup required", warning: true });
   });
 
-  it.each([false, true])("on a paired desktop (Advanced: %s), still picks models but leaves provider settings to the host", (advanced) => {
-    fixture.advanced = advanced;
+  it.each([false, true])("on a paired desktop (Advanced: %s), still picks models but leaves provider settings to the host", (power) => {
+    fixture.power = power;
     fixture.instances = rich();
     const forBot = followed();
     window.ogb = { remoteClient: { active: true } } as NonNullable<Window["ogb"]>;
@@ -1076,7 +1076,7 @@ describe("every capability of the picker stays reachable", () => {
         expect(html, hostOnly).not.toContain(hostOnly);
       }
       // Nothing follows the thinking levels, so no divider hangs under them.
-      if (!advanced) {
+      if (!power) {
         const band = region(html, "data-simple-effort-band");
         expect(band).toContain(">X-High</button>");
         expect(band.lastIndexOf('role="separator"')).toBeLessThan(band.indexOf(">X-High</button>"));
@@ -1086,8 +1086,8 @@ describe("every capability of the picker stays reachable", () => {
     }
   });
 
-  it("in Advanced mode, from the chip and the full picker", () => {
-    fixture.advanced = true;
+  it("in Power mode, from the chip and the full picker", () => {
+    fixture.power = true;
     fixture.instances = [updated, signedOutWork, codex, plan, managed, local];
     const forBot = followed();
     const chipHtml = renderToStaticMarkup(render(forBot).nodes.find((node) => node.props["data-tour"] === "model")!);

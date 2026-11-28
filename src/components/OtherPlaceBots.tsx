@@ -6,7 +6,7 @@ import { BOT_BODY_IDS, type BotBodyId } from "../../shared/bot-body";
 import { MASCOT_FACE_COLORS, mascotBodyColorSchema, mascotMaterialSchema, type MascotFaceColor } from "../../shared/bot-avatar";
 import { cn } from "@/lib/cn";
 import { t } from "@/lib/i18n";
-import { useAdvancedMode } from "@/lib/interface-mode";
+import { usePowerMode } from "@/lib/interface-mode";
 import { MAUS_COLOR_NAMES, type SanRemesColor } from "@/lib/mascot";
 import { matchingRows, openOtherPlaceBot, placedKey, usePlacesTogether, type BotHome, type PlaceBotRow, type PlacesTogetherState } from "@/lib/places-together";
 import { useSidebarDensity } from "@/lib/sidebar-preferences";
@@ -79,7 +79,7 @@ function OtherPlaceBotRow({ row, dim, iconOnly, simple }: { row: PlaceBotRow; di
 export function OtherPlaceBots({ query = "" }: { query?: string }) {
   const together = usePlacesTogether();
   const density = useSidebarDensity();
-  const simple = !useAdvancedMode();
+  const simple = !usePowerMode();
   const [collapsed, setCollapsed] = useState(false);
   const other = together?.on ? together.other : null;
   if (!other) return null;

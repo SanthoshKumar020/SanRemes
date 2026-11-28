@@ -39,7 +39,7 @@ import { usageBridge } from "./CloudUsageMeter";
 import { useCloudPlanSnapshot } from "./CloudTrialNotice";
 import type { WorkspacePlace } from "./DesktopWorkspaceSwitcher";
 import { railShown, usePlaces } from "@/lib/places";
-import { useAdvancedMode } from "@/lib/interface-mode";
+import { usePowerMode } from "@/lib/interface-mode";
 import { useAutomationsNeedYou } from "./SidebarFooterNav";
 import { useCloudFilesReady } from "@/lib/cloud-files";
 import { SidebarPopoverMenu, type SidebarMenuItem } from "./SidebarPopoverMenu";
@@ -383,7 +383,7 @@ export interface AccountHeader {
   onOpen: () => void;
 }
 
-/** One menu for Simple, Advanced and phone width: your account, Devices and Settings, Simple's own places to go,
+/** One menu for Simple, Power and phone width: your account, Devices and Settings, Simple's own places to go,
  * then Plan & billing and Help, with any other accounts and Sign out last. A ready update is raised to the top. */
 export function profileMenuItems({
   update,
@@ -486,7 +486,7 @@ export function SidebarProfileMenu({ iconOnly = false, rail = false, circle = fa
   const { state, dispatch } = useStore();
   const simple = account !== undefined;
   const [, setMenuOpen] = useState(false);
-  const advancedMode = useAdvancedMode(), skillBurger = useFeature("skillBurger");
+  const powerMode = usePowerMode(), skillBurger = useFeature("skillBurger");
   const automationsNeedYou = useAutomationsNeedYou();
   const planSnapshot = useCloudPlanSnapshot(usageBridge(state.config?.cloudHome === true) ?? (window.ogb?.remoteClient?.active ? undefined : window.ogb?.cloudPlan));
   const cloudUsage = cloudUsageSummary(planSnapshot);
@@ -545,7 +545,7 @@ export function SidebarProfileMenu({ iconOnly = false, rail = false, circle = fa
       ? { key: "switch-place", label: t("sidebar.menu.switchPlace"), icon: <ArrowLeftRight size={16} />, chevron: true, onSelect: account.place.openMenu } : null,
     accounts: accountMenuItems(accounts),
     // Simple's own places to go, at every width: the phone's round avatar has them too.
-    ...(account || (circle && !advancedMode) ? { simple: {
+    ...(account || (circle && !powerMode) ? { simple: {
       tools: toolMenuItems({
         activeView: state.activeView,
         automationsNeedYou: account?.automationsNeedYou ?? automationsNeedYou,
@@ -579,7 +579,7 @@ export function SidebarProfileMenu({ iconOnly = false, rail = false, circle = fa
   const nameless = simple && initials === "?" ? <UserRound size={16} aria-hidden /> : undefined;
   const label = accountLabel(name, { automationsNeedYou: needsYou, update: simple && noteworthy && update ? update.label : null, move: move.kind, announcements: news.unread });
   const dot = accountDot({ automationsNeedYou: needsYou, update: noteworthy ? (update.phase === "error" ? "failed" : "news") : null, move: move.kind, announcements: news.unread });
-  // Advanced's full row has its own update badge: its avatar's dot is the move's and the announcements' alone.
+  // Power's full row has its own update badge: its avatar's dot is the move's and the announcements' alone.
   const moveDot = accountDot({ automationsNeedYou: false, update: null, move: move.kind, announcements: news.unread });
 
   return (

@@ -393,16 +393,16 @@ async function openApp(server: { url: string; port: number; dataDir: string; log
     await screenshot("after-restart");
     expect((await state()).runs.filter((run) => run.botId === ledger)).toEqual([]);
 
-    // 10. Advanced mode, then a narrow window: nothing overflows, the panel and the calendar still work.
-    await noOverflow("the list in Simple mode");
-    await evaluate(`localStorage.setItem("sanremes-advanced-mode", "1"); true`);
+    // 10. Power mode, then a narrow window: nothing overflows, the panel and the calendar still work.
+    await noOverflow("the list in Default");
+    await evaluate(`localStorage.setItem("sanremes-power-mode", "1"); true`);
     await reload();
     await openAutomations();
     await expect.poll(() => rowStatus(EDITED)).toBe("working");
-    await screenshot("advanced-list");
+    await screenshot("power-list");
     await openRow(FORM);
     await expect.poll(panel).toContain("Copy address");
-    await screenshot("advanced-panel");
+    await screenshot("power-panel");
     await click("Close");
     await browser("set", "viewport", "390", "780");
     await reload();
@@ -421,13 +421,13 @@ async function openApp(server: { url: string; port: number; dataDir: string; log
     expect(await evaluate(`[...document.querySelectorAll("[aria-pressed=true]")].map((button) => button.textContent.trim())`)).toContain("Day");
     await screenshot("narrow-calendar");
     await click("List");
-    await evaluate(`localStorage.setItem("sanremes-advanced-mode", "0"); true`);
+    await evaluate(`localStorage.setItem("sanremes-power-mode", "0"); true`);
     await reload();
     await openChat("Scout", MAIN);
     await evaluate(`${card(FORM)}.scrollIntoView({ block: "center" }); true`);
     await noOverflow("the narrow chat");
     expect(await evaluate(`${card(FORM)}.querySelector("span[title]").getBoundingClientRect().width`), "the card's status line keeps room to be read").toBeGreaterThan(200);
-    await screenshot("narrow-simple-chat-cards");
+    await screenshot("narrow-default-chat-cards");
 
     const consoleErrors = ((await ui("console")).messages as Array<{ type: string; text: string }>).filter((message) => message.type === "error");
     expect(consoleErrors).toEqual([]);

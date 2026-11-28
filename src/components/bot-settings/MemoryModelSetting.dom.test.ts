@@ -1,12 +1,12 @@
 // @vitest-environment happy-dom
-// The memory upkeep model picker is an Advanced control: Simple shows neither the picker nor its status line.
+// The memory upkeep model picker is an Power control: Simple shows neither the picker nor its status line.
 import { act, createElement } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import type { Bot } from "@/state/store";
 import type { MemoryModelStatus } from "../../../shared/memory-model";
 
-const fixture = vi.hoisted(() => ({ advanced: true, api: vi.fn() }));
+const fixture = vi.hoisted(() => ({ power: true, api: vi.fn() }));
 vi.mock("@/state/store", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/state/store")>()),
   api: (...args: unknown[]) => fixture.api(...args),
@@ -18,8 +18,8 @@ vi.mock("@/state/store-select", async (importOriginal) => ({
 }));
 vi.mock("@/lib/interface-mode", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/lib/interface-mode")>()),
-  useAdvancedMode: () => fixture.advanced,
-  readAdvancedMode: () => fixture.advanced,
+  usePowerMode: () => fixture.power,
+  readPowerMode: () => fixture.power,
 }));
 vi.mock("@/lib/use-owner-or-admin", () => ({ useOwnerOrAdmin: () => true }));
 
@@ -39,7 +39,7 @@ const render = async () => { await act(async () => root.render(createElement(Mem
 
 beforeEach(() => {
   setLocale("en");
-  fixture.advanced = true;
+  fixture.power = true;
   fixture.api.mockReset();
   fixture.api.mockResolvedValue({ ok: true });
   host = document.createElement("div");
@@ -63,7 +63,7 @@ it("shows the picker and what the last request used in Advanced, and saves a cho
 });
 
 it("draws nothing in Simple: no picker and no status line", async () => {
-  fixture.advanced = false;
+  fixture.power = false;
   await render();
   expect(host.querySelector('[data-panel-row="memory-model"]')).toBeNull();
   expect(host.textContent).toBe("");

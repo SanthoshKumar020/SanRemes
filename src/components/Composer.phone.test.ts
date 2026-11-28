@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-// The phone composer: a round + beside one pill, in Simple and Advanced mode. The buttons Advanced shows in a row
+// The phone composer: a round + beside one pill, in Simple and Power mode. The buttons Power shows in a row
 // (attach, approval level, where the bot works, Finish together) are entries of that +, and the call button is inverse.
 import { createElement } from "react";
 import { flushSync } from "react-dom";
@@ -10,7 +10,7 @@ import { restoreComposerDraft } from "@/lib/drafts";
 import { setCallMode } from "@/lib/call-mode";
 
 const fixture = vi.hoisted(() => ({
-  advanced: false,
+  power: false,
   dispatch: vi.fn(),
   call: null as Record<string, unknown> | null,
   groupCall: null as Record<string, unknown> | null,
@@ -28,7 +28,7 @@ vi.mock("@/state/store", async (importOriginal) => {
 });
 vi.mock("@/lib/analytics", () => ({ track: vi.fn() }));
 vi.mock("@/lib/use-owner-or-admin", () => ({ useOwnerOrAdmin: () => true }));
-vi.mock("@/lib/interface-mode", () => ({ useAdvancedMode: () => fixture.advanced, setAdvancedMode: vi.fn() }));
+vi.mock("@/lib/interface-mode", () => ({ usePowerMode: () => fixture.power, setPowerMode: vi.fn() }));
 vi.mock("./CallView", () => ({ CallButton: (props: Record<string, unknown>) => {
   fixture.call = props;
   return null;
@@ -69,7 +69,7 @@ function openPlus() {
 }
 
 beforeEach(() => {
-  fixture.advanced = false;
+  fixture.power = false;
   vi.stubGlobal("matchMedia", (query: string) => ({ matches: query.includes("max-width: 767.98px"), addEventListener() {}, removeEventListener() {} }));
   fixture.liveCall = null;
   setCallMode("turns");
@@ -92,7 +92,7 @@ afterEach(() => {
 });
 
 describe("the phone composer", () => {
-  it("shows only the + and the pill in Simple mode, with an inverse voice button", () => {
+  it("shows only the + and the pill in Default, with an inverse voice button", () => {
     render({ bot });
     expect(plus()).not.toBeNull();
     expect(fixture.call).toMatchObject({ placement: "composer", inverse: true });
@@ -101,8 +101,8 @@ describe("the phone composer", () => {
     expect([...menu()!.querySelectorAll("[data-menu-key]")].map((row) => row.getAttribute("data-menu-key"))).not.toContain("place");
   });
 
-  it("moves Advanced mode's row of buttons into the +", () => {
-    fixture.advanced = true;
+  it("moves Power mode's row of buttons into the +", () => {
+    fixture.power = true;
     render({ bot });
     expect(container.querySelector('button[aria-label="Attach a file"]')).toBeNull();
     expect(container.querySelector('[aria-label^="Ask for approval for"]')).toBeNull();
@@ -114,9 +114,9 @@ describe("the phone composer", () => {
     expect(item("place")?.textContent).toContain("Works on");
   });
 
-  it("gives Advanced mode on a wider screen its quiet footer + instead of the round one", () => {
+  it("gives Power mode on a wider screen its quiet footer + instead of the round one", () => {
     vi.stubGlobal("matchMedia", (query: string) => ({ matches: !query.includes("max-width"), addEventListener() {}, removeEventListener() {} }));
-    fixture.advanced = true;
+    fixture.power = true;
     render({ bot });
     expect(container.querySelector("[data-composer-tools] [data-composer-plus]")).not.toBeNull();
     expect(container.querySelector("[data-composer-plus]")!.className.split(" ")).toContain("size-8");

@@ -2,7 +2,7 @@
 // shared/settings-places.ts is this list written out (scripts/gen-settings-places.ts); settings-places.test.ts fails
 // when the two differ.
 import type { SettingsPlace } from "../../../shared/settings-places.ts";
-import { ADVANCED_PAGES, fullContext, pageById, SETTINGS_INDEX, SETTINGS_PAGES, type SettingsContext, type SettingsIndexEntry, type SettingsPage } from "./settings-index.ts";
+import { POWER_PAGES, fullContext, pageById, SETTINGS_INDEX, SETTINGS_PAGES, type SettingsContext, type SettingsIndexEntry, type SettingsPage } from "./settings-index.ts";
 
 const HOW_TO_OPEN = "Settings opens from the menu under the person's name at the bottom of the sidebar (or Cmd+, on a Mac, Ctrl+, elsewhere). Its first entry is General.";
 
@@ -50,7 +50,7 @@ export function buildSettingsPlaces(labels: Readonly<Record<string, string>>): S
     const only = onlyOn(page.when);
     places.push({
       id: `page:${page.id}`, path: pagePath(page), words: page.synonyms,
-      ...(ADVANCED_PAGES.includes(page.id) ? { advanced: true as const } : {}), ...(only ? { only } : {}),
+      ...(POWER_PAGES.includes(page.id) ? { power: true as const } : {}), ...(only ? { only } : {}),
     });
   }
   for (const entry of SETTINGS_INDEX) {
@@ -62,15 +62,15 @@ export function buildSettingsPlaces(labels: Readonly<Record<string, string>>): S
     const own = label(entry.labelKey);
     const section = entry.sectionKey && ![own, label(page.labelKey)].includes(label(entry.sectionKey)) ? label(entry.sectionKey) : null;
     const path = [pagePath(page), ...(section ? [section] : []), ...(own !== label(page.labelKey) ? [own] : [])].join(ARROW);
-    const advanced = Boolean(entry.advanced) || ADVANCED_PAGES.includes(entry.page);
+    const power = Boolean(entry.power) || POWER_PAGES.includes(entry.page);
     const only = onlyOn((ctx) => page.when(ctx) && (entry.when?.(ctx) ?? true));
     places.push({
       id: entry.id, path, words: [...new Set([...(entry.topFor ?? []), ...(entry.synonyms ?? [])])],
-      ...(advanced ? { advanced: true as const } : {}), ...(only ? { only } : {}),
+      ...(power ? { power: true as const } : {}), ...(only ? { only } : {}),
     });
   }
   places.push(
-    { id: "advanced-mode", path: `Settings${ARROW}${label("settings.section.advanced")}${ARROW}${label("settings.advancedMode.title")}`, words: ["advanced", "simple", "advanced mode", "simple mode", "more settings"] },
+    { id: "power-mode", path: `Settings${ARROW}${label("settings.page.features")}${ARROW}${label("settings.powerMode.title")}`, words: ["power", "power mode", "advanced mode", "more settings", "more controls"] },
     { id: "sidebar", path: "the sidebar", words: ["sidebar", "order", "pin", "group", "archive"] },
   );
   return places;
@@ -81,13 +81,13 @@ export function settingsPlacesFile(labels: Readonly<Record<string, string>>): st
   return [
     "// Written by scripts/gen-settings-places.ts from Settings' own index and the English catalog; edit those, then run it.",
     "",
-    "/** A real place in Settings, as the person reads it in English. `advanced`: only Advanced mode shows it;",
+    "/** A real place in Settings, as the person reads it in English. `power`: only Power mode shows it;",
     " * `only`: the one kind of place or app it shows on. */",
     "export interface SettingsPlace {",
     "  id: string;",
     "  path: string;",
     "  words: string[];",
-    "  advanced?: true;",
+    "  power?: true;",
     "  only?: string;",
     "}",
     "",

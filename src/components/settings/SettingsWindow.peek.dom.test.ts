@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-// Simple mode, the real Settings window in a browser tab: search and links reach Advanced settings without leaving Simple.
+// Default, the real Settings window in a browser tab: search and links reach Power settings without leaving Simple.
 import { createElement } from "react";
 import { flushSync } from "react-dom";
 import { createRoot, type Root } from "react-dom/client";
@@ -11,7 +11,7 @@ const fx = vi.hoisted(() => ({
   section: "overview" as AppSettingsSection,
   listeners: new Set<() => void>(),
   dispatch: vi.fn(),
-  setAdvancedMode: vi.fn(),
+  setPowerMode: vi.fn(),
   features: {} as Record<string, boolean>,
 }));
 const { marker } = vi.hoisted(() => ({ marker: (name: string) => () => `MARKER:${name};` }));
@@ -29,7 +29,7 @@ vi.mock("@/state/store", async (original) => {
     },
   };
 });
-vi.mock("@/lib/interface-mode", () => ({ useAdvancedMode: () => false, setAdvancedMode: fx.setAdvancedMode }));
+vi.mock("@/lib/interface-mode", () => ({ usePowerMode: () => false, setPowerMode: fx.setPowerMode }));
 vi.mock("@/lib/analytics", () => ({ analyticsEnabled: () => false, setAnalyticsEnabled: vi.fn(), track: vi.fn() }));
 vi.mock("@/lib/use-owner-or-admin", () => ({ useOwnerOrAdmin: () => true }));
 vi.mock("../DesktopCapabilities", () => ({ useDesktopCapabilities: () => ({ capabilities: {} }) }));
@@ -63,7 +63,7 @@ beforeEach(() => {
   fx.section = "overview";
   fx.features = {};
   fx.dispatch.mockReset();
-  fx.setAdvancedMode.mockReset();
+  fx.setPowerMode.mockReset();
   fx.dispatch.mockImplementation((action: { type: string; section?: AppSettingsSection }) => {
     if (action.type === "toggleAppSettings" && action.section) fx.section = action.section;
     for (const listener of Array.from(fx.listeners)) listener();
@@ -81,7 +81,7 @@ afterEach(() => {
 });
 
 describe("an Advanced setting found from Simple", () => {
-  it("opens on its page, marked, and Simple mode stays on; clearing the search puts it away", async () => {
+  it("opens on its page, marked, and Default stays on; clearing the search puts it away", async () => {
     flushSync(() => root.render(createElement(SettingsModal)));
     search("routing");
     expect(hit("routing").textContent).toContain("Advanced");
@@ -92,12 +92,12 @@ describe("an Advanced setting found from Simple", () => {
     expect(peek.textContent).toContain("Advanced setting");
     expect(body().textContent).not.toContain("MARKER:backup-model;");
     expect(body().textContent).not.toContain("MARKER:images;");
-    expect(fx.setAdvancedMode).not.toHaveBeenCalled();
+    expect(fx.setPowerMode).not.toHaveBeenCalled();
 
     search("");
     expect(body().textContent).not.toContain("MARKER:routing;");
     expect(fx.section).toBe("ai-models");
-    expect(fx.setAdvancedMode).not.toHaveBeenCalled();
+    expect(fx.setPowerMode).not.toHaveBeenCalled();
   });
 
   it("opens an Advanced row on General with just its section, marked, and clearing the search goes back to General", async () => {
@@ -110,7 +110,7 @@ describe("an Advanced setting found from Simple", () => {
     expect(body().querySelector('[data-settings-block="typing-more"]')).toBeNull();
     expect(body().querySelector('[data-settings-block="open-at-login"]')).toBeNull();
     expect(header().textContent).not.toContain("Advanced setting");
-    expect(fx.setAdvancedMode).not.toHaveBeenCalled();
+    expect(fx.setPowerMode).not.toHaveBeenCalled();
 
     search("");
     expect(fx.section).toBe("general");
@@ -128,7 +128,7 @@ describe("an Advanced setting found from Simple", () => {
     expect(body().querySelector('[data-settings-block="notifications"]')).not.toBeNull();
     expect(body().querySelector('[data-settings-block="privacy"]')).toBeNull();
     expect(document.querySelector("[data-settings-peek]")).toBeNull();
-    expect(fx.setAdvancedMode).not.toHaveBeenCalled();
+    expect(fx.setPowerMode).not.toHaveBeenCalled();
   });
 
   it("shows only what a link asks for: Decision and extraction, not the rest of AI's Advanced sections", async () => {
@@ -137,7 +137,7 @@ describe("an Advanced setting found from Simple", () => {
     await vi.waitFor(() => expect(body().textContent).toContain("MARKER:routing;"));
     expect(document.querySelector('[data-settings-peek="routing"]')?.textContent).toContain("Advanced setting");
     expect(body().textContent).not.toContain("MARKER:backup-model;");
-    expect(fx.setAdvancedMode).not.toHaveBeenCalled();
+    expect(fx.setPowerMode).not.toHaveBeenCalled();
   });
 
   it("opens an old link to Activity at the top of Privacy & data in the desktop app, where only a browser has Activity", async () => {
@@ -148,7 +148,7 @@ describe("an Advanced setting found from Simple", () => {
     expect(body().querySelector('[data-settings-block="storage"]')).not.toBeNull();
     expect(body().querySelector('[data-settings-block="activity"]')).toBeNull();
     expect(header().textContent).not.toContain("Advanced setting");
-    expect(fx.setAdvancedMode).not.toHaveBeenCalled();
+    expect(fx.setPowerMode).not.toHaveBeenCalled();
   });
 
   it("finds no Repeat computer tasks without AI where the server can't repeat saved steps, so no mark sits over an empty section", async () => {

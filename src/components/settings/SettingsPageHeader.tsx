@@ -7,7 +7,7 @@ import type { SettingsPlace } from "./settings-context";
 import type { SettingsContext, SettingsPage } from "./settings-index";
 import type { SettingsSub } from "./settings-shell";
 import { AppIcon, PlaceBadge, YouAvatar, pageLabel } from "./SettingsNav";
-import { AdvancedSettingTag } from "./AdvancedSection";
+import { PowerSettingTag } from "./PowerSection";
 
 const INTRO: Partial<Record<SettingsPage["id"], Parameters<typeof t>[0]>> = {
   "team-defaults": "settings.bots.intro",
@@ -44,7 +44,7 @@ export function ScopeLine({ page, ctx, place }: { page: SettingsPage; ctx: Setti
 
 export function SettingsPageHeader({ page, ctx, place, narrow, missing, peek = false, sub = null, action = null }: {
   page: SettingsPage; ctx: SettingsContext; place: SettingsPlace; narrow: boolean; missing?: string;
-  /** a page only Advanced lists, opened whole from Simple */
+  /** a page only Power lists, opened whole from Simple */
   peek?: boolean;
   /** A step inside the page: its title in the page's place, with the way back above it. */
   sub?: SettingsSub | null;
@@ -53,8 +53,8 @@ export function SettingsPageHeader({ page, ctx, place, narrow, missing, peek = f
 }) {
   // A browser has no updates of its own, so its About intro leaves them out.
   const intro = page.id === "about"
-    ? !ctx.desktop ? ctx.advanced ? "settings.app.introBrowserAdvanced" : "settings.app.introBrowser"
-    : ctx.advanced ? "settings.app.intro" : "settings.app.introSimple"
+    ? !ctx.desktop ? ctx.power ? "settings.app.introBrowserAdvanced" : "settings.app.introBrowser"
+    : ctx.power ? "settings.app.intro" : "settings.app.introSimple"
     : INTRO[page.id];
   const title = pageLabel(page);
   const shownAction = action && !sub ? <span data-settings-header-action="" className={cn("ms-auto flex shrink-0 items-center", !narrow && "pe-4")}>{action}</span> : null;
@@ -70,11 +70,11 @@ export function SettingsPageHeader({ page, ctx, place, narrow, missing, peek = f
       {!narrow && (
         <div className="flex h-6 min-w-0 items-center gap-2">
           <h2 id="settings-page-title" className="min-w-0 truncate text-[17px] font-semibold leading-6 tracking-[-0.01em] text-ink">{sub?.title ?? title}</h2>
-          {peek && <AdvancedSettingTag />}
+          {peek && <PowerSettingTag />}
           {shownAction}
         </div>
       )}
-      {narrow && peek && <div className="flex"><AdvancedSettingTag /></div>}
+      {narrow && peek && <div className="flex"><PowerSettingTag /></div>}
       {narrow && shownAction
         ? <div className="flex min-w-0 items-center gap-3"><ScopeLine page={page} ctx={ctx} place={place} />{shownAction}</div>
         : <ScopeLine page={page} ctx={ctx} place={place} />}

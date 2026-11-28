@@ -36,7 +36,7 @@ function phrases(phase: string, keys: LocaleKey[]): LiveActivityPhrases {
   return { phase: `friendly:${phase}`, phrases: keys.map((key) => t(key)) };
 }
 
-/** Simple mode's one rotating line for what the bot is doing now: plain words in place of file names, sizes and
+/** Default's one rotating line for what the bot is doing now: plain words in place of file names, sizes and
  * timers, chosen by the kind of step (a tool's spoken narration is read by its name, as every other step is); a
  * command, search or page the server could name is said by name. */
 export function friendlyNowPhrases(status: LiveStatus | null, message?: Message): LiveActivityPhrases {

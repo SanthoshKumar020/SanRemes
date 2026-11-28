@@ -146,7 +146,7 @@ describe("the thinking timer stays anchored across a thread switch", () => {
     const { info } = launched;
     const api = fixtureApi(info.url);
     const evaluate = async (js: string) => (await ui("eval", info.ui, "--js", js)).result;
-    // Simple mode's working line says how long in its tooltip, worked out each time the line draws.
+    // Default's working line says how long in its tooltip, worked out each time the line draws.
     const timerText = () => evaluate(`(() => {
       const title = document.querySelector('.turn-presence [title]')?.getAttribute('title');
       return title?.split(' · ').find(part => /^(?:\\d+m )?\\d+s$/.test(part)) ?? null;

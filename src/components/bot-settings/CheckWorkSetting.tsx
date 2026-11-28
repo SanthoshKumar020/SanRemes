@@ -9,7 +9,7 @@ import { Switch } from "../SettingsPrimitives";
 
 const OWN_THREAD = "";
 
-/** Check before done, in Advanced's Model section: a switch, and once it is on, who checks. */
+/** Check before done, in Power's Model section: a switch, and once it is on, who checks. */
 export function CheckWorkSetting({ bot }: { bot: Bot }) {
   const dispatch = useStoreDispatch();
   const others = useStoreSelector((state) => state.bots.filter((other) => other.id !== bot.id && !other.hidden).map((other) => `${other.id}\u0000${other.name}`).join("\n"));

@@ -13,7 +13,7 @@ import { Switch } from "./SettingsPrimitives";
 /** `setting`: a Settings switch row's type (a 14 px title, a 13 px line), with no box of its own. */
 type Look = "row" | "panel" | "setting";
 
-/** `id`: the saved server on this app's own page, null on a server's own page. `onChoose`: Advanced's folders and terminal
+/** `id`: the saved server on this app's own page, null on a server's own page. `onChoose`: Power's folders and terminal
  * for it, offered once it is on. `quietReasons`: reasons a Cloud or team gives are left out (a panel that isn't about
  * This computer). */
 export function LendComputerSwitch({ id, look = "row", onChoose, quietReasons = false, className }: { id: string | null; look?: Look; onChoose?: () => void; quietReasons?: boolean; className?: string }) {

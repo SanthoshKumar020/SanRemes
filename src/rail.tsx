@@ -6,7 +6,7 @@ import { bootstrapBrand } from "./lib/brand";
 import { applyFont, readFont } from "./lib/fonts";
 import { applyDensity, readDensity } from "./lib/density";
 import { applyFontSize, readFontSize } from "./lib/font-size";
-import { settleInterfaceMode } from "./lib/new-look";
+import { settlePowerMode } from "./lib/interface-mode";
 import { loadPageLanguage } from "./lib/language-preference";
 import { applySkinChoice, readSkinChoice } from "./lib/skins";
 import { loadTheme, startTheme } from "./lib/theme/runtime";
@@ -17,7 +17,7 @@ import "./styles.css";
 if (window.ogb?.rail?.expand) {
   // This page is a window of its own, beside the one main gives `theme` frames to, so it has to ask for the person's
   // theme itself: without that the rail keeps the built-in skin, and none of the theme's colours, font or CSS reach it.
-  settleInterfaceMode();
+  settlePowerMode();
   applySkinChoice(readSkinChoice());
   applyFont(readFont());
   applyFontSize(readFontSize());

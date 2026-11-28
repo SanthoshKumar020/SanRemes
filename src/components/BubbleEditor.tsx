@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react";
 
 import { cn } from "@/lib/cn";
 import { t } from "@/lib/i18n";
-import { useAdvancedMode } from "@/lib/interface-mode";
+import { usePowerMode } from "@/lib/interface-mode";
 import { sendsMessage, useSendKey } from "@/lib/send-key";
 import type { userBubbleStyle } from "@/lib/user-bubble-tone";
 import { SIMPLE_BUBBLE_MAX, SIMPLE_USER_BUBBLE } from "./chat-bubble";
@@ -19,7 +19,7 @@ export function BubbleEditor({
   onSubmit: (text: string) => void;
   bubbleStyle?: ReturnType<typeof userBubbleStyle>;
 }) {
-  const simple = !useAdvancedMode();
+  const simple = !usePowerMode();
   const [draft, setDraft] = useState(initial);
   const sendKey = useSendKey();
   const ref = useRef<HTMLTextAreaElement>(null);

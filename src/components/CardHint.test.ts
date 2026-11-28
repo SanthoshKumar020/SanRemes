@@ -1,13 +1,13 @@
 // @vitest-environment happy-dom
-// Simple mode's one-line hints on an approval or app card, the first time one shows; Advanced mode spotlights them.
+// Default's one-line hints on an approval or app card, the first time one shows; Power mode spotlights them.
 import { act, createElement } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { setLocale } from "@/lib/i18n";
 import { EMPTY_ONBOARDING, WELCOME_VERSION } from "@/lib/onboarding";
 
-const f = vi.hoisted(() => ({ advanced: false, api: vi.fn(), dispatch: vi.fn() }));
-vi.mock("@/lib/interface-mode", () => ({ useAdvancedMode: () => f.advanced }));
+const f = vi.hoisted(() => ({ power: false, api: vi.fn(), dispatch: vi.fn() }));
+vi.mock("@/lib/interface-mode", () => ({ usePowerMode: () => f.power }));
 const StoreContext = vi.hoisted(() => ({ current: null as null | import("react").Context<unknown> }));
 vi.mock("@/state/store", async () => {
   const { createContext, useContext } = await import("react");
@@ -30,7 +30,7 @@ const show = async (id: "spot.approval" | "spot.connector", hintsSeen: string[] 
 
 beforeEach(() => {
   setLocale("en");
-  f.advanced = false;
+  f.power = false;
   f.api.mockReset();
   f.api.mockResolvedValue({ ok: true });
   host = document.createElement("div");
@@ -43,8 +43,8 @@ afterEach(async () => {
 });
 
 describe("a card's first-time hint", () => {
-  it("stays out of Advanced mode, whose spotlights explain the cards (first: a hint shows once per launch)", async () => {
-    f.advanced = true;
+  it("stays out of Power mode, whose spotlights explain the cards (first: a hint shows once per launch)", async () => {
+    f.power = true;
     await show("spot.approval", []);
     expect(host.textContent).toBe("");
     expect(f.api).not.toHaveBeenCalled();

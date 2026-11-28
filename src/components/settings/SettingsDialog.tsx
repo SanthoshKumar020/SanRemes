@@ -9,7 +9,7 @@ const FOCUSABLE = 'button:not([disabled]), a[href], input:not([disabled]), selec
 export function DialogTitle({ title, onClose }: { title: string; onClose: () => void }) {
   return (
     <div className="-my-[5px] -mr-2 flex items-center justify-between gap-2" data-dialog-title="">
-      <div className="min-w-0 text-[16px] font-semibold leading-[22px] text-ink">{title}</div>
+      <div className="min-w-0 text-[20px] font-semibold leading-[26px] text-ink">{title}</div>
       <button type="button" onClick={onClose} aria-label={t("common.close")}
         className="ui-icon-button size-8 shrink-0 cursor-pointer rounded-full text-ink-secondary hover:bg-menu-hover hover:text-ink">
         <X size={16} aria-hidden="true" />

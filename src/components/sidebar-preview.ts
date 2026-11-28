@@ -21,11 +21,11 @@ export function lastPreviewable<T extends { kind: string }>(messages: readonly T
   return messages?.findLast((message) => !isReceipt(message) && message.kind !== "screen" && !isSavedToThreadLine(message as { tool?: { nameCode?: string } }));
 }
 
-export function botPreview(bot: Bot, visible: Message[], instances: InstanceInfo[], advanced: boolean): string {
+export function botPreview(bot: Bot, visible: Message[], instances: InstanceInfo[], power: boolean): string {
   if (bot.activity === "waiting-on-you") return waitingHandoffPreview(visible) ?? t("sidebar.preview.waiting");
   if (bot.waitingForTeammates) return t("sidebar.preview.waitingOnTeammate");
   if (bot.busy) return t("sidebar.preview.working");
-  return lastLine(bot, visible, instances, advanced);
+  return lastLine(bot, visible, instances, power);
 }
 
 /** "Waiting for you: Sign in to GitHub on the open page", while a step the bot handed over waits. */
@@ -40,9 +40,9 @@ function plainStep(message: Message): boolean {
   return Boolean(tool) && tool!.ok !== false && !message.dataResult && failedTurnCause(tool!.name) === null && !isStoppedTurnName(tool!.name) && !STATUS_MARKER.test(tool!.name);
 }
 
-/** Simple mode quotes the bot: a step that went fine gives way to the newest thing said since the person last wrote. A wait's note is the app's line, said, not the person's. */
-function quotedLine(messages: readonly Message[], last: Message, advanced: boolean): Message {
-  if (advanced || !plainStep(last)) return last;
+/** Default quotes the bot: a step that went fine gives way to the newest thing said since the person last wrote. A wait's note is the app's line, said, not the person's. */
+function quotedLine(messages: readonly Message[], last: Message, power: boolean): Message {
+  if (power || !plainStep(last)) return last;
   for (let index = messages.length - 1; index >= 0; index--) {
     const message = messages[index]!;
     if (message.role === "user") return automationNote(message, knownWaits(messages)) ? message : last;
@@ -52,16 +52,16 @@ function quotedLine(messages: readonly Message[], last: Message, advanced: boole
 }
 
 /** The conversation's newest line as a preview shows it, whatever the bot is doing now. */
-export function lastLine(bot: Bot, visible: Message[], instances: InstanceInfo[], advanced: boolean): string {
+export function lastLine(bot: Bot, visible: Message[], instances: InstanceInfo[], power: boolean): string {
   const newest = lastPreviewable(visible);
   if (!newest) return "";
-  const last = quotedLine(visible, newest, advanced);
+  const last = quotedLine(visible, newest, power);
   if (last.kind === "options" && last.card) {
     // SanRemes's intro by its first line, as each mode's intro says it.
-    if (last.helperIntro) return t(advanced ? "helperIntro.title" : bot.chiefOfStaff ? "helperIntro.hello" : "helperIntro.hi.helper", { name: bot.name });
+    if (last.helperIntro) return t(power ? "helperIntro.title" : bot.chiefOfStaff ? "helperIntro.hello" : "helperIntro.hi.helper", { name: bot.name });
     return (last.card.requestId && last.card.tool && !last.card.questionRequest && approvalCardOutcome(last.card)) || last.card.title;
   }
-  if (last.kind === "activity" && last.tool) return activityPreview(last.tool, botEngine(bot, instances), last.dataResult, advanced);
+  if (last.kind === "activity" && last.tool) return activityPreview(last.tool, botEngine(bot, instances), last.dataResult, power);
   if (last.kind === "connector" && last.connector) return sidebarConnectorPreview(last.connector, t);
   if (last.kind === "routine.run" && last.routineRun) return automationRunPreview(last.routineRun);
   const peer = peerLine(last);
@@ -88,19 +88,19 @@ export function automationRunPreview(run: Pick<RoutineRunCardData, "routineName"
   return t(RUN_PREVIEW[run.status], { name: run.routineName });
 }
 
-export function groupPreview(group: Group, bots: Bot[], instances: InstanceInfo[], advanced: boolean): string {
+export function groupPreview(group: Group, bots: Bot[], instances: InstanceInfo[], power: boolean): string {
   const working = roomWorkingPreview(group, (botId) => bots.find((b) => b.id === botId)?.name);
   if (working) return working;
   if (group.working) return t("sidebar.preview.teamWorking");
   const newest = lastPreviewable(group.messages);
   if (!newest) return t("sidebar.preview.noMessages");
-  const last = quotedLine(group.messages, newest, advanced);
+  const last = quotedLine(group.messages, newest, power);
   if (last.kind === "text" && last.role !== "user" && isClientCancellation(last.text ?? "")) {
     const stopped = t("chat.turnStopped");
     return last.from ? `${last.from.name}: ${stopped}` : stopped;
   }
   const text = last.kind === "activity" && last.tool
-    ? activityPreview(last.tool, botEngine(bots.find((bot) => bot.id === last.from?.botId), instances), last.dataResult, advanced)
+    ? activityPreview(last.tool, botEngine(bots.find((bot) => bot.id === last.from?.botId), instances), last.dataResult, power)
     : last.kind === "goal.run" && last.goalRun
       ? sidebarGoalRunPreview(last.goalRun)
       : last.kind === "connector" && last.connector

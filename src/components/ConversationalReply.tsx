@@ -31,9 +31,9 @@ export function ConversationalReply({ segments, firstNew, citation, renderSegmen
   firstNew: number;
   citation: { messageId: string; botId: string; threadId: string };
   renderSegment: (segment: string) => ReactNode;
-  /** Simple mode: each part is a full bot bubble, joined to its neighbours as one group. */
+  /** Default: each part is a full bot bubble, joined to its neighbours as one group. */
   simple?: boolean;
-  /** Simple mode: whether the reply's first and last parts meet the bubbles around the message. */
+  /** Default: whether the reply's first and last parts meet the bubbles around the message. */
   join?: BubbleJoin;
 }) {
   return (

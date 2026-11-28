@@ -8,7 +8,7 @@ import {
   shownApprovalMode,
   simpleApprovalName,
 } from "@/lib/approval-mode-options";
-import { useAdvancedMode } from "@/lib/interface-mode";
+import { usePowerMode } from "@/lib/interface-mode";
 import { CALL_MODES, effectiveCallMode, useCallMode } from "@/lib/call-mode";
 import { callCapabilityHelp } from "@/lib/call-capability";
 import { listensHere, missingListenKey, speechBridge } from "@/lib/speech";
@@ -46,7 +46,7 @@ export function GoalToggle({ onToggle, solo = false }: { on: boolean; onToggle: 
 const check = <Check size={15} className="shrink-0 text-accent" aria-hidden="true" />;
 
 /** The thread's approval level, the same choices the Advanced composer's shield offers: the level shown and its menu.
- * Simple mode names the levels as the bot panel does. */
+ * Default names the levels as the bot panel does. */
 function approvalMenu(choice: ApprovalChoice, simple: boolean) {
   const trusted = choice.trustedModesAvailable ?? true;
   const mode = shownApprovalMode(choice.driverKind, approvalModeFor({ approvalMode: choice.approvalMode, autoApprove: choice.autoApprove }));
@@ -103,7 +103,7 @@ function approvalItem(name: string, choice: ApprovalChoice, simple: boolean): Si
 /** The thread's approval level as a small pill that opens its choices: in the composer while it is not the bot's own
  * level, and on the bot panel's Details. */
 export function ApprovalChip({ choice, quiet = false }: { choice: ApprovalChoice; quiet?: boolean }) {
-  const { current, note, items } = approvalMenu(choice, !useAdvancedMode());
+  const { current, note, items } = approvalMenu(choice, !usePowerMode());
   const CurrentIcon = current.Icon;
   return (
     <SidebarPopoverMenu
@@ -129,7 +129,7 @@ export function ApprovalChip({ choice, quiet = false }: { choice: ApprovalChoice
 
 /**
  * The composer's round +: attach files, Work until done (Finish together in a group) and Teach a task. A phone's + and
- * Advanced mode's also hold the thread's approval level, the call mode and where the bot works.
+ * Power mode's also hold the thread's approval level, the call mode and where the bot works.
  * With attaching the only choice, the + opens the file picker.
  */
 export function ComposerPlusMenu({ onAttach, goal, teach, approval, callBotId, extraItems = [], circle = false, quiet = false }: {
@@ -140,7 +140,7 @@ export function ComposerPlusMenu({ onAttach, goal, teach, approval, callBotId, e
   extraItems?: SidebarMenuItem[];
   /** The phone dock: a round button of its own beside the field, not a small chip inside it. */
   circle?: boolean;
-  /** Advanced mode's footer: a bare + that opens the full menu, submenus included. */
+  /** Power mode's footer: a bare + that opens the full menu, submenus included. */
   quiet?: boolean;
   goal?: { on: boolean; onToggle: () => void; solo?: boolean };
   approval?: { name: string; choice: ApprovalChoice };
@@ -158,7 +158,7 @@ export function ComposerPlusMenu({ onAttach, goal, teach, approval, callBotId, e
   // As the call button, which hides while Live is the mode and its line is held on another device.
   const lineHeldElsewhere = callMode === "live" && liveLineHeldElsewhere(media, state.liveCall);
   const calling = callBotId !== undefined && (onCall === callBotId || isLiveCallRunning(media.phase) || lineHeldElsewhere);
-  const simple = !useAdvancedMode();
+  const simple = !usePowerMode();
   const items: SidebarMenuItem[] = [
     { key: "attach", label: t("composer.attachFiles"), icon: <Paperclip size={16} />, onSelect: onAttach },
     ...(goal ? [{

@@ -21,7 +21,7 @@ export const SIDEBAR_AND_PANEL_FIT = "(min-width: 1344px)";
 /** The rail (64), the open sidebar (280), a chat of at least 440 and a side panel of 320 or less (sidebar-fold.ts). */
 export const SIDEBAR_AND_NARROW_PANEL_FIT = "(min-width: 1104px)";
 
-/** The rail (64), the open sidebar (280), a chat of at least 320 and Simple's bot panel (320); narrower, that panel floats over the
+/** The rail (64), the open sidebar (280), a chat of at least 320 and Default's bot panel (320); narrower, that panel floats over the
  * chat instead of folding the sidebar (sidebar-fold.ts). */
 export const SIDEBAR_AND_BOT_PANEL_FIT = "(min-width: 984px)";
 

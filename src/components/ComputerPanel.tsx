@@ -7,8 +7,7 @@ import { z } from "zod";
 import { waitForLocalVmReady } from "@/lib/local-vm-readiness";
 import { CalendarClock, ChevronRight, Columns2, Globe, Hand, Loader2, Maximize2, Monitor, Moon, Power, Settings, X } from "lucide-react";
 import { api, ApiError, currentTaskBot, useStore, type Bot, type ConfigStatus } from "@/state/store";
-import { setAdvancedMode, useAdvancedMode } from "@/lib/interface-mode";
-import { SIMPLE_ONLY } from "@/lib/simple-only";
+import { setPowerMode, usePowerMode } from "@/lib/interface-mode";
 import { ComputerFilesPane } from "./ComputerFilesPane";
 import { effectivePlace, isComputerPlace, personPin, placeLabelKey, placeOffered } from "@/lib/place";
 import type { CloudBackend } from "../../shared/wire";
@@ -247,12 +246,12 @@ export function ComputerPanel({
   const [viewerOpen, setViewerOpen] = useState(false);
   const [error, setError] = useState<Error | string | null>(null);
   const errorText = panelErrorText(error);
-  const advanced = useAdvancedMode();
+  const power = usePowerMode();
   const [storedPanelView, setPanelView] = useState<ComputerPanelView>(() => readComputerPanelView(bot.id));
   const requestedDataResult = state.dataResultFocus?.botId === bot.id ? state.dataResultFocus : undefined;
   const [dataRequest, setDataRequest] = useState<{ id: string; requestId: number }>();
-  const panelTabs = computerPanelTabs({ advanced });
-  const panelView = resolveComputerPanelView(storedPanelView, { advanced });
+  const panelTabs = computerPanelTabs({ power });
+  const panelView = resolveComputerPanelView(storedPanelView, { power });
   const panelRef = useComputerPanelEntry(profileBot.id, panelView);
   const browserAvailableHere = browserAvailable(state.config);
   const browserEnabled = builtInBrowserEnabled(state.config) && bot.browser !== false
@@ -1208,7 +1207,7 @@ export function ComputerPanel({
       {/* ml-1.5 keeps the drag region clear of the resize handle: a later drag region in the DOM wins. */}
       <div {...dragProps} className="@container/paneltabs ml-1.5 py-3 pl-2.5 pr-4">
         <div className="relative flex min-h-7 items-center justify-center">
-          {advanced && (
+          {power && (
             <button
               onClick={() => {
                 releaseComputerPanelFocus(panelRef.current, bot.id);
@@ -1457,18 +1456,18 @@ export function ComputerPanel({
                   </button>
                 )
               )}
-              {!advanced && vpsPhase && (
+              {!power && vpsPhase && (
                 <>
                   <p className="text-[12px]">{t("computer.simple.needsSetup", { name: bot.name })}</p>
                   {!canProvisionVps && !canReplaceVps && <button type="button"
-                    onClick={SIMPLE_ONLY ? openConnectionSettings : () => setAdvancedMode(true)}
+                    onClick={() => setPowerMode(true)}
                     className="mt-1 rounded-lg bg-control px-3 py-1.5 text-[12px] text-ink hover:bg-raised-hover"
                   >
-                    {t(SIMPLE_ONLY ? "computer.openVpsSettings" : "computer.simple.showAdvanced")}
+                    {t("computer.showPower")}
                   </button>}
                 </>
               )}
-              {advanced && computerStatusCurrent && (phase === "vps-unconfigured" || phase === "vps-stopped") && (
+              {power && computerStatusCurrent && (phase === "vps-unconfigured" || phase === "vps-stopped") && (
                 <button
                   onClick={openConnectionSettings}
                   className="mt-1 rounded-lg bg-control px-3 py-1.5 text-[12px] text-ink hover:bg-raised-hover"
@@ -1512,7 +1511,7 @@ export function ComputerPanel({
             />
           </div>
         )}
-        {advanced && phase === "vps-unconfigured" && (
+        {power && phase === "vps-unconfigured" && (
           <div className="mt-3 rounded-xl bg-card p-4">
             <div className="mb-3 text-[13px] text-ink-secondary">
               {t("computer.vpsAliasHint")}
@@ -1526,7 +1525,7 @@ export function ComputerPanel({
           </div>
         )}
 
-        {advanced &&
+        {power &&
           phase === "vm" &&
           vmStatus?.mode === "per-bot" &&
           window.ogb?.desktopWorkspace &&
@@ -1550,7 +1549,7 @@ export function ComputerPanel({
           <div className="mt-3 rounded-xl border border-accent/25 bg-accent/10 p-4">
             <div className="text-[13px] leading-relaxed text-ink">
               {t(phase === "vm" && !takeover.here ? "canvasComputers.inUseTitle" : "computer.youHaveWheel")}
-              {cloudPreviewReady && !liveTarget && ` ${t(advanced ? "computer.useOpenDesktop" : "computer.simple.useFullScreen")}`}
+              {cloudPreviewReady && !liveTarget && ` ${t(power ? "computer.useOpenDesktop" : "computer.simple.useFullScreen")}`}
             </div>
             <button
               onClick={() => void handBack()}
@@ -1562,7 +1561,7 @@ export function ComputerPanel({
             </button>
           </div>
         )}
-        {advanced && phase === "vm" && (control.held || !bannerTakesControl) && (
+        {power && phase === "vm" && (control.held || !bannerTakesControl) && (
           <button
             onClick={() => void takeControl(control.held)}
             disabled={controlPending || !liveTarget}
@@ -1573,7 +1572,7 @@ export function ComputerPanel({
             {t(control.held ? "computer.fullScreen" : "computer.takeControl")}
           </button>
         )}
-        {advanced && canManageVm && phase === "vm" && vmStatus?.mode === "per-bot" && (
+        {power && canManageVm && phase === "vm" && vmStatus?.mode === "per-bot" && (
           <button
             onClick={() => void runVmAction("vm-delete")}
             disabled={pending !== null || profileBot.busy}
@@ -1584,7 +1583,7 @@ export function ComputerPanel({
             {t("computer.deleteVm")}
           </button>
         )}
-        {!advanced && (cloudPreviewReady || phase === "vm") && (
+        {!power && (cloudPreviewReady || phase === "vm") && (
           <div className="mt-3 flex flex-wrap gap-2" data-testid="computer-actions">
             {!control.held && !bannerTakesControl && (
               <button
@@ -1616,7 +1615,7 @@ export function ComputerPanel({
             )}
           </div>
         )}
-        {advanced && cloudPreviewReady && (
+        {power && cloudPreviewReady && (
           <div className="mt-3 flex flex-wrap gap-2">
             {!control.held && !bannerTakesControl && (
               <button
@@ -1652,14 +1651,14 @@ export function ComputerPanel({
             )}
           </div>
         )}
-        {canManageCloud && cloudBackend !== "vps" && phase !== "unconfigured" && phase !== "team-boat" && teamComputer?.botId !== bot.id && <CloudComputerRecoveryRow botId={bot.id} name={bot.name} always={advanced} />}
+        {canManageCloud && cloudBackend !== "vps" && phase !== "unconfigured" && phase !== "team-boat" && teamComputer?.botId !== bot.id && <CloudComputerRecoveryRow botId={bot.id} name={bot.name} always={power} />}
         {phase !== "team-boat" && (bot.computer !== undefined || computerStatusCurrent) && <>
           <LocalScreenPreview />
           <LinuxLocalControl />
           <MacLocalControl /><WindowsLocalControl />
         </>}
 
-        {advanced ? <>
+        {power ? <>
           <div className="mt-4 rounded-xl bg-card p-4">
             <div className="text-[15px] font-medium text-ink">{t("computer.worksOn")}</div>
             <p className="mt-1 text-[12px] leading-5 text-ink-secondary">

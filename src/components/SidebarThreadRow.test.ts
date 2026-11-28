@@ -37,15 +37,15 @@ vi.mock("react", async (importOriginal) => {
   };
 });
 
-const interfaceMode = vi.hoisted(() => ({ advanced: true }));
+const interfaceMode = vi.hoisted(() => ({ power: true }));
 vi.mock("@/lib/interface-mode", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/lib/interface-mode")>()),
-  useAdvancedMode: () => interfaceMode.advanced,
+  usePowerMode: () => interfaceMode.power,
 }));
 
 beforeEach(() => {
   rowHooks.begin(true);
-  interfaceMode.advanced = true;
+  interfaceMode.power = true;
 });
 afterEach(() => setLocale("en"));
 
@@ -744,8 +744,8 @@ describe("Thread link", () => {
     expect(chipClass(render(false))).not.toContain("mt-2.5");
   });
 
-  it("hides the chip in Simple mode, in the sidebar and the bot panel", () => {
-    interfaceMode.advanced = false;
+  it("hides the chip in Default, in the sidebar and the bot panel", () => {
+    interfaceMode.power = false;
     const now = Date.UTC(2026, 8, 25, 12, 0, 0);
     for (const panel of [false, true]) {
       const markup = renderToStaticMarkup(createElement(SidebarThreadRow, {
@@ -825,10 +825,10 @@ describe("the thread menu", () => {
     return found;
   };
 
-  it("keeps Rename, Memory, Pin, Archive and Delete in Simple mode", () => {
+  it("keeps Rename, Memory, Pin, Archive and Delete in Default", () => {
     vi.stubGlobal("window", { innerWidth: 1024, innerHeight: 768 });
     vi.stubGlobal("document", { body: { nodeType: 1 } });
-    interfaceMode.advanced = false;
+    interfaceMode.power = false;
     const task = { threadId: "t1", title: "Acme NDA", link: "https://example.com/pr/1" };
     openMenu(renderRow(task, "scout", true, every));
     const menu = labels(renderRow(task, "scout", false, every)).filter((label) => label !== "" && label !== task.title);
@@ -836,7 +836,7 @@ describe("the thread menu", () => {
     vi.unstubAllGlobals();
   });
 
-  it("adds Memory to Advanced mode's full menu", () => {
+  it("adds Memory to Power mode's full menu", () => {
     vi.stubGlobal("window", { innerWidth: 1024, innerHeight: 768 });
     vi.stubGlobal("document", { body: { nodeType: 1 } });
     const task = { threadId: "t1", title: "Acme NDA", link: "https://example.com/pr/1" };
@@ -851,7 +851,7 @@ describe("the thread menu", () => {
   it("opens the conversation, then its memory", () => {
     vi.stubGlobal("window", { innerWidth: 1024, innerHeight: 768 });
     vi.stubGlobal("document", { body: { nodeType: 1 } });
-    interfaceMode.advanced = false;
+    interfaceMode.power = false;
     const order: string[] = [];
     const extra = { onSelect: vi.fn(() => order.push("select")), onMemory: vi.fn(() => order.push("memory")) } as Partial<ThreadRowProps>;
     const task = { threadId: "t2", title: "Supermouse lease" };

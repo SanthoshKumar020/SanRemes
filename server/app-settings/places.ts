@@ -7,13 +7,13 @@ const byId = new Map(PLACES.map((place) => [place.id, place]));
 
 function described(place: SettingsPlace): string {
   const notes = [
-    ...(place.advanced ? ["shown in Advanced mode only; app_settings set appearance.advanced true turns it on"] : []),
+    ...(place.power ? ["shown in Power mode only; app_settings set appearance.advanced true turns it on"] : []),
     ...(place.only ? [`only in ${place.only}`] : []),
   ];
   return notes.length ? `${place.path} (${notes.join("; ")})` : place.path;
 }
 
-/** The place's path, with when only Advanced mode or one kind of place shows it. */
+/** The place's path, with when only Power mode or one kind of place shows it. */
 export const placePath = (id: SettingsPlaceId): string => described(byId.get(id)!);
 
 /** The places whose words, path or id match `query`, best first. */

@@ -7,8 +7,8 @@ import { setLocale } from "@/lib/i18n";
 import type { SidebarDensity } from "@/lib/sidebar-preferences";
 import { BotEditorStore, initialState, type AppState, type useStore } from "@/state/store";
 
-const mode = vi.hoisted(() => ({ advanced: false }));
-vi.mock("@/lib/interface-mode", () => ({ useAdvancedMode: () => mode.advanced, setAdvancedMode: () => {} }));
+const mode = vi.hoisted(() => ({ power: false }));
+vi.mock("@/lib/interface-mode", () => ({ usePowerMode: () => mode.power, setPowerMode: () => {} }));
 import { SidebarFooterNav } from "./SidebarFooterNav";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -29,12 +29,12 @@ const row = () => host.querySelector<HTMLButtonElement>('[data-sidebar-nav="file
 
 beforeEach(() => {
   setLocale("en");
-  mode.advanced = false; dispatch.mockReset(); off.mockReset();
+  mode.power = false; dispatch.mockReset(); off.mockReset();
   host = document.createElement("div"); document.body.append(host); root = createRoot(host);
 });
 afterEach(() => { act(() => root.unmount()); host.remove(); delete window.ogb; });
 
-it("leaves Files out of Simple mode's footer and rail, since the account menu holds it", async () => {
+it("leaves Files out of Default's footer and rail, since the account menu holds it", async () => {
   bridge("idle");
   await render("comfortable");
   expect(row()).toBeNull();
@@ -42,7 +42,7 @@ it("leaves Files out of Simple mode's footer and rail, since the account menu ho
   expect(row()).toBeNull();
 });
 
-it("shows Files in Simple mode's icon column once My Cloud is Ready, and opens it", async () => {
+it("shows Files in Default's icon column once My Cloud is Ready, and opens it", async () => {
   bridge("idle");
   await render("icons");
   expect(row()!.getAttribute("aria-label")).toBe("Files");
@@ -51,7 +51,7 @@ it("shows Files in Simple mode's icon column once My Cloud is Ready, and opens i
 });
 
 it("hides Files without a Ready My Cloud, and shows it when main says My Cloud is Ready", async () => {
-  mode.advanced = true;
+  mode.power = true;
   bridge("unavailable");
   await render();
   expect(row()).toBeNull();
@@ -65,7 +65,7 @@ it("hides Files without a Ready My Cloud, and shows it when main says My Cloud i
 });
 
 it("keeps Files while signed out or offline, so the page can say what to do", async () => {
-  mode.advanced = true;
+  mode.power = true;
   bridge("signed-out");
   await render();
   expect(row()).toBeTruthy();
@@ -73,8 +73,8 @@ it("keeps Files while signed out or offline, so the page can say what to do", as
   expect(row()).toBeTruthy();
 });
 
-it("in Advanced mode, Files is a row under Tools after Team map, highlighted while open", async () => {
-  mode.advanced = true;
+it("in Power mode, Files is a row under Tools after Team map, highlighted while open", async () => {
+  mode.power = true;
   bridge("idle");
   await render("comfortable", { activeView: "files" });
   const html = host.innerHTML;

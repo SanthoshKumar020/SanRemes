@@ -106,7 +106,7 @@ export function AppEventEditor({ trigger, bots, initialBotId, onClose, onSaved }
           )}
           {!trigger && !catalog && !error && <p className="flex items-center gap-2 text-[13px] text-ink-secondary"><Loader2 size={14} className="animate-spin" />{t("automations.editor.appEvent.loading")}</p>}
           {!trigger && catalog && (catalog.unavailable || !catalog.apps.some((candidate) => candidate.events.length)) && (
-            <div className="rounded-xl border border-hairline/45 bg-inset/50 p-3.5 text-[13px] text-ink-secondary">
+            <div className="rounded-xl border border-hairline bg-inset/50 p-3.5 text-[13px] text-ink-secondary">
               <p>{catalog.unavailable ?? t("automations.editor.appEvent.noApps")}</p>
               {!catalog.unavailable && <button type="button" onClick={() => dispatch({ type: "togglePlugins", open: true, surface: "apps" })} className="mt-2.5 rounded-lg bg-accent px-3 py-1.5 text-[13px] font-medium text-accent-ink hover:brightness-110">{t("automations.editor.appEvent.connect")}</button>}
             </div>
@@ -159,7 +159,7 @@ export function AppEventEditor({ trigger, bots, initialBotId, onClose, onSaved }
             </label>
           )}
           {(trigger || appEntry) && (
-            <details className="rounded-xl border border-hairline/45 bg-inset/45 px-4 py-3">
+            <details className="rounded-xl border border-hairline bg-inset/45 px-4 py-3">
               <summary className="cursor-pointer text-[13px] font-medium text-ink">{t("automations.more")}</summary>
               <label className="mt-4 block"><span className={LABEL}>{t("automations.editor.app.name")}</span><input value={name} onChange={(input) => setName(input.target.value)} placeholder={suggestedName(prompt, bots.find((bot) => bot.id === botId))} className={FIELD} /></label>
             </details>

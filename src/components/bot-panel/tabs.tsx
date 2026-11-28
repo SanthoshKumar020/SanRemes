@@ -1,6 +1,6 @@
 import { useRef } from "react";
 
-import { useAdvancedMode } from "@/lib/interface-mode";
+import { usePowerMode } from "@/lib/interface-mode";
 import { t } from "@/lib/i18n";
 import type { Bot } from "@/state/store";
 import { useStoreDispatch, useStoreSelector } from "@/state/store-select";
@@ -94,8 +94,8 @@ export function ModelTab({ bot }: Pick<TabProps, "bot">) {
 
 /** Connected apps, MCP servers, tool selection and skills. */
 export function ToolsTab({ bot, derived }: Omit<TabProps, "onOpen">) {
-  const advanced = useAdvancedMode();
-  if (advanced) {
+  const power = usePowerMode();
+  if (power) {
     return (
       <div data-panel-tabpanel="tools" className="flex flex-col gap-4 pt-2">
         <AccessSection bot={bot} derived={derived} parts={["apps", "mcp", "tools"]} />
@@ -132,10 +132,10 @@ export function VoiceTab({ bot, derived }: Omit<TabProps, "onOpen">) {
 
 /** What it remembers, what it made, and its memory upkeep. */
 export function MemoryTab({ bot, derived, onOpen }: TabProps) {
-  const advanced = useAdvancedMode();
+  const power = usePowerMode();
   return (
     <div data-panel-tabpanel="memory" className="flex flex-col gap-4 pt-2">
-      {advanced && <MemorySection bot={bot} active onToggle={(enabled) => derived.patch({ memoryEnabled: enabled })} />}
+      {power && <MemorySection bot={bot} active onToggle={(enabled) => derived.patch({ memoryEnabled: enabled })} />}
       <LibraryTab bot={bot} onOpen={onOpen} />
     </div>
   );
@@ -143,15 +143,15 @@ export function MemoryTab({ bot, derived, onOpen }: TabProps) {
 
 /** Approvals, routines, visibility, history, usage and the Bot API: the settings that used to live in the Advanced dialog. */
 export function AdvancedTab({ bot, derived }: Omit<TabProps, "onOpen">) {
-  const advanced = useAdvancedMode();
+  const power = usePowerMode();
   const slackUrl = useSlackManagementUrl(bot.id);
   const choosesVisibility = useChoosesVisibility();
   const routineRuns = useStoreSelector((state) => state.routineRuns);
-  const history = useBotHistory(bot, advanced);
+  const history = useBotHistory(bot, power);
   const tabRef = useRef<HTMLDivElement>(null);
   return (
-    <div ref={tabRef} data-panel-tabpanel="advanced" className="flex flex-col gap-4 pt-2">
-      {advanced ? (
+    <div ref={tabRef} data-panel-tabpanel="power" className="flex flex-col gap-4 pt-2">
+      {power ? (
         <>
           <div data-panel-card="approval">
             <PermissionsSection bot={bot} derived={derived} />
@@ -171,7 +171,7 @@ export function AdvancedTab({ bot, derived }: Omit<TabProps, "onOpen">) {
           <SlackSection managementUrl={slackUrl} />
         </div>
       )}
-      {advanced && (
+      {power && (
         <div data-panel-card="history">
           {history.rows === null && history.error ? (
             <div className="rounded-xl bg-card p-4 text-[13px] text-ink-secondary">{t("botSettings.historyFailed")}</div>
@@ -186,7 +186,7 @@ export function AdvancedTab({ bot, derived }: Omit<TabProps, "onOpen">) {
           )}
         </div>
       )}
-      {advanced && (
+      {power && (
         <div data-panel-card="usage">
           <UsageSection bot={bot} />
         </div>
@@ -196,10 +196,10 @@ export function AdvancedTab({ bot, derived }: Omit<TabProps, "onOpen">) {
           <VisibilitySection bot={bot} />
         </div>
       )}
-      {!advanced && <BotApiCard bot={bot} webhooksLink />}
+      {!power && <BotApiCard bot={bot} webhooksLink />}
       <HeavyBotRow bot={bot} />
       <PackageProvenance bot={bot} />
-      {advanced && <HistoryRollbackDialog history={history} returnFocusRef={tabRef} />}
+      {power && <HistoryRollbackDialog history={history} returnFocusRef={tabRef} />}
     </div>
   );
 }

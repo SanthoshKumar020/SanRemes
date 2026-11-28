@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
-// SanRemes's first messages. Simple mode: three short bubbles, a follow-up once it has looked around (written once by
-// the server, as a real message) and chips for only what is still missing. Advanced mode: the one bubble with asks it
+// SanRemes's first messages. Default: three short bubbles, a follow-up once it has looked around (written once by
+// the server, as a real message) and chips for only what is still missing. Power mode: the one bubble with asks it
 // always had.
 import { act, createElement } from "react";
 import { createRoot, type Root } from "react-dom/client";
@@ -11,7 +11,7 @@ import type { Bot, InstanceInfo, Message } from "@/state/store";
 import type { HelperFollowupFacts } from "../../shared/helper-followup";
 
 const f = vi.hoisted(() => ({
-  state: {} as Record<string, unknown>, dispatch: vi.fn(), advanced: false, local: false, reduced: false,
+  state: {} as Record<string, unknown>, dispatch: vi.fn(), power: false, local: false, reduced: false,
   services: {} as Record<string, { connected: boolean }>, found: null as unknown, detect: vi.fn(),
   followups: [] as unknown[], saves: true, bots: 0, routines: 0,
 }));
@@ -31,7 +31,7 @@ vi.mock("./PluginsPanel", () => ({ preloadConnectedApps: async () => ({ services
 vi.mock("./bot-settings/useBotApps", () => ({ loadAppCards: async () => new Map([["gmail", { label: "Gmail" }], ["github", { label: "GitHub" }]]) }));
 vi.mock("./Avatar", () => ({ BotAvatar: () => null }));
 vi.mock("./mascot-clock", () => ({ usePrefersReducedMotion: () => f.reduced }));
-vi.mock("@/lib/interface-mode", () => ({ useAdvancedMode: () => f.advanced }));
+vi.mock("@/lib/interface-mode", () => ({ usePowerMode: () => f.power }));
 vi.mock("./onboarding/ConnectAi", async () => {
   const { createElement: h } = await import("react");
   return { ConnectAiDialog: ({ onClose }: { onClose: () => void }) => h("div", { "data-connect-ai": "", onClick: onClose }) };
@@ -77,7 +77,7 @@ beforeEach(() => {
   f.dispatch.mockReset();
   f.detect.mockReset();
   analytics.track.mockReset();
-  f.advanced = false;
+  f.power = false;
   f.local = false;
   f.reduced = false;
   f.services = {};
@@ -133,7 +133,7 @@ describe("what SanRemes says first", () => {
   });
 });
 
-describe("in the chat (Simple mode)", () => {
+describe("in the chat (Default)", () => {
   it("draws its lines and follow-up as the chat's own bubbles, with chips for only what is missing", async () => {
     f.services = { gmail: { connected: false } };
     await show(false, saved({ ai: "own", apps: [], bots: 0, routines: 0 }));
@@ -279,8 +279,8 @@ describe("as a first run lands in the chat", () => {
   });
 });
 
-describe("in Advanced mode", () => {
-  beforeEach(() => { f.advanced = true; });
+describe("in Power mode", () => {
+  beforeEach(() => { f.power = true; });
 
   it("is the one bubble it always was: who it is, the setup still to do, and asks", async () => {
     await show();

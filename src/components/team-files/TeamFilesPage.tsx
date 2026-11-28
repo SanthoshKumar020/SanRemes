@@ -205,7 +205,7 @@ export function TeamFilesPage() {
               <p className="mx-auto mt-1 max-w-sm text-[13px] leading-relaxed text-ink-secondary">{t("teamFiles.empty.body")}</p>
             </section>
           ) : listing ? (
-            <ul aria-label={t("teamFiles.title")} className="divide-y divide-hairline/40 overflow-hidden rounded-xl border border-hairline/40 bg-card">
+            <ul aria-label={t("teamFiles.title")} className="divide-y divide-hairline/40 overflow-hidden rounded-xl border border-hairline bg-card">
               {listing.entries.map((entry) => {
                 const line = changedLine(entry);
                 const Icon = entry.kind === "folder" ? Folder : previewKind(entry.name) === "picture" ? ImageIcon : FileText;
@@ -225,7 +225,7 @@ export function TeamFilesPage() {
             </ul>
           ) : null}
           {preview && (
-            <section aria-label={preview.entry.name} className="mt-4 rounded-xl border border-hairline/40 bg-card">
+            <section aria-label={preview.entry.name} className="mt-4 rounded-xl border border-hairline bg-card">
               <header className="flex items-center gap-2 border-b border-hairline/40 px-3 py-2">
                 <span className="min-w-0 flex-1 truncate text-[14px] font-medium text-ink">{preview.entry.name}</span>
                 <a className="ui-icon-button" href={fileUrl(preview.entry.path, true)} download={preview.entry.name} aria-label={t("teamFiles.download")}><Download size={15} /></a>

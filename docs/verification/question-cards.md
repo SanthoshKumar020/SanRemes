@@ -121,7 +121,7 @@ pnpm exec vite --port 5287
 
 `http://127.0.0.1:5287/question-cards-preview.html` mounts the real chat, inbox card and inbox panel over a fixed store
 (`src/question-cards-preview.tsx`): `?state=question|approval|open|answered`, `surface=chat|inbox|panel`,
-`skin=midnight|daylight`, `mode=simple|advanced`, `lang=de`; `state=others` shows the key, sign-in, connection and
+`skin=midnight|daylight`, `mode=default|power`, `lang=de`; `state=others` shows the key, sign-in, connection and
 first-run cards that share the card's shell.
 
 The before-and-after screenshots were removed because they showed real example data. To see each screen, run the
@@ -130,10 +130,10 @@ window to a phone's width):
 
 | Screen | Settings |
 |---|---|
-| Set answers, chat | `?state=question&surface=chat&skin=midnight&mode=simple` |
-| Set answers, inbox | `?state=question&surface=inbox&skin=daylight&mode=simple` |
-| Set answers, panel | `?state=question&surface=panel&skin=midnight&mode=advanced` |
-| Approval | `?state=approval&surface=chat&skin=daylight&mode=advanced` |
-| Open question, inbox | `?state=open&surface=inbox&skin=midnight&mode=simple` |
-| Answered | `?state=answered&surface=chat&skin=daylight&mode=simple` |
-| Phone | `?state=question&surface=chat&skin=midnight&mode=simple` |
+| Set answers, chat | `?state=question&surface=chat&skin=midnight&mode=default` |
+| Set answers, inbox | `?state=question&surface=inbox&skin=daylight&mode=default` |
+| Set answers, panel | `?state=question&surface=panel&skin=midnight&mode=power` |
+| Approval | `?state=approval&surface=chat&skin=daylight&mode=power` |
+| Open question, inbox | `?state=open&surface=inbox&skin=midnight&mode=default` |
+| Answered | `?state=answered&surface=chat&skin=daylight&mode=default` |
+| Phone | `?state=question&surface=chat&skin=midnight&mode=default` |

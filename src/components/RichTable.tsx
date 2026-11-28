@@ -7,7 +7,7 @@ import { intlLocale, t } from "@/lib/i18n";
 import { copyText } from "@/lib/copy-text";
 import { columnMinimums, fitsColumns } from "@/lib/table-fit";
 import { cn } from "@/lib/cn";
-import { useAdvancedMode } from "@/lib/interface-mode";
+import { usePowerMode } from "@/lib/interface-mode";
 
 export interface TableCell { text: string; content?: ReactNode; align?: TableAlign; vAlign?: "top" | "middle" | "bottom" }
 export type TableAlign = "left" | "center" | "right" | "start" | "end";
@@ -19,7 +19,7 @@ export interface RichTableProps {
   expanded?: boolean;
   direction?: "rtl" | "ltr";
   headless?: boolean;
-  /** Simple mode draws a reply's table as a card; a table inside a card of its own (a widget) opts out. */
+  /** Default draws a reply's table as a card; a table inside a card of its own (a widget) opts out. */
   card?: boolean;
 }
 
@@ -47,13 +47,13 @@ export function TableDialog({ title, onClose, children, returnFocus }: { title: 
 
 const SMALL_TABLE_ROWS = 8;
 
-/** Simple mode's table card: the composer surface with a hairline edge and no footer. Its header row starts at the
+/** Default's table card: the composer surface with a hairline edge and no footer. Its header row starts at the
  * top; the hover plate floats over the header's right end and takes no room. Only touch screens, where the plate is
  * always shown and its buttons keep 40px targets, give it a band of its own. */
 const TABLE_CARD = "group/table relative w-fit min-w-[min(100%,20rem)] max-w-full overflow-hidden rounded-[18px] bg-card text-ink touch:pt-11";
 
 export function RichTable({ columns, rows, name = t("table.title"), expanded = false, direction = "ltr", headless = false, card: asCard = true }: RichTableProps) {
-  const simple = !useAdvancedMode();
+  const simple = !usePowerMode();
   const [query, setQuery] = useState("");
   const deferredQuery = useDeferredValue(query);
   const [sort, setSort] = useState<TableSort>(null);
@@ -137,7 +137,7 @@ export function RichTable({ columns, rows, name = t("table.title"), expanded = f
   return <><div hidden={open} className="chat-table">{surface(expanded)}</div>{open && <TableDialog title={name} returnFocus={trigger.current} onClose={() => setOpen(false)}>{surface(true)}</TableDialog>}</>;
 }
 
-/** "panel" is Advanced's table, "quiet" Simple mode's expanded one (no header fill, a faint zebra), "card" the table
+/** "panel" is Power's table, "quiet" Simple mode's expanded one (no header fill, a faint zebra), "card" the table
  * card in a Simple reply: header names are the sort buttons, rows are split by hairlines, and nothing else is drawn. */
 type TableLook = "panel" | "quiet" | "card";
 

@@ -4,7 +4,7 @@ import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { botButtonTone } from "@/lib/bot-button";
-import { setAdvancedMode } from "@/lib/interface-mode";
+import { setPowerMode } from "@/lib/interface-mode";
 import type { UpdaterState } from "@/lib/updater";
 import { UpdateIndicator, updateIndicatorLabel, updateIndicatorShown } from "./UpdateIndicator";
 import { updateHasButton } from "./SidebarProfileMenu";
@@ -37,7 +37,7 @@ beforeEach(async () => {
       getState: async () => ({ status: "idle" }),
     },
   };
-  setAdvancedMode(true);
+  setPowerMode(true);
   host = document.createElement("div");
   document.body.appendChild(host);
   root = createRoot(host);
@@ -72,7 +72,7 @@ describe("the update button", () => {
 
   it("in Simple is a round blue button the height of the Connect apps pill, its white arrow pulsing while it downloads", async () => {
     expect(botButtonTone("blue").ink, "white on a blue bot's own send-button fill").toBe("#ffffff");
-    await act(async () => setAdvancedMode(false));
+    await act(async () => setPowerMode(false));
     expect(button(), "nothing while there is no update").toBeNull();
     await emit({ status: "downloading", version: "0.2.0", percent: 10 });
     const classes = () => button()!.className.split(" ");

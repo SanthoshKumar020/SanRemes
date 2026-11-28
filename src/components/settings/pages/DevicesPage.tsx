@@ -186,7 +186,7 @@ export function DevicesPage() {
     <DevicesAttention needing={needing} now={now} onOpen={openRow} />
     {mapShown && <DeviceMap devices={devices} mark={mark} loaded={loaded} onOpen={openRow} now={now} />}
     <HereSection device={here} mark={mark} opened={opened} onAction={onAction} now={now} titled={!mapShown}
-      more={!ctx.here && ctx.advanced && !ctx.cloud && access.pairingCodes === true && canPairDevices(access.session) ? <ComputerNameMore /> : null} />
+      more={!ctx.here && ctx.power && !ctx.cloud && access.pairingCodes === true && canPairDevices(access.session) ? <ComputerNameMore /> : null} />
     {groups.map((entry) => {
       const add = entry.group === "phones" ? null : { label: t(ADD_LABEL[entry.group]), kind: ADD_KIND[entry.group] };
       return <div key={entry.group} className="contents">

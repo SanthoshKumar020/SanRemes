@@ -1,13 +1,13 @@
 // Dev-only gallery of the question and approval cards on a Team Cloud, served at /question-cards-preview.html; not in
 // the packaged app. It mounts the real chat and inbox components over a fixed store, with no server behind it.
-// ?state=question|approval|open|answered|others&surface=chat|inbox|panel&skin=midnight|daylight&mode=simple|advanced&lang=de
+// ?state=question|approval|open|answered|others&surface=chat|inbox|panel&skin=midnight|daylight&mode=default|power&lang=de
 import { StrictMode, useMemo, type ReactNode } from "react";
 import { createRoot } from "react-dom/client";
 import type { InboxRow, InboxView } from "../shared/inbox";
 import { ChatView } from "@/components/ChatView";
 import { InboxPanel } from "@/components/inbox/InboxPanel";
 import { loadLocale } from "@/lib/i18n";
-import { setAdvancedMode } from "@/lib/interface-mode";
+import { setPowerMode } from "@/lib/interface-mode";
 import { applySkinChoice, SKIN_IDS, type SkinId } from "@/lib/skins";
 import { openInbox, setInboxView } from "@/state/inbox";
 import { initialState, StoreContext, type AppState, type Bot, type Message } from "@/state/store";
@@ -18,7 +18,7 @@ const params = new URLSearchParams(location.search);
 const stateName = params.get("state") ?? "question";
 const surface = params.get("surface") ?? "chat";
 const skin = params.get("skin") ?? "midnight";
-setAdvancedMode(params.get("mode") === "advanced");
+setPowerMode(params.get("mode") === "power");
 applySkinChoice(SKIN_IDS.includes(skin as SkinId) ? (skin as SkinId) : "midnight");
 await loadLocale(params.get("lang") ?? "en");
 

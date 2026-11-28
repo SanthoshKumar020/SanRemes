@@ -102,7 +102,8 @@ the isolated browser cannot prove it.
 Run `node --experimental-strip-types scripts/verify-sidebar-groups.ts`. It
 starts a disposable fake-engine server with five bots, puts two of them in a
 **Work** department and two in **Home**, and prints the address of the real app
-in Advanced mode; add `?mode=simple` to it for Simple mode. Ctrl-C closes both
+in Power mode (the preview reads as an existing install); set `sanremes-power-mode`
+to `0` in the fixture's storage for Default. Ctrl-C closes both
 servers and removes only the fixture data. With `--shots <dir>` it instead
 photographs each view below in a headless Chrome with a throwaway profile, from
 the page's own drag events, and exits.

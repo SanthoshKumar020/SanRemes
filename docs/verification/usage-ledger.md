@@ -26,7 +26,7 @@
 
 ## User path
 
-Settings → Spending, in Simple and Advanced mode, opens on the period's charts
+Settings → Spending, in Default and Power mode, opens on the period's charts
 (`GET /api/usage/insights`, bucketed by the viewer's time zone): the total
 against the same number of days before, each provider's share and daily line,
 turns, cost per turn, cache hit rate and turn length, when work happens by

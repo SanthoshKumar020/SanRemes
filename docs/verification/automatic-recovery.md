@@ -63,10 +63,10 @@ Settings tests cover the real component's controls, drafts, validation and
 save errors. These are not an Electron visual walkthrough or proof of a real
 provider's availability, model quality, or a general cure for idle timeouts.
 
-## Simple mode
+## Default
 
 Simple's Bot settings (the gear on the bot panel) shows the same list as
-**Backup AIs**: Add and change open the Simple model menu without the bot's own
+**Backup AIs**: Add and change open the Default model menu without the bot's own
 AI or ones already listed, the bin removes one, and the list keeps its order (up
 to five). There is no switch; the card says when a backup is used.
 

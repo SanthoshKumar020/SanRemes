@@ -8,8 +8,8 @@ import { createRoot, type Root } from "react-dom/client";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import type { Action, BotAnnouncement, InstanceInfo } from "@/state/store";
 
-const mode = vi.hoisted(() => ({ advanced: true }));
-vi.mock("@/lib/interface-mode", async (importOriginal) => ({ ...await importOriginal<typeof import("@/lib/interface-mode")>(), useAdvancedMode: () => mode.advanced }));
+const mode = vi.hoisted(() => ({ power: true }));
+vi.mock("@/lib/interface-mode", async (importOriginal) => ({ ...await importOriginal<typeof import("@/lib/interface-mode")>(), usePowerMode: () => mode.power }));
 vi.mock("./DesktopCapabilities", async (importOriginal) => ({
   ...await importOriginal<typeof import("./DesktopCapabilities")>(),
   useDesktopCapabilities: () => ({ capabilities: { dictation: { available: false }, host: { packaged: true, platform: "other" }, localComputer: { available: false } }, ready: true }),
@@ -150,7 +150,7 @@ describe("a language switch", () => {
   });
 
   it("draws a bot's settings again in the new language", async () => {
-    mode.advanced = true;
+    mode.power = true;
     await open("bot-settings", { type: "toggleSettings", open: true, section: "overview" });
     expect(text()).toContain("Computer");
     await speak("pt-br");

@@ -48,7 +48,7 @@ export function diskLine(disk: CloudComputerDisk | null): string | null {
 }
 
 /** What SanRemes is doing about a cloud computer that stopped answering, and the person's Restart computer and Replace computer. */
-/** `always`: the buttons show even while nothing is wrong (Advanced); otherwise only once SanRemes is dealing with the computer. */
+/** `always`: the buttons show even while nothing is wrong (Power); otherwise only once SanRemes is dealing with the computer. */
 export function CloudComputerRecoveryRow({ botId, name, always }: { botId: string; name: string; always?: boolean }) {
   const [recovery, setRecovery] = useState<CloudComputerRecovery | null>(null);
   const [answering, setAnswering] = useState<CloudComputerAnswering | null>(null);

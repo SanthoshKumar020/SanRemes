@@ -1,15 +1,15 @@
 import { t } from "@/lib/i18n";
-import { useAdvancedMode } from "@/lib/interface-mode";
+import { usePowerMode } from "@/lib/interface-mode";
 import { type Bot } from "@/state/store";
 import { HELPER_ASK_KEYS } from "../HelperIntro";
 import { Card } from "./rows";
 import { useStoreDispatch } from "@/state/store-select";
 
-/** SanRemes's example asks, in its panel (Simple mode): a tap sends one in the open conversation. */
+/** SanRemes's example asks, in its panel (Default): a tap sends one in the open conversation. */
 export function TryAsking({ bot }: { bot: Bot }) {
   const dispatch = useStoreDispatch();
-  const advanced = useAdvancedMode();
-  if (advanced || !bot.defaultBot) return null;
+  const power = usePowerMode();
+  if (power || !bot.defaultBot) return null;
   return (
     <Card label={t("botPanel.tryAsking")} anchor="try-asking">
       {HELPER_ASK_KEYS.map((key) => (

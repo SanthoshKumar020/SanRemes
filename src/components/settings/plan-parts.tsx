@@ -108,9 +108,9 @@ export function planLayout({ title, subtitle, message, primary, usage, upgrade, 
   </>;
 }
 
-/** Simple's line for what this place has cost this week; it opens Spending, turning Advanced mode on. */
-/** Simple's "{place} spent": what this place has cost this week, as a plain row. Spending's detail is Advanced, so the
- * row doesn't lead there (a click would turn the mode on); search still finds Spending, tagged Advanced. */
+/** Simple's line for what this place has cost this week; it opens Spending, turning Power mode on. */
+/** Simple's "{place} spent": what this place has cost this week, as a plain row. Spending's detail is Power, so the
+ * row doesn't lead there (a click would turn the mode on); search still finds Spending, tagged Power. */
 export function SpentRow({ place }: { place: string }) {
   const [cost, setCost] = useState<number | null | undefined>(undefined);
   useEffect(() => {

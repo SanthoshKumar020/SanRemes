@@ -5,7 +5,7 @@ import { friendlyNowPhrases, toolService } from "./friendly-activity";
 const running = (name: string, extra: Partial<NonNullable<Message["tool"]>> = {}): Message =>
   ({ id: "m", role: "bot", kind: "activity", at: 1, tool: { name, ...extra } });
 
-describe("Simple mode's working line", () => {
+describe("Default's working line", () => {
   it("says something friendly while nothing is reported, rotating through a few", () => {
     expect(friendlyNowPhrases(null).phrases).toEqual(["Thinking it through", "Mulling it over", "Working on it", "Chipping away"]);
     expect(friendlyNowPhrases({ activity: "thinking" }).phrases[0]).toBe("Thinking it through");

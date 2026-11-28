@@ -2,12 +2,12 @@ import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
 
-// Advanced mode's table chrome; Simple mode's table card has its own tests below.
-const mode = vi.hoisted(() => ({ advanced: true }));
+// Power mode's table chrome; Default's table card has its own tests below.
+const mode = vi.hoisted(() => ({ power: true }));
 vi.mock("@/lib/interface-mode", async (importOriginal) => ({
   ...await importOriginal<typeof import("@/lib/interface-mode")>(),
-  useAdvancedMode: () => mode.advanced,
-  readAdvancedMode: () => mode.advanced,
+  usePowerMode: () => mode.power,
+  readPowerMode: () => mode.power,
 }));
 import { RichTable } from "./RichTable";
 import { ChatMarkdown } from "./ChatMarkdown";
@@ -57,16 +57,16 @@ describe("rich table rendering", () => {
   });
 });
 
-describe("Simple mode's table card", () => {
+describe("Default's table card", () => {
   const card = (rows: number) => {
-    mode.advanced = false;
+    mode.power = false;
     try {
       return renderToStaticMarkup(createElement(RichTable, {
         columns: [{ text: "Sender" }, { text: "Emails" }],
         rows: Array.from({ length: rows }, (_, index) => [{ text: `Sender ${index}` }, { text: String(index) }]),
       }));
     } finally {
-      mode.advanced = true;
+      mode.power = true;
     }
   };
 

@@ -8,7 +8,7 @@ import { cn } from "@/lib/cn";
 import { SETTINGS_INPUT, SettingRow, SettingsEmptyRow, SettingsField, SettingsGroup, SettingsRows } from "./SettingsPrimitives";
 import { SettingsDialog } from "./settings/SettingsDialog";
 
-/** Settings → General: pages pinned to the sidebar (Advanced mode). */
+/** Settings → General: pages pinned to the sidebar (Power mode). */
 export function PinnedPanelsSettings() {
   const panels = useWebPanels();
   const [name, setName] = useState("");

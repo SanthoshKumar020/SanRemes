@@ -54,14 +54,14 @@ teaser for an unbuilt page.
   remembered, it is not in Settings, and it never hides a destination.
 
 - **No new header buttons.** The chat header shows the bot, its model and its
-  screen; Advanced mode's composer shows the model under its field instead. Anything else goes in the bot panel, a menu or the command palette.
+  screen; Power mode's composer shows the model under its field instead. Anything else goes in the bot panel, a menu or the command palette.
   A button that exists only while the conversation has what it shows (its
   pinned message) is fine: it opens a menu and is gone when there is nothing
   to show. One exception: **New thread** (a plus, also ⌘T) sits at the end of the
   header in both modes, because starting a thread is an everyday action people
   look for at the top. With Thread tabs on, the bot's threads take the pill's
-  place in the header as tabs, with the plus at their end. With it off, Simple
-  mode's pill opens a bot's threads once it has two, and the plus sits at their end.
+  place in the header as tabs, with the plus at their end. With it off, Default's
+  pill opens a bot's threads once it has two, and the plus sits at their end.
 - **No count badges and no "needs you" summaries** above the sidebar list or
   in the header. A status mark on the row it belongs to is fine. A card on
   Home that says something needs the person is a page, not a summary, and
@@ -80,24 +80,26 @@ teaser for an unbuilt page.
   the behaviour automatic with a good default. An optional field on something
   the person sets up is fine. One exception: **Settings → Features**, a short
   list of plain on/off switches for whole features some people don't want
-  (Skill Burger, thread tabs, room feed). It's there so
-  Simple mode can turn off one feature at a time without switching to
-  Advanced. A switch goes there only when its off state is clean: the feature
+  (Skill Burger, thread tabs, room feed), plus the one Power mode switch at its top. It's there so
+  Default can turn off one feature at a time without turning on Power mode. A switch goes there only when its off state is clean: the feature
   is hidden whole, and nothing the person made is lost. A second, closed
   exception: the unified Settings restructure added exactly three settings
   because the sections need a real choice there and no automatic default
   covers it — density (Appearance, Comfortable default), font size
   (Appearance, Standard default) and default landing page (General, Home
-  default). No further setting may be added under this exception.
+  default). No further setting may be added under this exception. The Power
+  mode switch in Features is not a fourth setting under it: it wires the
+  Power mode key the restructure already stored, and it is the only mode
+  switch in the app.
 - **No new asks.** No new permission asks, approval cards, confirm dialogs,
   nags or waits that interrupt the person, and no default below Full access.
   A bot gets on with the work; a change that needs undoing gets **Undo**.
 - **Bots set themselves up.** A new bot asks its questions in chat
   (`/setup`). Don't add form fields for things the bot can learn by asking.
-- **Simple mode comes first.** It is the default for new installs. Design the
-  Simple version, then decide what Advanced adds (see [section 13](#13-simple-and-advanced-mode)).
+- **Default comes first.** It is the default for new installs. Design the
+  Default version, then decide what Power mode adds (see [section 13](#13-default-and-power-mode)).
 - **Don't hide everyday features.** A thing most people use must be reachable
-  in two clicks from the chat in Simple mode.
+  in two clicks from the chat in Default.
 
 ## 3. Colour
 
@@ -170,8 +172,8 @@ Rules:
 - **Buttons size their own labels.** `.ui-button` and its variants set the
   size and weight; don't add text classes to them.
 - **Stick to the table.** No 16px or 18px body text. Nothing under 12px
-  except keycaps and tiny badges, in both modes: Advanced uses the same scale
-  as Simple.
+  except keycaps and tiny badges, in Default and in Power mode: Power mode uses the same scale
+  as Default.
 - **Three weights:** 415 for text (`font-normal`), 500 for names, labels and
   timestamps, 600 for titles and for speaker names in transcripts. No 700.
 - **Sentence case everywhere.** Titles, buttons, menu items and labels.
@@ -195,7 +197,7 @@ element's job and never a pixel value:
 | Cards, menus, popovers, sidebar rows and pinned bots | 12px | `rounded-xl` |
 | Dialogs | 14px | `.ui-modal` |
 | Bubbles, cards in the transcript | 18px; a bubble in a run of its sender's bubbles keeps a 6px tail at its bottom corner on its own side (`joinedCorners`) | `rounded-4xl` |
-| Composer | 22px (18px once it wraps, and always in Advanced mode, whose field sits above a footer row) | set by the composer |
+| Composer | 22px (18px once it wraps, and always in Power mode, whose field sits above a footer row) | set by the composer |
 | Window panes | 0 | |
 
 - **No in-between values** (`rounded-[10px]`, `rounded-[14px]`). Pick the step
@@ -218,12 +220,12 @@ element's job and never a pixel value:
   are 36px; beside the thread tabs band both are 32px, on the same centre
   line. On touch screens, targets grow to 40–44px with the `touch:`
   variant.
-- **Sidebar rows:** Simple's rows have 8px padding and a 10px gap after the
+- **Sidebar rows:** Default's rows have 8px padding and a 10px gap after the
   36px avatar; every row hovers at `bg-ink/[0.06]`. The sidebar is 280px wide
   in both modes; pinned bots are 95 × 92px tiles with a 60px avatar. Pinned
   pages never join them: a bot's pages are in its bot panel's Library tab.
 - **Primary rail:** 64px wide, icon-only at rest, beside the sidebar; each
-  destination is a 36px button with a 16px Lucide icon, a `title` and an
+  destination is a 36px button with an 18px Lucide icon, a `title` and an
   `aria-label`, and a label when pinned. Pinning expands it to show labels;
   hover and keyboard focus show the label as a tooltip instead, never by
   expanding the rail: a control that only appears on hover must also appear
@@ -237,13 +239,13 @@ element's job and never a pixel value:
   which is everyone's. The feed's composer starts a new thread. Below 768px the
   room is today's single transcript.
 - **The sidebar stays open beside a side panel** while the chat keeps 440px:
-  from 1104px with a 320px panel (a room, Simple's inbox, Notifications), from
+  from 1104px with a 320px panel (a room, Default's inbox, Notifications), from
   1344px with a wider one. Narrower, it folds to its avatars.
-- **Simple's bot panel never moves the sidebar.** Opening or closing it leaves
+- **Default's bot panel never moves the sidebar.** Opening or closing it leaves
   the sidebar's width and its pinned bots exactly as they were. The chat makes
   the room; under 984px, where the chat would get less than 320px, the panel
   floats over the chat's edge instead.
-- **Simple's chat header floats over the transcript** (see [section 8](#8-surfaces-and-depth)):
+- **Default's chat header floats over the transcript** (see [section 8](#8-surfaces-and-depth)):
   the first message rests just below it at the top of the history, and only its
   controls take clicks.
 - **The chat header's model pill folds to its AI's mark** while a side panel
@@ -265,7 +267,9 @@ element's job and never a pixel value:
   hand-drawn SVGs for things Lucide has. Product marks (the SR mark, third-party
   logos) are the exception.
 - **Sizes:** 16px in menus, rows and toolbars, and in every 36px or 28px
-  button; 14px next to 12–13px text; 12px for disclosure chevrons.
+  button; 14px next to 12–13px text; 12px for disclosure chevrons. The
+  primary rail's destinations are the exception: 18px, because the rail is
+  the app's wayfinding and its marks have to read at a glance.
 - **Don't set `strokeWidth`.** The stylesheet draws every Lucide icon at 1.9,
   menus included. The only exceptions are a glyph on a filled control (the
   send arrow) and deliberately heavy marks (a check, a filled badge).
@@ -286,11 +290,11 @@ element's job and never a pixel value:
   composer (`shadow-(--shadow-composer)`, through `ELEVATED_COMPOSER`). The
   lift shows on light grounds only; in Daylight the composer drops its 0.5px
   ring at rest and gets it back on hover and focus.
-- **Simple's chat header has no band.** The transcript runs up to the
+- **Default's chat header has no band.** The transcript runs up to the
   window's top edge under the floating pill and buttons and fades in, in even
   steps, over the header's 60px (a mask on the scroller, so any skin's ground
   shows through). A solid band cut messages off at the header; the floating
-  controls already carry their own lift. Advanced keeps its band.
+  controls already carry their own lift. Power mode keeps its band.
 - **Borders are 1px `hairline`.** Panes meet on a 0.5px `edge`. An element in
   the page gets a border or a tint, not both, and no shadow. Floating surfaces
   take their surface class, which already balances all three. One exception:
@@ -405,26 +409,38 @@ Before a UI change is done, it handles each of these:
   Arabic or Hebrew text, no avatar.
 - **Narrow window, touch screen, light and dark skins.**
 
-## 13. Simple and Advanced mode
+## 13. Default and Power mode
 
-`useAdvancedMode()` from `src/lib/interface-mode.ts` tells you which mode is
-on. Simple is the default for new installs.
+`usePowerMode()` from `src/lib/interface-mode.ts` tells you whether Power
+mode is on. There is one experience: Default. Power mode is a switch in
+Settings → Features, not a second product.
 
-- **Simple mode shows what a person needs to talk to bots and get work done.**
-  Tokens, usage, inspectors, raw logs and developer tools belong in Advanced.
-- **Advanced adds; it doesn't rearrange.** The same thing sits in the same
-  place in both modes. Advanced may show more rows or more detail.
-  One exception: where Advanced already shows something in place (a bot's
-  threads as a tree under its row), Simple may offer a shortcut to the same
+- **Default shows what a person needs to talk to bots and get work done.**
+  Tokens, usage, inspectors, raw logs and developer tools belong in Power
+  mode.
+- **Power mode adds; it doesn't rearrange.** The same thing sits in the same
+  place in both. Power mode may show more rows or more detail.
+  One exception: where Power mode already shows something in place (a bot's
+  threads as a tree under its row), Default may offer a shortcut to the same
   thing there instead of a second copy of it: a menu, or the threads unfolded
   under the bot's row, that opens on a click of a small chevron, never on
-  hover. A second: Advanced mode's composer puts
+  hover. A second: Power mode's composer puts
   the field on its own line with a footer row under it, and the model and
-  effort picker sits in that footer, next to the + menu both modes share.
-  A third: Usage and the Inspector are available in Simple mode (pinned by
-  `ChatMoreMenu.test.ts`), and the Bot API card appears in both the Simple bot
-  panel and Advanced settings.
-- **Switching modes never loses data.**
+  effort picker sits in that footer, next to the + menu both share.
+  A third: Usage and the Inspector are available in Default (pinned by
+  `ChatMoreMenu.test.ts`), and the Bot API card appears in both the Default bot
+  panel and Power mode settings.
+- **Switching never loses data.** Turning Power mode on or off changes what
+  is shown, never what is stored.
+- **Why one experience:** two modes meant two products to design, test and
+  explain, and the split hid everyday features behind a mode most people
+  never found. One Default that stays clean, with Power mode as a single
+  switch for the people who want the rest, keeps every behaviour reachable
+  and every screen designed once.
+- **Migration:** a person who ran the old Advanced mode keeps Power mode on
+  (the old key is read once, the Power key is written, the old keys are
+  removed); a person who ran Simple keeps Default. The migration never resets
+  the person's preferences.
 
 ## 14. Accessibility
 
@@ -468,7 +484,7 @@ on. Simple is the default for new installs.
 
 - [ ] It follows sections 1–14, or the PR changes this file and says why.
 - [ ] Only tokens, the radius scale, the type table and existing components.
-- [ ] Checked in **Midnight and Daylight**, in **Simple mode** (and Advanced
+- [ ] Checked in **Midnight and Daylight**, in **Default** (and Power mode
       if you touched it), at 1440×900 and at a narrow width.
 - [ ] Every state in [section 12](#12-states) handled.
 - [ ] Works with the keyboard alone; focus is visible throughout.

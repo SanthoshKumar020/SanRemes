@@ -4,10 +4,10 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { initialState, type AppState, type Bot, type Group } from "@/state/store";
 import type { SidebarDensity } from "@/lib/sidebar-preferences";
 
-const fixture = vi.hoisted(() => ({ advanced: false, showThreads: true, admin: true as boolean | null, state: {} as Partial<AppState>, dispatch: vi.fn() }));
+const fixture = vi.hoisted(() => ({ power: false, showThreads: true, admin: true as boolean | null, state: {} as Partial<AppState>, dispatch: vi.fn() }));
 vi.mock("@/lib/interface-mode", async (original) => ({
   ...await original<typeof import("@/lib/interface-mode")>(),
-  useAdvancedMode: () => fixture.advanced,
+  usePowerMode: () => fixture.power,
 }));
 vi.mock("@/lib/thread-preferences", () => ({ useShowThreads: () => fixture.showThreads }));
 vi.mock("@/lib/use-owner-or-admin", () => ({ useOwnerOrAdmin: () => fixture.admin }));
@@ -56,7 +56,7 @@ function findElement(tree: ReactNode, attribute: string, value: string): ReactEl
 }
 
 beforeEach(() => {
-  fixture.advanced = false;
+  fixture.power = false;
   fixture.showThreads = true;
   fixture.admin = true;
   fixture.state = { bots: [bot], selectedId: "other-bot", activeView: "chat", pendingQueued: { queued: [{ queueId: "q", text: "next" }] } };
@@ -68,14 +68,14 @@ beforeEach(() => {
 afterEach(() => { vi.unstubAllGlobals(); });
 
 describe("bot-first sidebar", () => {
-  it.each([false, true])("uses the selected mode for bot and room tool previews (advanced: %s)", (advanced) => {
-    fixture.advanced = advanced;
+  it.each([false, true])("uses the selected mode for bot and room tool previews (advanced: %s)", (power) => {
+    fixture.power = power;
     fixture.showThreads = false;
     const messages: Bot["messages"] = [{ id: "step", role: "bot", kind: "activity", at: 1, tool: { name: "mcp__omb__computer_batch", ok: true } }];
     const candidate = { ...bot, messages, tasks: [], projects: [] };
     const group: Group = { id: "room", threadId: "room-thread", name: "Team", memberIds: [bot.id], messages, defaultResponder: { kind: "mentions" }, bulletin: "", unread: false, createdAt: 1 };
-    const expected = advanced ? "mcp__omb__computer_batch" : "Use the screen";
-    const other = advanced ? "Use the screen" : "mcp__omb__computer_batch";
+    const expected = power ? "mcp__omb__computer_batch" : "Use the screen";
+    const other = power ? "Use the screen" : "mcp__omb__computer_batch";
     for (const markup of [
       renderToStaticMarkup(createElement(BotListItem, rowProps("comfortable", candidate))),
       renderToStaticMarkup(createElement(GroupListItem, { group, density: "comfortable", onMenu: vi.fn() })),
@@ -86,13 +86,13 @@ describe("bot-first sidebar", () => {
   });
 
   it.each([
-    { advanced: true, enabled: true, density: "comfortable", size: 32, spacing: ["gap-2", "py-2", "pl-6"] },
-    { advanced: true, enabled: true, density: "icons", size: 44, spacing: ["justify-center", "px-1", "py-1.5"] },
-    { advanced: true, enabled: false, density: "comfortable", size: 44, spacing: ["gap-3", "py-2", "pl-2.5", "pr-9"] },
-    { advanced: false, enabled: false, density: "comfortable", size: 42, spacing: ["gap-2.5", "rounded-xl", "p-2", "md:h-[54px]"] },
-    { advanced: false, enabled: false, density: "icons", size: 36, spacing: ["h-[54px]", "justify-center"] },
-  ] as const)("sizes bot portraits and row spacing in $density density with threads $enabled (advanced $advanced)", ({ advanced, enabled, density, size, spacing }) => {
-    fixture.advanced = advanced;
+    { power: true, enabled: true, density: "comfortable", size: 32, spacing: ["gap-2", "py-2", "pl-6"] },
+    { power: true, enabled: true, density: "icons", size: 44, spacing: ["justify-center", "px-1", "py-1.5"] },
+    { power: true, enabled: false, density: "comfortable", size: 44, spacing: ["gap-3", "py-2", "pl-2.5", "pr-9"] },
+    { power: false, enabled: false, density: "comfortable", size: 42, spacing: ["gap-2.5", "rounded-xl", "p-2", "md:h-[54px]"] },
+    { power: false, enabled: false, density: "icons", size: 36, spacing: ["h-[54px]", "justify-center"] },
+  ] as const)("sizes bot portraits and row spacing in $density density with threads $enabled (advanced $advanced)", ({ power, enabled, density, size, spacing }) => {
+    fixture.power = power;
     fixture.showThreads = enabled;
     for (const avatar of [{}, { avatarUrl: "/api/attachments/portrait.png", avatarCrop: "circle" as const }]) {
       let tree: ReactNode;
@@ -104,7 +104,7 @@ describe("bot-first sidebar", () => {
         ? `width="${size}" height="${size}"`
         : `width="${size}px" height="${size}px"`);
       // Simple draws its mascot larger than the 36px it takes in the row, so the text stays where it was.
-      if (!advanced && density === "comfortable") expect(markup).toContain('<span class="relative flex shrink-0 -m-[3px]">');
+      if (!power && density === "comfortable") expect(markup).toContain('<span class="relative flex shrink-0 -m-[3px]">');
     }
   });
 
@@ -128,8 +128,8 @@ describe("bot-first sidebar", () => {
     });
   }
 
-  it.each([false, true])("uses 14px medium names in comfortable rows in both modes (advanced %s)", (advanced) => {
-    fixture.advanced = advanced;
+  it.each([false, true])("uses 14px medium names in comfortable rows in both modes (advanced %s)", (power) => {
+    fixture.power = power;
     fixture.showThreads = false;
     const markup = renderToStaticMarkup(createElement(BotListItem, rowProps("comfortable", { ...bot, tasks: [], projects: [] })));
     const name = markup.match(/<span class="flex min-w-0 grow items-center gap-1\.5 truncate text-ink ([^"]*)"/)?.[1];
@@ -137,8 +137,8 @@ describe("bot-first sidebar", () => {
     expect(markup).toContain("truncate text-[13px] leading-[18px]");
   });
 
-  it("puts the bot's role in its name line in Advanced mode", () => {
-    fixture.advanced = true;
+  it("puts the bot's role in its name line in Power mode", () => {
+    fixture.power = true;
     const markup = renderToStaticMarkup(createElement(BotListItem, rowProps("comfortable", { ...bot, title: "Research" })));
     const nameLine = markup.match(/<span class="flex min-w-0 grow items-center gap-1\.5 truncate text-ink [^"]*">([\s\S]*?)<\/span><\/span><\/span>/)?.[1] ?? "";
     expect(nameLine.indexOf(">Atlas<")).toBeGreaterThan(-1);
@@ -176,10 +176,10 @@ describe("bot-first sidebar", () => {
     expect(simple).toEqual(expect.arrayContaining(["opacity-0", "group-hover:opacity-100", "group-focus-within:opacity-100", "touch:opacity-100", "motion-reduce:transition-none"]));
     // The row it reveals on is the hover group, so focus anywhere in the row (its ⋯ too) shows the mark.
     expect(renderToStaticMarkup(createElement(BotListItem, rowProps("comfortable", candidate)))).toMatch(/^<div class="group relative/);
-    fixture.advanced = true;
-    const advanced = renderToStaticMarkup(createElement(BotListItem, rowProps("comfortable", candidate)));
-    expect(advanced).toContain('data-testid="model-badge"');
-    expect(badgeClass(advanced)).not.toContain("opacity-0");
+    fixture.power = true;
+    const power = renderToStaticMarkup(createElement(BotListItem, rowProps("comfortable", candidate)));
+    expect(power).toContain('data-testid="model-badge"');
+    expect(badgeClass(power)).not.toContain("opacity-0");
   });
 
   it("fades the collapsed rail's engine badge in both modes", () => {
@@ -188,9 +188,9 @@ describe("bot-first sidebar", () => {
     const candidate = { ...bot, tasks: [], projects: [] };
     const rail = renderToStaticMarkup(createElement(BotListItem, rowProps("icons", candidate)));
     expect(rail).toMatch(/<span data-testid="model-badge"[^>]*><span data-provider-mark="brand" class="[^"]*\bopacity-60\b/);
-    fixture.advanced = true;
-    const advanced = renderToStaticMarkup(createElement(BotListItem, rowProps("icons", candidate)));
-    expect(advanced).toMatch(/<span data-testid="model-badge"[^>]*><span data-provider-mark="brand" class="[^"]*\bopacity-60\b/);
+    fixture.power = true;
+    const power = renderToStaticMarkup(createElement(BotListItem, rowProps("icons", candidate)));
+    expect(power).toMatch(/<span data-testid="model-badge"[^>]*><span data-provider-mark="brand" class="[^"]*\bopacity-60\b/);
   });
 
   it("shows a waiting Simple row as an amber dot and preview, and a working one as a ring-cut dot on the avatar, with no badge or live region", () => {
@@ -208,8 +208,8 @@ describe("bot-first sidebar", () => {
     expect(working).toContain("[--row:var(--color-panel)]");
   });
 
-  it.each([false, true])("says the step a working bot is on in place of its last message, and its last message again once done (advanced: %s)", (advanced) => {
-    fixture.advanced = advanced;
+  it.each([false, true])("says the step a working bot is on in place of its last message, and its last message again once done (advanced: %s)", (power) => {
+    fixture.power = power;
     fixture.showThreads = false;
     resetTurnLive();
     const said: Bot["messages"] = [{ id: "hi", role: "bot", kind: "text", at: 1, text: "Here are the leads from Monday." }];
@@ -230,7 +230,7 @@ describe("bot-first sidebar", () => {
   });
 
   it("speaks for the conversation that is working when another one is open", () => {
-    fixture.advanced = true;
+    fixture.power = true;
     fixture.showThreads = false;
     resetTurnLive();
     const candidate: Bot = { ...bot, threadId: "open", messages: [], unread: false, projects: [], busy: true,
@@ -247,10 +247,10 @@ describe("bot-first sidebar", () => {
     const simple = renderToStaticMarkup(createElement(BotListItem, rowProps("comfortable", { ...bot, tasks: [], projects: [] }))) + renderToStaticMarkup(createElement(GroupListItem, { group, density: "comfortable", onMenu: vi.fn() }));
     expect(simple.match(/focus-visible:outline-2 focus-visible:-outline-offset-2! focus-visible:outline-focus/g)).toHaveLength(2);
     expect(simple).not.toContain("focus-visible:ring-accent/60");
-    fixture.advanced = true;
-    const advanced = renderToStaticMarkup(createElement(BotListItem, rowProps("comfortable", { ...bot, tasks: [], projects: [] })));
-    expect(advanced).toContain("focus-visible:outline-2 focus-visible:-outline-offset-2! focus-visible:outline-focus");
-    expect(advanced).not.toContain("focus-visible:ring-accent/60");
+    fixture.power = true;
+    const power = renderToStaticMarkup(createElement(BotListItem, rowProps("comfortable", { ...bot, tasks: [], projects: [] })));
+    expect(power).toContain("focus-visible:outline-2 focus-visible:-outline-offset-2! focus-visible:outline-focus");
+    expect(power).not.toContain("focus-visible:ring-accent/60");
   });
 
   it("hides even the selected Simple row's actions until hover or focus, where Advanced keeps them shown", () => {
@@ -261,7 +261,7 @@ describe("bot-first sidebar", () => {
     expect(simple).toContain("[--row:var(--color-raised)]");
     expect(simple).toMatch(/data-bot-actions="atlas"[^>]*class="[^"]*\bpointer-events-none opacity-0 group-hover:pointer-events-auto/);
     expect(simple).toContain('class="flex items-baseline justify-between gap-2 pe-7 group-hover:pe-[3.25rem] group-focus-within:pe-[3.25rem] touch:pe-[3.25rem] max-md:touch:pe-7"');
-    fixture.advanced = true;
+    fixture.power = true;
     expect(renderToStaticMarkup(createElement(BotListItem, rowProps("comfortable", candidate)))).toMatch(/data-bot-actions="atlas"[^>]*class="[^"]*\bpointer-events-auto opacity-100/);
   });
 
@@ -286,16 +286,16 @@ describe("bot-first sidebar", () => {
     expect(markup).toContain('<span class="sr-only">Unread</span>');
   });
 
-  it("draws no engine mark for a bot with no AI yet or in a group chat, and a faded one in Advanced mode", () => {
+  it("draws no engine mark for a bot with no AI yet or in a group chat, and a faded one in Power mode", () => {
     fixture.showThreads = false;
     fixture.state = { ...fixture.state, instances: [{ instanceId: "fake", driverKind: "claudeAgent", displayName: "Claude" }] as unknown as AppState["instances"] };
     const candidate = { ...bot, tasks: [], projects: [] };
     expect(renderToStaticMarkup(createElement(BotListItem, rowProps("comfortable", { ...candidate, modelSelection: { instanceId: "none", model: "m" } })))).not.toContain("data-provider-mark");
     const group: Group = { id: "room", threadId: "room-thread", name: "Launch", memberIds: [bot.id], messages: [], defaultResponder: { kind: "mentions" }, bulletin: "", unread: false, createdAt: 1 };
     expect(renderToStaticMarkup(createElement(GroupListItem, { group, density: "comfortable", onMenu: vi.fn() }))).not.toContain("data-provider-mark");
-    fixture.advanced = true;
-    const advanced = renderToStaticMarkup(createElement(BotListItem, rowProps("comfortable", candidate)));
-    expect(advanced).toMatch(/data-testid="model-badge"[^>]*><span data-provider-mark="brand" class="[^"]*\bopacity-60\b/);
+    fixture.power = true;
+    const power = renderToStaticMarkup(createElement(BotListItem, rowProps("comfortable", candidate)));
+    expect(power).toMatch(/data-testid="model-badge"[^>]*><span data-provider-mark="brand" class="[^"]*\bopacity-60\b/);
   });
 
   it("keeps a Simple row to its name, preview and one faded engine mark, naming role, Chief and engine in its tooltip", () => {
@@ -317,12 +317,12 @@ describe("bot-first sidebar", () => {
   });
 
   it.each([
-    { advanced: false, density: "comfortable", slot: "size-9", spacing: ["gap-2.5", "rounded-xl", "pl-2", "pr-2", "md:h-[54px]"] },
-    { advanced: false, density: "icons", slot: "size-9", spacing: ["h-[54px]", "justify-center"] },
-    { advanced: true, density: "icons", slot: "size-12", spacing: ["justify-center", "px-1", "py-1.5"] },
-    { advanced: true, density: "comfortable", slot: "size-8", spacing: ["gap-2", "py-1.5", "pl-6", "pr-9"] },
-  ] as const)("sizes group chat rows in $density density (advanced $advanced), names at 14/20 medium and previews at 13/18", ({ advanced, density, slot, spacing }) => {
-    fixture.advanced = advanced;
+    { power: false, density: "comfortable", slot: "size-9", spacing: ["gap-2.5", "rounded-xl", "pl-2", "pr-2", "md:h-[54px]"] },
+    { power: false, density: "icons", slot: "size-9", spacing: ["h-[54px]", "justify-center"] },
+    { power: true, density: "icons", slot: "size-12", spacing: ["justify-center", "px-1", "py-1.5"] },
+    { power: true, density: "comfortable", slot: "size-8", spacing: ["gap-2", "py-1.5", "pl-6", "pr-9"] },
+  ] as const)("sizes group chat rows in $density density (advanced $advanced), names at 14/20 medium and previews at 13/18", ({ power, density, slot, spacing }) => {
+    fixture.power = power;
     const group: Group = { id: "room", threadId: "room-thread", name: "Launch", memberIds: [bot.id], messages: [], defaultResponder: { kind: "mentions" }, bulletin: "", unread: false, createdAt: 1 };
     let tree: ReactNode;
     function Capture() { tree = (GroupListItem as unknown as { type: (props: ComponentProps<typeof GroupListItem>) => ReactElement }).type({ group, density, onMenu: vi.fn() }); return tree; }
@@ -398,7 +398,7 @@ describe("bot-first sidebar", () => {
   });
 
   it.each(densities)("with Advanced threads off, hides thread browsing and creation but keeps attention accessible in %s density", (density) => {
-    fixture.advanced = true;
+    fixture.power = true;
     fixture.showThreads = false;
     const markup = renderToStaticMarkup(createElement(BotListItem, rowProps(density)));
     expect(markup).not.toContain("data-sidebar-thread-row");
@@ -426,7 +426,7 @@ describe("bot-first sidebar", () => {
   });
 
   it("only hides thread/folder creation in the bot context menu", () => {
-    fixture.advanced = true;
+    fixture.power = true;
     const render = () => renderToStaticMarkup(createElement(BotContextMenu, {
       menu: { botId: bot.id, x: 0, y: 0 }, onClose: vi.fn(), onArchive: vi.fn(), onDelete: vi.fn(), onMoveToSection: vi.fn(), onNewFolder: vi.fn(), onNewTaskFolder: vi.fn(),
     }));
@@ -514,7 +514,7 @@ describe("bot-first sidebar", () => {
   });
 
   it("Edit profile opens the panel without naming a section", () => {
-    fixture.advanced = true;
+    fixture.power = true;
     let tree: ReactNode;
     // Called inside a render so its hooks run and the returned tree carries the items' handlers.
     function Capture() {
@@ -561,15 +561,15 @@ describe("bot-first sidebar", () => {
     ]);
   });
 
-  it.each(densities)("lists the bot with no thread tree in Simple mode, only a row for each thread that waits on the person or is going, keeping its dots, in %s density", (density) => {
-    // Its threads were left expanded in Advanced mode.
-    fixture.advanced = true;
+  it.each(densities)("lists the bot with no thread tree in Default, only a row for each thread that waits on the person or is going, keeping its dots, in %s density", (density) => {
+    // Its threads were left expanded in Power mode.
+    fixture.power = true;
     let tree: ReactNode;
     function Capture() { tree = botRow(rowProps(density)); return tree; }
     renderToStaticMarkup(createElement(Capture));
     findElement(tree, "aria-label", "Expand Atlas threads")?.props.onClick!({} as MouseEvent);
     if (density !== "icons") expect(renderToStaticMarkup(createElement(BotListItem, rowProps(density)))).toContain('aria-label="Atlas threads"');
-    fixture.advanced = false;
+    fixture.power = false;
     fixture.showThreads = false;
     for (const query of ["", "history"]) {
       const markup = renderToStaticMarkup(createElement(BotListItem, rowProps(density, bot, query)));
@@ -596,7 +596,7 @@ describe("bot-first sidebar", () => {
   });
 
   it("reveals a matching sole thread when searching a bot", () => {
-    fixture.advanced = true;
+    fixture.power = true;
     const single = { ...bot, projects: [], tasks: [bot.tasks![0]], unread: false };
     const markup = renderToStaticMarkup(createElement(BotListItem, rowProps("comfortable", single, "last selected")));
     expect(markup).toContain('data-sidebar-thread-row="last-selected"');
@@ -674,9 +674,9 @@ describe("activity-only escape hatch", () => {
     const ended: Bot = { ...runner, tasks: runner.tasks!.map((task) => task.routineRunId ? { ...task, busy: false, activity: "idle" as const, unread: true } : task) };
     // Searching "Main" opens the thread tree, which itself keeps routine runs out: the row is the only way in.
     const rows = (candidate: Bot, query = "") => renderToStaticMarkup(createElement(BotListItem, rowProps("comfortable", candidate, query))).split('data-sidebar-activity-row="run"').length - 1;
-    for (const showThreads of [false, true]) for (const advanced of [false, true]) {
+    for (const showThreads of [false, true]) for (const power of [false, true]) {
       fixture.showThreads = showThreads;
-      fixture.advanced = advanced;
+      fixture.power = power;
       expect(rows(runner)).toBe(1);
       expect(rows(ended)).toBe(0);
       if (showThreads) expect(rows(runner, "Main")).toBe(1);
@@ -692,7 +692,7 @@ describe("activity-only escape hatch", () => {
       const markup = renderToStaticMarkup(createElement(BotListItem, rowProps("comfortable", left)));
       return ["left-behind", "main-chat"].filter((threadId) => markup.includes(`data-sidebar-activity-row="${threadId}"`));
     };
-    fixture.advanced = true;
+    fixture.power = true;
     fixture.showThreads = false;
     expect(rows()).toEqual(["left-behind"]);
     fixture.state.selectedId = left.id;

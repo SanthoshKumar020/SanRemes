@@ -3,7 +3,7 @@ import { createPortal } from "react-dom";
 import { Check, Inbox, Maximize2, Minimize2, Search, X } from "lucide-react";
 import type { InboxRow } from "../../../shared/inbox";
 import { cn } from "@/lib/cn";
-import { useAdvancedMode } from "@/lib/interface-mode";
+import { usePowerMode } from "@/lib/interface-mode";
 import { t } from "@/lib/i18n";
 import { PHONE_LAYOUT, useMediaQuery } from "@/lib/use-media-query";
 import { closeInbox, markAllInboxRead, readInboxLine, readInboxRow, useInboxMarkingAll, useInboxPanel, useInboxView, widenInbox } from "@/state/inbox";
@@ -29,7 +29,7 @@ export const InboxPanel = memo(function InboxPanel() {
   const panel = useInboxPanel();
   const markingAll = useInboxMarkingAll();
   const phone = useMediaQuery(PHONE_LAYOUT);
-  const simple = !useAdvancedMode();
+  const simple = !usePowerMode();
   const { run, openInChat } = useInboxActions(view), jump = useInboxJump();
   const [now, setNow] = useState(() => Date.now());
   const [query, setQuery] = useState("");

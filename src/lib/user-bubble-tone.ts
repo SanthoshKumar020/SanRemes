@@ -204,7 +204,7 @@ export function quoteSurface(inset: string, background: string): string {
   return mixSrgb(inset, background, 0.7);
 }
 
-/** `flat`: Simple mode's one even fill, the tone's background with no gradient over it. */
+/** `flat`: Default's one even fill, the tone's background with no gradient over it. */
 export function userBubbleStyle(color: SanRemesColor, { flat = false }: { flat?: boolean } = {}): CSSProperties {
   const tone = userBubbleTone(color);
   return {

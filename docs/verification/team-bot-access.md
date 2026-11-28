@@ -60,10 +60,10 @@ checkout of the code before levels.
 | | Before | After |
 |---|---|---|
 | The Share dialog | ![](evidence/team-bot-access/before-look-share-dialog.png) | ![](evidence/team-bot-access/share-dialog-admin.png) |
-| The Share dialog, dark | ![](evidence/team-bot-access/before-look-share-dialog-dark.png) | ![](evidence/team-bot-access/share-dialog-advanced-dark.png) |
+| The Share dialog, dark | ![](evidence/team-bot-access/before-look-share-dialog-dark.png) | ![](evidence/team-bot-access/share-dialog-power-dark.png) |
 | Someone who can only view | ![](evidence/team-bot-access/before-look-member-view.png) | ![](evidence/team-bot-access/member-view-bob-share.png) |
 | Bot access in Settings | ![](evidence/team-bot-access/before-look-overview.png) | ![](evidence/team-bot-access/overview-admin.png) |
-| Bot access in Settings, dark | ![](evidence/team-bot-access/before-look-overview-dark.png) | ![](evidence/team-bot-access/overview-admin-advanced-dark.png) |
+| Bot access in Settings, dark | ![](evidence/team-bot-access/before-look-overview-dark.png) | ![](evidence/team-bot-access/overview-admin-power-dark.png) |
 
 | The Share dialog | |
 |---|---|

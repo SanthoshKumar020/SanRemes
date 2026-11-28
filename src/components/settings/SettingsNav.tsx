@@ -166,8 +166,8 @@ function moveFocus(event: ReactKeyboardEvent<HTMLElement>) {
   items[next]?.focus();
 }
 
-/** One flat list of sections under the place's name: no owner groups, no identity rows. The Advanced mode switch
- * lives in the Advanced section now, not in this nav's footer. */
+/** One flat list of sections under the place's name: no owner groups, no identity rows. The Power mode switch
+ * lives in the Power section now, not in this nav's footer. */
 export function SettingsNav({ ctx, place, pages, current, query, hits, keyHits, onKey, onQuery, onOpen, onHit, onClose, narrow }: NavProps) {
   const placeLine = usePlaceSubLine(place);
   const devicesMark = useDevicesDot(place);
@@ -254,9 +254,9 @@ function HitRow({ ctx, place, hit, query, onHit }: { ctx: SettingsContext; place
   const where = searchWhere(hit, place, ctx);
   const full = searchLocation(hit, place, ctx);
   const Icon = entry.jump ? null : pageById(entry.page).icon;
-  const tag = hit.advanced && !ctx.advanced;
+  const tag = hit.power && !ctx.power;
   // The title gets the whole width (up to two lines); the second line is "owner › page", where the owner gives way
-  // first so the page name always shows, and the Advanced tag follows it. The full path is the row's tooltip.
+  // first so the page name always shows, and the Power tag follows it. The full path is the row's tooltip.
   return (
     <button type="button" data-settings-hit={entry.id} onClick={() => onHit(hit)} title={full ? `${label} · ${full}` : label}
       className="flex w-full cursor-pointer items-start gap-2 rounded-lg px-2 py-1.5 text-left hover:bg-menu-hover focus-visible:bg-menu-hover focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus">
@@ -272,7 +272,7 @@ function HitRow({ ctx, place, hit, query, onHit }: { ctx: SettingsContext; place
                 {where.page && <span className="min-w-0 shrink overflow-hidden text-ellipsis">{` › ${where.page}`}</span>}
               </span>
             )}
-            {tag && <span className="flex flex-none"><SettingsTag>{t("settings.simple.advanced")}</SettingsTag></span>}
+            {tag && <span className="flex flex-none"><SettingsTag>{t("settings.power.tag")}</SettingsTag></span>}
           </span>
         )}
       </span>

@@ -48,7 +48,7 @@ export function WelcomeEngine({ name, headingRef, onFinish }: { name: string; he
     {first.map(({ kind, instance }, index) => {
       const name = kind === "chatgpt" ? t("cloudSignIn.codex") : instance.displayName;
       const check = engines.live.checks[instance.instanceId];
-      return <div key={kind} data-welcome-recommended={instance.instanceId} className={cn(index ? "mt-3" : "mt-6", "rounded-2xl border border-hairline/50 bg-card px-4 py-4")}
+      return <div key={kind} data-welcome-recommended={instance.instanceId} className={cn(index ? "mt-3" : "mt-6", "rounded-2xl border border-hairline bg-card px-4 py-4")}
         onClickCapture={() => step("chosen", { driverKind: instance.driverKind })}>
         {engineReady(instance)
           ? check && <EngineCheckLine name={name} check={check} onRetry={() => void engines.live.run(instance.instanceId)} />
@@ -130,7 +130,7 @@ export function WelcomeDone({ name, bot, team = false, headingRef, onSayHi, onJo
       <Check size={22} strokeWidth={2.5} />
     </span>
     <StepHeading headingRef={headingRef} title={t("cloudWelcome.done.title", { name })} sub={t("cloudWelcome.done.body")} />
-    {invite && <div data-welcome-invite className="flex w-full max-w-[520px] flex-col items-start gap-2 rounded-2xl border border-hairline/50 bg-card/50 p-4">
+    {invite && <div data-welcome-invite className="flex w-full max-w-[520px] flex-col items-start gap-2 rounded-2xl border border-hairline bg-card/50 p-4">
       <p className="text-[14px] font-medium text-ink">{t("cloudWelcome.invite.title", { name })}</p>
       <p className="text-[13px] leading-relaxed text-ink-secondary">{t("cloudWelcome.invite.bodySeats", { name })}</p>
       <a href={invite} target="_blank" rel="noreferrer" className={SECONDARY}>{t("cloudWelcome.invite.action")}</a>

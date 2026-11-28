@@ -12,7 +12,7 @@ import { UsageSection } from "../../UsageSection";
 import { VaultSettings } from "../../VaultSettings";
 import { WorkspaceBackupSettings } from "../../WorkspaceBackupSettings";
 import { WorkspacesSection } from "../../WorkspacesSection";
-import { AdvancedPagePart } from "../AdvancedSection";
+import { PowerPagePart } from "../PowerSection";
 import { useSettingsShell } from "../settings-shell";
 import { MoveSection } from "./PlacePages";
 
@@ -40,15 +40,15 @@ export function ImportExportPage() {
 }
 
 /** `listed` is the Privacy & Data section's own listing of the data source, so an anchor-opened page part does not
- * leak the other Advanced-only parts into Simple. */
+ * leak the other Power-only parts into Simple. */
 export function DataPage({ listed }: { listed?: boolean }) {
   const { ctx } = useSettingsShell();
   return <>
-    <AdvancedPagePart anchor="storage" listed={listed}><SettingsGroup label={t("settings.data.storage")} block="storage">
+    <PowerPagePart anchor="storage" listed={listed}><SettingsGroup label={t("settings.data.storage")} block="storage">
       <SettingsRows><AttachmentStorageSettings /></SettingsRows>
-    </SettingsGroup></AdvancedPagePart>
-    {ctx.advanced && <ThreadCleanupSettings />}
-    {!ctx.desktop && ctx.admin && <AdvancedPagePart anchor="activity" listed={listed}><ActivitySection /></AdvancedPagePart>}
+    </SettingsGroup></PowerPagePart>
+    {ctx.power && <ThreadCleanupSettings />}
+    {!ctx.desktop && ctx.admin && <PowerPagePart anchor="activity" listed={listed}><ActivitySection /></PowerPagePart>}
   </>;
 }
 

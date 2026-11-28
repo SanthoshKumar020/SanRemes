@@ -253,10 +253,10 @@ describe("Announcements in the profile menu", () => {
 
   it("sits first in Help's group, in Simple and in Advanced, red-dotted while one is new, lit while its page is open", () => {
     const open = vi.fn();
-    const advanced = build({ announcements: { unread: true, active: false, onSelect: open } });
-    expect(advanced.map((item) => item.key)).toEqual(["account", "settings", "plan", "announcements", "support"]);
-    expect(advanced.find((item) => item.key === "announcements")).toMatchObject({ label: "Announcements", attention: true, active: false, separatorBefore: true });
-    advanced.find((item) => item.key === "announcements")!.onSelect();
+    const power = build({ announcements: { unread: true, active: false, onSelect: open } });
+    expect(power.map((item) => item.key)).toEqual(["account", "settings", "plan", "announcements", "support"]);
+    expect(power.find((item) => item.key === "announcements")).toMatchObject({ label: "Announcements", attention: true, active: false, separatorBefore: true });
+    power.find((item) => item.key === "announcements")!.onSelect();
     expect(open).toHaveBeenCalledOnce();
     const simple = build({ simple: { tools: toolMenuItems({ activeView: "announcements", automationsNeedYou: false, onAutomations: noop, onTeamMap: noop }) },
       announcements: { unread: false, active: true, onSelect: noop } });
@@ -273,7 +273,7 @@ describe("Announcements in the profile menu", () => {
   });
 });
 
-describe("Simple mode's account menu", () => {
+describe("Default's account menu", () => {
   const noop = () => {};
   const tools = toolMenuItems({ activeView: "routines", automationsNeedYou: true, onAutomations: noop, onTeamMap: noop });
   const place = (patch: Partial<Parameters<typeof placeMenuItems>[0]> = {}) => ({

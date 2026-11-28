@@ -9,10 +9,10 @@ const os = { dark: false, listeners: new Set<() => void>() };
 // per-session choice.
 async function boot() {
   vi.resetModules();
-  const [{ readAdvancedMode }, { settleInterfaceMode }, skins] = await Promise.all([import("./interface-mode"), import("./new-look"), import("./skins")]);
-  settleInterfaceMode();
+  const [{ readPowerMode, settlePowerMode }, skins] = await Promise.all([import("./interface-mode"), import("./skins")]);
+  settlePowerMode();
   skins.applySkinChoice(skins.readSkinChoice());
-  return { skin: document.documentElement.dataset.skin, advanced: readAdvancedMode(), stored: values.get("sanremes-skin") };
+  return { skin: document.documentElement.dataset.skin, power: readPowerMode(), stored: values.get("sanremes-skin") };
 }
 
 function setOsDark(dark: boolean) {
@@ -40,11 +40,11 @@ beforeEach(() => {
 afterEach(() => { vi.unstubAllGlobals(); });
 
 describe("default skin", () => {
-  it("opens a fresh install following the computer's light or dark setting, in Simple mode, and keeps following it", async () => {
-    expect(await boot()).toEqual({ skin: "daylight", advanced: false, stored: "system" });
+  it("opens a fresh install following the computer's light or dark setting, in Default, and keeps following it", async () => {
+    expect(await boot()).toEqual({ skin: "daylight", power: false, stored: "system" });
     values.set("sanremes-installed", "2026-10-17T00:00:00.000Z");
     os.dark = true;
-    expect(await boot()).toEqual({ skin: "midnight", advanced: false, stored: "system" });
+    expect(await boot()).toEqual({ skin: "midnight", power: false, stored: "system" });
   });
 
   it("switches between Daylight and Midnight when the computer does, while following it", async () => {
@@ -71,7 +71,7 @@ describe("default skin", () => {
 
   it("keeps Midnight for an earlier install whose saved skin is missing or no longer exists", async () => {
     values.set("sanremes-installed", "2026-01-01T00:00:00.000Z");
-    expect(await boot()).toEqual({ skin: "midnight", advanced: true, stored: "midnight" });
+    expect(await boot()).toEqual({ skin: "midnight", power: true, stored: "midnight" });
     values.set("sanremes-skin", "retired-skin");
     expect(await boot()).toMatchObject({ skin: "midnight", stored: "midnight" });
   });
@@ -81,8 +81,8 @@ describe("default skin", () => {
     expect(await boot()).toMatchObject({ skin: "lagoon" });
     values.clear();
     values.set("sanremes-skin", "midnight");
-    values.set("sanremes-advanced-mode", "0");
-    expect(await boot()).toMatchObject({ skin: "midnight", advanced: false });
+    values.set("sanremes-power-mode", "0");
+    expect(await boot()).toMatchObject({ skin: "midnight", power: false });
   });
 
   it("shows System as the theme and the matching look as the selected skin in Appearance on a fresh install", async () => {

@@ -86,7 +86,7 @@ describe("a starred model", () => {
   });
 });
 
-describe("Ollama in the Simple model menu", () => {
+describe("Ollama in the Defaultl menu", () => {
   const ollama = engine("openaiCompat", "openai-compat", "Ollama", "api", [
     { id: "llama3.2:latest", label: "llama3.2:latest", custom: true, local: { bytes: 2_019_393_189, parameters: "3.2B", quantization: "Q4_K_M", tools: true } },
     { id: "gemma2:2b", label: "gemma2:2b", custom: true, local: { bytes: 912_000_000, parameters: "2.6B", tools: false } },
@@ -112,7 +112,7 @@ describe("Ollama in the Simple model menu", () => {
   });
 });
 
-describe("the Simple model menu", () => {
+describe("the Defaultl menu", () => {
   it("puts the current model on top, then the rest of its provider under a heading, in short names", () => {
     const built = menu([claude()]);
     expect(built.current).toMatchObject({ label: "Claude Sonnet 5", title: "Claude · Claude Sonnet 5", warning: false, pending: false });

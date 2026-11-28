@@ -151,7 +151,7 @@ describe("a fading bar", () => {
   });
 });
 
-describe("Simple mode's floating chat header", () => {
+describe("Default's floating chat header", () => {
   const css = readFileSync("src/styles.css", "utf8").replace(/\r\n/g, "\n");
   const rule = (selector: string) => css.match(new RegExp(`(?:^|\\n)${selector.replace(/[[\]().:"]/g, "\\$&")} \\{[^}]*\\}`))?.[0] ?? "";
 

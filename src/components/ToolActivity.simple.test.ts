@@ -2,8 +2,8 @@ import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-const mode = vi.hoisted(() => ({ advanced: false }));
-vi.mock("@/lib/interface-mode", () => ({ useAdvancedMode: () => mode.advanced }));
+const mode = vi.hoisted(() => ({ power: false }));
+vi.mock("@/lib/interface-mode", () => ({ usePowerMode: () => mode.power }));
 
 const { ToolActivity } = await import("./ToolActivity");
 const { ActivityRun } = await import("./ActivityRun");
@@ -11,10 +11,10 @@ const { ActivityRun } = await import("./ActivityRun");
 const render = (tool: Parameters<typeof ToolActivity>[0]["tool"]) => renderToStaticMarkup(createElement(ToolActivity, { tool }));
 
 afterEach(() => {
-  mode.advanced = false;
+  mode.power = false;
 });
 
-describe("ToolActivity in Simple mode", () => {
+describe("ToolActivity in Default", () => {
   it("names the step in plain words and keeps the tool's own name in the details", () => {
     const html = render({ name: "mcp__omb__computer_batch", ok: true, input: '{"actions":[]}' });
     expect(html).toContain("Use the screen · Completed · Tool details");
@@ -25,21 +25,21 @@ describe("ToolActivity in Simple mode", () => {
 
   it("shows the line the harness wrote for an MCP server change, in both modes, with the tool's name in the details", () => {
     const tool = { name: "mcp__agents__mcp_server", label: "Added MCP server linear · Turned on · Test: needs sign-in", ok: true };
-    for (const advanced of [false, true]) {
-      mode.advanced = advanced;
+    for (const power of [false, true]) {
+      mode.power = power;
       const html = render(tool);
-      expect(html, `advanced ${advanced}`).toContain("Added MCP server linear · Turned on · Test: needs sign-in · Completed · Tool details");
-      expect(html, `advanced ${advanced}`).toMatch(/data-testid="tool-name">mcp__agents__mcp_server</);
+      expect(html, `advanced ${power}`).toContain("Added MCP server linear · Turned on · Test: needs sign-in · Completed · Tool details");
+      expect(html, `advanced ${power}`).toMatch(/data-testid="tool-name">mcp__agents__mcp_server</);
     }
   });
 
   it("says which MCP server failed and why on the row itself, whole, in both modes, with the tool's name in the details", () => {
     const problem = "mail needs you to sign in before its tools work. Open Apps → MCP servers and sign in to it.";
-    for (const advanced of [false, true]) {
-      mode.advanced = advanced;
+    for (const power of [false, true]) {
+      mode.power = power;
       const html = render({ name: "mcp__mail__search_threads", ok: false, problem, output: "Error dialing http://127.0.0.1:18080/b/REDACTED/mcp-mail" });
-      expect(html, `advanced ${advanced}`).toContain(`<span class="min-w-0 max-w-[30rem] leading-5 font-medium">${problem}</span>`);
-      expect(html, `advanced ${advanced}`).toMatch(/data-testid="tool-name">mcp__mail__search_threads</);
+      expect(html, `advanced ${power}`).toContain(`<span class="min-w-0 max-w-[30rem] leading-5 font-medium">${problem}</span>`);
+      expect(html, `advanced ${power}`).toMatch(/data-testid="tool-name">mcp__mail__search_threads</);
     }
   });
 
@@ -58,9 +58,9 @@ describe("ToolActivity in Simple mode", () => {
   });
 });
 
-describe("ToolActivity in Advanced mode", () => {
+describe("ToolActivity in Power mode", () => {
   it("shows the tool name and command on the row, as before", () => {
-    mode.advanced = true;
+    mode.power = true;
     const html = render({ name: "Bash", ok: true, summary: "pnpm test", input: "pnpm test" });
     expect(html).toContain("Bash · Completed · Tool details");
     expect(html).toMatch(/truncate leading-5 font-mono">Bash<\/span>/);
@@ -76,13 +76,13 @@ describe("ActivityRun", () => {
     { id: "c", at: 3, role: "bot" as const, kind: "activity" as const, tool: { name: "mcp__omb__screenshot", ok: true } },
   ];
 
-  it("sums a folded run up in plain words in Simple mode", () => {
+  it("sums a folded run up in plain words in Default", () => {
     const html = renderToStaticMarkup(createElement(ActivityRun, { messages: steps, children: null }));
     expect(html).toContain("3 steps · Run a command ×2, Look at the screen");
   });
 
-  it("keeps the tool names in Advanced mode", () => {
-    mode.advanced = true;
+  it("keeps the tool names in Power mode", () => {
+    mode.power = true;
     const html = renderToStaticMarkup(createElement(ActivityRun, { messages: steps, children: null }));
     expect(html).toContain("3 steps · Bash, ls -la /tmp, mcp__omb__screenshot");
   });

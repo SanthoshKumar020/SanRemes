@@ -6,7 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { CloudSendNotice } from "../../../electron/cloud-send.mjs";
 import { EMPTY_ONBOARDING } from "@/lib/onboarding";
 import { setLocale } from "@/lib/i18n";
-import { ADVANCED_MODE_KEY } from "@/lib/interface-mode";
+import { LEGACY_ADVANCED_MODE_KEY } from "@/lib/interface-mode";
 
 const fixture = vi.hoisted(() => ({
   state: {} as any,
@@ -195,8 +195,8 @@ describe("CloudWelcome", () => {
     expect(text()).not.toContain("Open the desktop app to bring your bots from your computer.");
   });
 
-  it("in Advanced mode, starting fresh opens the team library, and skipping is kept as skipped", async () => {
-    localStorage.setItem(ADVANCED_MODE_KEY, "1");
+  it("in Power mode, starting fresh opens the team library, and skipping is kept as skipped", async () => {
+    localStorage.setItem(LEGACY_ADVANCED_MODE_KEY, "1");
     fixture.state.bots = [fixture.state.bots[0]];
     render();
     await vi.waitFor(() => expect(button("Choose a team")).toBeDefined());
@@ -215,7 +215,7 @@ describe("CloudWelcome", () => {
     expect(hintsPut().at(-1)).toEqual([SHOWN, welcomeStepHint("bring"), CLOUD_SETUP_MOVE_SKIPPED]);
   });
 
-  it("in Simple mode, starting fresh starts with the assistant: no team to choose, one Continue", async () => {
+  it("in Default, starting fresh starts with the assistant: no team to choose, one Continue", async () => {
     fixture.state.bots = [fixture.state.bots[0]];
     render();
     await vi.waitFor(() => expect(text()).toContain("Start with your assistant. It brings in specialists when a job needs them."));
@@ -478,7 +478,7 @@ describe("CloudWelcome", () => {
       expect(host.querySelector('[data-welcome-step="engine"]'), "the person stays where they are").not.toBeNull();
     });
 
-    it("back on its step it says in one line what is happening, and in Simple mode offers nothing more to choose", async () => {
+    it("back on its step it says in one line what is happening, and in Default offers nothing more to choose", async () => {
       withSend(notice({ last: sentLast() }));
       fixture.state.config.onboarding = { ...EMPTY_ONBOARDING, hintsSeen: [SHOWN, welcomeStepHint("bring")] };
       render();
@@ -488,8 +488,8 @@ describe("CloudWelcome", () => {
       for (const label of ["More", "Choose a team", "Continue"]) expect(button(label)).toBeUndefined();
     });
 
-    it("back on its step it says in one line what is happening, with a fresh start only behind More in Advanced mode", async () => {
-      localStorage.setItem(ADVANCED_MODE_KEY, "1");
+    it("back on its step it says in one line what is happening, with a fresh start only behind More in Power mode", async () => {
+      localStorage.setItem(LEGACY_ADVANCED_MODE_KEY, "1");
       withSend(notice({ running: true, runningReason: "move" }));
       render();
       await vi.waitFor(() => expect(host.querySelector('[data-welcome-step="engine"]')).not.toBeNull());

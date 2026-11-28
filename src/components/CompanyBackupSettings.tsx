@@ -275,7 +275,7 @@ export function ConnectedCompanyBackupSettings({ connection, bridge }: { connect
       if (event.key === "Escape" || event.key === "Tab") event.stopPropagation();
     }} onCancel={(event) => { event.preventDefault(); if (!action) closeDialog(); }} className="fixed inset-0 m-auto max-h-[85dvh] w-[min(34rem,calc(100vw-2rem))] overflow-y-auto rounded-xl border border-hairline/50 bg-app p-5 text-ink shadow-xl backdrop:bg-black/45">
       <div className="flex flex-col gap-3">
-        <h3 id="company-backup-dialog-title" className="text-[16px] font-semibold">{title}</h3>
+        <h3 id="company-backup-dialog-title" className="text-[20px] font-semibold leading-[26px]">{title}</h3>
         {needsRestart && <WorkspaceBackupRestartNotice />}
         {(dialog.kind === "restore" || dialog.kind === "delete") && <div className="text-[13px] text-ink-secondary"><p>{dateLabel(dialog.entry)} · {bytes(dialog.entry.sizeBytes)}</p><code className="break-all text-[11px]">{dialog.entry.id}</code></div>}
         {(dialog.kind === "create" || dialog.kind === "schedule") && <form className="flex flex-col gap-3" onSubmit={(event) => { event.preventDefault(); if (dialog.kind === "schedule") void configureSchedule(true); else create(); }}>

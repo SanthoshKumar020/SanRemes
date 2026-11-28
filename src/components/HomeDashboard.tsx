@@ -1,5 +1,5 @@
 import { useMemo, useState } from "react";
-import { Check, ChevronRight, Inbox, MessageSquarePlus, Monitor, Plus, X } from "lucide-react";
+import { ChevronRight, Inbox, MessageSquarePlus, Monitor, Plus, X } from "lucide-react";
 import { cn } from "@/lib/cn";
 import { t } from "@/lib/i18n";
 import { relativeTime } from "@/lib/memory";
@@ -182,7 +182,10 @@ export function HomeDashboard() {
     { key: "home.guide.createBot", done: steps.bot },
     { key: "home.guide.connectModel", done: steps.model },
     { key: "home.guide.sendMessage", done: steps.message },
+    { key: "home.guide.openComputer", done: steps.computer },
   ];
+  const guideDoneCount = guideItems.filter((item) => item.done).length;
+  const nextGuideItem = guideItems.find((item) => !item.done);
 
   return (
     <main className="min-w-0 flex-1 overflow-y-auto bg-app">
@@ -283,40 +286,28 @@ export function HomeDashboard() {
           </section>
         )}
 
-        {!guideDone && !guideDismissed && (
+        {!guideDone && !guideDismissed && nextGuideItem && (
           <section data-home-section="guide" aria-label={t("home.guide.title")} className="rounded-xl border border-hairline bg-card p-4">
             <div className="flex items-center justify-between gap-2">
               <h2 className="text-[17px] font-semibold leading-6 text-ink">{t("home.guide.title")}</h2>
               <button type="button" aria-label={t("home.guide.dismiss")} title={t("home.guide.dismiss")}
                 onClick={dismissGuide}
-                className="flex size-8 shrink-0 items-center justify-center rounded-full text-ink-secondary hover:bg-ink/[0.06] hover:text-ink focus-visible:outline focus-visible:outline-2 focus-visible:outline-focus">
+                className="flex size-8 shrink-0 touch:size-10 items-center justify-center rounded-full text-ink-secondary hover:bg-ink/[0.06] hover:text-ink focus-visible:outline focus-visible:outline-2 focus-visible:outline-focus">
                 <X size={16} aria-hidden="true" />
               </button>
             </div>
+            <p className="mt-1 text-[12px] leading-[16px] text-ink-tertiary">{t("home.guide.progress", { done: guideDoneCount, total: guideItems.length })}</p>
             <ul className="mt-3 flex flex-col gap-2">
-              {guideItems.map((item) => (
-                <li key={item.key} className="flex items-center gap-2.5">
-                  {item.done
-                    ? <span className="flex size-4 shrink-0 items-center justify-center"><Check size={14} aria-hidden="true" className="text-ink-secondary" /></span>
-                    : <span aria-hidden="true" className="size-4 shrink-0 rounded-full border border-ink-tertiary" />}
-                  <span className={cn("text-[13px] leading-[18px]", item.done ? "text-ink-secondary" : "text-ink")}>{t(item.key)}</span>
-                </li>
-              ))}
               <li className="flex items-center gap-2.5">
-                {steps.computer ? (
-                  <>
-                    <span className="flex size-4 shrink-0 items-center justify-center"><Check size={14} aria-hidden="true" className="text-ink-secondary" /></span>
-                    <span className="text-[13px] leading-[18px] text-ink-secondary">{t("home.guide.openComputer")}</span>
-                  </>
+                <span aria-hidden="true" className="size-4 shrink-0 rounded-full border border-ink-tertiary" />
+                {nextGuideItem.key === "home.guide.openComputer" ? (
+                  <button type="button" disabled={!selected} title={!selected ? t("home.openComputer.noBot") : undefined} onClick={openComputer}
+                    className="flex items-center gap-1 rounded text-left focus-visible:outline focus-visible:outline-2 focus-visible:outline-focus disabled:opacity-50">
+                    <span className="text-[13px] leading-[18px] text-ink">{t("home.guide.openComputer")}</span>
+                    <ChevronRight size={14} aria-hidden="true" className="shrink-0 text-ink-tertiary rtl:-scale-x-100" />
+                  </button>
                 ) : (
-                  <>
-                    <span aria-hidden="true" className="size-4 shrink-0 rounded-full border border-ink-tertiary" />
-                    <button type="button" disabled={!selected} title={!selected ? t("home.openComputer.noBot") : undefined} onClick={openComputer}
-                      className="flex items-center gap-1 rounded text-left focus-visible:outline focus-visible:outline-2 focus-visible:outline-focus disabled:opacity-50">
-                      <span className="text-[13px] leading-[18px] text-ink">{t("home.guide.openComputer")}</span>
-                      <ChevronRight size={14} aria-hidden="true" className="shrink-0 text-ink-tertiary rtl:-scale-x-100" />
-                    </button>
-                  </>
+                  <span className="text-[13px] leading-[18px] text-ink">{t(nextGuideItem.key)}</span>
                 )}
               </li>
             </ul>
@@ -329,7 +320,7 @@ export function HomeDashboard() {
               <h2 className="text-[17px] font-semibold leading-6 text-ink">{t("home.guide.ready")}</h2>
               <button type="button" aria-label={t("home.guide.dismiss")} title={t("home.guide.dismiss")}
                 onClick={dismissGuide}
-                className="flex size-8 shrink-0 items-center justify-center rounded-full text-ink-secondary hover:bg-ink/[0.06] hover:text-ink focus-visible:outline focus-visible:outline-2 focus-visible:outline-focus">
+                className="flex size-8 shrink-0 touch:size-10 items-center justify-center rounded-full text-ink-secondary hover:bg-ink/[0.06] hover:text-ink focus-visible:outline focus-visible:outline-2 focus-visible:outline-focus">
                 <X size={16} aria-hidden="true" />
               </button>
             </div>

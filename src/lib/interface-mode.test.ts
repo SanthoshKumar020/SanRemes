@@ -15,10 +15,8 @@ function memoryStorage() {
 let local: ReturnType<typeof memoryStorage>;
 
 // The module keeps a per-session choice, so each case loads a fresh copy over the same storage, as a relaunch would.
-// simpleOnly false is the switch put back (simple-only.ts), which keeps the old rules.
-async function fresh(simpleOnly = false) {
+async function fresh() {
   vi.resetModules();
-  vi.doMock("./simple-only", () => ({ SIMPLE_ONLY: simpleOnly }));
   return import("./interface-mode");
 }
 
@@ -29,73 +27,108 @@ beforeEach(() => {
 });
 
 afterEach(() => {
-  vi.doUnmock("./simple-only");
   vi.unstubAllGlobals();
 });
 
-describe("with Simple the only mode", () => {
-  it("reads Advanced as off whatever this browser stored, and never turns it on", async () => {
-    local.setItem("sanremes-skin", "lagoon");
-    local.setItem("sanremes-advanced-mode", "1");
-    const { readAdvancedMode, setAdvancedMode } = await fresh(true);
-    expect(readAdvancedMode()).toBe(false);
-    setAdvancedMode(true);
-    expect(readAdvancedMode()).toBe(false);
-    expect(local.getItem("sanremes-advanced-mode")).toBe("1");
+describe("Power mode", () => {
+  it("defaults a fresh install to off and stores that once", async () => {
+    const { readPowerMode, settlePowerMode, POWER_MODE_KEY } = await fresh();
+    expect(readPowerMode()).toBe(false);
+    settlePowerMode();
+    expect(local.getItem(POWER_MODE_KEY)).toBe("0");
+    expect((await fresh()).readPowerMode()).toBe(false);
   });
 
-  it("ships with the switch off: Advanced mode can be turned on, and stays on", async () => {
-    vi.resetModules();
-    expect((await vi.importActual<typeof import("./simple-only")>("./simple-only")).SIMPLE_ONLY).toBe(false);
-    const { readAdvancedMode, setAdvancedMode } = await import("./interface-mode");
-    expect(readAdvancedMode()).toBe(false);
-    setAdvancedMode(true);
-    expect(readAdvancedMode()).toBe(true);
-    expect(local.getItem("sanremes-advanced-mode")).toBe("1");
-    vi.resetModules();
-    expect((await import("./interface-mode")).readAdvancedMode(), "after a relaunch").toBe(true);
-  });
-});
-
-describe("with the switch back", () => {
-  it("defaults a fresh install to Simple and stores that once", async () => {
-    const { readAdvancedMode, settleAdvancedModeDefault, ADVANCED_MODE_KEY } = await fresh();
-    expect(readAdvancedMode()).toBe(false);
-    settleAdvancedModeDefault();
-    local.setItem("sanremes-skin", "midnight");
-    expect(local.getItem(ADVANCED_MODE_KEY)).toBe("0");
-    expect((await fresh()).readAdvancedMode()).toBe(false);
-  });
-
-  it("defaults an existing install to Advanced so an update hides nothing", async () => {
-    local.setItem("sanremes-skin", "lagoon");
-    const { readAdvancedMode, settleAdvancedModeDefault, ADVANCED_MODE_KEY } = await fresh();
-    expect(readAdvancedMode()).toBe(true);
-    settleAdvancedModeDefault();
-    expect(local.getItem(ADVANCED_MODE_KEY)).toBe("1");
+  it("turns on, and stays on across a relaunch", async () => {
+    const { readPowerMode, setPowerMode, POWER_MODE_KEY } = await fresh();
+    expect(readPowerMode()).toBe(false);
+    setPowerMode(true);
+    expect(readPowerMode()).toBe(true);
+    expect(local.getItem(POWER_MODE_KEY)).toBe("1");
+    expect((await fresh()).readPowerMode(), "after a relaunch").toBe(true);
   });
 
   it("keeps an explicit choice over the existing-install default", async () => {
     local.setItem("sanremes-skin", "midnight");
-    (await fresh()).setAdvancedMode(false);
-    expect((await fresh()).readAdvancedMode()).toBe(false);
+    (await fresh()).setPowerMode(false);
+    expect((await fresh()).readPowerMode()).toBe(false);
   });
 
   it("still switches for the session when storage throws", async () => {
-    const { setAdvancedMode, readAdvancedMode } = await fresh();
+    const { setPowerMode, readPowerMode } = await fresh();
     local.setItem.mockImplementation(() => {
       throw new Error("quota");
     });
-    setAdvancedMode(true);
-    expect(readAdvancedMode()).toBe(true);
+    setPowerMode(true);
+    expect(readPowerMode()).toBe(true);
   });
 
-  it("falls back to Simple when storage cannot be read at all", async () => {
+  it("falls back to off when storage cannot be read at all", async () => {
     local.getItem.mockImplementation(() => {
       throw new Error("blocked");
     });
-    const { readAdvancedMode, settleAdvancedModeDefault } = await fresh();
-    expect(() => settleAdvancedModeDefault()).not.toThrow();
-    expect(readAdvancedMode()).toBe(false);
+    const { readPowerMode, settlePowerMode } = await fresh();
+    expect(() => settlePowerMode()).not.toThrow();
+    expect(readPowerMode()).toBe(false);
+  });
+});
+
+describe("migration from the retired mode", () => {
+  it("maps a prior run with no stored mode to Power on, so an update hides nothing", async () => {
+    local.setItem("sanremes-skin", "lagoon");
+    const { readPowerMode, settlePowerMode, POWER_MODE_KEY } = await fresh();
+    expect(readPowerMode()).toBe(true);
+    settlePowerMode();
+    expect(local.getItem(POWER_MODE_KEY)).toBe("1");
+  });
+
+  it("maps a stored Advanced on to Power on and removes the retired keys", async () => {
+    local.setItem("sanremes-advanced-mode", "1");
+    local.setItem("sanremes-new-look", "seen");
+    local.setItem("sanremes-advanced-back", "due");
+    const { readPowerMode, settlePowerMode, POWER_MODE_KEY, LEGACY_ADVANCED_MODE_KEY, LEGACY_NEW_LOOK_KEY, LEGACY_ADVANCED_BACK_KEY } = await fresh();
+    expect(readPowerMode()).toBe(true);
+    settlePowerMode();
+    expect(local.getItem(POWER_MODE_KEY)).toBe("1");
+    expect(local.getItem(LEGACY_ADVANCED_MODE_KEY)).toBe(null);
+    expect(local.getItem(LEGACY_NEW_LOOK_KEY)).toBe(null);
+    expect(local.getItem(LEGACY_ADVANCED_BACK_KEY)).toBe(null);
+  });
+
+  it("maps a stored Advanced off to Power off", async () => {
+    local.setItem("sanremes-advanced-mode", "0");
+    const { readPowerMode, settlePowerMode, POWER_MODE_KEY } = await fresh();
+    expect(readPowerMode()).toBe(false);
+    settlePowerMode();
+    expect(local.getItem(POWER_MODE_KEY)).toBe("0");
+  });
+
+  it("maps the retired look notice's states: due or seen was Advanced, none was not", async () => {
+    for (const [look, power] of [["due", true], ["seen", true], ["none", false]] as const) {
+      vi.resetModules();
+      local.clear();
+      local.setItem("sanremes-new-look", look);
+      expect((await fresh()).readPowerMode(), look).toBe(power);
+    }
+  });
+
+  it("lets an explicit Power choice win over the retired key", async () => {
+    local.setItem("sanremes-power-mode", "0");
+    local.setItem("sanremes-advanced-mode", "1");
+    expect((await fresh()).readPowerMode()).toBe(false);
+  });
+
+  it("never resets the device settings the retired mode could change", async () => {
+    local.setItem("sanremes-advanced-mode", "1");
+    for (const [key, value] of Object.entries({
+      "sanremes-font": "geist", "sanremes-chat-width": "wide", "sanremes-show-threads": "1",
+      "sanremes-show-run-card": "1", "sanremes-web-panels": "[]",
+      "sanremes.sidebarToolsLayout": "toolbar", "sanremes.pinnedCircles": "1", "sanremes.universalPins": "1",
+    })) local.setItem(key, value);
+    (await fresh()).settlePowerMode();
+    for (const key of ["sanremes-font", "sanremes-chat-width", "sanremes-show-threads", "sanremes-show-run-card",
+      "sanremes-web-panels", "sanremes.sidebarToolsLayout", "sanremes.pinnedCircles", "sanremes.universalPins"]) {
+      expect(local.getItem(key), key).not.toBe(null);
+    }
   });
 });

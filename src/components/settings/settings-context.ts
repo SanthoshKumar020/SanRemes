@@ -4,7 +4,7 @@ import { localDesktopPage } from "@/components/onboarding/WelcomeGate";
 import { savedStepsHere, skillsLibraryEnabled } from "@/lib/feature-flags";
 import { t } from "@/lib/i18n";
 export { useSettingsPlace, type PlaceKind, type SettingsPlace } from "./settings-place";
-import { useAdvancedMode } from "@/lib/interface-mode";
+import { usePowerMode } from "@/lib/interface-mode";
 import { railShown, usePlaces, type RailPlace } from "@/lib/places";
 import { useOwnerOrAdmin } from "@/lib/use-owner-or-admin";
 import { useStorageReport } from "@/lib/use-storage-report";
@@ -14,7 +14,7 @@ import type { SettingsContext } from "./settings-index";
 
 export function useSettingsContext(): SettingsContext {
   const config = useStoreSelector((state) => state.config);
-  const advanced = useAdvancedMode();
+  const power = usePowerMode();
   const admin = useOwnerOrAdmin() === true;
   const places = usePlaces();
   const known = useKnownPlaceCount();
@@ -32,8 +32,8 @@ export function useSettingsContext(): SettingsContext {
   const installations = workspacesAvailable(config);
   const skills = skillsLibraryEnabled(config), savedSteps = savedStepsHere(config);
   const storage = useStorageReport({ enabled: admin && !client }).status === "ready";
-  return useMemo(() => ({ desktop, here, home, cloud, team, client, admin, places: placesShown, plan, organization, environments, installations, skills, advanced, storage, savedSteps }),
-    [desktop, here, home, cloud, team, client, admin, placesShown, plan, organization, environments, installations, skills, advanced, storage, savedSteps]);
+  return useMemo(() => ({ desktop, here, home, cloud, team, client, admin, places: placesShown, plan, organization, environments, installations, skills, power, storage, savedSteps }),
+    [desktop, here, home, cloud, team, client, admin, placesShown, plan, organization, environments, installations, skills, power, storage, savedSteps]);
 }
 
 /** How many places this app knows (a hidden rail's included), from main's environments list. */

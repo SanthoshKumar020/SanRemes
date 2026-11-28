@@ -4,7 +4,7 @@ import { flushSync } from "react-dom";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Bot, Message, Task } from "@/state/store";
-import { setAdvancedMode } from "@/lib/interface-mode";
+import { setPowerMode } from "@/lib/interface-mode";
 
 const fixture = vi.hoisted(() => ({
   dispatch: vi.fn(),
@@ -97,8 +97,8 @@ afterEach(() => {
 });
 
 describe("a bot's conversations in its panel", () => {
-  it("offers the public web conversation link alongside the app link in Advanced mode, and copies its exact address", async () => {
-    setAdvancedMode(true);
+  it("offers the public web conversation link alongside the app link in Power mode, and copies its exact address", async () => {
+    setPowerMode(true);
     const writeText = vi.fn(() => Promise.resolve());
     vi.stubGlobal("navigator", { clipboard: { writeText } });
     const previous = fixture.api.getMockImplementation()!;
@@ -112,11 +112,11 @@ describe("a bot's conversations in its panel", () => {
       expect(buttons.some((button) => button.textContent === "Copy link")).toBe(true);
       click(buttons.find((button) => button.textContent === "Copy link (HTTPS)")!);
       expect(writeText).toHaveBeenCalledWith("https://chat.example/?thread=launch&bot=research");
-    } finally { vi.unstubAllGlobals(); setAdvancedMode(false); }
+    } finally { vi.unstubAllGlobals(); setPowerMode(false); }
   });
 
-  it("keeps the app link available in Advanced mode when the public-address request fails", async () => {
-    setAdvancedMode(true);
+  it("keeps the app link available in Power mode when the public-address request fails", async () => {
+    setPowerMode(true);
     const previous = fixture.api.getMockImplementation()!;
     fixture.api.mockImplementation((path: string) => path === "/api/settings/custom-domain"
       ? Promise.reject(new Error("not permitted")) : previous(path));
@@ -126,7 +126,7 @@ describe("a bot's conversations in its panel", () => {
     const menu = document.querySelector("[data-thread-overlay]")!;
     expect([...menu.querySelectorAll("button")].some((button) => button.textContent === "Copy link")).toBe(true);
     expect(menu.textContent).not.toContain("Copy link (HTTPS)");
-    setAdvancedMode(false);
+    setPowerMode(false);
   });
 
   it("lists three, newest first, with the open one marked, and Show N more opens the rest", () => {

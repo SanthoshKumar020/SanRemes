@@ -5,7 +5,7 @@ import type { Bot, Group } from "@/state/store";
 
 const fixture = vi.hoisted(() => {
   vi.stubGlobal("window", { ogb: { speechStart: () => {} } });
-  return { advanced: true };
+  return { power: true };
 });
 vi.mock("@/state/store", async (importOriginal) => {
   const original = await importOriginal<typeof import("@/state/store")>();
@@ -15,7 +15,7 @@ vi.mock("./DesktopCapabilities", async (importOriginal) => ({
   ...await importOriginal<typeof import("./DesktopCapabilities")>(),
   useDesktopCapabilities: () => ({ capabilities: { host: { platform: "darwin" }, dictation: { available: true } }, ready: true }),
 }));
-vi.mock("@/lib/interface-mode", () => ({ useAdvancedMode: () => fixture.advanced, setAdvancedMode: vi.fn() }));
+vi.mock("@/lib/interface-mode", () => ({ usePowerMode: () => fixture.power, setPowerMode: vi.fn() }));
 
 const { GroupCallButton, RoomHeaderCallButton } = await import("./GroupCallView");
 afterAll(() => vi.unstubAllGlobals());
@@ -30,18 +30,18 @@ const room: Group = {
 };
 
 describe("a room's call button", () => {
-  it("stays in the room header in Advanced mode", () => {
-    fixture.advanced = true;
+  it("stays in the room header in Power mode", () => {
+    fixture.power = true;
     expect(renderToStaticMarkup(createElement(RoomHeaderCallButton, { group: room, members: [ada] }))).toContain('data-call-button="header"');
   });
 
-  it("leaves the header in Simple mode, where the composer calls the room", () => {
-    fixture.advanced = false;
+  it("leaves the header in Default, where the composer calls the room", () => {
+    fixture.power = false;
     expect(renderToStaticMarkup(createElement(RoomHeaderCallButton, { group: room, members: [ada] }))).toBe("");
     const composer = renderToStaticMarkup(createElement(GroupCallButton, { group: room, members: [ada], placement: "composer", fill: "var(--color-accent)" }));
     expect(composer).toContain('data-call-button="composer"');
     expect(composer).toContain("background-color:var(--color-accent)");
     expect(composer).toContain("rounded-full");
-    fixture.advanced = true;
+    fixture.power = true;
   });
 });

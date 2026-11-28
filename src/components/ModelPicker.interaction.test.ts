@@ -42,8 +42,8 @@ vi.mock("@/state/store", async (importOriginal) => ({
   }),
 }));
 
-// These cases cover the full picker; Simple mode has its own file.
-vi.mock("@/lib/interface-mode", () => ({ useAdvancedMode: () => true, setAdvancedMode: () => {} }));
+// These cases cover the full picker; Default has its own file.
+vi.mock("@/lib/interface-mode", () => ({ usePowerMode: () => true, setPowerMode: () => {} }));
 
 const { ModelPicker } = await import("./ModelPicker");
 const { LOCAL_PROBE_TIMEOUT_MS, offersLocalModels, probeLocalModels } = await import("./local-model-probe");

@@ -55,9 +55,10 @@ function DemoComposer({ reduced, onTyping }: { reduced: boolean; onTyping: (typi
   );
 }
 
-/** The first run's first screen: the app's name, its mascot and a composer typing one sentence, then one pill. With
- * no AI working yet the pills are the sign-ins (Copilot, Groq's free key, Claude, ChatGPT and OpenCode), and Next comes once
- * the AI has answered its test message. */
+/** The first run's first screen: the app's name, its mascot and a composer typing one sentence, then one pill: the
+ * first sign-in that still needs setting up, with the rest behind More ways to connect. With no AI working yet the
+ * pills are the sign-ins (Copilot, Groq's free key, Claude, ChatGPT and OpenCode), and Next comes once the AI has
+ * answered its test message. */
 export function MeetScreen({ hosted, onNext }: { hosted: boolean; onNext: () => void }) {
   const { state } = useStore();
   const reduced = usePrefersReducedMotion();
@@ -88,7 +89,7 @@ export function MeetScreen({ hosted, onNext }: { hosted: boolean; onNext: () => 
     chatgpt: useSignInPill(choice("chatgpt"), "meet"),
     opencode: useSignInPill(choice("opencode"), "meet"),
   };
-  const shown = first.length ? first : [{ kind: "claude" as const, instance: lead }];
+  const shown = first.length ? [first[0]!] : [{ kind: "claude" as const, instance: lead }];
   const [dialog, setDialog] = useState(false);
   const [typing, setTyping] = useState(false);
 
@@ -102,7 +103,7 @@ export function MeetScreen({ hosted, onNext }: { hosted: boolean; onNext: () => 
   return (
     <ConnectAiPlaceContext.Provider value="meet">
     <div className="relative h-full min-h-[600px] w-full text-center">
-      <h1 id="welcome-title" className="absolute left-1/2 top-[calc(50%-264px)] w-max max-w-[min(560px,calc(100%-32px))] -translate-x-1/2 text-[28px] font-normal leading-[34px] tracking-[-0.02em] text-ink">
+      <h1 id="welcome-title" className="absolute left-1/2 top-[calc(50%-264px)] w-max max-w-[min(560px,calc(100%-32px))] -translate-x-1/2 text-[20px] font-semibold leading-[26px] tracking-[-0.01em] text-ink">
         {t("onboarding.meet.title", { app: productName() })}
       </h1>
       <span className="absolute left-1/2 top-[calc(50%-75px)] flex -translate-x-1/2 -translate-y-1/2" style={{ width: MASCOT_SIZE, height: MASCOT_SIZE }}>
@@ -144,9 +145,9 @@ export function MeetScreen({ hosted, onNext }: { hosted: boolean; onNext: () => 
         )}
         {signingIn && (
           <p className="mt-3 text-[13px] leading-[18px] text-ink-secondary">
-            <button type="button" onClick={() => setDialog(true)} className="rounded transition-colors hover:text-ink">{t("onboarding.meet.otherWays")}</button>
+            <button type="button" onClick={() => setDialog(true)} className="rounded touch:min-h-10 touch:px-1 transition-colors hover:text-ink">{t("onboarding.meet.otherWays")}</button>
             <span aria-hidden="true"> · </span>
-            <button type="button" data-welcome-later="" onClick={() => { step("later"); onNext(); }} className="rounded transition-colors hover:text-ink">{t("onboarding.meet.setupLater")}</button>
+            <button type="button" data-welcome-later="" onClick={() => { step("later"); onNext(); }} className="rounded touch:min-h-10 touch:px-1 transition-colors hover:text-ink">{t("onboarding.meet.setupLater")}</button>
           </p>
         )}
         {signingIn && failure && <p role="alert" className="mt-2 text-[13px] leading-[18px] text-danger">{failure}</p>}

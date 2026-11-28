@@ -26,8 +26,8 @@ vi.mock("@/lib/thread-preferences", async (importOriginal) => ({
   ...await importOriginal<typeof import("@/lib/thread-preferences")>(),
   useShowThreads: () => true,
 }));
-const mode = vi.hoisted(() => ({ advanced: true }));
-vi.mock("@/lib/interface-mode", () => ({ useAdvancedMode: () => mode.advanced, setAdvancedMode: vi.fn() }));
+const mode = vi.hoisted(() => ({ power: true }));
+vi.mock("@/lib/interface-mode", () => ({ usePowerMode: () => mode.power, setPowerMode: vi.fn() }));
 vi.mock("./SidebarPopoverMenu", async (importOriginal) => ({
   ...await importOriginal<typeof import("./SidebarPopoverMenu")>(),
   SidebarPopoverMenu: (props: { renderTrigger: (state: { open: boolean }) => unknown }) => props.renderTrigger({ open: false }),
@@ -81,16 +81,16 @@ beforeEach(() => {
   root = createRoot(host);
 });
 afterEach(() => {
-  mode.advanced = true;
+  mode.power = true;
   act(() => root.unmount());
   host.remove();
   vi.unstubAllGlobals();
   vi.useRealTimers();
 });
 
-describe("Simple mode's working line", () => {
+describe("Default's working line", () => {
   it("is the bot's 28px avatar and one quiet friendly phrase, with the timer and size kept in its tooltip", () => {
-    mode.advanced = false;
+    mode.power = false;
     engine({ type: "turn.started" });
     render(busyBot([ask]));
     expect(mascot()).not.toBeNull();
@@ -112,7 +112,7 @@ describe("Simple mode's working line", () => {
   });
 
   it("says Teammates working while the bot waits on its teammates", () => {
-    mode.advanced = false;
+    mode.power = false;
     const waiting = busyBot([ask, intro], false);
     render({ ...waiting, waitingForTeammates: true, tasks: waiting.tasks!.map((task) => ({ ...task, waitingForTeammates: true })) });
     expect(statusLine()).toBe("Teammates working");
@@ -231,8 +231,8 @@ describe("what the bot is doing right now", () => {
     expect(host.querySelector("[data-now-output]")?.textContent).toBe("page 39 of 40\npage 40 of 40");
   });
 
-  it("is the same calm line in Simple mode, where the card unfolds too", () => {
-    mode.advanced = false;
+  it("is the same calm line in Default, where the card unfolds too", () => {
+    mode.power = false;
     engine({ type: "turn.started" });
     engine({ type: "item.started", itemType: "tool", itemId: "b1", title: "Bash" } as Partial<RuntimeEvent>);
     engine({ type: "turn.progress", activity: "command", itemId: "b1", target: "scrape.py", quiet: { kind: "idle" } } as Partial<RuntimeEvent>);

@@ -42,22 +42,22 @@ describe("computer panel view persistence", () => {
 
 describe("computer panel view availability", () => {
   it("drops the tabs the current mode does not render", () => {
-    expect(resolveComputerPanelView("routines", { advanced: false })).toBe("computer");
-    expect(resolveComputerPanelView("files", { advanced: true })).toBe("computer");
+    expect(resolveComputerPanelView("routines", { power: false })).toBe("computer");
+    expect(resolveComputerPanelView("files", { power: true })).toBe("computer");
   });
 
   it("shows Simple Computer, Browser, Data and Files, and Advanced adds Routines", () => {
-    expect(computerPanelTabs({ advanced: false })).toEqual(["computer", "browser", "data", "files"]);
-    expect(computerPanelTabs({ advanced: true })).toEqual(["computer", "routines", "browser", "data"]);
-    expect(resolveComputerPanelView("routines", { advanced: false })).toBe("computer");
-    expect(resolveComputerPanelView("routines", { advanced: true })).toBe("routines");
+    expect(computerPanelTabs({ power: false })).toEqual(["computer", "browser", "data", "files"]);
+    expect(computerPanelTabs({ power: true })).toEqual(["computer", "routines", "browser", "data"]);
+    expect(resolveComputerPanelView("routines", { power: false })).toBe("computer");
+    expect(resolveComputerPanelView("routines", { power: true })).toBe("routines");
   });
 
   it("keeps a view whose trigger is on the row", () => {
     for (const view of ["computer", "browser", "data"] as const) {
-      expect(resolveComputerPanelView(view, { advanced: true })).toBe(view);
-      expect(resolveComputerPanelView(view, { advanced: false })).toBe(view);
+      expect(resolveComputerPanelView(view, { power: true })).toBe(view);
+      expect(resolveComputerPanelView(view, { power: false })).toBe(view);
     }
-    expect(resolveComputerPanelView("files", { advanced: false })).toBe("files");
+    expect(resolveComputerPanelView("files", { power: false })).toBe("files");
   });
 });

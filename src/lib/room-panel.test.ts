@@ -36,15 +36,15 @@ afterEach(() => {
 
 describe("which rooms get the calm header", () => {
   const room = { dm: false };
-  it("is a normal room on this desktop in Simple mode", () => {
-    expect(simpleRoomHeader({ advanced: false, remoteClient: false, group: room, setupPending: false })).toBe(true);
+  it("is a normal room on this desktop in Default", () => {
+    expect(simpleRoomHeader({ power: false, remoteClient: false, group: room, setupPending: false })).toBe(true);
   });
 
-  it("keeps today's header in Advanced mode, on a remote client, in a DM and while the room is being set up", () => {
-    expect(simpleRoomHeader({ advanced: true, remoteClient: false, group: room, setupPending: false })).toBe(false);
-    expect(simpleRoomHeader({ advanced: false, remoteClient: true, group: room, setupPending: false })).toBe(false);
-    expect(simpleRoomHeader({ advanced: false, remoteClient: false, group: { dm: true }, setupPending: false })).toBe(false);
-    expect(simpleRoomHeader({ advanced: false, remoteClient: false, group: room, setupPending: true })).toBe(false);
+  it("keeps today's header in Power mode, on a remote client, in a DM and while the room is being set up", () => {
+    expect(simpleRoomHeader({ power: true, remoteClient: false, group: room, setupPending: false })).toBe(false);
+    expect(simpleRoomHeader({ power: false, remoteClient: true, group: room, setupPending: false })).toBe(false);
+    expect(simpleRoomHeader({ power: false, remoteClient: false, group: { dm: true }, setupPending: false })).toBe(false);
+    expect(simpleRoomHeader({ power: false, remoteClient: false, group: room, setupPending: true })).toBe(false);
   });
 });
 
@@ -98,7 +98,7 @@ describe("the Room panel's open state", () => {
     expect([seen.open, seen.shown]).toEqual([null, false]);
   });
 
-  it("shows only for the room it was opened for, and never outside Simple mode", () => {
+  it("shows only for the room it was opened for, and never outside Default", () => {
     render(inRoom, true, { id: "standup" });
     open();
     expect(seen.shown).toBe(false);

@@ -9,7 +9,7 @@ import type { Message } from "@/state/store";
 import { isCancelledTranscriptRow } from "../../shared/client-cancel";
 import { isPureLeakedSystemHarnessMessage } from "../../shared/system-message-guard.ts";
 
-/** Simple mode's message text: 15/22, the size whose cap height matches the design. */
+/** Default's message text: 15/22, the size whose cap height matches the design. */
 export const SIMPLE_BUBBLE_TEXT = "text-[15px] leading-[22px]";
 
 const SIMPLE_BUBBLE_SHAPE = `min-w-9 rounded-[18px] px-3 py-[7px] ${SIMPLE_BUBBLE_TEXT}`;
@@ -17,10 +17,10 @@ const SIMPLE_BUBBLE_SHAPE = `min-w-9 rounded-[18px] px-3 py-[7px] ${SIMPLE_BUBBL
 /** A bot's bubble finish on a light ground: a top-lit sheen and a 0.5px inset line of ink (styles.css, DESIGN §8). */
 export const BOT_BUBBLE_FINISH = "bubble-finish";
 
-/** Simple mode's bot bubble: the one surface tone, finished. */
+/** Default's bot bubble: the one surface tone, finished. */
 export const SIMPLE_BOT_BUBBLE = `${SIMPLE_BUBBLE_SHAPE} bg-card ${BOT_BUBBLE_FINISH} text-ink`;
 
-/** Simple mode's own bubble; the bot's colour, when on, comes from its inline style. */
+/** Default's own bubble; the bot's colour, when on, comes from its inline style. */
 export const SIMPLE_USER_BUBBLE = `${SIMPLE_BUBBLE_SHAPE} bg-bubble-user font-normal`;
 
 /** At most 560 wide, 80% of the column, and always 82px short of it, so a reply never meets the far edge. */
@@ -33,7 +33,7 @@ export function plainBotBubble(simple: boolean): string {
     : `chat-text w-fit max-w-[min(var(--chat-bubble-max),var(--chat-bubble-pct))] rounded-2xl bg-card ${BOT_BUBBLE_FINISH} px-4 py-2.5 text-[15px] leading-relaxed whitespace-pre-wrap text-ink`;
 }
 
-/** Simple mode's transcript spaces rows 16px apart (ChatView's data-simple-rows); a row in the same group pulls up 12px, to 4px. */
+/** Default's transcript spaces rows 16px apart (ChatView's data-simple-rows); a row in the same group pulls up 12px, to 4px. */
 export const SIMPLE_STACKED = "-mt-3";
 
 /** Where a Simple bubble meets its group's neighbours. */
@@ -48,7 +48,7 @@ export function joinedCorners(side: "start" | "end", join: BubbleJoin): string {
   return cn((join.above || join.below) && (side === "start" ? "rounded-es-[6px]" : "rounded-ee-[6px]"));
 }
 
-/** Which bubble group a transcript row belongs to in Simple mode: this bot's words, the person's own words, or none. */
+/** Which bubble group a transcript row belongs to in Default: this bot's words, the person's own words, or none. */
 export function bubbleGroup(message: Message, botId: string): "bot" | "user" | null {
   if (message.kind !== "text" || message.publishedPage || message.template || message.automation || message.helperFollowup) return null;
   if (message.role === "user") return peerLine(message) || automationNote(message) ? null : "user";
@@ -100,7 +100,7 @@ export function bubbleJoins(slots: readonly TranscriptSlot[]): BubbleJoin[] {
   return joins;
 }
 
-/** Simple mode: a card sits 12px under its own bot's bubble, and a bubble 12px under its card, instead of the 16px
+/** Default: a card sits 12px under its own bot's bubble, and a bubble 12px under its card, instead of the 16px
  * between senders. Two bubbles join instead, and a stamp between rows keeps the full gap. */
 export function cardTucks(slots: readonly TranscriptSlot[]): boolean[] {
   const tucks = slots.map(() => false);
@@ -113,14 +113,14 @@ export function cardTucks(slots: readonly TranscriptSlot[]): boolean[] {
   return tucks;
 }
 
-/** Simple mode stamps the time again after a quiet spell, not only when the day changes. */
+/** Default stamps the time again after a quiet spell, not only when the day changes. */
 export const STAMP_GAP_MS = 15 * 60_000;
 
 export function needsStamp(prev: Message | undefined, first: Message, simple: boolean): boolean {
   return !prev || localDay(prev.at) !== localDay(first.at) || (simple && first.at - prev.at >= STAMP_GAP_MS);
 }
 
-/** How Simple mode lays out a transcript's rows: which bubbles join, and which cards tuck under their bot's bubble. */
+/** How Default lays out a transcript's rows: which bubbles join, and which cards tuck under their bot's bubble. */
 export function simpleRowLayout(items: readonly TranscriptItem[], { botId, showToolCalls, unreadIds }: {
   botId: string; showToolCalls: boolean; unreadIds: ReadonlySet<string> | null;
 }): { joins: BubbleJoin[]; tucks: boolean[] } {

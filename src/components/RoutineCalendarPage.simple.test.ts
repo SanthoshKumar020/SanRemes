@@ -10,7 +10,7 @@ const fixture = vi.hoisted(() => {
   vi.stubGlobal("window", {});
   vi.stubGlobal("localStorage", { getItem: () => null, setItem: () => {} });
   return {
-    advanced: false,
+    power: false,
     values: [] as unknown[],
     index: 0,
     state: undefined as AppState | undefined,
@@ -28,7 +28,7 @@ vi.mock("react", async (original) => ({
     }];
   },
 }));
-vi.mock("@/lib/interface-mode", () => ({ useAdvancedMode: () => fixture.advanced, setAdvancedMode: () => {} }));
+vi.mock("@/lib/interface-mode", () => ({ usePowerMode: () => fixture.power, setPowerMode: () => {} }));
 vi.mock("@/state/store", async (importOriginal) => {
   const original = await importOriginal<typeof import("@/state/store")>();
   return { ...original, api: fixture.api, useStore: () => ({ state: fixture.state ?? original.initialState, dispatch: fixture.dispatch }) };
@@ -112,7 +112,7 @@ const routineItem = (definition: Routine, run: RoutineRun | null = null) =>
   ({ kind: "routine" as const, id: `next-${definition.id}`, at: definition.nextRunAt ?? 0, durationMinutes: 30, routine: definition, run });
 
 beforeEach(() => {
-  fixture.advanced = false;
+  fixture.power = false;
   fixture.values = [];
   fixture.index = 0;
   fixture.dispatch.mockClear();
@@ -281,7 +281,7 @@ describe("routine editor", () => {
   }));
   const hidden = ['<select aria-label="Repeat"', "Routine safety limit", "Runs the whole job on the bot&#x27;s cloud desktop", "Add attachment", "Post results to", "Routine type"];
 
-  it("keeps Simple mode to the basics with everything else behind More options", () => {
+  it("keeps Default to the basics with everything else behind More options", () => {
     const html = editor();
     for (const text of ["New routine", 'placeholder="What should happen?"', "Who does it", "When", "Once", "Every day", "Weekdays", "Every week", "More options"]) {
       expect(html, text).toContain(text);
@@ -379,7 +379,7 @@ describe("routine editor", () => {
   });
 
   it("shows a routine with no thread of its own reporting into the bot's main thread", () => {
-    fixture.advanced = true;
+    fixture.power = true;
     const { resultsThreadId: _chosen, ...unchosen } = routine;
     const destination = (html: string) => html.slice(html.indexOf("Post results to")).match(/^[\s\S]*?<\/select>/)![0];
     expect(destination(editor(unchosen))).toContain('<option value="new" selected="">The bot&#x27;s main thread</option>');
@@ -387,7 +387,7 @@ describe("routine editor", () => {
   });
 
   it("leaves the Advanced editor as it was", () => {
-    fixture.advanced = true;
+    fixture.power = true;
     const html = editor();
     for (const text of ['placeholder="Add title"', '<select aria-label="Repeat"', "Assign a bot", "Runs the whole job on the bot&#x27;s cloud desktop", "Post results to", "Routine type", "New event"]) {
       expect(html, text).toContain(text);

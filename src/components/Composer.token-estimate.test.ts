@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
-// The composer's token estimate: Advanced mode shows the draft plus the
-// thread context as an estimated count before send, and Simple mode does not.
+// The composer's token estimate: Power mode shows the draft plus the
+// thread context as an estimated count before send, and Default does not.
 import { createElement } from "react";
 import { flushSync } from "react-dom";
 import { createRoot, type Root } from "react-dom/client";
@@ -10,7 +10,7 @@ import { restoreComposerDraft } from "@/lib/drafts";
 import { setCallMode } from "@/lib/call-mode";
 
 const fixture = vi.hoisted(() => ({
-  advanced: true,
+  power: true,
   agentsMcp: true,
   dispatch: vi.fn(),
   call: null as Record<string, unknown> | null,
@@ -31,7 +31,7 @@ vi.mock("@/state/store", async (importOriginal) => {
 vi.mock("@/lib/analytics", () => ({ track: vi.fn() }));
 vi.mock("@/lib/cloud-guest", async (importOriginal) => ({ ...await importOriginal<typeof import("@/lib/cloud-guest")>(), useReactor: () => "user" }));
 vi.mock("@/lib/use-owner-or-admin", () => ({ useOwnerOrAdmin: () => true }));
-vi.mock("@/lib/interface-mode", () => ({ useAdvancedMode: () => fixture.advanced, setAdvancedMode: vi.fn() }));
+vi.mock("@/lib/interface-mode", () => ({ usePowerMode: () => fixture.power, setPowerMode: vi.fn() }));
 vi.mock("./CallView", () => ({ CallButton: (props: Record<string, unknown>) => {
   fixture.call = props;
   return null;
@@ -64,7 +64,7 @@ const estimate = () => container.querySelector<HTMLElement>("[data-token-estimat
 const draft = (text: string) => restoreComposerDraft(`bot:${bot.id}:${bot.threadId}`, { text, attachments: [] });
 
 beforeEach(() => {
-  fixture.advanced = true;
+  fixture.power = true;
   fixture.agentsMcp = true;
   fixture.config = undefined;
   fixture.call = null;
@@ -88,7 +88,7 @@ afterEach(() => {
 });
 
 describe("the composer's token estimate", () => {
-  it("shows the draft as an estimated count in Advanced mode", () => {
+  it("shows the draft as an estimated count in Power mode", () => {
     draft("Hello world");
     render({ bot });
     expect(estimate()?.textContent).toBe("~2 tokens");
@@ -111,8 +111,8 @@ describe("the composer's token estimate", () => {
     expect(estimate()).toBeNull();
   });
 
-  it("shows nothing in Simple mode", () => {
-    fixture.advanced = false;
+  it("shows nothing in Default", () => {
+    fixture.power = false;
     draft("Hello world");
     render({ bot: { ...bot, messages: [contextMessage] } });
     expect(estimate()).toBeNull();

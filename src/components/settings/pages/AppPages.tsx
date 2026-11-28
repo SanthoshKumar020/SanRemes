@@ -14,7 +14,7 @@ import { WindowFrameRow } from "../../WindowFrameRow";
 import { resolveSkin, SKINS } from "@/lib/skins";
 import { useSettingsShell } from "../settings-shell";
 import { PlaceBadge } from "../SettingsNav";
-import { AdvancedSection } from "../AdvancedSection";
+import { PowerSection } from "../PowerSection";
 import { DensityRow, FontSizeRow } from "../section-rows";
 
 function ThemePickerRow({ open, onToggle }: { open: boolean; onToggle: () => void }) {
@@ -49,12 +49,12 @@ export function AppearancePage() {
       <SettingsRows>
         {!ctx.client && <ToolCallsRow />}
         <FontSizeRow />
-        {ctx.advanced && <ChatWidthRow />}
-        {ctx.advanced && <FontRow />}
+        {ctx.power && <ChatWidthRow />}
+        {ctx.power && <FontRow />}
       </SettingsRows>
     </SettingsGroup>
-    {/* Simple keeps the Look card and Tool calls; the window's layout is Advanced. */}
-    <AdvancedSection anchor="appearance"><SettingsGroup label={t("settings.appearance.layout")} block="appearance">
+    {/* Simple keeps the Look card and Tool calls; the window's layout is Power. */}
+    <PowerSection anchor="appearance"><SettingsGroup label={t("settings.appearance.layout")} block="appearance">
       <SettingsRows>
         <ChromeRailRow />
         <WindowFrameRow />
@@ -63,7 +63,7 @@ export function AppearancePage() {
         <PinnedCirclesRow />
         <UniversalPinsRow />
       </SettingsRows>
-    </SettingsGroup></AdvancedSection>
-    {ctx.advanced && <PinnedPanelsSettings />}
+    </SettingsGroup></PowerSection>
+    {ctx.power && <PinnedPanelsSettings />}
   </>;
 }

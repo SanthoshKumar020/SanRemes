@@ -14,10 +14,10 @@ describe("the places bots cite", () => {
   it("hold every page and every row search can open, each once", () => {
     const ids = buildSettingsPlaces(en).map((place) => place.id);
     expect(new Set(ids).size).toBe(ids.length);
-    expect(ids).toEqual([...SETTINGS_PAGES.map((page) => `page:${page.id}`), ...SETTINGS_INDEX.map((entry) => entry.id), "advanced-mode", "sidebar"]);
+    expect(ids).toEqual([...SETTINGS_PAGES.map((page) => `page:${page.id}`), ...SETTINGS_INDEX.map((entry) => entry.id), "power-mode", "sidebar"]);
   });
 
-  it("name a row by its page, its section and its own label, and say where Simple mode shows it", () => {
+  it("name a row by its page, its section and its own label, and say where Default shows it", () => {
     const place = (id: string) => (SETTINGS_PLACES as readonly SettingsPlace[]).find((one) => one.id === id);
     expect(place("keys")).toMatchObject({ path: "Settings → AI & models → Other services" });
     expect(place("language")).toMatchObject({ path: "Settings → General → Language" });

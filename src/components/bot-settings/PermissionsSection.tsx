@@ -63,7 +63,7 @@ export function PermissionsSection({
       {shows("chief") && !team && <div
         className={cn(
           "rounded-xl border p-4",
-          bot.chiefOfStaff ? "border-accent/40 bg-accent/10" : "border-hairline/40 bg-card",
+          bot.chiefOfStaff ? "border-accent/40 bg-accent/10" : "border-hairline bg-card",
         )}
       >
         <div className="flex items-center gap-3">

@@ -52,7 +52,7 @@ export function threadsWhenTreeHidden(bot: Bot, queued: Record<string, unknown[]
   return orderedThreadList([...attention, ...pinned]);
 }
 
-/** Simple mode has no thread list, so a thread gets a row under its bot only while it waits on the person:
+/** Default has no thread list, so a thread gets a row under its bot only while it waits on the person:
  * it asks them something, or has a reply they have not read. A teammate's thread that ended on a card for them
  * reaches the app only as unread, so unread is the signal. */
 export function threadsWaitingOnPerson(bot: Bot, queued: Record<string, unknown[]>) {

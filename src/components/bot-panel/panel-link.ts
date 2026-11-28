@@ -48,10 +48,10 @@ export function usePanelLink(): PanelLink | null {
   return useSyncExternalStore(subscribe, snapshot, snapshot);
 }
 
-/** Pages Advanced mode has that Simple mode folds into another page. */
+/** Pages Power mode has that Default folds into another page. */
 const SIMPLE_ALIAS: Partial<Record<PageId, SimplePageId>> = { mcp: "apps" };
 
-/** Where a named open of `section` lands: the link's page when it came with one for that section and Simple mode draws
+/** Where a named open of `section` lands: the link's page when it came with one for that section and Default draws
  * that page, else the section's place, at the link's card when it named one. */
 export function linkTarget(section: BotSettingsSection, link: PanelLink | null): PanelTarget {
   const ours = link?.section === section ? link : null;

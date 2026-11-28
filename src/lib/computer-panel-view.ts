@@ -1,9 +1,9 @@
 export type ComputerPanelView = "computer" | "browser" | "routines" | "files" | "data";
 
-type PanelTabsContext = { advanced: boolean };
+type PanelTabsContext = { power: boolean };
 
-export function computerPanelTabs({ advanced }: PanelTabsContext): ComputerPanelView[] {
-  return advanced
+export function computerPanelTabs({ power }: PanelTabsContext): ComputerPanelView[] {
+  return power
     ? ["computer", "routines", "browser", "data"]
     : ["computer", "browser", "data", "files"];
 }

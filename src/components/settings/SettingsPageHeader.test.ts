@@ -24,7 +24,7 @@ describe("a step inside a page", () => {
     const root = createRoot(host);
     const onBack = vi.fn();
     act(() => root.render(createElement(SettingsPageHeader, {
-      page: pageById("computers"), ctx: fullContext({ advanced: false }), place: { name: "This computer", kind: "computer", color: null, named: false }, narrow: false,
+      page: pageById("computers"), ctx: fullContext({ power: false }), place: { name: "This computer", kind: "computer", color: null, named: false }, narrow: false,
       sub: { title: "Add a computer", back: "Add a device", onBack },
     })));
     expect(host.querySelector("#settings-page-title")?.textContent).toBe("Add a computer");
@@ -43,7 +43,7 @@ describe("the page's one action", () => {
     document.body.append(host);
     const root = createRoot(host);
     act(() => root.render(createElement(SettingsPageHeader, {
-      page: pageById("computers"), ctx: fullContext({ advanced: false }), place: { name: "This computer", kind: "computer", color: null, named: false }, narrow, sub,
+      page: pageById("computers"), ctx: fullContext({ power: false }), place: { name: "This computer", kind: "computer", color: null, named: false }, narrow, sub,
       action: createElement("button", { type: "button", "data-test-action": "" }, "Add a device"),
     })));
     const found = { title: host.querySelector("#settings-page-title"), action: host.querySelector("[data-test-action]"), scope: host.querySelector("[data-settings-scope]") };

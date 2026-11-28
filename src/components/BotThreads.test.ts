@@ -8,10 +8,10 @@ import { formatUpdatedAt } from "./SidebarThreadRow";
 import { GroupTaskPicker, TaskPicker } from "./TaskPicker";
 
 vi.mock("./DesktopCapabilities", () => ({ useDesktopCapabilities: () => ({}) }));
-// Threads are an Advanced-mode surface (Simple keeps one conversation per bot), so these render as Advanced.
+// Threads are an Power-mode surface (Simple keeps one conversation per bot), so these render as Power.
 vi.mock("@/lib/interface-mode", async (original) => ({
   ...await original<typeof import("@/lib/interface-mode")>(),
-  useAdvancedMode: () => true,
+  usePowerMode: () => true,
 }));
 
 const bot: Bot = {

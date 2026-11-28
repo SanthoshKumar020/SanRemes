@@ -32,7 +32,7 @@ describe("sidebar previews", () => {
 
   const step = (name: string) => message({ kind: "activity", tool: { name, ok: true } } as Partial<Message>);
 
-  it("quotes the bot in Simple mode when its newest line is a step that went fine, and keeps the step in Advanced", () => {
+  it("quotes the bot in Default when its newest line is a step that went fine, and keeps the step in Advanced", () => {
     const visible = [message({ role: "user", text: "Tidy my inbox" }), message({ text: "Archived 31 newsletters." }), step("Bash")];
     expect(botPreview(bot, visible, [], false)).toBe("Archived 31 newsletters.");
     expect(botPreview(bot, visible, [], true)).toBe("Bash");
@@ -42,7 +42,7 @@ describe("sidebar previews", () => {
 
   const card = (label: string, followUp: string) => message({ kind: "options", card: { title: "", options: [], waitRequest: { waitId: label, label, followUp } } } as unknown as Partial<Message>);
 
-  it("quotes a wait's note in Simple mode after a step that went fine, but not a person's line written the same way", () => {
+  it("quotes a wait's note in Default after a step that went fine, but not a person's line written the same way", () => {
     const report = card("report", "Summarize.");
     const note = message({ role: "user", text: "[Wait finished: report] Summarize.", automated: true, waitId: "report" } as Partial<Message>);
     expect(botPreview(bot, [report, note], [], false)).toBe("Following up on the wait: report");
@@ -85,7 +85,7 @@ describe("sidebar previews", () => {
     const intro = message({ kind: "options", helperIntro: true, card: { title: "Hi! I'm Ada, your Chief of Staff.", options: [] } } as unknown as Partial<Message>);
     expect(botPreview({ ...bot, chiefOfStaff: true } as Bot, [intro], [], false)).toBe("Hey! I'm Ada. I'm new here.");
     expect(botPreview(bot, [intro], [], false)).toBe("Hi! I'm Ada, your helper for everything here.");
-    expect(botPreview({ ...bot, chiefOfStaff: true } as Bot, [intro], [], true), "Advanced mode's one-bubble intro").toBe("Hi, I'm Ada, your helper for everything here.");
+    expect(botPreview({ ...bot, chiefOfStaff: true } as Bot, [intro], [], true), "Power mode's one-bubble intro").toBe("Hi, I'm Ada, your helper for everything here.");
   });
 
   it("quotes the bot in a Simple group chat too", () => {

@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, type KeyboardEvent } from "react";
 import { MoreHorizontal, Pencil, Trash2 } from "lucide-react";
 
 import { t } from "@/lib/i18n";
-import { useAdvancedMode } from "@/lib/interface-mode";
+import { usePowerMode } from "@/lib/interface-mode";
 import { renameBurger, runBurgerIn, useSavedBurgers, type SavedWorkflow } from "@/lib/skill-burger";
 import { useStoreDispatch, useStoreSelector } from "@/state/store-select";
 import { SidebarPopoverMenu } from "../SidebarPopoverMenu";
@@ -12,7 +12,7 @@ import { RunWithInputs } from "./RunInputs";
 import { useBurgerRemoval } from "./SavedWorkflowsCard";
 
 function BurgerCard({ skill, onRemove }: { skill: SavedWorkflow; onRemove: () => void }) {
-  const advanced = useAdvancedMode();
+  const power = usePowerMode();
   const dispatch = useStoreDispatch();
   const bot = useStoreSelector((state) => (skill.botId ? state.bots.find((candidate) => candidate.id === skill.botId) : undefined));
   /** Where Run sends it: the bot it came from, else (one used in every chat whose bot is gone) the first bot. */
@@ -37,7 +37,7 @@ function BurgerCard({ skill, onRemove }: { skill: SavedWorkflow; onRemove: () =>
     if (event.key === "Escape") { event.preventDefault(); setRenaming(null); }
   };
   return (
-    <li data-skill-burger-card={skill.name} className="flex min-w-0 gap-3.5 rounded-2xl border border-hairline/40 bg-card p-3.5">
+    <li data-skill-burger-card={skill.name} className="flex min-w-0 gap-3.5 rounded-2xl border border-hairline bg-card p-3.5">
       <MiniBurger skill={skill} />
       <div className="flex min-w-0 flex-1 flex-col gap-2">
         <div className="flex min-w-0 items-start gap-1">
@@ -56,7 +56,7 @@ function BurgerCard({ skill, onRemove }: { skill: SavedWorkflow; onRemove: () =>
                 className="mt-1 w-full rounded-md border border-hairline/60 bg-app px-1.5 py-0.5 font-mono text-[12px] text-ink outline-none focus:border-accent"
               />
             ) : (
-              advanced ? <p className="mt-0.5 truncate font-mono text-[12px] text-ink-tertiary">{skill.name}</p> : null
+              power ? <p className="mt-0.5 truncate font-mono text-[12px] text-ink-tertiary">{skill.name}</p> : null
             )}
           </div>
           <SidebarPopoverMenu
@@ -71,14 +71,14 @@ function BurgerCard({ skill, onRemove }: { skill: SavedWorkflow; onRemove: () =>
               </span>
             )}
             items={[
-              ...(advanced && skill.canChange !== false ? [{ key: "rename", label: t("skillBurger.menu.rename"), icon: <Pencil size={16} />, onSelect: () => setRenaming(skill.name) }] : []),
+              ...(power && skill.canChange !== false ? [{ key: "rename", label: t("skillBurger.menu.rename"), icon: <Pencil size={16} />, onSelect: () => setRenaming(skill.name) }] : []),
               ...(skill.canChange !== false ? [{ key: "delete", label: t("common.delete"), icon: <Trash2 size={16} />, onSelect: onRemove }] : []),
             ]}
           />
         </div>
         <p className="flex min-w-0 items-center gap-1.5 text-[12px] text-ink-secondary">
           <span className="shrink-0">{skill.layers.length === 1 ? t("skillBurger.layersOne") : t("skillBurger.layersMany", { count: skill.layers.length })}</span>
-          {advanced && bot && <><span aria-hidden="true">·</span><span dir="auto" className="min-w-0 truncate">{t("skillBurger.card.madeBy", { name: bot.name })}</span></>}
+          {power && bot && <><span aria-hidden="true">·</span><span dir="auto" className="min-w-0 truncate">{t("skillBurger.card.madeBy", { name: bot.name })}</span></>}
         </p>
         {runner && (
           <RunWithInputs skill={skill} onRun={(inputs) => runBurgerIn(dispatch, runner, skill.name, inputs)} className="ui-button ui-button-md self-start" />

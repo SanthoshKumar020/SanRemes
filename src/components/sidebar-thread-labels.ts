@@ -56,7 +56,7 @@ function capRunning(tasks: LabelTask[]): { kept: LabelTask[]; runningMore: numbe
 }
 
 /**
- * The rows under a bot in Simple mode's sidebar. Its pinned threads come first, folded or not. Folded: then its threads
+ * The rows under a bot in Default's sidebar. Its pinned threads come first, folded or not. Folded: then its threads
  * that are working, wait on the person or have an unread reply, except the one its row opens. Unfolded: also its active
  * threads of the person's own (the open one, its main thread, any still going, and those used in the last week), at
  * most `ACTIVE_LIMIT`, and how many more the bot panel lists.

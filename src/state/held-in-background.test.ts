@@ -23,7 +23,7 @@ const land = (state: AppState, index: number) => {
   const parentId = held(state).activeLeafId ?? null;
   return reducer(state, { type: "messageAdded", threadId: "work", message: row(index, parentId) });
 };
-const looksLike = (bot: Bot) => ({ simple: lastLine(bot, visibleMessages(bot), [], false), advanced: lastLine(bot, visibleMessages(bot), [], true), unread: botUnreadCount(bot) });
+const looksLike = (bot: Bot) => ({ simple: lastLine(bot, visibleMessages(bot), [], false), power: lastLine(bot, visibleMessages(bot), [], true), unread: botUnreadCount(bot) });
 
 describe("a conversation nobody has on screen, as its rows keep landing", () => {
   it("keeps only its newest rows past the cap, with the same preview and unread count", () => {

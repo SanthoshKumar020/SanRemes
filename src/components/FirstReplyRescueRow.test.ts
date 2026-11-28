@@ -4,7 +4,7 @@ import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { resetAiSwitch, useAiSwitch } from "@/lib/ai-switch";
-import { setAdvancedMode } from "@/lib/interface-mode";
+import { setPowerMode } from "@/lib/interface-mode";
 import { forgetStops } from "@/lib/stop-turn";
 import { runtimeFrameAction, StoreContext, type Bot, type InstanceInfo, type Message } from "@/state/store";
 import type { RuntimeEvent } from "../../shared/runtime-events";
@@ -60,7 +60,7 @@ beforeEach(() => {
 afterEach(() => {
   act(() => root.unmount());
   document.body.innerHTML = "";
-  setAdvancedMode(false);
+  setPowerMode(false);
   delete (window as { ogb?: unknown }).ogb;
   resetAiSwitch();
 });
@@ -102,8 +102,8 @@ describe("first-reply rescue row", () => {
     expect(dispatch.mock.calls).toEqual([[{ type: "toggleAppSettings", open: true, section: "engines" }]]);
   });
 
-  it("in Simple mode, opens the bot panel's picker for this turn, and leaves the turn running", () => {
-    setAdvancedMode(false);
+  it("in Default, opens the bot panel's picker for this turn, and leaves the turn running", () => {
+    setPowerMode(false);
     render(row());
     act(() => button("Switch AI")!.click());
     expect(dispatch.mock.calls).toEqual([[expect.objectContaining({ type: "toggleSettings", open: true, section: "model", botId: "bot-1" })]]);
@@ -111,8 +111,8 @@ describe("first-reply rescue row", () => {
     expect(opened.header).not.toHaveBeenCalled();
   });
 
-  it("in Advanced mode, opens the header's model chip for this turn, and leaves the turn running", () => {
-    setAdvancedMode(true);
+  it("in Power mode, opens the header's model chip for this turn, and leaves the turn running", () => {
+    setPowerMode(true);
     render(row());
     act(() => button("Switch AI")!.click());
     expect(dispatch).not.toHaveBeenCalled();
@@ -121,7 +121,7 @@ describe("first-reply rescue row", () => {
   });
 
   it("hands the picker back to the running turn once the row's own turn is over", () => {
-    setAdvancedMode(true);
+    setPowerMode(true);
     render(row());
     act(() => button("Switch AI")!.click());
     expect(headerBot!.busy).toBe(false);
@@ -130,8 +130,8 @@ describe("first-reply rescue row", () => {
   });
 
   it.each([
-    ["a remote client in Advanced mode, whose header has no model chip", () => {
-      setAdvancedMode(true);
+    ["a remote client in Power mode, whose header has no model chip", () => {
+      setPowerMode(true);
       (window as { ogb?: unknown }).ogb = { remoteClient: { active: true } };
       render(row());
     }],

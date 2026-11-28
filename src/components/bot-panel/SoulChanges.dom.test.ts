@@ -12,7 +12,7 @@ vi.mock("@/state/store", async (importOriginal) => ({
   api: (...args: unknown[]) => fixture.api(...args),
   useStore: () => ({ state: {}, dispatch: fixture.dispatch, flushBotPatches: fixture.flushBotPatches }),
 }));
-vi.mock("@/lib/interface-mode", () => ({ useAdvancedMode: () => false, readAdvancedMode: () => false, setAdvancedMode: vi.fn() }));
+vi.mock("@/lib/interface-mode", () => ({ usePowerMode: () => false, readPowerMode: () => false, setPowerMode: vi.fn() }));
 
 const { SoulChanges } = await import("./SoulChanges");
 

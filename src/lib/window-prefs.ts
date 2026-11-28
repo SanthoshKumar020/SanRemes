@@ -9,7 +9,7 @@ import { applyFont, readFont } from "./fonts";
 import { readLandingPage, setLandingPage } from "./landing-page";
 import { applyFontSize, readFontSize } from "./font-size";
 import { readFollowUpDefault, setFollowUpDefault } from "./follow-up";
-import { readAdvancedMode, setAdvancedMode } from "./interface-mode";
+import { readPowerMode, setPowerMode } from "./interface-mode";
 import { finishedNotificationsEnabled, notificationFeedEnabled, notificationSoundsEnabled, setFinishedNotifications, setNotificationFeed, setNotificationSounds } from "./notification-preferences";
 import { requestNotificationPermission } from "./notify";
 import { choosePlaceColor } from "./place-look";
@@ -31,7 +31,7 @@ const gone: { read(): unknown; write(on: boolean): unknown } = { read: async () 
 // Called, never referenced at load: many tests mock these modules with only the exports they use.
 const PREFS: { [I in WindowPrefId]: Pref<I> } = {
   "appearance.skin": { read: () => readSkinChoice(), write: (choice) => applySkinChoice(choice) },
-  "appearance.advanced": { read: () => readAdvancedMode(), write: (on) => setAdvancedMode(on) },
+  "appearance.advanced": { read: () => readPowerMode(), write: (on) => setPowerMode(on) },
   "appearance.font": { read: () => readFont(), write: (font) => applyFont(font) },
   "appearance.fontSize": { read: () => readFontSize(), write: (size) => applyFontSize(size) },
   "appearance.density": { read: () => readDensity(), write: (density) => applyDensity(density) },

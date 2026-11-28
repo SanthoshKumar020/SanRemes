@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
-// The real mode and thread preferences: a browser put back on Advanced mode at boot sees its thread folders in the
-// sidebar again; Simple mode keeps one conversation per bot there.
+// The real mode and thread preferences: a browser put back on Power mode at boot sees its thread folders in the
+// sidebar again; Default keeps one conversation per bot there.
 import { createElement } from "react";
 import { flushSync } from "react-dom";
 import { createRoot, type Root } from "react-dom/client";
@@ -14,13 +14,13 @@ vi.mock("./DesktopCapabilities", async (importOriginal) => ({
 vi.mock("@/lib/analytics", () => ({ track: vi.fn() }));
 vi.mock("@/lib/cloud-guest", () => ({ useCanWriteIn: () => true }));
 
-// What the one-time cleanup left: the record that this browser was on Advanced, no mode key, no threads choice.
+// What the one-time cleanup left: the record that this browser was on Power, no mode key, no threads choice.
 const stored = new Map<string, string>([["sanremes-new-look", "seen"], ["sanremes-skin", "midnight"]]);
 vi.stubGlobal("localStorage", { getItem: (key: string) => stored.get(key) ?? null, setItem: (key: string, value: string) => void stored.set(key, String(value)),
   removeItem: (key: string) => void stored.delete(key) });
-const { settleInterfaceMode } = await import("@/lib/new-look");
-settleInterfaceMode();
-const { readAdvancedMode, setAdvancedMode } = await import("@/lib/interface-mode");
+const { settlePowerMode } = await import("@/lib/interface-mode");
+settlePowerMode();
+const { readPowerMode, setPowerMode } = await import("@/lib/interface-mode");
 const { Sidebar } = await import("./Sidebar");
 const { BotEditorStore, initialState } = await import("@/state/store");
 const { setLocale, t } = await import("@/lib/i18n");
@@ -44,7 +44,7 @@ async function draw() {
   flushSync(() => root.render(createElement(BotEditorStore, { value, children: createElement(Sidebar, { open: true, onClose: () => {} }) })));
   await settle();
 }
-// Simple mode's hover list carries the same name as the tree's disclosure, so the tree's is the one that is not the list's.
+// Default's hover list carries the same name as the tree's disclosure, so the tree's is the one that is not the list's.
 const expand = () => document.querySelector<HTMLButtonElement>(`button[aria-label="${t("task.expandNamed", { name: "Atlas" })}"]:not([data-bot-threads-fold])`);
 const peek = () => document.querySelector('[data-bot-threads-fold="atlas"]');
 const folder = () => document.querySelector('[data-sidebar-folder-row="taxes"]');
@@ -61,9 +61,9 @@ afterAll(() => {
   vi.unstubAllGlobals();
 });
 
-describe("thread folders after Advanced mode comes back", () => {
+describe("thread folders after Power mode comes back", () => {
   it("shows a browser put back on Advanced its thread folders, threads being on by default", async () => {
-    expect(readAdvancedMode()).toBe(true);
+    expect(readPowerMode()).toBe(true);
     expect(stored.has("sanremes-show-threads")).toBe(false);
     await draw();
     expect(folder(), "folded until opened").toBeNull();
@@ -73,13 +73,13 @@ describe("thread folders after Advanced mode comes back", () => {
     expect(document.querySelector('[data-sidebar-thread-row="loose"]')).not.toBeNull();
   });
 
-  it("hides them in Simple mode and shows them again when switched back", async () => {
-    flushSync(() => setAdvancedMode(false));
+  it("hides them in Default and shows them again when switched back", async () => {
+    flushSync(() => setPowerMode(false));
     await draw();
     expect(folder()).toBeNull();
     expect(expand()).toBeNull();
     expect(peek(), "the chevron unfolds the threads under the row instead").not.toBeNull();
-    flushSync(() => setAdvancedMode(true));
+    flushSync(() => setPowerMode(true));
     await draw();
     expect(peek()).toBeNull();
     expect(folder()?.textContent).toContain("Taxes");

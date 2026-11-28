@@ -108,8 +108,8 @@ async function until<T>(probe: () => Promise<T> | T, what: string, timeoutMs = 3
     const cards = () => evaluate(`[...document.querySelectorAll('[data-published-app]')].map((card) => card.querySelector('h2').textContent)`) as Promise<string[]>;
     mkdirSync(evidenceDir, { recursive: true });
     await viewport(1280, 860);
-    // Advanced mode keeps the Tools section in the sidebar; Simple mode has the same entry in the account menu.
-    await evaluate(`localStorage.setItem("sanremes-advanced-mode", "1"); window.dispatchEvent(new StorageEvent("storage", { key: "sanremes-advanced-mode" })); true`);
+    // Power mode keeps the Tools section in the sidebar; Default has the same entry in the account menu.
+    await evaluate(`localStorage.setItem("sanremes-power-mode", "1"); window.dispatchEvent(new StorageEvent("storage", { key: "sanremes-power-mode" })); true`);
 
     // Nothing published yet: the page says what it is and how to get the first app.
     await until(() => evaluate(`Boolean(document.querySelector('[data-sidebar-nav="published-apps"]'))`), "the Tools section's Published apps entry");

@@ -46,7 +46,7 @@ export function PublishedAppCard({ app, onOpen, onPreview, onAsk, onDelete }: {
   };
   const icon = "ui-icon-button shrink-0 hover:bg-raised hover:text-ink";
   return (
-    <li data-published-app={app.id} data-source={app.source} className="flex flex-col overflow-hidden rounded-2xl border border-hairline/40 bg-card">
+    <li data-published-app={app.id} data-source={app.source} className="flex flex-col overflow-hidden rounded-2xl border border-hairline bg-card">
       {online ? (
         <button type="button" onClick={onPreview} aria-label={t("publishedApps.card.previewOf", { name: app.title })} className="block w-full border-b border-hairline/30 text-left focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus">
           <SiteThumb url={app.url} title={app.title} loginOnly={app.access === "netlify-team"} />

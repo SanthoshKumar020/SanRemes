@@ -106,7 +106,7 @@ export function DesktopKinds() {
       <SettingsRows icons>
         {row(cloudKind, t("settings.desktops.cloud"), t("settings.desktops.cloudLine"), <Cloud />, () => (ctx.plan && !cloud?.configured ? go("general", "plan") : openKey("box")), "cloud")}
         {!cloudHome && row(privateKind, t("settings.desktops.private"), t("settings.desktops.privateLine"), <Laptop />, () => setSetup(true), "private")}
-        {(ctx.advanced || vps?.configured) && row(serversKind, t("settings.desktops.servers"), t("settings.desktops.serversLine"), <Server />, () => openKey("vps"), "servers")}
+        {(ctx.power || vps?.configured) && row(serversKind, t("settings.desktops.servers"), t("settings.desktops.serversLine"), <Server />, () => openKey("vps"), "servers")}
       </SettingsRows>
       {setup && <PrivateSetup status={local} onCheck={load} onClose={() => setSetup(false)} />}
     </SettingsGroup>

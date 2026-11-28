@@ -10,7 +10,7 @@ import type { EngineLimit } from "../../shared/limit-reset";
 import type { Bot, InstanceInfo } from "@/state/store";
 
 const fixture = vi.hoisted(() => ({
-  advanced: false,
+  power: false,
   api: vi.fn(async (..._args: unknown[]) => ({}) as unknown),
 }));
 vi.mock("@/state/store", async (importOriginal) => ({
@@ -23,7 +23,7 @@ vi.mock("@/state/store", async (importOriginal) => ({
   }),
   api: (...args: unknown[]) => fixture.api(...args),
 }));
-vi.mock("@/lib/interface-mode", () => ({ useAdvancedMode: () => fixture.advanced, setAdvancedMode: () => {} }));
+vi.mock("@/lib/interface-mode", () => ({ usePowerMode: () => fixture.power, setPowerMode: () => {} }));
 vi.mock("@/lib/use-owner-or-admin", () => ({ useOwnerOrAdmin: () => true }));
 vi.mock("./Avatar", () => ({ BotAvatar: () => null }));
 
@@ -61,7 +61,7 @@ const settle = async () => {
 beforeEach(() => {
   vi.useFakeTimers({ toFake: ["Date"] });
   vi.setSystemTime(NOW);
-  fixture.advanced = false;
+  fixture.power = false;
   remember([usage(38)]);
   document.documentElement.dataset.reducedMotion = "true";
   vi.spyOn(HTMLElement.prototype, "scrollIntoView").mockImplementation(() => {});
@@ -76,9 +76,9 @@ afterEach(() => {
 });
 
 describe("the model button's usage bars", () => {
-  for (const advanced of [false, true]) {
-    it(`sit just after the model name and before the chevron, and name the usage for a screen reader (${advanced ? "Advanced" : "Simple"})`, () => {
-      fixture.advanced = advanced;
+  for (const power of [false, true]) {
+    it(`sit just after the model name and before the chevron, and name the usage for a screen reader (${power ? "Advanced" : "Simple"})`, () => {
+      fixture.power = power;
       render();
       const parts = [...chip().querySelectorAll("[data-usage-bars], svg.lucide-chevron-down")];
       expect(parts.map((part) => part.hasAttribute("data-usage-bars") ? "bars" : "chevron")).toEqual(["bars", "chevron"]);
@@ -87,9 +87,9 @@ describe("the model button's usage bars", () => {
     });
   }
 
-  for (const advanced of [false, true]) {
-    it(`follow the bot's own engine when two engines report usage (${advanced ? "Advanced" : "Simple"})`, () => {
-      fixture.advanced = advanced;
+  for (const power of [false, true]) {
+    it(`follow the bot's own engine when two engines report usage (${power ? "Advanced" : "Simple"})`, () => {
+      fixture.power = power;
       const codex: EngineLimit = { ...usage(91), engine: "codex", name: "Codex", driver: "codex", windows: [{ window: "weekly", usedPercent: 91, resetsAt: RESET }] };
       remember([usage(38), codex]);
       flushSync(() => root.render(createElement(ModelPicker, { bot: { ...scout, modelSelection: { instanceId: "codex", model: "gpt-5" } }, threadId: scout.threadId })));
@@ -103,7 +103,7 @@ describe("the model button's usage bars", () => {
   }
 
   it("show in Advanced's composer footer, where the model now sits, outside the narrow header's hiding", () => {
-    fixture.advanced = true;
+    fixture.power = true;
     flushSync(() => root.render(createElement(ModelPicker, { bot: scout, threadId: scout.threadId, quiet: true })));
     const bars = chip().querySelector("[data-usage-bars]");
     expect(bars?.getAttribute("data-usage-bars")).toBe("fine");
@@ -120,7 +120,7 @@ describe("the model button's usage bars", () => {
   });
 
   it("hide in the narrow header while there is room, and widen its square to warn", () => {
-    fixture.advanced = true;
+    fixture.power = true;
     render();
     expect(chip().className).toContain("@max-4xl/chathead:has-[[data-usage-warn]]:w-auto");
     expect(chip().querySelector("[data-usage-glyph]")?.getAttribute("class")).toContain("@max-4xl/chathead:hidden");
@@ -130,15 +130,15 @@ describe("the model button's usage bars", () => {
   });
 
   it("keep showing in the bot panel, which has no narrow header", () => {
-    fixture.advanced = true;
+    fixture.power = true;
     render(true);
     expect(chip().className).not.toContain("has-[[data-usage-warn]]");
     expect(chip().querySelector("[data-usage-glyph]")?.getAttribute("class")).not.toContain("@max-4xl/chathead:hidden");
   });
 
-  for (const advanced of [false, true]) {
-    it(`open as rows at the top of the model menu, for keyboard and touch (${advanced ? "Advanced" : "Simple"})`, async () => {
-      fixture.advanced = advanced;
+  for (const power of [false, true]) {
+    it(`open as rows at the top of the model menu, for keyboard and touch (${power ? "Advanced" : "Simple"})`, async () => {
+      fixture.power = power;
       render();
       flushSync(() => chip().click());
       await settle();
@@ -172,9 +172,9 @@ describe("the model menu's usage rings", () => {
   const rings = (menu: HTMLElement) => [...menu.querySelectorAll<HTMLButtonElement>("[data-usage-engine]")];
   const shownRows = (menu: HTMLElement) => [...menu.querySelectorAll("[data-usage-row]")].map((row) => row.getAttribute("data-usage-row"));
 
-  for (const advanced of [false, true]) {
-    it(`show one ring for every AI that reports usage, coloured by how much is left (${advanced ? "Advanced" : "Simple"})`, async () => {
-      fixture.advanced = advanced;
+  for (const power of [false, true]) {
+    it(`show one ring for every AI that reports usage, coloured by how much is left (${power ? "Advanced" : "Simple"})`, async () => {
+      fixture.power = power;
       remember([usage(38), other("codex", "Codex", 91), other("gemini", "Gemini", 100, true), { ...other("local", "Local", 0), usedPercent: null, windows: [] }]);
       const menu = await openMenu();
       expect(menu.firstElementChild?.hasAttribute("data-usage-menu")).toBe(true);

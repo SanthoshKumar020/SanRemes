@@ -1,13 +1,13 @@
 // @vitest-environment happy-dom
-// SanRemes's example asks live in its panel in Simple mode: a tap sends one.
+// SanRemes's example asks live in its panel in Default: a tap sends one.
 import { act, createElement } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { setLocale } from "@/lib/i18n";
 import type { Bot } from "@/state/store";
 
-const f = vi.hoisted(() => ({ advanced: false, dispatch: vi.fn() }));
-vi.mock("@/lib/interface-mode", () => ({ useAdvancedMode: () => f.advanced }));
+const f = vi.hoisted(() => ({ power: false, dispatch: vi.fn() }));
+vi.mock("@/lib/interface-mode", () => ({ usePowerMode: () => f.power }));
 vi.mock("@/state/store", () => ({ useStore: () => ({ state: {}, dispatch: f.dispatch }) }));
 vi.mock("../HelperIntro", () => ({ HELPER_ASK_KEYS: ["helperIntro.ask.overview", "helperIntro.ask.inbox", "helperIntro.ask.routine", "helperIntro.ask.howto"] }));
 const { TryAsking } = await import("./TryAsking");
@@ -19,7 +19,7 @@ const show = async (target: Bot) => { await act(async () => { root.render(create
 
 beforeEach(() => {
   setLocale("en");
-  f.advanced = false;
+  f.power = false;
   f.dispatch.mockReset();
   host = document.createElement("div");
   document.body.append(host);
@@ -40,10 +40,10 @@ describe("Try asking", () => {
     expect(f.dispatch).toHaveBeenCalledWith({ type: "send", botId: "sanremes", text: "Set up a bot for my inbox", threadId: "t" });
   });
 
-  it("is SanRemes's alone, and Simple mode's", async () => {
+  it("is SanRemes's alone, and Default's", async () => {
     await show(bot({ defaultBot: undefined }));
     expect(host.textContent).toBe("");
-    f.advanced = true;
+    f.power = true;
     await show(bot());
     expect(host.textContent).toBe("");
   });

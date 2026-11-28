@@ -79,7 +79,7 @@ export function Card({
   }
   return (
     <div className="rounded-xl bg-card p-4 max-md:rounded-2xl">
-      {title && <div className="text-[16px] font-semibold text-ink">{title}</div>}
+      {title && <div className="text-[17px] font-semibold leading-6 text-ink">{title}</div>}
       {subtitle && <div className={cn(title && "mt-0.5", "text-[13px] leading-relaxed text-ink-secondary")}>{subtitle}</div>}
       {children && <div className={title || subtitle ? "mt-4" : undefined}>{children}</div>}
     </div>
@@ -111,7 +111,7 @@ export function SettingRow({
   children: React.ReactNode;
   message?: React.ReactNode;
   className?: string;
-  /** a short word after the title, such as Advanced or Early */
+  /** a short word after the title, such as Power or Early */
   tag?: string;
   /** the 32 px leading slot of an icon card: a device, a provider, a step */
   leading?: ReactNode;

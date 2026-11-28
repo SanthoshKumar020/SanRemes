@@ -7,7 +7,7 @@ import { initialState, type Bot } from "@/state/store";
 
 vi.mock("@/lib/interface-mode", async (original) => ({
   ...await original<typeof import("@/lib/interface-mode")>(),
-  useAdvancedMode: () => false,
+  usePowerMode: () => false,
 }));
 vi.mock("./DesktopCapabilities", () => ({ useDesktopCapabilities: () => ({}) }));
 

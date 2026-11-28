@@ -5,7 +5,7 @@ import { expect, it } from "vitest";
 import { resolveAgentBrowserBinary } from "../../server/browser-engine.ts";
 import { waitForExit } from "../../server/testing/cleanup.ts";
 import { runControlOmb } from "../control-sanremes.ts";
-import { ENABLE_ADVANCED_UI, UI_TOOLS_DIR } from "./control-sanremes-ui.ts";
+import { ENABLE_POWER_UI, UI_TOOLS_DIR } from "./control-sanremes-ui.ts";
 
 const ROOT = fileURLToPath(new URL("../..", import.meta.url));
 const enabled = process.env.SANREMES_UI_E2E === "1" || Boolean(resolveAgentBrowserBinary({ dataDir: UI_TOOLS_DIR, env: process.env }));
@@ -34,7 +34,7 @@ const enabled = process.env.SANREMES_UI_E2E === "1" || Boolean(resolveAgentBrows
       return result;
     };
     const ui = (verb: string, ...args: string[]) => runControlOmb(["ui", verb, "--ui", info.ui, ...args]) as Promise<any>;
-    await ui("eval", "--js", ENABLE_ADVANCED_UI);
+    await ui("eval", "--js", ENABLE_POWER_UI);
     const click = (name: string) => ui("click", "--name", name);
     // The browser harness does not assign refs to native <summary> nodes.
     const toggleTeams = () => ui("eval", "--js", "document.querySelector('[data-bot-settings-section=permissions] summary').click()");

@@ -5,7 +5,7 @@ import { appMeta, BARE_READ } from "../../../shared/skill-burger/apps";
 import type { BurgerLayer } from "../../../shared/skill-burger/layers";
 import { cn } from "@/lib/cn";
 import { t } from "@/lib/i18n";
-import { useAdvancedMode } from "@/lib/interface-mode";
+import { usePowerMode } from "@/lib/interface-mode";
 import { rememberSavedRun, removeBurger, saveBurger, savedRun, type DraftView, type SavedWorkflow } from "@/lib/skill-burger";
 import { ServiceIcon } from "../ServiceIcon";
 import { DraftInputs, DraftSteps, replayLine, type InputChoices } from "./DraftSteps";
@@ -77,7 +77,7 @@ export function SkillBurger({ run, layers, draft, summary: initialSummary, canSa
   /** The person's own words, once they changed them; until then the summary follows the ask. */
   const [own, setOwn] = useState<{ summary: string | null; name: string }>({ summary: null, name: "" });
   const [field, setField] = useState<{ summary: string; name: string } | null>(null);
-  const advanced = useAdvancedMode();
+  const power = usePowerMode();
   const [saving, setSaving] = useState<Saving>(() => { const skill = savedRun(run); return skill ? { state: "saved", skill } : { state: "idle" }; });
   useEffect(() => { rememberSavedRun(run, saving.state === "saved" ? saving.skill : null); }, [run, saving]);
   const summaryField = useRef<HTMLInputElement>(null);
@@ -167,7 +167,7 @@ export function SkillBurger({ run, layers, draft, summary: initialSummary, canSa
                 onBlur={leaveEdit}
                 className={cn(FIELD, "text-[13px] font-medium")}
               />
-              {advanced && <input
+              {power && <input
                 dir="ltr"
                 value={field.name}
                 maxLength={64}

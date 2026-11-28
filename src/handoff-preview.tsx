@@ -8,7 +8,7 @@ import { ChatView } from "@/components/ChatView";
 import { HandoffSuggestion } from "@/components/HandoffSuggestion";
 import { Sidebar } from "@/components/Sidebar";
 import { ViewerPill } from "@/components/ViewerPill";
-import { setAdvancedMode } from "@/lib/interface-mode";
+import { setPowerMode } from "@/lib/interface-mode";
 import { publishLiveFrame } from "@/lib/live-events";
 import { applySkinChoice, SKIN_IDS, type SkinId } from "@/lib/skins";
 import { initialState, StoreContext, type AppState, type Bot, type Message } from "@/state/store";
@@ -17,7 +17,7 @@ import "./styles.css";
 const params = new URLSearchParams(location.search);
 const view = params.get("view") ?? "pending";
 const skin = params.get("skin") ?? "midnight";
-setAdvancedMode(false);
+setPowerMode(false);
 applySkinChoice(SKIN_IDS.includes(skin as SkinId) ? (skin as SkinId) : "midnight");
 
 const AT = Date.now() - 6 * 60_000;

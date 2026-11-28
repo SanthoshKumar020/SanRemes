@@ -17,7 +17,7 @@ import { cn } from "@/lib/cn";
 import { cloudColor, cloudColorFill } from "@/lib/cloud-look";
 import { activeLocale, t } from "@/lib/i18n";
 import { localizedRelativeTime } from "@/lib/relative-time";
-import { useAdvancedMode } from "@/lib/interface-mode";
+import { usePowerMode } from "@/lib/interface-mode";
 import { useBesideFramed } from "@/lib/chrome-rail";
 import { computerName, editLocal, makeHome, placeInitials, recolorPlace, removeLocal, removePlace, renamePlace, usePlaces, type RailPlace } from "@/lib/places";
 import { AccountsSheet, switchNote } from "./AccountMenu";
@@ -392,7 +392,7 @@ export const markingClicked = (places: RailPlace[], clicked: string | null): Rai
  * window while open. Without it, a rail drawn on a page from a list main gave that page: wide windows only. */
 export function PlacesRail({ chrome = false }: { chrome?: boolean }) {
   const state = usePlaces();
-  const calm = !useAdvancedMode();
+  const calm = !usePowerMode();
   const { capabilities } = useDesktopCapabilities();
   const besideFramed = useBesideFramed();
   const [more, setMore] = useState(false);

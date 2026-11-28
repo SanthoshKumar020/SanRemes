@@ -1,7 +1,7 @@
 import { useState } from "react";
 
 import { t } from "@/lib/i18n";
-import { useAdvancedMode } from "@/lib/interface-mode";
+import { usePowerMode } from "@/lib/interface-mode";
 import type { LocaleKey } from "@/locales";
 import { readBurgerWorkflow, removeBurger, restoreBurger, runBurgerIn, useSavedBurgers, type SavedWorkflow } from "@/lib/skill-burger";
 import { useStoreDispatch } from "@/state/store-select";
@@ -42,7 +42,7 @@ export function useBurgerRemoval() {
 export function SavedWorkflowsCard({ botId, threadId }: { botId: string; threadId: string }) {
   const { skills: all, error } = useSavedBurgers();
   const dispatch = useStoreDispatch();
-  const advanced = useAdvancedMode();
+  const power = usePowerMode();
   const skills = all;
   const [open, setOpen] = useState<string | null>(null);
   const { removed, problem, remove, undo } = useBurgerRemoval();
@@ -70,7 +70,7 @@ export function SavedWorkflowsCard({ botId, threadId }: { botId: string; threadI
                   className="min-w-0 rounded-md text-start outline-none focus-visible:ring-2 focus-visible:ring-accent/60"
                 >
                   <span dir="auto" className="line-clamp-2 text-[14px] font-medium leading-[18px] text-ink">{skill.summary}</span>
-                  {advanced && <span className="mt-px block truncate font-mono text-[11px] text-ink-tertiary">{skill.name}</span>}
+                  {power && <span className="mt-px block truncate font-mono text-[11px] text-ink-tertiary">{skill.name}</span>}
                 </button>
               </div>
               <RunWithInputs skill={skill} iconOnly panelAction={`run-skill-burger:${skill.name}`} onRun={(inputs) => runBurgerIn(dispatch, { id: botId, threadId }, skill.name, inputs)}

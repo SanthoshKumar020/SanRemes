@@ -26,8 +26,8 @@ vi.mock("@/lib/thread-preferences", async (importOriginal) => ({
   ...await importOriginal<typeof import("@/lib/thread-preferences")>(),
   useShowThreads: () => true,
 }));
-const mode = vi.hoisted(() => ({ advanced: true }));
-vi.mock("@/lib/interface-mode", () => ({ useAdvancedMode: () => mode.advanced, setAdvancedMode: vi.fn() }));
+const mode = vi.hoisted(() => ({ power: true }));
+vi.mock("@/lib/interface-mode", () => ({ usePowerMode: () => mode.power, setPowerMode: vi.fn() }));
 vi.mock("./SidebarPopoverMenu", async (importOriginal) => ({
   ...await importOriginal<typeof import("./SidebarPopoverMenu")>(),
   SidebarPopoverMenu: (props: { renderTrigger: (state: { open: boolean }) => unknown }) => props.renderTrigger({ open: false }),
@@ -82,16 +82,16 @@ beforeEach(() => {
   root = createRoot(host);
 });
 afterEach(() => {
-  mode.advanced = true;
+  mode.power = true;
   act(() => root.unmount());
   host.remove();
   vi.unstubAllGlobals();
   vi.useRealTimers();
 });
 
-describe.each([["Advanced", true], ["Simple", false]])("a streaming reply in %s mode", (_name, advanced) => {
+describe.each([["Advanced", true], ["Simple", false]])("a streaming reply in %s mode", (_name, power) => {
   it("grows in place and is replaced by the saved message in the same frame, never shown twice", () => {
-    mode.advanced = advanced;
+    mode.power = power;
     engine({ type: "turn.started" });
     render(bot([ask]));
     expect(liveRows()).toHaveLength(0);

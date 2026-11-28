@@ -50,7 +50,7 @@ export const TOUR_STEPS: TourStep[] = [
   { id: "tour.done", anchor: "composer", placement: "above" },
 ];
 
-// Simple mode's chat header holds only the bot: the model chip and the Computer button moved into the bot panel its
+// Default's chat header holds only the bot: the model chip and the Computer button moved into the bot panel its
 // pill opens. Those steps point at the pill there, and give up rather than wait if even that is missing (a group chat).
 const SIMPLE_STEPS: Partial<Record<TourStepId, Partial<TourStep>>> = {
   "tour.model": { anchor: "bot-pill", skipIfMissing: true, placement: "below", copy: "onboarding.tour.model-simple" },
@@ -60,16 +60,16 @@ const SIMPLE_STEPS: Partial<Record<TourStepId, Partial<TourStep>>> = {
 const SIMPLE_TOUR_STEPS: TourStep[] = TOUR_STEPS.map((step) => ({ ...step, ...SIMPLE_STEPS[step.id] }));
 
 /** The steps as the current mode draws them: the same ids and order, so progress carries across a mode switch. */
-export function tourSteps(advanced: boolean): TourStep[] {
-  return advanced ? TOUR_STEPS : SIMPLE_TOUR_STEPS;
+export function tourSteps(power: boolean): TourStep[] {
+  return power ? TOUR_STEPS : SIMPLE_TOUR_STEPS;
 }
 
 function stepDone(record: OnboardingStatus | undefined, id: TourStepId): boolean {
   return (record?.hintsSeen ?? []).includes(id);
 }
 
-export function currentStep(record: OnboardingStatus | undefined, advanced = true): TourStep | null {
-  return tourSteps(advanced).find((step) => !stepDone(record, step.id)) ?? null;
+export function currentStep(record: OnboardingStatus | undefined, power = true): TourStep | null {
+  return tourSteps(power).find((step) => !stepDone(record, step.id)) ?? null;
 }
 
 export function stepNumber(step: TourStep): { current: number; total: number } {

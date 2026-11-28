@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-// Advanced mode's composer on a wider screen: the field on its own line, then one quiet footer row with a + that holds
+// Power mode's composer on a wider screen: the field on its own line, then one quiet footer row with a + that holds
 // every tool, the model, chips only for what this conversation changes, and on the right Context, the mic and one round
 // button that calls, or sends while there is something to send.
 import { createElement } from "react";
@@ -32,7 +32,7 @@ vi.mock("@/state/store", async (importOriginal) => {
 vi.mock("@/lib/analytics", () => ({ track: vi.fn() }));
 vi.mock("@/lib/cloud-guest", async (importOriginal) => ({ ...await importOriginal<typeof import("@/lib/cloud-guest")>(), useReactor: () => "user" }));
 vi.mock("@/lib/use-owner-or-admin", () => ({ useOwnerOrAdmin: () => true }));
-vi.mock("@/lib/interface-mode", () => ({ useAdvancedMode: () => true, setAdvancedMode: vi.fn() }));
+vi.mock("@/lib/interface-mode", () => ({ usePowerMode: () => true, setPowerMode: vi.fn() }));
 vi.mock("./CallView", () => ({ CallButton: (props: Record<string, unknown>) => {
   fixture.call = props;
   return null;

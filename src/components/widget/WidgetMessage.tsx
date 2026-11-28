@@ -8,7 +8,7 @@ import { openThread } from "@/state/thread-navigation";
 import { cn } from "@/lib/cn";
 import { activeLocale, t } from "@/lib/i18n";
 import { localizedCard } from "@/lib/widget-text";
-import { useAdvancedMode } from "@/lib/interface-mode";
+import { usePowerMode } from "@/lib/interface-mode";
 import {
   widgetActions, widgetFields, widgetInitialValues, widgetScope, widgetString, type WidgetField, type WidgetNode, type WidgetOther, type WidgetPayload,
   type WidgetSettled, type WidgetValues,
@@ -38,7 +38,7 @@ function isEmpty(field: WidgetField, values: WidgetValues, other: WidgetOther): 
 
 /** `viewOnly`: shown in a room, where a press would speak for everyone; links and thread jumps still open. */
 export function WidgetMessage({ botId, threadId, message, viewOnly }: { botId: string; threadId?: string; message: Message; viewOnly?: boolean }) {
-  const simple = !useAdvancedMode();
+  const simple = !usePowerMode();
   const serverCard = (message as { serverCard?: true }).serverCard === true;
   const locale = activeLocale();
   const payload = useMemo(() => (message.widget?.root ? localizedCard(message.widget, serverCard, locale) : message.widget), [message.widget, serverCard, locale]);

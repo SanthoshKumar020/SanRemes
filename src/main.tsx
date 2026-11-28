@@ -13,7 +13,7 @@ import { applyFont, readFont } from "./lib/fonts";
 import { applyFontSize, readFontSize } from "./lib/font-size";
 import { applySoftwareRendering } from "./lib/software-rendering";
 import { loadTheme, startTheme } from "./lib/theme/runtime";
-import { settleInterfaceMode } from "./lib/new-look";
+import { settlePowerMode } from "./lib/interface-mode";
 import { BrowserSignInPage } from "./pair/BrowserSignInPage";
 import { PairPage, TeamLeftPage } from "./pair/PairPage";
 import { TEAM_LEFT_REFUSAL } from "../shared/cloud-hints";
@@ -25,8 +25,8 @@ import { startDesktopLaunchMarks } from "./lib/launch-marks";
 import { serverFetch } from "./lib/relay-server";
 import "./styles.css";
 
-// Before first paint; settleInterfaceMode must run before applySkin writes sanremes-skin.
-settleInterfaceMode();
+// Before first paint; settlePowerMode must run before applySkin writes sanremes-skin.
+settlePowerMode();
 applySkinChoice(readSkinChoice());
 applyFont(readFont());
 applyFontSize(readFontSize());

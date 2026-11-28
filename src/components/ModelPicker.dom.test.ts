@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-// The Simple model menu in a real DOM, where effects run, focus moves and the menu floats in a portal.
+// The Defaultl menu in a real DOM, where effects run, focus moves and the menu floats in a portal.
 import { createElement } from "react";
 import { flushSync } from "react-dom";
 import { createRoot, type Root } from "react-dom/client";
@@ -7,7 +7,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Bot, InstanceInfo } from "@/state/store";
 
 const fixture = vi.hoisted(() => ({
-  advanced: false,
+  power: false,
   instances: [] as InstanceInfo[],
   bots: [] as Bot[],
   dispatch: vi.fn(),
@@ -23,7 +23,7 @@ vi.mock("@/state/store", async (importOriginal) => ({
     refreshModels: fixture.refreshModels,
   }),
 }));
-vi.mock("@/lib/interface-mode", () => ({ useAdvancedMode: () => fixture.advanced, setAdvancedMode: () => {} }));
+vi.mock("@/lib/interface-mode", () => ({ usePowerMode: () => fixture.power, setPowerMode: () => {} }));
 vi.mock("@/lib/use-owner-or-admin", () => ({ useOwnerOrAdmin: () => true }));
 vi.mock("./Avatar", () => ({ BotAvatar: () => null }));
 
@@ -81,7 +81,7 @@ const openWith = async (key: "ArrowDown" | "click") => {
 };
 
 beforeEach(() => {
-  fixture.advanced = false;
+  fixture.power = false;
   fixture.bots = [];
   fixture.instances = [claude(three)];
   fixture.dispatch.mockReset();
@@ -237,7 +237,7 @@ describe("choosing a model with the keyboard", () => {
 
 describe("the full picker's search and the rows around it", () => {
   it("goes from the search to its first result and back, and up to the row above it, so Enter picks what was searched", async () => {
-    fixture.advanced = true;
+    fixture.power = true;
     fixture.instances = [claude(numbered(14))];
     render(ownModelThread("model-1", "model-0"));
     await openWith("click");
@@ -274,8 +274,8 @@ describe("an OpenCode model typed by hand", () => {
   const onOpenCode = (model: string): Bot => ({ ...scout(), modelSelection: { instanceId: "opencode", model } });
   const typedRows = () => [...document.querySelectorAll<HTMLElement>("[data-menu-row]")].filter((candidate) => candidate.textContent?.includes("typed by hand"));
 
-  it.each([false, true])("is picked from the search box (advanced: %s) and then named as typed by hand", async (advanced) => {
-    fixture.advanced = advanced;
+  it.each([false, true])("is picked from the search box (advanced: %s) and then named as typed by hand", async (power) => {
+    fixture.power = power;
     fixture.instances = [opencode];
     render(onOpenCode("opencode/big-pickle"));
     await openWith("click");
@@ -288,8 +288,8 @@ describe("an OpenCode model typed by hand", () => {
     expect(chip().textContent).toContain(`${typed} · typed by hand`);
   });
 
-  it.each([false, true])("is never offered under a provider OpenCode lists no model of (advanced: %s)", async (advanced) => {
-    fixture.advanced = advanced;
+  it.each([false, true])("is never offered under a provider OpenCode lists no model of (advanced: %s)", async (power) => {
+    fixture.power = power;
     fixture.instances = [opencode];
     render(onOpenCode("opencode/big-pickle"));
     await openWith("click");
@@ -299,9 +299,9 @@ describe("an OpenCode model typed by hand", () => {
 });
 
 describe("picking a model that has reasoning levels", () => {
-  for (const advanced of [false, true]) {
-    it(`keeps the ${advanced ? "full" : "Simple"} menu open on the new model so its level can be set next, and Escape still closes it`, async () => {
-      fixture.advanced = advanced;
+  for (const power of [false, true]) {
+    it(`keeps the ${power ? "full" : "Simple"} menu open on the new model so its level can be set next, and Escape still closes it`, async () => {
+      fixture.power = power;
       render();
       await openWith("ArrowDown");
       press("ArrowDown");
@@ -314,7 +314,7 @@ describe("picking a model that has reasoning levels", () => {
       }));
       expect(menu()).not.toBeNull();
       expect(chip().getAttribute("aria-expanded")).toBe("true");
-      expect(menu()!.querySelector(advanced ? 'select[aria-label="Reasoning effort"]' : "[data-effort-pill]")).not.toBeNull();
+      expect(menu()!.querySelector(power ? 'select[aria-label="Reasoning effort"]' : "[data-effort-pill]")).not.toBeNull();
 
       // The store applies the pick; the picked row may be redrawn elsewhere, but focus stays in the menu.
       render(scout("claude-sonnet-5-5"));
@@ -425,10 +425,10 @@ describe("a model the organization turned off", () => {
   const blockedThree: Option[] = three.map((option) => option.id === "claude-sonnet-5-5" ? { ...option, orgBlocked: true } : option);
   const row = () => document.querySelector<HTMLButtonElement>("[data-org-blocked]")!;
 
-  for (const advanced of [false, true]) {
-    const name = advanced ? "the full picker" : "the Simple menu";
+  for (const power of [false, true]) {
+    const name = power ? "the full picker" : "the Simple menu";
     it(`${name} keeps it visible, disabled, with the reason, and it cannot be picked`, async () => {
-      fixture.advanced = advanced;
+      fixture.power = power;
       fixture.instances = [claude(blockedThree)];
       render();
       await openWith("click");
@@ -442,7 +442,7 @@ describe("a model the organization turned off", () => {
     });
 
     it(`${name}: the arrows go past it`, async () => {
-      fixture.advanced = advanced;
+      fixture.power = power;
       fixture.instances = [claude(blockedThree)];
       render();
       await openWith("ArrowDown");
@@ -472,7 +472,7 @@ describe("a model the organization turned off", () => {
   });
 
   it("the full picker opens on a row it can focus when the selection is the blocked one", async () => {
-    fixture.advanced = true;
+    fixture.power = true;
     fixture.instances = [claude(blockedThree)];
     render(scout("claude-sonnet-5-5"));
     await openWith("ArrowDown");

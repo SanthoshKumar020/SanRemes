@@ -6,7 +6,7 @@ import { BookOpen, Crown, Pencil, Sparkles, Wand2 } from "lucide-react";
 import { cn } from "@/lib/cn";
 import { t } from "@/lib/i18n";
 import { emailGateDone } from "@/lib/analytics";
-import { useAdvancedMode } from "@/lib/interface-mode";
+import { usePowerMode } from "@/lib/interface-mode";
 import { DEFAULT_BOT_NAME, myDefaultBot, setWelcomingBot, useViewerEmail } from "@/lib/default-bot";
 import { landInSidebar } from "@/lib/sanremes-landing";
 import { firstReplyPending } from "@/lib/corner-popup";
@@ -99,7 +99,7 @@ const LINES = [[Sparkles, "sanremesWelcome.line.helper"], [BookOpen, "sanremesWe
 export function SanRemesWelcomeCard({ bot, onClose }: { bot: Bot; onClose: () => void }) {
   const { state, dispatch } = useStore();
   const lines = state.config?.team ? LINES.filter(([, key]) => key !== "sanremesWelcome.line.powers") : LINES;
-  const advanced = useAdvancedMode();
+  const power = usePowerMode();
   const reduced = usePrefersReducedMotion();
   const [draft, setDraft] = useState<WelcomeDraft>(() => draftOf(bot));
   const [editing, setEditing] = useState(false);
@@ -152,7 +152,7 @@ export function SanRemesWelcomeCard({ bot, onClose }: { bot: Bot; onClose: () =>
   };
 
   return (
-    <div ref={overlayRef} className={cn("fixed inset-0 z-50 flex items-start justify-center overflow-y-auto px-6 pb-6 pt-[min(6vh,48px)]", advanced ? "bg-black/55" : "ui-scrim", leaving && "pointer-events-none")} data-sanremes-welcome="">
+    <div ref={overlayRef} className={cn("fixed inset-0 z-50 flex items-start justify-center overflow-y-auto px-6 pb-6 pt-[min(6vh,48px)]", power ? "bg-black/55" : "ui-scrim", leaving && "pointer-events-none")} data-sanremes-welcome="">
       <div
         ref={dialogRef}
         role="dialog"
@@ -165,7 +165,7 @@ export function SanRemesWelcomeCard({ bot, onClose }: { bot: Bot; onClose: () =>
           event.preventDefault();
           if (editing && panelRef.current?.contains(event.target as Node)) { setEditing(false); pictureRef.current?.focus(); } else dismiss();
         }}
-        className={cn("animate-pop-in w-full max-w-[460px] rounded-2xl px-6 pb-5 pt-5", advanced ? "border border-hairline/50 bg-panel shadow-2xl" : "ui-modal border-0")}
+        className={cn("animate-pop-in w-full max-w-[460px] rounded-2xl px-6 pb-5 pt-5", power ? "border border-hairline/50 bg-panel shadow-2xl" : "ui-modal border-0")}
       >
         <div className="flex flex-col items-center text-center">
           <button
@@ -188,7 +188,7 @@ export function SanRemesWelcomeCard({ bot, onClose }: { bot: Bot; onClose: () =>
               <Pencil size={13} />
             </span>
           </button>
-          <h2 id="sanremes-welcome-title" className={cn("mt-3 text-ink", advanced ? "text-[20px] font-semibold" : "text-[17px] font-medium leading-6 tracking-[-0.008em]")}>{t("sanremesWelcome.title", { name })}</h2>
+          <h2 id="sanremes-welcome-title" className={cn("mt-3 text-ink", power ? "text-[20px] font-semibold" : "text-[17px] font-medium leading-6 tracking-[-0.008em]")}>{t("sanremesWelcome.title", { name })}</h2>
           <ul className="mt-3 space-y-1.5 text-left text-[14px] leading-snug text-ink-secondary">
             {lines.map(([Icon, key]) => (
               <li key={key} className="flex items-start gap-2.5"><Icon size={15} className="mt-0.5 shrink-0 text-ink-tertiary" aria-hidden="true" />{t(key)}</li>
@@ -212,13 +212,13 @@ export function SanRemesWelcomeCard({ bot, onClose }: { bot: Bot; onClose: () =>
           </div>
         </div>
 
-        <div className={cn("mt-4 flex flex-col-reverse gap-2 sm:flex-row sm:items-center", advanced ? "sm:justify-between" : "sm:justify-end")}>
+        <div className={cn("mt-4 flex flex-col-reverse gap-2 sm:flex-row sm:items-center", power ? "sm:justify-between" : "sm:justify-end")}>
           <button type="button" data-sanremes-welcome-later="" onClick={() => choose(false)} title={t("sanremesWelcome.notNowHint", { name })}
-            className={advanced ? "rounded-full px-3 py-2 text-[13px] text-ink-secondary hover:bg-raised-hover hover:text-ink" : "ui-button ui-button-pill"}>
+            className={power ? "rounded-full px-3 py-2 text-[13px] text-ink-secondary hover:bg-raised-hover hover:text-ink" : "ui-button ui-button-pill"}>
             {t("sanremesWelcome.notNow")}
           </button>
           <button type="button" data-sanremes-welcome-add="" onClick={() => choose(true)}
-            className={advanced ? "rounded-full bg-accent px-5 py-2.5 text-[14px] font-medium text-accent-ink hover:brightness-110" : "ui-button ui-button-pill ui-button-primary"}>
+            className={power ? "rounded-full bg-accent px-5 py-2.5 text-[14px] font-medium text-accent-ink hover:brightness-110" : "ui-button ui-button-pill ui-button-primary"}>
             {t("sanremesWelcome.add", { name })}
           </button>
         </div>

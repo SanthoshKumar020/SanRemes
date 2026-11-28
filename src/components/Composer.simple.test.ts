@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-// Simple mode's composer: one pill with a round + (attach, Work until done or Finish together, Teach a task), a chip for a
+// Default's composer: one pill with a round + (attach, Work until done or Finish together, Teach a task), a chip for a
 // mode only while this conversation turns it on, and one round button in the bot's tone that calls, sends or stops.
 import { createElement } from "react";
 import { flushSync } from "react-dom";
@@ -12,7 +12,7 @@ import { userBubbleTone } from "@/lib/user-bubble-tone";
 import { BOT_BUTTON, botButtonTone } from "@/lib/bot-button";
 
 const fixture = vi.hoisted(() => ({
-  advanced: false,
+  power: false,
   admin: true,
   agentsMcp: true,
   dispatch: vi.fn(),
@@ -34,7 +34,7 @@ vi.mock("@/state/store", async (importOriginal) => {
 vi.mock("@/lib/analytics", () => ({ track: vi.fn() }));
 vi.mock("@/lib/cloud-guest", async (importOriginal) => ({ ...await importOriginal<typeof import("@/lib/cloud-guest")>(), useReactor: () => "user" }));
 vi.mock("@/lib/use-owner-or-admin", () => ({ useOwnerOrAdmin: () => fixture.admin }));
-vi.mock("@/lib/interface-mode", () => ({ useAdvancedMode: () => fixture.advanced, setAdvancedMode: vi.fn() }));
+vi.mock("@/lib/interface-mode", () => ({ usePowerMode: () => fixture.power, setPowerMode: vi.fn() }));
 vi.mock("./CallView", () => ({ CallButton: (props: Record<string, unknown>) => {
   fixture.call = props;
   return null;
@@ -86,7 +86,7 @@ function openPlus() {
 }
 
 beforeEach(() => {
-  fixture.advanced = false;
+  fixture.power = false;
   fixture.admin = true;
   fixture.agentsMcp = true;
   fixture.liveCall = null;

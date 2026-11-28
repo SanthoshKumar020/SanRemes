@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { readAdvancedMode, useAdvancedMode } from "@/lib/interface-mode";
+import { readPowerMode, usePowerMode } from "@/lib/interface-mode";
 import { ANCHOR_EFFECTS, currentStep, stepNumber, TOUR_STEPS, withTourFinished, type TourEffect, type TourStep } from "@/lib/guided-tour";
 import { t } from "@/lib/i18n";
 import type { SanRemesState } from "@/lib/mascot";
@@ -43,7 +43,7 @@ function press(anchor: string): boolean {
 export function GuidedTour() {
   const { state, dispatch } = useStore();
   const record = state.config?.onboarding;
-  const step = currentStep(record, useAdvancedMode());
+  const step = currentStep(record, usePowerMode());
   const saving = useRef(false);
   const pending = useRef<Promise<unknown>>(Promise.resolve());
   const latestRecord = useRef(record);
@@ -83,7 +83,7 @@ export function GuidedTour() {
           dispatch({ type: "togglePlugins", open: false });
           return;
         case "openAutomations":
-          if (!press("nav-automations") && readAdvancedMode()) dispatch({ type: "showRoutines" });
+          if (!press("nav-automations") && readPowerMode()) dispatch({ type: "showRoutines" });
           return;
         case "backToChat":
           dispatch({ type: "showChat" });

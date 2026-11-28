@@ -110,7 +110,7 @@ export function SetupOffer({ botId, threadId, message, transcript }: { botId: st
       className="w-full max-w-[min(var(--chat-bubble-max),var(--chat-bubble-pct))] rounded-[18px] bg-composer px-2 pb-2 pt-3 ring-[0.5px] ring-ink/10">
       <div className="flex items-start justify-between gap-2 ps-3 pe-1">
         <div className="min-w-0">
-          <h3 dir="auto" className="py-px text-[16px] font-semibold leading-[22px] text-ink">{title}</h3>
+          <h3 dir="auto" className="py-px text-[17px] font-semibold leading-6 text-ink">{title}</h3>
           {!settled && <p dir="auto" className="text-[13px] leading-[18px] text-ink-tertiary">{t("chat.setupCard.hint", { name: bot.name })}</p>}
         </div>
         {!settled && <button type="button" onClick={close} aria-label={t("common.close")} title={t("common.close")}

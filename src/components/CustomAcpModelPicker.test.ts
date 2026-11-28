@@ -13,7 +13,7 @@ const fixture = vi.hoisted(() => {
   vi.stubGlobal("window", {});
   vi.stubGlobal("localStorage", { getItem: () => null, setItem: () => {} });
   return { instances: [] as InstanceInfo[], modelVariantSessions: {} as AppState["modelVariantSessions"], dispatch: vi.fn(),
-    values: [] as unknown[], index: 0, own: 0, advanced: false };
+    values: [] as unknown[], index: 0, own: 0, power: false };
 });
 vi.mock("@/state/store-select", async (importOriginal) => (await import("@/testing/plain-store-select")).plainStoreSelect(await importOriginal()));
 vi.mock("react", async (original) => ({
@@ -28,7 +28,7 @@ vi.mock("react", async (original) => ({
   useEffect: () => {},
 }));
 vi.mock("./MenuMotion", () => ({ useMenuMotion: (open: boolean) => ({ shown: open, closing: false, className: "" }) }));
-vi.mock("@/lib/interface-mode", () => ({ useAdvancedMode: () => fixture.advanced, setAdvancedMode: () => {} }));
+vi.mock("@/lib/interface-mode", () => ({ usePowerMode: () => fixture.power, setPowerMode: () => {} }));
 vi.mock("@/lib/use-owner-or-admin", () => ({ useOwnerOrAdmin: () => true }));
 vi.mock("@/state/store", async (original) => ({
   ...await original<typeof import("@/state/store")>(),
@@ -49,7 +49,7 @@ beforeAll(async () => {
 afterAll(async () => { vi.unstubAllGlobals(); if (nativeDirectory) await rm(nativeDirectory, { recursive: true, force: true }); });
 beforeEach(() => {
   fixture.dispatch.mockClear(); fixture.modelVariantSessions = {};
-  fixture.values = []; fixture.index = 0; fixture.own = 0; fixture.advanced = false;
+  fixture.values = []; fixture.index = 0; fixture.own = 0; fixture.power = false;
 });
 
 const engine = (instanceId: string): InstanceInfo => ({

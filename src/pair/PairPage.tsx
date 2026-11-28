@@ -84,7 +84,7 @@ export function pairTitle(environment: EnvironmentDescriptor | null, mode: "emai
 /** A team's page whose session ended because its person is no longer in the team: one sentence, nothing that can't work. */
 export function TeamLeftPage({ team }: { team: string | null }) {
   return <main data-team-left className="flex min-h-screen items-center justify-center bg-app px-6 text-ink">
-    <p role="status" className="max-w-[420px] text-[16px]">{t("homeLine.left", { name: team ?? t("pair.thisSanRemes", { app: productName() }) })}</p>
+    <p role="status" className="max-w-[420px] text-[15px]">{t("homeLine.left", { name: team ?? t("pair.thisSanRemes", { app: productName() }) })}</p>
   </main>;
 }
 

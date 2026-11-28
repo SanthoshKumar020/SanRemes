@@ -57,7 +57,7 @@ export function AutomationPanel({ automation, sentence, onClose, onEdit, onDelet
     <aside aria-label={t("automations.panel.label")} className="flex h-full w-[min(380px,100vw)] shrink-0 flex-col border-l border-hairline/40 bg-panel">
       <div className="flex items-start gap-3 border-b border-hairline/40 px-5 py-4">
         <div className="min-w-0 flex-1">
-          <h2 className="text-[16px] font-semibold leading-snug text-ink">{name || sentence}</h2>
+          <h2 className="text-[17px] font-semibold leading-6 text-ink">{name || sentence}</h2>
           {name && <p className="mt-0.5 text-[13px] text-ink-secondary">{automationSubtitle(automation, botName)}</p>}
         </div>
         <button type="button" onClick={onClose} className="rounded-full p-1.5 text-ink-secondary hover:bg-raised hover:text-ink" aria-label={t("automations.panel.close")}><X size={16} /></button>
@@ -72,7 +72,7 @@ export function AutomationPanel({ automation, sentence, onClose, onEdit, onDelet
         </div>
 
         {webhook && (
-          <section className="rounded-xl border border-hairline/45 bg-inset/50 p-3.5">
+          <section className="rounded-xl border border-hairline bg-inset/50 p-3.5">
             <h3 className="text-[13px] font-medium text-ink">{t("automations.address.title")}</h3>
             <button type="button" disabled={Boolean(actions.busy) || !receiving} onClick={() => void actions.copyAddress(webhook.id)} className={cn(BUTTON, "mt-2.5 bg-accent text-accent-ink hover:brightness-110")}>
               {actions.copied === webhook.id ? <Check size={14} /> : <Copy size={14} />}

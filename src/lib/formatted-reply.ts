@@ -29,7 +29,7 @@ const PIPE_ROW = /^ {0,3}\|/;
 const DELIMITER_ROW = /^ {0,3}\|?(?: *:?-+:? *\|)+(?: *:?-+:? *)?$/;
 const FENCE = /^ {0,3}(`{3,}|~{3,})(.*)$/;
 
-/** Splits a reply into prose and its tables, so Simple mode can draw each table as its own card. A table starts at a
+/** Splits a reply into prose and its tables, so Default can draw each table as its own card. A table starts at a
  * top-level line opening with "|" that a delimiter row follows, and runs while its lines open with "|"; nothing inside a
  * code fence counts. A reply with no table comes back as one prose block. */
 export function splitReplyBlocks(text: string): ReplyBlock[] {

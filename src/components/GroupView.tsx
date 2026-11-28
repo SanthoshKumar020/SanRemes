@@ -30,7 +30,7 @@ import { normalizeState } from "@/lib/mascot";
 import { botTextShowsSpeaker, laterTextOwns, runShowsSpeaker } from "@/lib/room-speaker"; import { roomAddressees } from "@/lib/room-addressees";
 import { defaultResponderName, groupResponseHint, jevRoomRoutingOn } from "@/lib/group-routing";
 import { FailedTurnRow, MessageBoundary } from "./ChatView";
-import { useAdvancedMode } from "@/lib/interface-mode";
+import { usePowerMode } from "@/lib/interface-mode";
 import { useCanReact } from "./Reactions";
 import { ClusterLabel } from "./RoomClusterLabel";
 import { PHONE_LAYOUT, useMediaQuery } from "@/lib/use-media-query";
@@ -709,8 +709,8 @@ export function GroupView({ group, inForkPanel = false, bare = false }: { group:
   const threadSpeakerId = roomThreadSpeakerId(group, group.threadId);
   const threadSpeaker = threadSpeakerId ? members.find((b) => b.id === threadSpeakerId) : undefined;
   const setupPending = !remoteClient && roomNeedsSetup(group);
-  const advancedMode = useAdvancedMode();
-  const simpleHeader = simpleRoomHeader({ advanced: advancedMode, remoteClient, group, setupPending });
+  const powerMode = usePowerMode();
+  const simpleHeader = simpleRoomHeader({ power: powerMode, remoteClient, group, setupPending });
 
   const lastGroupMessage = group.messages.at(-1);
   const toolInFlight = lastGroupMessage?.kind === "activity" && lastGroupMessage.tool?.ok === undefined;
@@ -802,7 +802,7 @@ export function GroupView({ group, inForkPanel = false, bare = false }: { group:
       )}
       <GlassScrollFrame className="flex-1 [--glass-tint:var(--color-app)]">
       {/* z-[25]: above the room set-up card (z-20), below the GroupCallOverlay (z-30). */}
-      <GlassBar edge="top" fade={!advancedMode && !remoteClient} className="z-[25]">
+      <GlassBar edge="top" fade={!powerMode && !remoteClient} className="z-[25]">
       {!bare && <RoomHeader
         group={group}
         members={members}

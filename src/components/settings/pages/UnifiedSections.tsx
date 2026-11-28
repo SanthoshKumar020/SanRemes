@@ -16,7 +16,6 @@ import {
 import { useOtherServerName } from "@/lib/other-server";
 import { useSendKey } from "@/lib/send-key";
 import { listensHere, missingListenKey, speechBridge } from "@/lib/speech";
-import { setAdvancedMode, useAdvancedMode } from "@/lib/interface-mode";
 import { useStoreDispatch, useStoreSelector } from "@/state/store-select";
 import { useTeamPeople } from "@/state/team-people";
 import { useDesktopCapabilities } from "../../DesktopCapabilities";
@@ -36,7 +35,7 @@ import { Select } from "../../Select";
 import { SettingRow, SettingsGroup, SettingsLinkRow, SettingsRows, Switch } from "../../SettingsPrimitives";
 import { AppIcon, PlaceBadge } from "../SettingsNav";
 import { InertRow, useSwitchToComputer } from "../inert";
-import { AdvancedSection } from "../AdvancedSection";
+import { PowerSection } from "../PowerSection";
 import { useOtherPlaces, versionLine } from "../settings-context";
 import { useSettingsShell } from "../settings-shell";
 import {
@@ -68,21 +67,21 @@ export function GeneralSection() {
         <div data-settings-block="notifications" className="contents"><DeviceNotificationsRow simple /><NotificationFeedRow simple /></div>
       </SettingsRows>
     </SettingsGroup>
-    <AdvancedSection anchor="typing"><SettingsGroup label={t("settings.simple.group.typing")} block="typing-more">
+    <PowerSection anchor="typing"><SettingsGroup label={t("settings.simple.group.typing")} block="typing-more">
       <SettingsRows selectWidth={208}>
         <SendKeyRow simple />
         <FollowUpRow simple />
       </SettingsRows>
-    </SettingsGroup></AdvancedSection>
+    </SettingsGroup></PowerSection>
     <SettingsGroup label={t("settings.general.startup")} block="startup">
       <SettingsRows><LandingPageRow /></SettingsRows>
     </SettingsGroup>
-    {desk && <AdvancedSection anchor="open-at-login"><SettingsGroup block="open-at-login">
+    {desk && <PowerSection anchor="open-at-login"><SettingsGroup block="open-at-login">
       <SettingsRows>{window.ogb?.openAtLogin ? <OpenAtLoginRow simple /> : <InertRow title={t("settings.openAtLogin.title")} control={<Switch checked={false} tabIndex={-1} aria-label={t("settings.openAtLogin.title")} />} />}</SettingsRows>
-    </SettingsGroup></AdvancedSection>}
-    <AdvancedSection anchor="privacy"><SettingsGroup label={t("settings.general.privacy")} block="privacy">
+    </SettingsGroup></PowerSection>}
+    <PowerSection anchor="privacy"><SettingsGroup label={t("settings.general.privacy")} block="privacy">
       <SettingsRows><AnalyticsRow simple /></SettingsRows>
-    </SettingsGroup></AdvancedSection>
+    </SettingsGroup></PowerSection>
     <AccountPage />
     {ctx.plan && <PlanPage />}
   </>;
@@ -142,7 +141,7 @@ function PlacesFromHere() {
           onClick={() => void workspaces.add?.("address")} data={{ "data-server-connect": "" }} />}
       </SettingsRows>
     </SettingsGroup>
-    {ctx.advanced && <SettingsGroup label={t("connectedWorkspaces.localTitle")} block="environments">
+    {ctx.power && <SettingsGroup label={t("connectedWorkspaces.localTitle")} block="environments">
       <SettingsRows><InertRow title={t("connectedWorkspaces.newEnvironment")} /></SettingsRows>
     </SettingsGroup>}
   </>;
@@ -275,21 +274,13 @@ export function ShortcutsSection() {
 
 export function AdvancedSettingsSection() {
   const { ctx, place } = useSettingsShell();
-  const advanced = useAdvancedMode();
   const desk = ctx.desktop && !ctx.client;
   return <>
-    <SettingsGroup block="advanced-mode">
-      <SettingsRows>
-        <SettingRow title={t("settings.advancedMode.title")} subtitle={t("settings.advancedMode.subtitle")}>
-          <Switch checked={advanced} aria-label={t("settings.advancedMode.title")} data-settings-advanced-switch="" onClick={() => setAdvancedMode(!advanced)} />
-        </SettingRow>
-      </SettingsRows>
-    </SettingsGroup>
-    {desk && <AdvancedSection anchor="diagnostics"><SettingsGroup label={t("settings.app.diagnostics")} block="diagnostics">
+    {desk && <PowerSection anchor="diagnostics"><SettingsGroup label={t("settings.app.diagnostics")} block="diagnostics">
       <SettingsRows>{window.ogb?.exportDiagnostics ? <DiagnosticsRow simple /> : <InertRow title={t("settings.app.diagnostics")}
         control={<button type="button" className="ui-button" tabIndex={-1}>{t("settings.diagnostics.export")}</button>} />}</SettingsRows>
-    </SettingsGroup></AdvancedSection>}
-    {place.kind === "server" && !ctx.client && <AdvancedSection anchor="address"><CustomDomainSettings /></AdvancedSection>}
+    </SettingsGroup></PowerSection>}
+    {place.kind === "server" && !ctx.client && <PowerSection anchor="address"><CustomDomainSettings /></PowerSection>}
     <SettingsGroup label={t("settings.advanced.developer")} block="developer">
       <SettingsRows>
         <div data-settings-block="mcp-server" className="contents"><UnavailableRow title={t("settings.advanced.mcpServer")} subtitle={t("settings.advanced.mcpServerLine")} /></div>
@@ -336,8 +327,8 @@ export function AboutSection() {
       <SettingsRows>
         <SettingsLinkRow title={t("sidebar.menu.help")} external onClick={() => void openExternalLink(HELP_CENTER_URL)} />
         <SettingsLinkRow title={t("sidebar.menu.shortcuts")} onClick={() => go("shortcuts")} />
-        {ctx.advanced && <SettingsLinkRow title={t("sidebar.menu.feedback")} external onClick={() => void openExternalLink(FEEDBACK_URL)} />}
-        {ctx.advanced && !ctx.client && <ReplayTourRow />}
+        {ctx.power && <SettingsLinkRow title={t("sidebar.menu.feedback")} external onClick={() => void openExternalLink(FEEDBACK_URL)} />}
+        {ctx.power && !ctx.client && <ReplayTourRow />}
       </SettingsRows>
     </SettingsGroup>
   </>;

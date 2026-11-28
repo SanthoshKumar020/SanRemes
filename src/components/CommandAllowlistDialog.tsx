@@ -137,7 +137,7 @@ export function CommandAllowlistDialog({ botId, botName, threadId, onClose }: {
       >
         <div className="flex shrink-0 items-start justify-between gap-4 px-5 pt-5">
           <div className="min-w-0">
-            <h2 id={titleId} className="text-[16px] font-semibold text-ink">{t("commandAllowlist.title")}</h2>
+            <h2 id={titleId} className="text-[20px] font-semibold leading-[26px] text-ink">{t("commandAllowlist.title")}</h2>
             <p className="mt-1 text-[12px] text-ink-secondary">{t("commandAllowlist.forBot", { name: botName })}</p>
           </div>
           <button ref={closeRef} type="button" onMouseDown={(event) => event.stopPropagation()} onClick={onClose} aria-label={t("commandAllowlist.close")}

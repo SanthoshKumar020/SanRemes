@@ -16,7 +16,7 @@ vi.mock("@/state/store", async (importOriginal) => ({
     refreshInstances: vi.fn(),
   }),
 }));
-vi.mock("@/lib/interface-mode", () => ({ useAdvancedMode: () => false, setAdvancedMode: vi.fn() }));
+vi.mock("@/lib/interface-mode", () => ({ usePowerMode: () => false, setPowerMode: vi.fn() }));
 vi.mock("@/lib/analytics", () => ({ analyticsEnabled: () => false, setAnalyticsEnabled: vi.fn() }));
 vi.mock("@/lib/use-owner-or-admin", () => ({ useOwnerOrAdmin: () => null }));
 vi.mock("./DesktopCapabilities", () => ({ useDesktopCapabilities: () => ({ capabilities: { host: {} } }) }));
@@ -29,7 +29,7 @@ for (const [path, name] of [
 ] as const) vi.doMock(path, async (importOriginal) => ({ ...await importOriginal<Record<string, unknown>>(), [name]: () => null }));
 
 const { SettingsModal } = await import("./SettingsModal");
-const { setAdvancedMode } = await import("@/lib/interface-mode");
+const { setPowerMode } = await import("@/lib/interface-mode");
 let host: HTMLDivElement;
 let root: Root;
 const scrolled = fixture.scrolled;
@@ -63,7 +63,7 @@ const type = (value: string) => {
   flushSync(() => search().dispatchEvent(new Event("input", { bubbles: true })));
 };
 
-describe("Settings search in Simple mode", () => {
+describe("Settings search in Default", () => {
   it("opens with the search field focused, and / or ⌘F come back to it from anywhere in Settings", () => {
     expect(document.activeElement).toBe(search());
     flushSync(() => dialog().focus());
@@ -83,12 +83,12 @@ describe("Settings search in Simple mode", () => {
     expect(document.querySelector("[data-settings-hit]")!.textContent).toContain("Computers");
   });
 
-  it("tags an Advanced row from Simple; choosing it lands on the row and Simple mode stays on", () => {
+  it("tags an Advanced row from Simple; choosing it lands on the row and Default stays on", () => {
     type("parallel threads");
     const hit = document.querySelector<HTMLButtonElement>('[data-settings-hit="parallel"]')!;
     expect(hit.textContent).toContain("Advanced");
     flushSync(() => hit.click());
-    expect(vi.mocked(setAdvancedMode)).not.toHaveBeenCalled();
+    expect(vi.mocked(setPowerMode)).not.toHaveBeenCalled();
     expect(fixture.dispatch).toHaveBeenCalledWith({ type: "toggleAppSettings", open: true, section: "team-defaults" });
   });
 

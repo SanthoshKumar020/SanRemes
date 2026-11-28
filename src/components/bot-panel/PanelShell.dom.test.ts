@@ -19,7 +19,7 @@ vi.mock("@/state/team-people", async (importOriginal) => ({
   ...await importOriginal<typeof import("@/state/team-people")>(),
   useTeamPeople: () => fixture.team,
 }));
-vi.mock("@/lib/interface-mode", () => ({ useAdvancedMode: () => false, readAdvancedMode: () => false, setAdvancedMode: vi.fn() }));
+vi.mock("@/lib/interface-mode", () => ({ usePowerMode: () => false, readPowerMode: () => false, setPowerMode: vi.fn() }));
 vi.mock("../DesktopCapabilities", async (importOriginal) => ({
   ...await importOriginal<typeof import("../DesktopCapabilities")>(),
   useCaptionChrome: () => ({ dragProps: {}, padClass: "" }),

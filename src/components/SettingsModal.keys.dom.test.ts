@@ -8,7 +8,7 @@ import type { AppSettingsSection } from "@/state/store";
 
 const fx = vi.hoisted(() => ({
   section: "engines" as AppSettingsSection,
-  advanced: false,
+  power: false,
   config: {} as Record<string, unknown>,
   listeners: new Set<() => void>(),
   dispatch: vi.fn(),
@@ -31,7 +31,7 @@ vi.mock("@/state/store", async (original) => {
     },
   };
 });
-vi.mock("@/lib/interface-mode", () => ({ useAdvancedMode: () => fx.advanced, setAdvancedMode: vi.fn() }));
+vi.mock("@/lib/interface-mode", () => ({ usePowerMode: () => fx.power, setPowerMode: vi.fn() }));
 vi.mock("@/lib/analytics", () => ({ analyticsEnabled: () => false, setAnalyticsEnabled: vi.fn(), track: vi.fn() }));
 vi.mock("@/lib/use-owner-or-admin", () => ({ useOwnerOrAdmin: () => null }));
 vi.mock("./DesktopCapabilities", () => ({ useDesktopCapabilities: () => ({ capabilities: {} }) }));
@@ -92,8 +92,8 @@ afterEach(() => {
 });
 
 describe("searching Settings for a key", () => {
-  it.each([false, true])("lists it by name and section and lands on its row, focused (Advanced: %s)", async (advanced) => {
-    fx.advanced = advanced;
+  it.each([false, true])("lists it by name and section and lands on its row, focused (Advanced: %s)", async (power) => {
+    fx.power = power;
     flushSync(() => root.render(createElement(SettingsModal)));
     type("fish");
     const found = result("fishAudio")!;

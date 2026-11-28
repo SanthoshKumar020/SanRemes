@@ -19,12 +19,12 @@ vi.mock("@/state/store", async (importOriginal) => {
   }) };
 });
 vi.mock("@/lib/analytics", () => ({ track: vi.fn() }));
-// The model picker in Advanced mode's footer reads a store this file does not build.
+// The model picker in Power mode's footer reads a store this file does not build.
 vi.mock("./ModelPicker", () => ({ ModelPicker: () => null }));
 vi.mock("@/lib/use-slash-skills", () => ({ useSlashSkills: () => [] }));
 vi.mock("@/lib/use-owner-or-admin", () => ({ useOwnerOrAdmin: () => false }));
 vi.mock("./CallView", () => ({ CallButton: () => null }));
-// A whole capabilities object: Advanced mode (on whenever a saved draft exists) renders the place chip, which reads
+// A whole capabilities object: Power mode (on whenever a saved draft exists) renders the place chip, which reads
 // host.platform.
 vi.mock("./DesktopCapabilities", async () => {
   const { initialDesktopCapabilities } = await import("@/lib/desktop");

@@ -1,10 +1,10 @@
 import { Component, type ReactNode } from "react";
 
-import { useAdvancedMode } from "@/lib/interface-mode";
+import { usePowerMode } from "@/lib/interface-mode";
 import { plainBotBubble } from "./chat-bubble";
 
 function FallbackBubble({ text }: { text: string }) {
-  const simple = !useAdvancedMode();
+  const simple = !usePowerMode();
   return <div data-chat-bubble={simple ? "simple" : ""} className={plainBotBubble(simple)}>{text}</div>;
 }
 

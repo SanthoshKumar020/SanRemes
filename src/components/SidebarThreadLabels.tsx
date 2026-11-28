@@ -31,7 +31,7 @@ type FillBot = FoldBot & Pick<Bot, "threadId" | "switchingTo">;
 
 export const threadLabelsId = (botId: string) => `thread-labels-${botId}`;
 
-/** Simple mode's chevron on a bot row: unfolds the bot's threads under it. A bot with one thread gets New thread here. */
+/** Default's chevron on a bot row: unfolds the bot's threads under it. A bot with one thread gets New thread here. */
 export function ThreadFoldChevron({ bot, dispatch }: { bot: FoldBot; dispatch: Dispatch<Action> }) {
   const unfolded = useThreadsUnfolded(bot.id);
   if (!canUnfold(bot)) {
@@ -65,7 +65,7 @@ function StatusMark({ row }: { row: LabelRow }) {
   }
 }
 
-/** The rows under a bot in Simple mode's sidebar: what is going on while folded, the bot's active threads unfolded. */
+/** The rows under a bot in Default's sidebar: what is going on while folded, the bot's active threads unfolded. */
 export function SidebarThreadLabels({ bot, selected, drafting = false, rowThreadId, pendingQueued, dispatch }: {
   bot: Bot; selected: boolean; drafting?: boolean; rowThreadId: string; pendingQueued: AppState["pendingQueued"]; dispatch: Dispatch<Action>;
 }) {

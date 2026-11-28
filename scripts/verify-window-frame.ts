@@ -34,9 +34,9 @@ type Step = (page: HeadlessPage) => Promise<void>;
 /** Each view: its query, what must be on screen before the picture, the window's width, and what to do first. */
 const VIEWS: Array<{ name: string; query: string; ready: string; width?: number; bar?: true; act?: Step }> = [
   { name: "frame", query: "chrome=1", ready: RAIL_READY, bar: true },
-  { name: "frame-simple", query: "chrome=1&mode=simple", ready: RAIL_READY, bar: true },
+  { name: "frame-default", query: "chrome=1&mode=default", ready: RAIL_READY, bar: true },
   { name: "frame-windows", query: "chrome=1&platform=win32", ready: RAIL_READY, bar: true },
-  { name: "frame-windows-simple", query: "chrome=1&platform=win32&mode=simple", ready: RAIL_READY, bar: true },
+  { name: "frame-windows-default", query: "chrome=1&platform=win32&mode=default", ready: RAIL_READY, bar: true },
   { name: "frame-update", query: "chrome=1&update=downloaded", ready: `${RAIL_READY} && document.querySelector('${BAR} [data-update-indicator]')`, bar: true },
   { name: "frame-downloading", query: "chrome=1&update=downloading", ready: `${RAIL_READY} && document.querySelector('${BAR} [data-update-indicator]')`, bar: true },
   { name: "frame-team", query: "chrome=1&team=1", ready: RAIL_READY, bar: true },
@@ -44,16 +44,16 @@ const VIEWS: Array<{ name: string; query: string; ready: string; width?: number;
   { name: "frame-computer", query: "chrome=1&place=computer&rail=1", ready: RAIL_READY, bar: true },
   { name: "frame-long-name", query: "chrome=1&team=1&teamname=Northwind%20Analytics%20Research%20and%20Planning%20Group", ready: RAIL_READY, width: 900, bar: true },
   { name: "frame-icons", query: "chrome=1&density=icons", ready: RAIL_READY },
-  { name: "frame-icons-simple", query: "chrome=1&density=icons&mode=simple", ready: RAIL_READY },
+  { name: "frame-icons-default", query: "chrome=1&density=icons&mode=default", ready: RAIL_READY },
   // The sidebar's edge, dragged: narrower (the edge lit), then past the point where it becomes the column of avatars.
   { name: "frame-drag", query: "chrome=1", ready: `${RAIL_READY} && document.querySelector('[data-sidebar-resize]')`, act: (page) => dragEdge(page, 250) },
-  { name: "frame-drag-simple", query: "chrome=1&mode=simple", ready: `${RAIL_READY} && document.querySelector('[data-sidebar-resize]')`, act: (page) => dragEdge(page, 250) },
+  { name: "frame-drag-default", query: "chrome=1&mode=default", ready: `${RAIL_READY} && document.querySelector('[data-sidebar-resize]')`, act: (page) => dragEdge(page, 250) },
   { name: "frame-drag-avatars", query: "chrome=1", ready: `${RAIL_READY} && document.querySelector('[data-sidebar-resize]')`, act: (page) => dragEdge(page, 110) },
   { name: "frame-drag-out", query: "chrome=1&density=icons", ready: `${RAIL_READY} && document.querySelector('[data-sidebar-resize]')`, act: (page) => dragEdge(page, 170, true) },
-  { name: "frame-edge-hover", query: "chrome=1&density=icons&mode=simple", ready: `${RAIL_READY} && document.querySelector('[data-sidebar-resize]')`, act: hoverEdge },
+  { name: "frame-edge-hover", query: "chrome=1&density=icons&mode=default", ready: `${RAIL_READY} && document.querySelector('[data-sidebar-resize]')`, act: hoverEdge },
   // The frame turned off: macOS's window as it was before the frame, and Windows' own title bar once the app started again.
   { name: "frame-off", query: "chrome=1&frame=off", ready: RAIL_READY },
-  { name: "frame-off-simple", query: "chrome=1&frame=off&mode=simple", ready: RAIL_READY },
+  { name: "frame-off-default", query: "chrome=1&frame=off&mode=default", ready: RAIL_READY },
   { name: "frame-off-icons", query: "chrome=1&frame=off&density=icons", ready: RAIL_READY },
   { name: "frame-off-windows", query: "chrome=1&frame=off&platform=win32", ready: RAIL_READY },
   { name: "frame-setting", query: "chrome=1&settings=frame", ready: `${RAIL_READY} && document.querySelector('[data-window-frame-switch]')` },
@@ -184,18 +184,18 @@ try {
           pictures.push({ label, png: await page.capture(CORNER), width: CORNER.width });
         }
         const file = join(shots, `colours-${LOOK[skin] ?? skin}.png`);
-        await sheet(page, `The frame's colour, ${skin}`, [{ label: "Advanced", pictures }], file);
+        await sheet(page, `The frame's colour, ${skin}`, [{ label: "Power", pictures }], file);
         console.log(file);
       }
       if (wanted("skins")) {
         const rows: Array<{ label: string; pictures: Picture[] }> = [];
-        for (const mode of ["", "&mode=simple"]) {
+        for (const mode of ["", "&mode=default"]) {
           const pictures: Picture[] = [];
           for (const skin of ALL_SKINS) {
             await open(page, `${ui.previewUrl}?skin=${skin}&chrome=1${mode}`, RAIL_READY);
             pictures.push({ label: skin, png: await page.capture({ x: 0, y: 0, width: 520, height: 300 }), width: 520 });
           }
-          for (let at = 0; at < pictures.length; at += 4) rows.push({ label: `${mode ? "Simple" : "Advanced"} ${at / 4 + 1}`, pictures: pictures.slice(at, at + 4) });
+          for (let at = 0; at < pictures.length; at += 4) rows.push({ label: `${mode ? "Default" : "Power"} ${at / 4 + 1}`, pictures: pictures.slice(at, at + 4) });
         }
         const file = join(shots, "skins.png");
         await sheet(page, "The frame in every skin", rows, file);

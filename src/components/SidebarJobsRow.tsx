@@ -1,5 +1,5 @@
-// The Jobs row at the top of the sidebar in Simple mode only: the footer Tools list returns null there, so without
-// this row Jobs would have no way in. Advanced mode and the icons column reach it through the footer nav instead.
+// The Jobs row at the top of the sidebar in Default only: the footer Tools list returns null there, so without
+// this row Jobs would have no way in. Power mode and the icons column reach it through the footer nav instead.
 // A dot marks setup still to do: no bot filed under the Jobs section yet.
 import { Briefcase } from "lucide-react";
 

@@ -43,7 +43,7 @@ export function PlaceLookRows() {
   </>;
 }
 
-/** The same rows in a card of their own, in the Simple look in Advanced too. */
+/** The same rows in a card of their own, in the Simple look in Power too. */
 export function PlaceLookCard() {
   return <div data-sidebar-look data-settings-look="simple">
     <SettingsRows><PlaceLookRows /></SettingsRows>

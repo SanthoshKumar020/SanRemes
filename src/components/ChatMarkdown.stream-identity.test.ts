@@ -20,8 +20,8 @@ vi.mock("@/lib/markdown-stream-blocks", async (importOriginal) => {
 });
 vi.mock("@/lib/interface-mode", async (importOriginal) => ({
   ...await importOriginal<typeof import("@/lib/interface-mode")>(),
-  useAdvancedMode: () => true,
-  readAdvancedMode: () => true,
+  usePowerMode: () => true,
+  readPowerMode: () => true,
 }));
 
 const { ChatMarkdown, ensureChatKatex, normalizeMathDelimiters } = await import("./ChatMarkdown");

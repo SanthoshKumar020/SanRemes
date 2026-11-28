@@ -84,7 +84,7 @@ describe("sidebar width preference", () => {
     expect(() => saveSidebarWidth(360, { setItem: () => { throw new Error("blocked"); } })).not.toThrow();
   });
 
-  it("keeps Simple mode's width under its own key, so resizing one mode leaves the other alone", () => {
+  it("keeps Default's width under its own key, so resizing one mode leaves the other alone", () => {
     const setItem = vi.fn();
     saveSidebarWidth(300, { setItem }, SIMPLE_SIDEBAR_WIDTH_KEY);
     expect(setItem).toHaveBeenCalledExactlyOnceWith(SIMPLE_SIDEBAR_WIDTH_KEY, "300");

@@ -29,9 +29,9 @@ const ROOT = fileURLToPath(new URL("../..", import.meta.url));
 export const UI_TOOLS_DIR = join(ROOT, ".sanremes-scratch", "verify-tools");
 /** Verbs that change the fixture or the page; they take the explicit handle, never discovery. */
 export const UI_MUTATING = new Set(["click", "type", "press", "flag", "eval"]);
-export const ENABLE_ADVANCED_UI = `(() => {
-  localStorage.setItem("sanremes-advanced-mode", "1");
-  window.dispatchEvent(new StorageEvent("storage", { key: "sanremes-advanced-mode", storageArea: localStorage }));
+export const ENABLE_POWER_UI = `(() => {
+  localStorage.setItem("sanremes-power-mode", "1");
+  window.dispatchEvent(new StorageEvent("storage", { key: "sanremes-power-mode", storageArea: localStorage }));
   return true;
 })()`;
 /** The sidebar's Tools section starts open, and a click on its header closes it. */

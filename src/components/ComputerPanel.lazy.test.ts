@@ -9,7 +9,7 @@ const fixture = vi.hoisted(() => ({
   boatState: null as string | null,
   posts: [] as string[],
   looks: 0,
-  advanced: true,
+  power: true,
 }));
 vi.mock("./DesktopCapabilities", async (importOriginal) => ({
   ...await importOriginal<typeof import("./DesktopCapabilities")>(),
@@ -25,7 +25,7 @@ vi.mock("./DesktopCapabilities", async (importOriginal) => ({
     },
   }),
 }));
-vi.mock("@/lib/interface-mode", () => ({ useAdvancedMode: () => fixture.advanced, setAdvancedMode: () => {} }));
+vi.mock("@/lib/interface-mode", () => ({ usePowerMode: () => fixture.power, setPowerMode: () => {} }));
 // The owner: starting a cloud computer early is an Admin's shortcut.
 vi.mock("@/lib/use-owner-or-admin", () => ({ useOwnerOrAdmin: () => true }));
 vi.mock("./CloudScreenPreview", () => ({
@@ -105,7 +105,7 @@ afterEach(() => {
   fixture.posts.length = 0;
   fixture.boatState = null;
   fixture.looks = 0;
-  fixture.advanced = true;
+  fixture.power = true;
   vi.useRealTimers();
 });
 
@@ -156,8 +156,8 @@ describe("Computer panel on Cloud computer", () => {
     expect(fixture.posts).toEqual([]);
   });
 
-  it("in Simple mode too: opening it creates nothing, and starting it now is the person's button", async () => {
-    fixture.advanced = false;
+  it("in Default too: opening it creates nothing, and starting it now is the person's button", async () => {
+    fixture.power = false;
     await open(makeBot({ computer: "cloud" }));
     expect(text()).toContain("Scout gets its own cloud desktop from Boat the first time a task needs one. The first start takes about a minute.");
     expect(fixture.posts).toEqual([]);

@@ -5,11 +5,11 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { Bot, InstanceInfo } from "@/state/store";
 
-const fixture = vi.hoisted(() => ({ dispatch: (() => {}) as (...args: unknown[]) => void, instances: [] as unknown[], advanced: true,
+const fixture = vi.hoisted(() => ({ dispatch: (() => {}) as (...args: unknown[]) => void, instances: [] as unknown[], power: true,
   refreshInstances: (() => Promise.resolve()) as () => Promise<void>, refreshModels: ((_id: string) => Promise.resolve()) as (id: string) => Promise<void> }));
 const api = vi.hoisted(() => vi.fn());
 vi.mock("@/state/api", () => ({ api, ApiError: Error }));
-vi.mock("@/lib/interface-mode", () => ({ useAdvancedMode: () => fixture.advanced, setAdvancedMode: () => {} }));
+vi.mock("@/lib/interface-mode", () => ({ usePowerMode: () => fixture.power, setPowerMode: () => {} }));
 vi.mock("@/lib/use-owner-or-admin", () => ({ useOwnerOrAdmin: () => true }));
 // The store's refresh callbacks keep one identity across renders, as the real store's do.
 const refresh = { instances: () => fixture.refreshInstances(), models: (id: string) => fixture.refreshModels(id) };
@@ -49,7 +49,7 @@ const buttonNamed = (name: string) => Array.from(document.querySelectorAll<HTMLB
   .find((button) => button.getAttribute("aria-label") === name || button.textContent?.includes(name));
 
 beforeEach(() => {
-  fixture.advanced = true;
+  fixture.power = true;
   api.mockReset();
   api.mockResolvedValue({ ok: true });
   fixture.dispatch = vi.fn();
@@ -85,8 +85,8 @@ describe("the header model chip and Switch AI", () => {
     expect(vi.mocked(fixture.dispatch).mock.calls.filter(([action]) => (action as { type: string }).type === "setModel")).toEqual([]);
   });
 
-  it("opens the bot panel's picker for Switch AI in Simple mode, where the panel's own Thinking row is the only effort control", () => {
-    fixture.advanced = false;
+  it("opens the bot panel's picker for Switch AI in Default, where the panel's own Thinking row is the only effort control", () => {
+    fixture.power = false;
     fixture.instances = [{ ...opencode, capabilities: { effortLevels: ["low", "high"] } }, codex];
     act(() => root.render(createElement(ModelPicker, { bot: busyBot, threadId: "thread-1", contained: true })));
     act(() => requestAiSwitch({ botId: "sanremes", threadId: "thread-1", turnId: "turn-1", place: "panel" }));
@@ -95,7 +95,7 @@ describe("the header model chip and Switch AI", () => {
   });
 
   it("shows no thinking-level buttons in the chat's menu while the turn runs: the server refuses them until it ends", () => {
-    fixture.advanced = false;
+    fixture.power = false;
     fixture.instances = [{ ...opencode, capabilities: { effortLevels: ["low", "high"] } }, codex];
     const show = (bot: Bot) => act(() => root.render(createElement(ModelPicker, { bot, threadId: "thread-1" })));
     show(busyBot);

@@ -91,7 +91,7 @@ export function createChiefPatch(sanremes: DefaultBotFields, chief: { id: string
 
 export type SetupStep = "ai" | "bots" | "apps" | "cloud";
 
-/** What SanRemes's intro offers to set up in Advanced mode, each optional: only what is still to do, and on a place with
+/** What SanRemes's intro offers to set up in Power mode, each optional: only what is still to do, and on a place with
  * bots of the person's own only an AI, which nothing works without. On a Team Cloud the team's admins set those up. */
 export function setupSteps(input: { aiReady: boolean; ownBots: number; onCloud: boolean; team: boolean; remote: boolean }): SetupStep[] {
   if (input.team) return [];
@@ -120,7 +120,7 @@ export interface IntroFacts {
 /** At most this many chips under SanRemes's look around: a step done or tapped leaves, and the next takes its place. */
 export const INTRO_CHIPS = 3;
 
-/** The chips under SanRemes's look around (Simple mode), in order, before the cap: what is still missing, and on a place
+/** The chips under SanRemes's look around (Default), in order, before the cap: what is still missing, and on a place
  * with bots of the person's own only an AI. Adding a bot lives on the sidebar's +. */
 export function introChips(input: IntroFacts): IntroChip[] {
   if (input.team) return [];

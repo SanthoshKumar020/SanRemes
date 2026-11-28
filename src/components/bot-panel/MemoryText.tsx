@@ -105,7 +105,7 @@ export function MemoryText({ label, doc, placeholder, save, attr }: {
   );
 }
 
-/** Advanced mode's Memory section: the open conversation's own notes above the bot's memory files, when it keeps them. */
+/** Power mode's Memory section: the open conversation's own notes above the bot's memory files, when it keeps them. */
 export function ThreadMemoryCard({ bot }: { bot: Pick<Bot, "id" | "threadId" | "busy" | "memoryEnabled"> }) {
   const [loaded, setLoaded] = useState<{ threadId: string; doc: ThreadNotesDoc } | null>(null);
   useEffect(() => {

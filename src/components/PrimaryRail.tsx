@@ -86,7 +86,7 @@ export function PrimaryRail({ active, onSelect, pinned: controlledPinned, onPinn
           <button type="button" data-primary-rail-destination={id} aria-label={label} title={label}
             aria-current={selected ? "page" : undefined} onClick={() => onSelect(id)}
             className={cn(row(selected), pinned ? pinnedRow : iconRow)}>
-            <Icon size={16} aria-hidden="true" className="shrink-0" />
+            <Icon size={18} aria-hidden="true" className="shrink-0" />
             {pinned && <span className="min-w-0 truncate text-[13px] font-medium leading-[18px]">{label}</span>}
           </button>
         </li>;
@@ -97,7 +97,7 @@ export function PrimaryRail({ active, onSelect, pinned: controlledPinned, onPinn
       <button type="button" data-primary-rail-pin aria-label={pinLabel} title={pinLabel} aria-pressed={pinned}
         onClick={() => setPinned(!pinned)}
         className={cn(row(false), pinned ? pinnedRow : iconRow)}>
-        {pinned ? <PinOff size={16} aria-hidden="true" className="shrink-0" /> : <Pin size={16} aria-hidden="true" className="shrink-0" />}
+        {pinned ? <PinOff size={18} aria-hidden="true" className="shrink-0" /> : <Pin size={18} aria-hidden="true" className="shrink-0" />}
         {pinned && <span className="min-w-0 truncate text-[13px] font-medium leading-[18px]">{pinLabel}</span>}
       </button>
     </div>

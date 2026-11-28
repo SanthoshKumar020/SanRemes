@@ -23,7 +23,7 @@ describe("named links into a bot's settings", () => {
   it("lands the access callers on the Simple page that holds what they are about, else on the Computer tab", () => {
     expect(linkTarget("access", link({ section: "access", page: "apps" }))).toEqual({ tab: "tools", page: "apps" });
     expect(linkTarget("access", link({ section: "access", page: "folder" }))).toEqual({ tab: "computer", page: "folder" });
-    // MCP servers are listed on the apps page; Simple mode has no tool-selection page, so that link opens the Tools & apps tab.
+    // MCP servers are listed on the apps page; Default has no tool-selection page, so that link opens the Tools & apps tab.
     expect(linkTarget("access", link({ section: "access", page: "mcp" }))).toEqual({ tab: "tools", page: "apps" });
     expect(linkTarget("access", link({ section: "access", page: "tools" }))).toEqual({ tab: "computer" });
     // A plain Access link (the team map's computer button) still opens the Computer tab, where Works on lives.

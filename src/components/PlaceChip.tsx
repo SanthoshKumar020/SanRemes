@@ -96,8 +96,8 @@ const DESCRIPTION: Record<Place, "computer.dest.cloudDesc" | "computer.dest.vmDe
   cloud: "computer.dest.cloudDesc", vm: "computer.dest.vmDesc", local: "computer.dest.localDesc", browser: "computer.dest.browserDesc",
 };
 
-/** Simple mode's read-only mark for a conversation that works somewhere other than its bot: the place is chosen in
- * Advanced mode, so here it only shows, beside the +. Nothing when the conversation follows its bot. */
+/** Default's read-only mark for a conversation that works somewhere other than its bot: the place is chosen in
+ * Power mode, so here it only shows, beside the +. Nothing when the conversation follows its bot. */
 export function PlaceMark({ bot, task }: { bot: Pick<Bot, "computer">; task?: Pick<Task, "surface" | "surfaceAuto"> | null }) {
   const pin = personPin(task);
   if (!pin || bot.computer === "off" || pin === bot.computer) return null;

@@ -24,10 +24,10 @@ describe("Inspector's recent event window", () => {
     const acknowledged = mergeInspectorSnapshot(live, {
       entries: [{ kind: "runtime", at: "same", data: first }], total: { runtime: 1, native: 0 },
     });
-    const advanced: InspectorPage = {
+    const power: InspectorPage = {
       entries: [{ kind: "runtime", at: "same", data: { ...event(2), createdAt: "same" } }], total: { runtime: 2, native: 0 },
     };
-    expect(mergeInspectorSnapshot(acknowledged, advanced)).toEqual(advanced);
+    expect(mergeInspectorSnapshot(acknowledged, power)).toEqual(power);
   });
 
   it("preserves distinct equal-time records without an overlap and counts the union once", () => {

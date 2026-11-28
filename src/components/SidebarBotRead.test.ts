@@ -9,9 +9,9 @@ import { setLocale } from "@/lib/i18n";
 
 vi.mock("@/lib/use-owner-or-admin", () => ({ useOwnerOrAdmin: () => true }));
 vi.mock("./DesktopCapabilities", () => ({ useDesktopCapabilities: () => ({}) }));
-const mode = vi.hoisted(() => ({ advanced: true }));
+const mode = vi.hoisted(() => ({ power: true }));
 vi.mock("@/lib/interface-mode", async (original) => ({
-  ...await original<typeof import("@/lib/interface-mode")>(), useAdvancedMode: () => mode.advanced,
+  ...await original<typeof import("@/lib/interface-mode")>(), usePowerMode: () => mode.power,
 }));
 
 const bot: Bot = { id: "reviewer", threadId: "selected", name: "Reviewer", title: "", description: "", color: "green",
@@ -38,7 +38,7 @@ const response = (threadId: string) => {
 };
 
 beforeEach(() => {
-  mode.advanced = true;
+  mode.power = true;
   setLocale("en"); document.documentElement.dataset.reducedMotion = "true";
   container = document.createElement("div"); document.body.append(container); root = createRoot(container);
   state = { ...initialState, bots: [structuredClone(bot)], selectedId: "another-bot" };
@@ -107,8 +107,8 @@ describe("bot menu bulk reads", () => {
     draw(); expect(button()).toBeUndefined();
   });
 
-  it("offers Simple mode one toggle: Mark as read while anything is unread, Mark as unread once nothing is", async () => {
-    mode.advanced = false;
+  it("offers Default one toggle: Mark as read while anything is unread, Mark as unread once nothing is", async () => {
+    mode.power = false;
     const fetch = vi.fn(async (_url: unknown, init?: RequestInit) => response(JSON.parse(String(init?.body)).threadId));
     vi.stubGlobal("fetch", fetch); draw();
     expect(button("Mark as unread")).toBeUndefined();
@@ -121,8 +121,8 @@ describe("bot menu bulk reads", () => {
     expect(state.bots[0]!.unread).toBe(true);
   });
 
-  it("offers Mark as unread in Simple mode when the only unread threads are archived or routine runs", () => {
-    mode.advanced = false;
+  it("offers Mark as unread in Default when the only unread threads are archived or routine runs", () => {
+    mode.power = false;
     state.bots[0]!.unread = false;
     state.bots[0]!.tasks = [
       { threadId: "selected", title: "Selected", createdAt: 1, unread: false },
@@ -135,7 +135,7 @@ describe("bot menu bulk reads", () => {
   });
 });
 
-describe("Advanced mode's bot menu", () => {
+describe("Power mode's bot menu", () => {
   const paused = (all: boolean) => { state = { ...state, config: { ...state.config!, pausedByPerson: { bots: [], departments: [], ...(all ? { all: true as const } : {}) }, heldBots: all ? [bot.id] : [] } }; };
 
   it("offers Pause bot and Pause every bot while nothing is paused", () => {
@@ -160,13 +160,13 @@ describe("Advanced mode's bot menu", () => {
   });
 });
 
-describe("Simple mode's bot menu", () => {
+describe("Default's bot menu", () => {
   const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
   const sheet = () => document.querySelector<HTMLElement>('[data-bot-menu][aria-label="Actions for Reviewer"]')!;
   const more = () => document.querySelector<HTMLElement>("[data-bot-menu-more]")!;
   const flyout = () => document.querySelector('[role="menu"][aria-label="More"]');
   const point = (target: Element, y: number) => target.dispatchEvent(new MouseEvent("pointerover", { bubbles: true, clientX: 60, clientY: y }));
-  beforeEach(() => { mode.advanced = false; });
+  beforeEach(() => { mode.power = false; });
 
   it("leads with Pin, Move and Mark as read, then the thread items, then Rename, then Copy conversation ID and More, and ends with Archive and Delete", () => {
     draw();

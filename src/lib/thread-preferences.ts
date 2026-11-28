@@ -1,6 +1,6 @@
 import { useSyncExternalStore } from "react";
 
-import { useAdvancedMode } from "./interface-mode";
+import { usePowerMode } from "./interface-mode";
 
 export const SHOW_THREADS_KEY = "sanremes-show-threads";
 
@@ -63,5 +63,5 @@ export function useShowThreadsChoice(): boolean {
 
 export function useShowThreads(): boolean {
   const chosen = useShowThreadsChoice();
-  return useAdvancedMode() && chosen;
+  return usePowerMode() && chosen;
 }

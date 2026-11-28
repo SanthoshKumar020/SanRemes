@@ -21,7 +21,7 @@ beforeEach(() => {
   host = document.createElement("div");
   document.body.append(host);
   root = createRoot(host);
-  const ctx = fullContext({ advanced: false });
+  const ctx = fullContext({ power: false });
   act(() => root.render(createElement(StoreContext.Provider, { value: { state: initialState, dispatch: vi.fn() } as never },
     createElement(SettingsNav, { ctx, place, pages: visiblePages(ctx), current: "computers", query: "", hits: [], keyHits: [], narrow: false,
       onQuery: vi.fn(), onOpen: vi.fn(), onHit: vi.fn(), onKey: vi.fn(), onClose: vi.fn() }))));

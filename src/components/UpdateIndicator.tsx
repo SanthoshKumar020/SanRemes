@@ -9,7 +9,7 @@ import { productName } from "../lib/brand";
 import { BOT_BUTTON, botButtonStyle } from "@/lib/bot-button";
 import { cn } from "@/lib/cn";
 import { t } from "@/lib/i18n";
-import { useAdvancedMode } from "@/lib/interface-mode";
+import { usePowerMode } from "@/lib/interface-mode";
 import { useDesktopCapabilities, windowFramed } from "./DesktopCapabilities";
 
 export function updateIndicatorShown(state: UpdaterState | null): boolean {
@@ -28,21 +28,21 @@ export function updateIndicatorLabel(state: UpdaterState): string {
     : t("update.button.downloading", { percent: Math.round(state.percent) });
 }
 
-/** `bar`: in the window frame's top bar, a download arrow in that bar's button look (the class given). In Advanced, a
+/** `bar`: in the window frame's top bar, a download arrow in that bar's button look (the class given). In Power, a
  * framed window shows only that arrow, so the sidebar's round buttons draw nothing. In Simple the sidebar's button is
  * the one, a round blue button the height of the Connect apps pill, and the top bar leaves its arrow out while the
  * sidebar is on screen (WindowFrameBar's `sidebarUpdate`). */
 export function UpdateIndicator({ className, bar }: { className?: string; bar?: string }) {
   const state = useUpdaterState();
   const framed = windowFramed(useDesktopCapabilities().capabilities);
-  const advanced = useAdvancedMode();
+  const power = usePowerMode();
   const [open, setOpen] = useState(false);
   const buttonRef = useRef<HTMLButtonElement>(null);
   const settled = !state || state.status === "idle" || state.status === "checking" || state.status === "handed-off";
   useEffect(() => {
     if (settled) setOpen(false);
   }, [settled]);
-  if (framed && advanced && bar === undefined) return null;
+  if (framed && power && bar === undefined) return null;
   if (!state || !updateIndicatorShown(state)) {
     return open && !settled ? <UpdateCard state={state} onClose={() => setOpen(false)} returnFocusRef={buttonRef} /> : null;
   }
@@ -65,7 +65,7 @@ export function UpdateIndicator({ className, bar }: { className?: string; bar?: 
       {open && <UpdateCard state={state} onClose={() => setOpen(false)} returnFocusRef={buttonRef} />}
     </>
   );
-  if (!advanced) return (
+  if (!power) return (
     <>
       <button
         ref={buttonRef}

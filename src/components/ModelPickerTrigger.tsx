@@ -8,7 +8,7 @@ import { ELEVATED_FLOAT, ELEVATED_HOVER } from "./elevated";
 import { UsageBars } from "./EngineUsage";
 import { InstanceProviderMark } from "./ProviderIcons";
 
-/** Simple mode's model button: the AI's mark, then the model, its reasoning and usage bars and a chevron.
+/** Default's model button: the AI's mark, then the model, its reasoning and usage bars and a chevron.
  *
  * In the chat header, `folded` (a side panel narrows the chat) leaves only the mark, in a round button the size of the
  * header's others; `summary` then names the model for screen readers. styles.css (`[data-model-pill]`) glides the

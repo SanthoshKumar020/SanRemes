@@ -33,7 +33,7 @@ function RoomHero({ group, members }: { group: Group; members: Bot[] }) {
           <BotAvatar key={member.id} bot={member} state="happy" size={52} animated={false} />
         ))}
       </div>
-      <h2 id="room-panel-title" className="mt-2.5 max-w-full truncate px-1.5 text-[18px] font-semibold text-ink">{group.name}</h2>
+      <h2 id="room-panel-title" className="mt-2.5 max-w-full truncate px-1.5 text-[17px] font-semibold leading-6 text-ink">{group.name}</h2>
       {group.description && <p className="mt-px line-clamp-2 max-w-full text-[13px] text-ink-secondary">{group.description}</p>}
     </div>
   );

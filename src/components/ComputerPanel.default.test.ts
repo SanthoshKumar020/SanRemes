@@ -14,7 +14,7 @@ const fixture = vi.hoisted(() => {
   vi.stubGlobal("document", { visibilityState: "visible" });
   vi.stubGlobal("localStorage", { getItem: (key: string) => key.startsWith("sanremes-computer-panel-view") ? view.current : null, setItem: () => {} });
   return {
-    advanced: false,
+    power: false,
     view,
     ogb,
     platform: "darwin" as "darwin" | "win32" | "linux",
@@ -28,7 +28,7 @@ const fixture = vi.hoisted(() => {
     android: false,
     dispatch: (() => {}) as (...args: unknown[]) => void,
     api: (() => Promise.resolve({})) as (...args: unknown[]) => Promise<unknown>,
-    setAdvancedMode: (() => {}) as (enabled: boolean) => void,
+    setPowerMode: (() => {}) as (enabled: boolean) => void,
     ownerOrAdmin: null as boolean | null,
   };
 });
@@ -56,8 +56,8 @@ vi.mock("react", async (original) => ({
   useEffect: () => {},
 }));
 vi.mock("@/lib/interface-mode", () => ({
-  useAdvancedMode: () => fixture.advanced,
-  setAdvancedMode: (enabled: boolean) => fixture.setAdvancedMode(enabled),
+  usePowerMode: () => fixture.power,
+  setPowerMode: (enabled: boolean) => fixture.setPowerMode(enabled),
 }));
 vi.mock("@/lib/use-owner-or-admin", () => ({ useOwnerOrAdmin: () => fixture.ownerOrAdmin }));
 vi.mock("./DesktopCapabilities", () => ({
@@ -182,7 +182,7 @@ const grid = (rendered: ReturnType<typeof render>) => {
 };
 
 beforeEach(() => {
-  fixture.advanced = false;
+  fixture.power = false;
   fixture.view.current = "computer";
   fixture.platform = "darwin";
   fixture.localComputer = { available: true, support: "supported", enabled: true, status: "ready" };
@@ -196,15 +196,15 @@ beforeEach(() => {
   fixture.android = false;
   fixture.dispatch = vi.fn();
   fixture.api = vi.fn(() => Promise.resolve({ features: { browser: true } }));
-  fixture.setAdvancedMode = vi.fn();
+  fixture.setPowerMode = vi.fn();
   fixture.ownerOrAdmin = null;
   for (const key of Object.keys(fixture.ogb)) delete fixture.ogb[key];
 });
 
 describe("Computer panel tabs", () => {
   it("centres the tabs as a pill with close pinned right, in both modes", () => {
-    for (const advanced of [false, true]) {
-      fixture.advanced = advanced;
+    for (const power of [false, true]) {
+      fixture.power = power;
       fixture.values = [];
       const rendered = render(makeBot());
       const bar = rendered.nodes.find((node) => node.props["data-testid"] === "computer-tabs")!;
@@ -221,14 +221,14 @@ describe("Computer panel tabs", () => {
     }
   });
 
-  it("shows Screen, Browser, Data and Files in Simple mode, and Android after Screen while a phone is connected", () => {
+  it("shows Screen, Browser, Data and Files in Default, and Android after Screen while a phone is connected", () => {
     expect(tabs(render(makeBot()))).toEqual(["Screen", "Browser", "Data", "Files"]);
     fixture.android = true;
     expect(tabs(render(makeBot()))).toEqual(["Screen", "Phone", "Browser", "Data", "Files"]);
   });
 
   it("keeps the Advanced tabs unchanged", () => {
-    fixture.advanced = true;
+    fixture.power = true;
     fixture.android = true;
     expect(tabs(render(makeBot()))).toEqual(["Screen", "Routines", "Phone", "Browser", "Data"]);
     fixture.config = {};
@@ -358,8 +358,8 @@ describe("Simple Browser tab with the browser off", () => {
     expect(fixture.api).not.toHaveBeenCalled();
   });
 
-  it("keeps the Browser tab and its switch in Advanced mode when the browser is off", () => {
-    fixture.advanced = true;
+  it("keeps the Browser tab and its switch in Power mode when the browser is off", () => {
+    fixture.power = true;
     fixture.view.current = "browser";
     fixture.config = { features: { browser: false }, browserEngine: { kind: "engine" } };
     const rendered = render(makeBot());
@@ -416,11 +416,11 @@ describe("Where the bot works", () => {
     expect(text(tile.props.children)).toBe("Cloud desktopNot with this model");
     expect(tile.props.title).toBe("M can't use a desktop. Choose a model that can, such as Claude or ChatGPT.");
 
-    fixture.advanced = true;
+    fixture.power = true;
     fixture.values = [];
     phaseIndex = -1;
-    const advanced = render(makeBot());
-    const card = destinations(advanced)[1]!;
+    const power = render(makeBot());
+    const card = destinations(power)[1]!;
     expect(card.props.disabled).toBe(true);
     expect(text(card.props.children)).toBe(`Cloud desktop${tile.props.title}`);
     expect(card.props.title).toBe(tile.props.title);
@@ -489,13 +489,13 @@ describe("Where the bot works", () => {
     ];
     for (const [index, patch] of expected.entries()) {
       const calls: unknown[][] = [];
-      for (const advanced of [true, false]) {
-        fixture.advanced = advanced;
+      for (const power of [true, false]) {
+        fixture.power = power;
         fixture.values = [];
         fixture.dispatch = vi.fn();
         const start = makeBot({ computer: patch.computer === "off" ? "cloud" : "off" });
         const rendered = render(start);
-        const group = advanced ? null : rendered.nodes.find((node) => node.props.role === "group" && node.props["aria-label"] === "Computer destination")!;
+        const group = power ? null : rendered.nodes.find((node) => node.props.role === "group" && node.props["aria-label"] === "Computer destination")!;
         const option = (group ? nodes(group.props.children).filter((node) => node.type === "button") : destinations(rendered))[index]!;
         (option.props.onClick as () => void)();
         calls.push((fixture.dispatch as ReturnType<typeof vi.fn>).mock.calls);
@@ -527,7 +527,7 @@ describe("A chat pinned to a place", () => {
   it("names the place in the grid's words, without pointing Simple at a composer chip it no longer has", () => {
     expect(note(render(pinned()))).toBe("This chat is pinned to “Cloud desktop”.");
 
-    fixture.advanced = true;
+    fixture.power = true;
     fixture.values = [];
     phaseIndex = -1;
     expect(note(render(pinned()))).toBe("This conversation is pinned to Cloud desktop. Change it from the composer.");
@@ -548,7 +548,7 @@ describe("A chat pinned to a place", () => {
     fresh();
     expect(text(unpin(render(pinnedOn("local")))!.props.children)).toBe("Use This Mac");
 
-    fixture.advanced = true;
+    fixture.power = true;
     fresh();
     expect(unpin(render(pinned()))).toBeUndefined();
   });
@@ -578,7 +578,7 @@ describe("A chat pinned to a place", () => {
   });
 
   it("does not call the place Auto picked a pin in Advanced either", () => {
-    fixture.advanced = true;
+    fixture.power = true;
     fresh();
     const rendered = render(pinnedOn(undefined, { surface: "browser", surfaceAuto: true }));
     expect(rendered.nodes.some((node) => node.props["data-testid"] === "place-pinned-note")).toBe(false);
@@ -597,18 +597,18 @@ describe("Technical controls", () => {
     expect(simple.html).not.toContain("Works on");
     expect(simple.buttons.some((node) => text(node.props.children).startsWith("Routines"))).toBe(false);
 
-    fixture.advanced = true;
+    fixture.power = true;
     fixture.values = [];
-    const advanced = render(cloud());
-    expect(advanced.nodes.some((node) => node.props.title === "Bot settings")).toBe(true);
-    expect(advanced.nodes.some((node) => node.type === CloudBackendPicker)).toBe(true);
-    expect(advanced.html).toContain("Works on");
-    expect(advanced.buttons.some((node) => text(node.props.children).startsWith("Routines"))).toBe(true);
+    const power = render(cloud());
+    expect(power.nodes.some((node) => node.props.title === "Bot settings")).toBe(true);
+    expect(power.nodes.some((node) => node.type === CloudBackendPicker)).toBe(true);
+    expect(power.html).toContain("Works on");
+    expect(power.buttons.some((node) => text(node.props.children).startsWith("Routines"))).toBe(true);
   });
 
   it("hides the VM settings link in Simple", () => {
     expect(render(makeBot({ computer: "vm" })).html).not.toContain("Private desktop settings");
-    fixture.advanced = true;
+    fixture.power = true;
     fixture.values = [];
     expect(render(makeBot({ computer: "vm" })).html).toContain("Private desktop settings");
   });
@@ -620,13 +620,13 @@ describe("Technical controls", () => {
     expect(actionLabels(row))
       .toEqual(["Take control", "Full screen", "Sleep"]);
 
-    fixture.advanced = true;
+    fixture.power = true;
     fixture.values = [];
     phaseIndex = -1;
-    const advanced = render(cloud());
-    expect(advanced.nodes.some((node) => node.props["data-testid"] === "computer-actions")).toBe(false);
-    expect(advanced.button("Take control")).toBeDefined();
-    expect(advanced.button("Full screen")).toBeUndefined();
+    const power = render(cloud());
+    expect(power.nodes.some((node) => node.props["data-testid"] === "computer-actions")).toBe(false);
+    expect(power.button("Take control")).toBeDefined();
+    expect(power.button("Full screen")).toBeUndefined();
   });
 
   it("hides two desktops and Delete VM in Simple, keeps them in Advanced", () => {
@@ -645,12 +645,12 @@ describe("Technical controls", () => {
     expect(actionLabels(row))
       .toEqual(["Take control", "Full screen"]);
 
-    fixture.advanced = true;
+    fixture.power = true;
     fixture.values = [];
     phaseIndex = -1;
-    const advanced = render(vm(), { onOpenVmWorkspace });
-    expect(advanced.html).toContain("two desktops");
-    expect(advanced.buttons.some((node) => node.props.title === "Delete Scout's VM" || /Delete/.test(text(node.props.children)))).toBe(true);
+    const power = render(vm(), { onOpenVmWorkspace });
+    expect(power.html).toContain("two desktops");
+    expect(power.buttons.some((node) => node.props.title === "Delete Scout's VM" || /Delete/.test(text(node.props.children)))).toBe(true);
   });
 
   it("turns VPS setup into one friendly line, its start button and the cloud computer choice", () => {
@@ -659,31 +659,31 @@ describe("Technical controls", () => {
     const simple = render(vps());
     expect(simple.html).toContain("Scout&#x27;s desktop needs a setup step first.");
     expect(simple.button("Start the desktop on your VPS")).toBeDefined();
-    expect(simple.button("Show advanced controls")).toBeUndefined();
+    expect(simple.button("Show Power mode controls")).toBeUndefined();
     expect(simple.button("Open VPS settings")).toBeUndefined();
     const choices = simple.nodes.find((node) => node.type === SimpleVpsChoices)!;
     expect(simple.html).not.toContain("Start VPS automatically");
     (choices.props.onBackend as (backend: string) => void)("box");
     expect(fixture.dispatch).toHaveBeenLastCalledWith({ type: "updateBot", botId: "scout", patch: { cloudBackend: "box" } });
 
-    fixture.advanced = true;
+    fixture.power = true;
     fixture.values = [];
     phaseIndex = -1;
-    const advanced = render(vps());
-    expect(advanced.buttons.some((node) => /VPS/.test(text(node.props.children)))).toBe(true);
-    expect(advanced.button("Show advanced controls")).toBeUndefined();
-    expect(advanced.nodes.some((node) => node.type === SimpleVpsChoices)).toBe(false);
+    const power = render(vps());
+    expect(power.buttons.some((node) => /VPS/.test(text(node.props.children)))).toBe(true);
+    expect(power.button("Show Power mode controls")).toBeUndefined();
+    expect(power.nodes.some((node) => node.type === SimpleVpsChoices)).toBe(false);
   });
 
-  it("offers a bot that picks its own place auto-start beside a stopped VPS, and Advanced's switch where Simple has no fix", () => {
+  it("offers a bot that picks its own place auto-start beside a stopped VPS, and Power mode's switch where Default has no fix", () => {
     fixture.seed = { phase: "vps-unconfigured", resolved: { botId: "scout", threadId: "thread-scout", computer: undefined, cloudBackend: "vps" } };
     const simple = render(makeBot({ cloudBackend: "vps" }));
     expect(simple.html).toContain("Start VPS automatically");
     expect(simple.button("Start the desktop on your VPS")).toBeUndefined();
     (simple.nodes.find((node) => node.type === SimpleVpsChoices)!.props.onAutoStart as () => void)();
     expect(fixture.dispatch).toHaveBeenLastCalledWith({ type: "updateBot", botId: "scout", patch: { autoStartVps: true } });
-    (simple.button("Show advanced controls")!.props.onClick as () => void)();
-    expect(fixture.setAdvancedMode).toHaveBeenCalledWith(true);
+    (simple.button("Show Power mode controls")!.props.onClick as () => void)();
+    expect(fixture.setPowerMode).toHaveBeenCalledWith(true);
   });
 });
 

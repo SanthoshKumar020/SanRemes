@@ -190,41 +190,45 @@ describe("with no AI working yet", () => {
     expect(text()).toContain("Introducing your Chief of Staff");
   });
 
-  it("offers Claude, ChatGPT and OpenCode as equal pills, Claude first and the one Enter presses", async () => {
+  it("offers Claude first as the one pill, and the rest behind Other ways to connect", async () => {
     const plan = { instanceId: "chatgpt", driverKind: "codex", displayName: "ChatGPT plan", install: { docsUrl: "https://example.test" },
       snapshot: { state: "available", authenticated: false }, authentication: { method: "browser-pkce" }, models: { default: "m", options: [] } } as InstanceInfo;
     f.state = { ...f.state, instances: [signIn(), plan, notInstalledOpenCode] };
     await show();
     const pills = [...host.querySelectorAll("[data-first-ais] button")].map((node) => node.textContent);
-    expect(pills).toEqual(["Sign in with Claude", "Sign in with ChatGPT", "Install OpenCode"]);
+    expect(pills).toEqual(["Sign in with Claude"]);
     expect([...host.querySelectorAll("[data-primary]")].map((node) => node.textContent), "one primary pill").toEqual(["Sign in with Claude"]);
     expect(button("Other ways to connect")).toBeDefined();
     expect(button("Set up later")).toBeDefined();
+    await press("Other ways to connect");
+    const dialog = host.querySelector("[data-connect-ai]")!;
+    expect(dialog).not.toBeNull();
+    expect(dialog.querySelector('[data-engine-setup="chatgpt"]'), "ChatGPT's setup is behind Other ways to connect").not.toBeNull();
+    expect(dialog.querySelector('[data-engine-setup="opencodeGo"]'), "OpenCode's setup is behind Other ways to connect").not.toBeNull();
   });
 
   it("says Set up ChatGPT, not Install, while Codex isn't on this computer yet", async () => {
     const plan = { instanceId: "chatgpt", driverKind: "codex", displayName: "ChatGPT plan", snapshot: { state: "unavailable" },
       install: { docsUrl: "https://example.test", server: { package: "@openai/codex" } }, authentication: { method: "browser-pkce" }, models: { default: "m", options: [] } } as InstanceInfo;
-    const claudeToInstall = { ...claude(false), install: { docsUrl: "https://example.test", server: { package: "@anthropic-ai/claude-code" } } } as InstanceInfo;
-    f.state = { ...f.state, instances: [claudeToInstall, plan, { ...plan, instanceId: "codex", install: { docsUrl: "https://example.test" } }] };
+    f.state = { ...f.state, instances: [plan, { ...plan, instanceId: "codex", install: { docsUrl: "https://example.test" } }] };
     await show();
-    expect([...host.querySelectorAll("[data-first-ais] button")].map((node) => node.textContent)).toEqual(["Install Claude", "Set up ChatGPT"]);
+    expect([...host.querySelectorAll("[data-first-ais] button")].map((node) => node.textContent)).toEqual(["Set up ChatGPT"]);
     await press("Set up ChatGPT");
     expect(f.api).toHaveBeenCalledWith("/api/instances/chatgpt/install", { method: "POST" });
     // Without an install the app can run, it opens the dialog under the same label.
-    f.state = { ...f.state, instances: [claudeToInstall, { ...plan, install: { docsUrl: "https://example.test" } }] };
+    f.state = { ...f.state, instances: [{ ...plan, install: { docsUrl: "https://example.test" } }] };
     await show();
     await press("Set up ChatGPT");
     expect(host.querySelector("[data-connect-ai]")).not.toBeNull();
   });
 
   it("installs OpenCode from its pill and counts its free model once it answered, since the person picked it", async () => {
-    f.state = { ...f.state, instances: [signIn(), notInstalledOpenCode] };
+    f.state = { ...f.state, instances: [notInstalledOpenCode] };
     await show();
     await press("Install OpenCode");
     expect(f.api).toHaveBeenCalledWith("/api/instances/opencodeGo/install", { method: "POST" });
     // Installed, still listing its models: its pill waits.
-    f.state = { ...f.state, instances: [signIn(), { ...freeOpenCode, snapshot: { state: "available", authenticated: true }, models: { default: "", options: [] }, aiTest: undefined }] };
+    f.state = { ...f.state, instances: [{ ...freeOpenCode, snapshot: { state: "available", authenticated: true }, models: { default: "", options: [] }, aiTest: undefined }] };
     await show();
     expect(button("Waiting for OpenCode…")).toBeDefined();
     expect(button("Next")).toBeUndefined();
@@ -238,7 +242,7 @@ describe("with no AI working yet", () => {
   });
 
   it("uses an OpenCode that already works once its pill is pressed, and not before", async () => {
-    f.state = { ...f.state, instances: [freeOpenCode, claude(false)] };
+    f.state = { ...f.state, instances: [freeOpenCode] };
     await show();
     expect(button("Next")).toBeUndefined();
     await press("Connect OpenCode");

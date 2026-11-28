@@ -8,7 +8,7 @@ import { PlaceChip } from "./PlaceChip";
 import type { ApprovalChoice } from "./thread-approval";
 
 /**
- * The start of Advanced mode's footer under the field: one + holding every tool, the model, and a chip only for what
+ * The start of Power mode's footer under the field: one + holding every tool, the model, and a chip only for what
  * this conversation changes: Work until done while it is on, an approval level other than the bot's own, a pinned place.
  */
 export function ComposerAdvancedTools({ profile, bot, task, locked, remoteClient, onAttach, goal, teach, approval, callBotId, onPin }: {

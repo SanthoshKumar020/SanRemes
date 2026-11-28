@@ -4,8 +4,8 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { withTourFinished } from "@/lib/guided-tour";
 import { EMPTY_ONBOARDING, MET_CHIEF_HINT, WELCOME_VERSION } from "@/lib/onboarding";
 
-const fixture = vi.hoisted(() => ({ values: [] as unknown[], index: 0, effects: [] as EffectCallback[], advanced: true }));
-vi.mock("@/lib/interface-mode", () => ({ useAdvancedMode: () => fixture.advanced }));
+const fixture = vi.hoisted(() => ({ values: [] as unknown[], index: 0, effects: [] as EffectCallback[], power: true }));
+vi.mock("@/lib/interface-mode", () => ({ usePowerMode: () => fixture.power }));
 vi.mock("react", async (original) => ({
   ...(await original<typeof import("react")>()),
   useState: (initial: unknown) => {
@@ -48,7 +48,7 @@ function render(quiet: boolean) {
 
 beforeEach(() => {
   fixture.values = [];
-  fixture.advanced = true;
+  fixture.power = true;
   store.api.mockReset();
   vi.stubGlobal("window", {});
   const record = { ...EMPTY_ONBOARDING, completedAt: "2026-09-23T00:00:00.000Z", version: WELCOME_VERSION };
@@ -100,14 +100,14 @@ describe("first-conversation spotlights", () => {
     }
   });
 
-  it("stay off in Simple mode, whose cards carry a hint line instead", () => {
-    fixture.advanced = false;
+  it("stay off in Default, whose cards carry a hint line instead", () => {
+    fixture.power = false;
     render(false);
     for (const effect of fixture.effects) effect();
     expect(render(false)).toBeNull();
   });
 
-  it("show in Advanced mode whichever first run the install had", () => {
+  it("show in Power mode whichever first run the install had", () => {
     const record = { ...EMPTY_ONBOARDING, completedAt: "2026-10-27T00:00:00.000Z", version: WELCOME_VERSION, hintsSeen: [MET_CHIEF_HINT] };
     store.state = { ...store.state, config: { onboarding: { ...record, hintsSeen: [...withTourFinished(record), MET_CHIEF_HINT] } } };
     render(false);

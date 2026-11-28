@@ -63,13 +63,13 @@ describe("guided tour", () => {
     expect(ANCHOR_EFFECTS.has("closeApps")).toBe(false);
   });
 
-  it("points Advanced mode's model step up at the composer's footer, where its model now sits", () => {
+  it("points Power mode's model step up at the composer's footer, where its model now sits", () => {
     expect(tourSteps(true)).toBe(TOUR_STEPS);
     expect(step("tour.model")).toEqual({ id: "tour.model", anchor: "model", placement: "above" });
     expect(step("tour.computer")).toEqual({ id: "tour.computer", anchor: "computer", placement: "below", onExit: "openComputer" });
   });
 
-  it("walks Simple mode through the bot pill where the header's model chip and Computer button were", () => {
+  it("walks Default through the bot pill where the header's model chip and Computer button were", () => {
     const simple = tourSteps(false);
     expect(simple.map((s) => s.id)).toEqual(TOUR_STEPS.map((s) => s.id));
     expect(simple.map((s) => s.anchor)).toEqual([
@@ -83,8 +83,8 @@ describe("guided tour", () => {
       expect((en as Record<string, string>)[simpleStep.copy!], id).toBeTruthy();
     }
     const simpleModel = (en as Record<string, string>)[simple.find((s) => s.id === "tour.model")!.copy!]!;
-    expect(simpleModel, "Simple mode picks no model, so its tour never points at one").not.toMatch(/\bmodel\b/i);
-    // The computer step still opens the Computer panel for the next step, as its Advanced button did.
+    expect(simpleModel, "Default picks no model, so its tour never points at one").not.toMatch(/\bmodel\b/i);
+    // The computer step still opens the Computer panel for the next step, as its Power button did.
     expect(simple.find((s) => s.id === "tour.computer")!.onExit).toBe("openComputer");
     expect(simple.find((s) => s.id === "tour.model")!.placement).toBe("below");
     expect(simple.find((s) => s.id === "tour.computer-browser")!.onEnter).toBe("openComputer");

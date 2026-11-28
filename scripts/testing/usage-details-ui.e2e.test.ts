@@ -6,7 +6,7 @@ import { expect, it } from "vitest";
 import { resolveAgentBrowserBinary } from "../../server/browser-engine.ts";
 import { waitForExit } from "../../server/testing/cleanup.ts";
 import { runControlOmb } from "../control-sanremes.ts";
-import { ENABLE_ADVANCED_UI, agentBrowser, sessionEnv, UI_TOOLS_DIR, type UiHandle } from "./control-sanremes-ui.ts";
+import { ENABLE_POWER_UI, agentBrowser, sessionEnv, UI_TOOLS_DIR, type UiHandle } from "./control-sanremes-ui.ts";
 
 const ROOT = fileURLToPath(new URL("../..", import.meta.url));
 const enabled = process.env.SANREMES_UI_E2E === "1" || Boolean(resolveAgentBrowserBinary({ dataDir: UI_TOOLS_DIR, env: process.env }));
@@ -29,7 +29,7 @@ if (!enabled) console.log("skipping usage details UI: set SANREMES_UI_E2E=1 to i
     if (!info) throw new Error(`UI launcher exited: ${stderr}`);
     const handle = info;
     const ui = (verb: string, ...args: string[]) => runControlOmb(["ui", verb, "--ui", handle.ui, ...args]) as Promise<Record<string, any>>;
-    await ui("eval", "--js", ENABLE_ADVANCED_UI);
+    await ui("eval", "--js", ENABLE_POWER_UI);
     await ui("type", "--name", "Message Pepper", "--text", "Check the fixture usage");
     await ui("press", "--keys", "Enter");
     const settled = await ui("wait-settle", "--timeout", "60");
@@ -75,7 +75,7 @@ if (!enabled) console.log("skipping usage details UI: set SANREMES_UI_E2E=1 to i
       expect(layout.menu.left).toBeGreaterThanOrEqual(0);
       expect(layout.menu.right).toBeLessThanOrEqual(width);
       expect(layout.controls.width).toBeGreaterThan(0);
-      // Simple mode keeps the editor and its controls on one row at every width.
+      // Default keeps the editor and its controls on one row at every width.
       if (layout.wraps && layout.row.width < 480) {
         expect(layout.editor.width).toBeGreaterThanOrEqual(layout.row.width - 1);
         expect(layout.editor.bottom).toBeLessThanOrEqual(layout.controls.top);
@@ -119,12 +119,12 @@ if (!enabled) console.log("skipping usage details UI: set SANREMES_UI_E2E=1 to i
     await expect.poll(() => evaluate("getComputedStyle(document.querySelector('[role=dialog]')).position")).toBe("static");
     await ui("press", "--keys", "Escape");
     expect(await evaluate("Boolean(document.querySelector('[aria-label=Inspector]'))")).toBe(true);
-    // Simple's 320 bot panel keeps the open sidebar beside it from 1040 wide (280 + a 440 chat + 320); narrower, or
-    // beside a wider panel (Advanced's above) under 1280, the sidebar folds to its avatars.
+    // Default's 320 bot panel keeps the open sidebar beside it from 1040 wide (280 + a 440 chat + 320); narrower, or
+    // beside a wider panel (Power mode's above) under 1280, the sidebar folds to its avatars.
     await openMore();
     await activate('[role="menu"][aria-label="More"] button[data-menu-key="inspector"]');
     await expect.poll(() => evaluate("Boolean(document.querySelector('[aria-label=Inspector]'))")).toBe(false);
-    await evaluate(`(() => { localStorage.setItem("sanremes-advanced-mode", "0"); window.dispatchEvent(new StorageEvent("storage", { key: "sanremes-advanced-mode", storageArea: localStorage })); return true; })()`);
+    await evaluate(`(() => { localStorage.setItem("sanremes-power-mode", "0"); window.dispatchEvent(new StorageEvent("storage", { key: "sanremes-power-mode", storageArea: localStorage })); return true; })()`);
     await agentBrowser(browser.binary, sessionEnv(browser), ["set", "viewport", "1040", "900"]);
     await expect.poll(() => evaluate("innerWidth")).toBe(1040);
     await activate('[data-chathead-pill][aria-expanded="false"]');

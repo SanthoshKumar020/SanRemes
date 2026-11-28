@@ -146,7 +146,7 @@ This renderer fixture does not test a native mobile device or real computer use.
 
 ## A new direct thread with a working folder
 
-In Advanced mode, open the bot row's **Actions → New thread in a working folder…**.
+In Power mode, open the bot row's **Actions → New thread in a working folder…**.
 Enter an existing absolute path on the machine running the harness. A missing
 path must leave the dialog open with its error and create no thread. Cancel
 must create nothing and retain the previously selected conversation, including

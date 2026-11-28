@@ -31,8 +31,8 @@ export function connectionMessage(connection: Pick<ManagedDesktopState, "message
 }
 
 /** Security: only the trusted desktop bridge can enroll this computer or hold its token. */
-/** `simple`: Simple mode shows the section only once the person has an organization sign-in; signed out, it draws an
- * empty card, which hides the whole section (search still finds it, tagged Advanced). */
+/** `simple`: Default shows the section only once the person has an organization sign-in; signed out, it draws an
+ * empty card, which hides the whole section (search still finds it, tagged Power). */
 export function OrganizationSettings({ simple = false }: { simple?: boolean } = {}) {
   const bridge = window.ogb?.remoteClient?.active ? undefined : window.ogb?.organization;
   const [connection, setConnection] = useState<ManagedDesktopState | null>(null);

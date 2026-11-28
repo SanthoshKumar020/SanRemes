@@ -52,8 +52,8 @@ Use a disposable workspace on the host.
 2. On the host, open Settings → Devices and turn on **Your other computers** (the switch on the Private network row). With Tailscale off in the app,
    that one switch turns it on first. Turn it off again with nothing paired: expect the Private network row to go back
    to Not set up. With a phone paired, turn the share on and off: expect the row to stay on for phones, with Turn off for phones. Leave the
-   share on. Expect `Ready at http://$NAME:8799`. Do this once in Simple mode: the row is
-   there without Advanced mode.
+   share on. Expect `Ready at http://$NAME:8799`. Do this once in Default: the row is
+   there without Power mode.
 3. On the host, run `lsof -nP -iTCP:8799 -sTCP:LISTEN`. Expect `127.0.0.1:8799` and the tailnet addresses, and never
    `*:8799`.
 4. On the host, choose **Pair a computer** under the switch. Expect the dialog to show the address `http://$NAME:8799`

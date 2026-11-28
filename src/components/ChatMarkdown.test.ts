@@ -33,12 +33,12 @@ import * as AttachmentPreview from "./AttachmentPreview";
 import * as OutsideWorkspaceProbe from "./outside-workspace-probe";
 import { messageReferencesFile } from "../../server/message-file";
 
-// Most of this file pins Advanced mode's chrome; the Simple code block has its own tests below.
-const mode = vi.hoisted(() => ({ advanced: true }));
+// Most of this file pins Power mode's chrome; the Simple code block has its own tests below.
+const mode = vi.hoisted(() => ({ power: true }));
 vi.mock("@/lib/interface-mode", async (importOriginal) => ({
   ...await importOriginal<typeof import("@/lib/interface-mode")>(),
-  useAdvancedMode: () => mode.advanced,
-  readAdvancedMode: () => mode.advanced,
+  usePowerMode: () => mode.power,
+  readPowerMode: () => mode.power,
 }));
 
 vi.mock("react", async (importOriginal) => {
@@ -1587,10 +1587,10 @@ it("renders mermaid strictly and serves repeat views from cache", async () => {
   }
 });
 
-describe("Simple mode's code block", () => {
+describe("Default's code block", () => {
   const simple = (render: () => string) => {
-    mode.advanced = false;
-    try { return render(); } finally { mode.advanced = true; }
+    mode.power = false;
+    try { return render(); } finally { mode.power = true; }
   };
 
   it("drops the header bar for a quiet surface, with Copy and a ⋯ menu on a hover plate", () => {

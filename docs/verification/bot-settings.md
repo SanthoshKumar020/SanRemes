@@ -148,7 +148,7 @@ a newer dialog. A rejected profile save must roll back the partial bot, retain
 the draft, and permit one successful retry. The launcher uses a test-only IPC
 stop request so Windows executes the same orderly cleanup as other platforms.
 
-## The Simple panel
+## The Default panel
 
 The steps above cover the full fold-out view. A fresh install opens the short
 tabbed panel instead, and that one is driven through
@@ -157,8 +157,8 @@ tabbed panel instead, and that one is driven through
 ```sh
 node --experimental-strip-types scripts/control-sanremes.ts ui launch
 H=/tmp/sanremes-verify-data-XXXXXX/ui.json
-# The preview reads as an existing install, so it starts in Advanced mode.
-pnpm control:sanremes ui eval --ui $H --js "localStorage.setItem('sanremes-advanced-mode','0'); location.reload(); 'simple'"
+# The preview reads as an existing install, so it starts in Power mode.
+pnpm control:sanremes ui eval --ui $H --js "localStorage.setItem('sanremes-power-mode','0'); location.reload(); 'default'"
 pnpm control:sanremes ui click --ui $H --name "Open Pepper's profile"
 pnpm control:sanremes ui snapshot --ui $H --interactive
 ```

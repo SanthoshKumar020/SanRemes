@@ -3,7 +3,7 @@
 // no server), so each state can be looked at and photographed.
 // ?view=panel&state=off|on|connecting|permissions|shared|team|old|browser  (the Screen panel's part, on a server's page)
 // ?view=settings&section=app|devices&state=off|on&add=1&select=<device id>  (This computer's own Settings)
-// &skin=midnight|daylight&advanced=1
+// &skin=midnight|daylight&power=1
 import { StrictMode, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { Monitor } from "lucide-react";
@@ -12,7 +12,7 @@ import { LendHere } from "@/components/LendComputerSwitch";
 import { SettingsModal } from "@/components/SettingsModal";
 import { productName } from "@/lib/brand";
 import { loadLocale, t } from "@/lib/i18n";
-import { setAdvancedMode } from "@/lib/interface-mode";
+import { setPowerMode } from "@/lib/interface-mode";
 import { applySkinChoice, SKIN_IDS, type SkinId } from "@/lib/skins";
 import { initialState, StoreContext } from "@/state/store";
 import "./styles.css";
@@ -22,7 +22,7 @@ const view = params.get("view") === "settings" ? "settings" : "panel";
 const stateName = params.get("state") ?? "off";
 const skin = params.get("skin") ?? "midnight";
 applySkinChoice(SKIN_IDS.includes(skin as SkinId) ? (skin as SkinId) : "midnight");
-setAdvancedMode(params.get("advanced") === "1");
+setPowerMode(params.get("power") === "1");
 await loadLocale(params.get("lang") ?? "en");
 
 const name = "Hetzner box";
@@ -83,7 +83,7 @@ globalThis.fetch = async (input: RequestInfo | URL) => {
 };
 
 /** The Screen panel's computer tab around the switch, as on a server's own page: a stand-in frame with the panel's own
- * words, not the real panel (ComputerPanel.simple.test.ts checks the real one carries LendHere). */
+ * words, not the real panel (ComputerPanel.default.test.ts checks the real one carries LendHere). */
 function PanelFrame() {
   const [bot] = useState("Ada");
   return <div className="flex min-h-screen justify-end bg-app">

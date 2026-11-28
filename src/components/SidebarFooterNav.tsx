@@ -6,7 +6,7 @@ import { automationsFrom, hasUnseenProblemRun } from "@/lib/automations";
 import { cn } from "@/lib/cn";
 import { useCloudFilesReady } from "@/lib/cloud-files";
 import { t } from "@/lib/i18n";
-import { useAdvancedMode } from "@/lib/interface-mode";
+import { usePowerMode } from "@/lib/interface-mode";
 import { useFeature } from "@/lib/use-feature";
 import { useWebPanels } from "@/lib/web-panel-preferences";
 import { useSidebarToolsLayout, type SidebarDensity } from "@/lib/sidebar-preferences";
@@ -119,11 +119,11 @@ export function SidebarFooterNav({
   onToggleCollapsed?: () => void;
 }) {
   const { state, dispatch } = useStore();
-  const advanced = useAdvancedMode();
+  const power = usePowerMode();
   const webPanels = useWebPanels();
   const iconsOnly = density === "icons";
   const toolsLayout = useSidebarToolsLayout();
-  const toolbar = advanced && !iconsOnly && toolsLayout === "toolbar";
+  const toolbar = power && !iconsOnly && toolsLayout === "toolbar";
   // 16 in rows, toolbars and 36px buttons; the avatars-only column's 46px buttons keep 20.
   const iconSize = iconsOnly && !rail ? 20 : 16;
   const tone = (active: boolean) => (active ? "text-accent" : "text-ink-secondary");
@@ -184,7 +184,7 @@ export function SidebarFooterNav({
     icon={(active) => <FolderOpen size={iconSize} className={tone(active)} />}
     onClick={() => dispatch({ type: "showFiles" })}
   />;
-  if (!advanced && !iconsOnly) return null;
+  if (!power && !iconsOnly) return null;
   const appsRow = iconsOnly && <NavRow
     id="apps"
     label={t("sidebar.nav.apps")}
@@ -205,7 +205,7 @@ export function SidebarFooterNav({
       {managedAgentsRow}
       {meetingsRow}
       {appsRow}
-      {(advanced || iconsOnly) && (
+      {(power || iconsOnly) && (
         <NavRow
           id="team-map"
           label={t("sidebar.nav.teamMap")}
@@ -235,7 +235,7 @@ export function SidebarFooterNav({
           onClick={() => dispatch({ type: "showTeamFiles" })}
         />
       )}
-      {advanced && webPanels.map((panel) => (
+      {power && webPanels.map((panel) => (
         <NavRow
           key={panel.id}
           id={`web-panel-${panel.id}`}

@@ -31,7 +31,7 @@ function privacyLabelOf(privacy: ChatHeadPrivacy): string | null {
   }
 }
 
-/** Simple mode's whole chat header: the bot's face and name in one pill, which opens and closes the bot panel. With two
+/** Default's whole chat header: the bot's face and name in one pill, which opens and closes the bot panel. With two
  * threads or more it also names the one on screen, which opens the bot's threads to switch; with one, away from the bot's
  * main conversation, it names that. A dot says another of the bot's conversations needs a
  * look; a team chat says who can read it with one quiet glyph. */
@@ -53,7 +53,7 @@ export function ChatHeadPill({ bot, avatar, privacy, onToggle, switcher = false 
     </>
   );
   const title = bot.tasks?.find((task) => task.threadId === bot.threadId)?.title;
-  // Simple mode calls an untitled conversation what it is, never a "thread".
+  // Default calls an untitled conversation what it is, never a "thread".
   const conversation = !awayFromMainThread(bot, false) ? (privacy?.kind === "shared" ? t("task.sharedChat") : null)
     : !title || title === UNTITLED ? t("task.untitledChat") : localizedTaskTitle(title);
   const label = t("chat.openProfileAria", { name: bot.name });

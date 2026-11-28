@@ -95,7 +95,7 @@ function seed() {
   return seeded;
 }
 
-const STORAGE = { "sanremes-analytics-opt-out": "1", "sanremes-email-gate": "skipped", "sanremes-simple-mode-prompt": "1", "grok-move-2026-11": "1", "teams-2026-11b": "1", "modelgo-offer-2026-11": "1", "sanremes-advanced-mode": "0" };
+const STORAGE = { "sanremes-analytics-opt-out": "1", "sanremes-email-gate": "skipped", "grok-move-2026-11": "1", "teams-2026-11b": "1", "modelgo-offer-2026-11": "1", "sanremes-power-mode": "0" };
 const electron = require("electron");
 const DEV_PAGE_PORT = BENCH_PORTS[0] - 3600;
 const fixtureEnv = () => ({

@@ -34,7 +34,7 @@ afterEach(() => {
   host.remove();
 });
 
-describe("a bot's threads unfolded under its row in Simple mode", () => {
+describe("a bot's threads unfolded under its row in Default", () => {
   it("marks the bot's main thread, and no other row, with a mark a long title cannot push out", () => {
     render(research({ mainThreadId: "home" }));
     expect(marked()).toEqual(["home"]);

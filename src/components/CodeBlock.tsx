@@ -6,7 +6,7 @@ import { Check, Copy, Download, MoreHorizontal, WrapText, X } from "lucide-react
 import { cn } from "@/lib/cn";
 import { useCopyFeedback } from "@/lib/copy-text";
 import { t } from "@/lib/i18n";
-import { useAdvancedMode } from "@/lib/interface-mode";
+import { usePowerMode } from "@/lib/interface-mode";
 import { useNearScreen } from "@/lib/on-screen";
 import { countLines, downloadSnippetFile, formatLineCount, getLanguageDisplayName, getSnippetFileName } from "../lib/code-block";
 import { SidebarPopoverMenu, type SidebarMenuItem } from "./SidebarPopoverMenu";
@@ -173,7 +173,7 @@ export interface CodeBlockProps {
 
 const PLATE_BUTTON = "inline-flex size-7 touch:size-11 items-center justify-center rounded-full text-ink-secondary transition-colors hover:bg-ink/[0.06] hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/60";
 
-/** Simple mode's hover plate on a code block or diagram: Copy, and a ⋯ menu for the rest. It shows on hover, on
+/** Default's hover plate on a code block or diagram: Copy, and a ⋯ menu for the rest. It shows on hover, on
  * keyboard focus and always on touch screens, and stays while its menu is open. */
 export function CodePlate({ copied, onCopy, copyLabel, items }: {
   copied: "idle" | "copied" | "failed";
@@ -199,7 +199,7 @@ export function CodePlate({ copied, onCopy, copyLabel, items }: {
 }
 
 export function CodeBlock({ code, lang, initialWrap = false, open = false }: CodeBlockProps) {
-  const simple = !useAdvancedMode();
+  const simple = !usePowerMode();
   const frame = useRef<HTMLDivElement>(null);
   // A long chat can hold dozens of blocks: coloured ones are thousands of spans to style and lay out on every switch,
   // so a block is coloured only once it comes near the screen.

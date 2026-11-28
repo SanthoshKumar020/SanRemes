@@ -46,7 +46,7 @@ const button = (label: string) => [...host.querySelectorAll("button")].find((can
 describe("the computer's own state line", () => {
   const line = () => host.querySelector("[data-testid=cloud-computer-answering]")?.textContent ?? null;
 
-  it("says a silent computer is not responding and since when, in Simple mode too, without asking anything", async () => {
+  it("says a silent computer is not responding and since when, in Default too, without asking anything", async () => {
     const since = new Date(2026, 10, 14, 14, 5).getTime();
     answering = { state: "not-responding", since, lastAnsweredAt: since - 60_000 };
     await render(false);
@@ -61,7 +61,7 @@ describe("the computer's own state line", () => {
     expect(line()).toBe("Restoring its disk after waking. This can take a few minutes.");
   });
 
-  it("stays quiet about an awake computer in Simple mode, and shows its last answer in Advanced", async () => {
+  it("stays quiet about an awake computer in Default, and shows its last answer in Advanced", async () => {
     answering = { state: "awake", lastAnsweredAt: new Date(2026, 10, 14, 14, 2).getTime() };
     await render(false);
     expect(host.querySelector("[data-testid=cloud-computer-recovery]")).toBeNull();
@@ -69,7 +69,7 @@ describe("the computer's own state line", () => {
     expect(line()).toContain("Awake. It last answered at");
   });
 
-  it("adds how full the disk is and when its caches were cleared, in Simple mode too, with nothing to press or dismiss", async () => {
+  it("adds how full the disk is and when its caches were cleared, in Default too, with nothing to press or dismiss", async () => {
     const clearedAt = new Date(2026, 10, 14, 14, 5).getTime();
     const time = new Date(clearedAt).toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit" });
     disk = { percent: 91, clearedAt };
@@ -112,12 +112,12 @@ describe("the computer's own state line", () => {
 });
 
 describe("the computer panel's recovery row", () => {
-  it("shows nothing in Simple mode while the computer is fine", async () => {
+  it("shows nothing in Default while the computer is fine", async () => {
     await render(false);
     expect(host.querySelector("[data-testid=cloud-computer-recovery]")).toBeNull();
   });
 
-  it("shows what SanRemes did, in Simple mode too, with the buttons", async () => {
+  it("shows what SanRemes did, in Default too, with the buttons", async () => {
     status = { state: "replaced", at: 1 };
     await render(false);
     expect(host.textContent).toContain("Ada's cloud computer stopped responding, so SanRemes replaced it with a new one. Files that were only on the old computer are gone.");

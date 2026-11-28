@@ -1,13 +1,11 @@
 // @vitest-environment happy-dom
-// The real mode with the switch to Simple as the only mode turned on, as it can be again: a paired remote client keeps
-// the controls its "advanced || remoteClient" branches gave it.
+// Default (Power off): a paired remote client keeps the controls its "power || remoteClient" branches gave it.
 import { createElement } from "react";
 import { flushSync } from "react-dom";
 import { createRoot, type Root } from "react-dom/client";
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import type { AppState, Bot, InstanceInfo, Message } from "@/state/store";
 
-vi.mock("@/lib/simple-only", () => ({ SIMPLE_ONLY: true }));
 vi.mock("./DesktopCapabilities", async (importOriginal) => ({
   ...await importOriginal<typeof import("./DesktopCapabilities")>(),
   useDesktopCapabilities: () => ({ capabilities: { dictation: { available: false }, host: { packaged: true, platform: "other" }, localComputer: { available: false } }, ready: true }),
@@ -17,7 +15,7 @@ vi.mock("@/lib/cloud-guest", () => ({ useCanWriteIn: () => true, useReactor: () 
 vi.mock("./ModelPicker", () => ({ ModelPicker: () => null }));
 
 const { ChatView } = await import("./ChatView");
-const { readAdvancedMode, setAdvancedMode } = await import("@/lib/interface-mode");
+const { readPowerMode, setPowerMode } = await import("@/lib/interface-mode");
 const { simpleRoomHeader } = await import("@/lib/room-panel");
 const { BotEditorStore, initialState } = await import("@/state/store");
 
@@ -59,13 +57,15 @@ afterAll(() => {
   vi.unstubAllGlobals();
 });
 
-describe("Simple as the only mode", () => {
-  it("reads as Simple even after something asks for Advanced", () => {
-    setAdvancedMode(true);
-    expect(readAdvancedMode()).toBe(false);
+describe("Default (Power off)", () => {
+  it("starts with Power off, and Power stays on once turned on", () => {
+    expect(readPowerMode()).toBe(false);
+    setPowerMode(true);
+    expect(readPowerMode()).toBe(true);
+    setPowerMode(false);
   });
 
-  it("keeps a paired remote client's chat menu and other-activity picker, which this computer's Simple chat leaves out", async () => {
+  it("keeps a paired remote client's chat menu and other-activity picker, which this computer's Default chat leaves out", async () => {
     await draw();
     expect(head().querySelector('[data-testid="chat-more"]')).toBeNull();
     expect(document.querySelector("[data-background-activity]")).toBeNull();
@@ -77,7 +77,7 @@ describe("Simple as the only mode", () => {
   });
 
   it("keeps a paired remote client's full room header", () => {
-    const room = { advanced: readAdvancedMode(), group: { dm: false }, setupPending: false };
+    const room = { power: readPowerMode(), group: { dm: false }, setupPending: false };
     expect(simpleRoomHeader({ ...room, remoteClient: false })).toBe(true);
     expect(simpleRoomHeader({ ...room, remoteClient: true })).toBe(false);
   });

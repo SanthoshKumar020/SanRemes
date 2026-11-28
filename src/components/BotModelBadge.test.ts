@@ -4,11 +4,11 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { initialState, type AppState, type Bot, type InstanceInfo } from "@/state/store";
 import type { SidebarDensity } from "@/lib/sidebar-preferences";
 
-const fixture = vi.hoisted(() => ({ state: {} as Partial<AppState>, advanced: true }));
+const fixture = vi.hoisted(() => ({ state: {} as Partial<AppState>, power: true }));
 vi.mock("@/lib/thread-preferences", () => ({ useShowThreads: () => false }));
 vi.mock("@/lib/interface-mode", async (importOriginal) => ({
   ...await importOriginal<typeof import("@/lib/interface-mode")>(),
-  useAdvancedMode: () => fixture.advanced,
+  usePowerMode: () => fixture.power,
 }));
 vi.mock("./DesktopCapabilities", () => ({ useDesktopCapabilities: () => ({}) }));
 vi.mock("react-dom", () => ({ createPortal: (node: ReactNode) => node }));
@@ -69,7 +69,7 @@ describe("sidebar bot row", () => {
 
   beforeEach(() => {
     fixture.state = { bots: [bot("claude", "opus")], instances: [claude], activeView: "chat", selectedId: "other" };
-    fixture.advanced = true;
+    fixture.power = true;
     vi.stubGlobal("window", { innerWidth: 1024, innerHeight: 768 });
     vi.stubGlobal("document", { body: {} });
     vi.stubGlobal("HTMLInputElement", class {});
@@ -86,9 +86,9 @@ describe("sidebar bot row", () => {
       expect(found[0]).toContain(placement);
     });
 
-  // Simple mode shows the mark too (the owner's ask, 2026-10-22): a person sees which provider each bot runs on at a glance.
-  it.each<SidebarDensity>(["comfortable", "icons"])("shows the model once in a Simple mode %s row", (density) => {
-    fixture.advanced = false;
+  // Default shows the mark too (the owner's ask, 2026-10-22): a person sees which provider each bot runs on at a glance.
+  it.each<SidebarDensity>(["comfortable", "icons"])("shows the model once in a Default %s row", (density) => {
+    fixture.power = false;
     const found = badges(render(bot("claude", "opus"), density));
     expect(found).toHaveLength(1);
     expect(found[0]).toContain('aria-label="Model: Opus 4.1 (Claude)"');

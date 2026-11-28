@@ -103,7 +103,7 @@ export function AnnouncementList({ items, locale = activeLocale(), onModal, canR
       <p className="text-[13px] text-ink-secondary">{t("announcements.empty")}</p>
     </section>;
   }
-  return <ul aria-label={t("announcements.title")} className="flex flex-col divide-y divide-hairline/40 rounded-2xl border border-hairline/50 bg-card/40">
+  return <ul aria-label={t("announcements.title")} className="flex flex-col divide-y divide-hairline/40 rounded-2xl border border-hairline bg-card/40">
     {items.map(item => item.source === "release"
       ? <ReleaseRow key={`${item.source}:${item.id}`} item={item} date={dateText(item.at, locale)} context={release} onRestart={onRestart} />
       : <Row key={`${item.source}:${item.id}`} item={item} locale={locale} onModal={onModal} canReopen={canReopen} to={to} />)}

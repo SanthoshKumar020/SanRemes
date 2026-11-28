@@ -1,5 +1,5 @@
 // "Switch AI" on the first-reply rescue, as one scoped intent: { bot, thread, turn } and the picker it opens (the bot
-// panel's in Simple mode, the chat header's in Advanced). Only that picker takes it. While it holds the intent it opens
+// panel's in Simple mode, the chat header's in Power). Only that picker takes it. While it holds the intent it opens
 // even though the turn runs, and nothing happens to the turn until the person picks another AI: then that exact turn
 // is stopped, and once the chat has gone idle the new AI is set (wherever the person is by then). The same message is
 // sent again on it only while the row is still on screen, the message is still the conversation's last word from the

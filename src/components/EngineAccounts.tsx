@@ -328,7 +328,7 @@ export function AddAccount({ label, endpoint, extra, folder: offerFolder = false
 }
 
 /** One card for a provider's accounts: who is signed in, one button for whoever is not, and one way to add another. */
-export function AccountsCard({ group, accounts, advanced, bare = false }: { group: AccountGroup; accounts: InstanceInfo[]; advanced?: ReactNode; bare?: boolean }) {
+export function AccountsCard({ group, accounts, power, bare = false }: { group: AccountGroup; accounts: InstanceInfo[]; power?: ReactNode; bare?: boolean }) {
   const [signingIn, setSigningIn] = useState<string | null>(null);
   const primary = accounts[0]!;
   const installed = accounts.some((instance) => instance.snapshot.state === "available");
@@ -361,7 +361,7 @@ export function AccountsCard({ group, accounts, advanced, bare = false }: { grou
       )}
       {primary.snapshot.update && <EngineUpdateNotice update={primary.snapshot.update} instance={primary} className="mt-3" quiet />}
       {primary.snapshot.warning && <EngineWarningNotice warning={primary.snapshot.warning} className="mt-3" />}
-      {advanced}
+      {power}
     </EngineCard>
   );
 }

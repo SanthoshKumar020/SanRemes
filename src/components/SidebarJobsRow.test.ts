@@ -4,11 +4,11 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { setLocale } from "@/lib/i18n";
 
 const fixture = vi.hoisted(() => ({
-  advanced: false,
+  power: false,
   dispatch: vi.fn(),
   state: {} as Record<string, unknown>,
 }));
-vi.mock("@/lib/interface-mode", () => ({ useAdvancedMode: () => fixture.advanced, setAdvancedMode: () => {} }));
+vi.mock("@/lib/interface-mode", () => ({ usePowerMode: () => fixture.power, setPowerMode: () => {} }));
 vi.mock("@/state/store", () => ({ useStore: () => ({ state: fixture.state, dispatch: fixture.dispatch }) }));
 vi.mock("@/lib/use-feature", () => ({ useFeature: (name: string) => (name === "jobBot" ? (fixture.state.config as { features?: { jobBot?: boolean } } | undefined)?.features?.jobBot === true : false) }));
 
@@ -30,7 +30,7 @@ function render(props: { icons: boolean; large: boolean; simple: boolean }) {
 
 beforeEach(() => {
   setLocale("en");
-  fixture.advanced = false;
+  fixture.power = false;
   fixture.dispatch.mockReset();
   fixture.state = { activeView: "chat", config: { features: { jobBot: true } }, bots: [] };
   vi.stubGlobal("window", {});
@@ -38,7 +38,7 @@ beforeEach(() => {
 afterEach(() => vi.unstubAllGlobals());
 
 describe("SidebarJobsRow", () => {
-  it("shows Jobs in Simple mode, with a setup dot until a bot is filed under Jobs", () => {
+  it("shows Jobs in Default, with a setup dot until a bot is filed under Jobs", () => {
     const { html } = render({ icons: false, large: true, simple: true });
     expect(html).toContain('data-sidebar-jobs=""');
     expect(html).toContain(">Jobs</span>");
@@ -55,7 +55,7 @@ describe("SidebarJobsRow", () => {
     expect(render({ icons: false, large: true, simple: true }).html).toContain('aria-pressed="true"');
   });
 
-  it("stays out of Advanced mode and of the icons column, where the footer nav holds Jobs, and stays hidden while the switch is off", () => {
+  it("stays out of Power mode and of the icons column, where the footer nav holds Jobs, and stays hidden while the switch is off", () => {
     expect(render({ icons: false, large: true, simple: false }).html).toBe("");
     expect(render({ icons: true, large: true, simple: false }).html).toBe("");
     fixture.state.config = { features: { jobBot: false } };

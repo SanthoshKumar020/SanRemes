@@ -7,19 +7,19 @@ import type { Switch } from "../SettingsPrimitives";
 
 const fixture = vi.hoisted(() => ({
   section: "overview" as AppSettingsSection,
-  advanced: false,
+  power: false,
   admin: true as boolean | null,
   config: {} as Record<string, unknown>,
-  setAdvancedMode: vi.fn(),
+  setPowerMode: vi.fn(),
   dispatch: vi.fn(),
-  switches: [] as Array<{ "aria-labelledby"?: string; "aria-label"?: string; "data-settings-advanced-switch"?: string; checked: boolean; onClick?: (event: never) => void }>,
+  switches: [] as Array<{ "aria-labelledby"?: string; "aria-label"?: string; "data-settings-power-switch"?: string; checked: boolean; onClick?: (event: never) => void }>,
 }));
 vi.mock("@/state/store", async (importOriginal) => ({
   ...await importOriginal<typeof import("@/state/store")>(),
   api: vi.fn(() => new Promise(() => {})),
   useStore: () => ({ state: { appSettingsSection: fixture.section, appSettingsCloudLink: 0, instances: [], bots: [], config: fixture.config, activeView: "chat" }, dispatch: fixture.dispatch }),
 }));
-vi.mock("@/lib/interface-mode", () => ({ useAdvancedMode: () => fixture.advanced, setAdvancedMode: fixture.setAdvancedMode }));
+vi.mock("@/lib/interface-mode", () => ({ usePowerMode: () => fixture.power, setPowerMode: fixture.setPowerMode }));
 vi.mock("@/lib/use-owner-or-admin", () => ({ useOwnerOrAdmin: () => fixture.admin }));
 vi.mock("@/lib/analytics", () => ({ analyticsEnabled: () => false, setAnalyticsEnabled: vi.fn(), track: vi.fn() }));
 vi.mock("../DesktopCapabilities", () => ({ useDesktopCapabilities: () => ({ capabilities: { host: { platform: "darwin" } } }), windowFramed: () => false }));
@@ -37,7 +37,7 @@ const desktopHere = (extra: Record<string, unknown> = {}) => ({ ogb: { platform:
 beforeEach(() => {
   vi.clearAllMocks();
   fixture.section = "overview";
-  fixture.advanced = false;
+  fixture.power = false;
   fixture.admin = true;
   fixture.config = {};
   fixture.switches = [];
@@ -51,11 +51,11 @@ afterEach(() => { vi.unstubAllGlobals(); setLocale("en"); });
 const render = (section: AppSettingsSection = fixture.section) => { fixture.section = section; return renderToStaticMarkup(createElement(SettingsModal)); };
 const navPages = (html: string) => [...html.matchAll(/data-settings-page="([a-z-]+)"/g)].map((match) => match[1]);
 const ALL = ["general", "appearance", "ai-models", "team-defaults", "computers", "connected-apps", "voice-sound", "privacy-data", "features", "shortcuts", "advanced", "about"];
-const SIMPLE_ELEVEN = ["general", "appearance", "ai-models", "computers", "connected-apps", "voice-sound", "privacy-data", "features", "shortcuts", "advanced", "about"];
+const DEFAULT_ELEVEN = ["general", "appearance", "ai-models", "computers", "connected-apps", "voice-sound", "privacy-data", "features", "shortcuts", "advanced", "about"];
 
 describe("the Settings window", () => {
   it("opens with the twelve sections in one flat list, headed by the place's name", () => {
-    fixture.advanced = true;
+    fixture.power = true;
     const html = render();
     expect(navPages(html)).toEqual(ALL);
     expect(html).toContain("This computer");
@@ -83,39 +83,39 @@ describe("the Settings window", () => {
     ["My Cloud's rail in the desktop window", () => { vi.stubGlobal("window", { ogb: { platform: "darwin", cloudPlan: { state: () => new Promise(() => {}) }, workspaces: { state: () => new Promise(() => {}), places: () => new Promise(() => {}) } } }); fixture.config = { cloudHome: true }; }],
     ["My Cloud in a browser", () => { vi.stubGlobal("window", {}); fixture.config = { cloudHome: true }; }],
   ];
-  it.each(SIMPLE_PEOPLE)("shows Simple's eleven sections for %s", (_who, set) => {
+  it.each(SIMPLE_PEOPLE)("shows Default's eleven sections for %s", (_who, set) => {
     set();
-    fixture.advanced = false;
-    expect(navPages(render("overview"))).toEqual(SIMPLE_ELEVEN);
-    fixture.advanced = true;
+    fixture.power = false;
+    expect(navPages(render("overview"))).toEqual(DEFAULT_ELEVEN);
+    fixture.power = true;
     expect(navPages(render("overview"))).toContain("team-defaults");
   });
 
   it("keeps the rows a Simple person needs: language and notifications on General", () => {
-    fixture.advanced = false;
+    fixture.power = false;
     const general = render("general");
     expect(general).toContain('data-settings-block="typing"');
     expect(general).toContain("Language");
     expect(render("about")).toContain("Updates, language, notifications and help.");
-    fixture.advanced = true;
+    fixture.power = true;
     expect(render("general")).toContain('data-settings-block="typing"');
   });
 
   it("opens General in Simple with no Advanced mark, and an old Activity link on Privacy & data", () => {
-    fixture.advanced = false;
+    fixture.power = false;
     const general = render("general");
     expect(general).toMatch(/data-settings-page-open="general"/);
     expect(general).not.toContain("Advanced setting");
     expect(general).not.toContain("data-settings-advanced=");
     expect(render("activity")).toMatch(/data-settings-page-open="privacy-data"/);
     expect(render("appearance")).not.toContain("Advanced setting");
-    expect(fixture.setAdvancedMode).not.toHaveBeenCalled();
+    expect(fixture.setPowerMode).not.toHaveBeenCalled();
   });
 
   const order = (html: string, marks: string[]) => marks.map((mark) => html.indexOf(mark));
   const ascending = (places: number[]) => places.every((at, index) => at >= 0 && (index === 0 || at > places[index - 1]!));
-  describe.each([["Simple", false], ["Advanced", true]] as const)("Import & export in %s", (_mode, advanced) => {
-    beforeEach(() => { fixture.advanced = advanced; });
+  describe.each([["Simple", false], ["Advanced", true]] as const)("Import & export in %s", (_mode, power) => {
+    beforeEach(() => { fixture.power = power; });
 
     it("is in the menu and holds Bring things in, then Take things out, in the owner's order", () => {
       const html = render("privacy-data");
@@ -160,23 +160,23 @@ describe("the Settings window", () => {
     });
   });
 
-  it("adds rows in Advanced on the pages both modes show", () => {
-    fixture.advanced = false;
+  it("adds rows in Power mode on the pages Default also shows", () => {
+    fixture.power = false;
     const simple = render("appearance");
-    fixture.advanced = true;
-    const advanced = render("appearance");
+    fixture.power = true;
+    const power = render("appearance");
     expect(simple).not.toContain("Chat width");
-    expect(advanced).toContain("Chat width");
+    expect(power).toContain("Chat width");
     expect(simple).toContain("Light or dark");
     expect(simple).toContain("Browse themes");
   });
 
-  it("keeps the Advanced mode switch in the Advanced section, and flips it from there", () => {
-    expect(render("general")).not.toContain('data-settings-advanced-switch=""');
-    expect(render("advanced")).toContain('data-settings-advanced-switch=""');
-    const toggle = fixture.switches.find((props) => props["data-settings-advanced-switch"] === "")!;
+  it("keeps the Power mode switch in Features, and flips it from there", () => {
+    expect(render("general")).not.toContain('data-settings-power-switch=""');
+    expect(render("features")).toContain('data-settings-power-switch=""');
+    const toggle = fixture.switches.find((props) => props["data-settings-power-switch"] === "")!;
     toggle.onClick!({} as never);
-    expect(fixture.setAdvancedMode).toHaveBeenCalledWith(true);
+    expect(fixture.setPowerMode).toHaveBeenCalledWith(true);
   });
 
   it("opens an old phone link on Computers, under its title", () => {
@@ -194,14 +194,14 @@ describe("the Settings window", () => {
     expect(phone).not.toContain("This server");
     expect(phone).toContain("My Cloud");
     expect(render("general")).toContain("Always on");
-    fixture.advanced = true;
+    fixture.power = true;
     const general = render("general");
     expect(general).toContain("Open at login");
     expect(general).toContain('data-settings-inert=""');
   });
 
   it("decides General's rows and the account's place from one home: a Cloud page that is the app's home has them live", () => {
-    fixture.advanced = true;
+    fixture.power = true;
     fixture.config = { cloudHome: true };
     const cloudPage = (home: boolean) => vi.stubGlobal("window", { ogb: { platform: "darwin", workspaces: { state: () => new Promise(() => {}), places: () => new Promise(() => {}) },
       rail: { openComputer: () => Promise.resolve() },
@@ -216,7 +216,7 @@ describe("the Settings window", () => {
 
   it("in a browser: General is scoped to this browser, with no startup or window rows", () => {
     vi.stubGlobal("window", {});
-    fixture.advanced = true;
+    fixture.power = true;
     fixture.config = { cloudHome: true };
     const general = render("general");
     expect(general).toContain("Saved in this browser");
@@ -276,7 +276,7 @@ describe("the outer menu", () => {
 describe("Settings → Features", () => {
   const featureSwitches = () => Object.fromEntries(fixture.switches.map((props) => [(props as { "data-feature-switch"?: string })["data-feature-switch"], props.checked]).filter(([name]) => name));
 
-  it("is in Simple mode's list, with Skill Burger on and thread tabs and the room feed off by default", () => {
+  it("is in Default's list, with Skill Burger on and thread tabs and the room feed off by default", () => {
     fixture.config = { features: { skillBurger: true, threadTabs: false, roomFeed: false } };
     const html = render("features");
     expect(navPages(html)).toContain("features");

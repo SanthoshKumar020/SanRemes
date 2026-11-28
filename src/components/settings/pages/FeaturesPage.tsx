@@ -1,12 +1,13 @@
 import { useState } from "react";
 import type { LocaleKey } from "@/locales";
 import { t } from "@/lib/i18n";
+import { setPowerMode, usePowerMode } from "@/lib/interface-mode";
 import { useFeature, type Feature } from "@/lib/use-feature";
 import { api, type ConfigStatus } from "@/state/store";
 import { useStoreDispatch, useStoreSelector } from "@/state/store-select";
 import { ExperimentalFeaturesRow } from "../../AppSettingsRows";
 import { SettingRow, SettingsGroup, SettingsRows, Switch } from "../../SettingsPrimitives";
-import { AdvancedSection } from "../AdvancedSection";
+import { PowerSection } from "../PowerSection";
 
 const COPY: Record<Feature, { title: LocaleKey; line: LocaleKey }> = {
   skillBurger: { title: "settings.features.skillBurger", line: "settings.features.skillBurgerLine" },
@@ -46,8 +47,24 @@ function FeatureRow({ name }: { name: Feature }) {
   );
 }
 
+/** The one mode switch: Power unlocks the denser lists, extra shortcuts and full controls; Default keeps the
+ * everyday ones. Local to this device, like the mode key it writes; nothing is deleted either way. */
+function PowerModeRow() {
+  const on = usePowerMode();
+  return (
+    <SettingRow title={t("settings.powerMode.title")} subtitle={t("settings.powerMode.subtitle")}>
+      <Switch data-settings-power-switch="" checked={on} aria-label={t("settings.powerMode.title")} onClick={() => setPowerMode(!on)} />
+    </SettingRow>
+  );
+}
+
 export function FeaturesPage() {
   return <>
+    <SettingsGroup block="power-mode">
+      <SettingsRows>
+        <PowerModeRow />
+      </SettingsRows>
+    </SettingsGroup>
     <SettingsGroup block="features">
       <SettingsRows>
         <FeatureRow name="skillBurger" />
@@ -58,6 +75,6 @@ export function FeaturesPage() {
       </SettingsRows>
     </SettingsGroup>
     {/* Experimental switches live here, not on the bots page: this is the only place for feature flags. */}
-    <AdvancedSection anchor="early"><div data-settings-block="early"><ExperimentalFeaturesRow /></div></AdvancedSection>
+    <PowerSection anchor="early"><div data-settings-block="early"><ExperimentalFeaturesRow /></div></PowerSection>
   </>;
 }

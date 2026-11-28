@@ -196,7 +196,7 @@ It starts a disposable fake-engine server with three bots and the real app in
 a Vite preview (`scripts/testing/rail-preview.tsx`), answering the desktop
 bridge a hosted Cloud's page gets: six places, one being set up, one that needs
 its owner, eleven for the list past eight. A headless Chrome in a throwaway
-profile photographs the rail in Advanced and Simple mode (with the place's
+profile photographs the rail in Power mode and Default (with the place's
 tint), the list past eight, ＋'s two choices, the steps for a server of one's
 own, the plans, the name and colour of a new Cloud and its setup, the person's
 signed-in servers and the steps to connect one, the colour in Settings and in
@@ -205,7 +205,7 @@ a circle's own menu for an admin and for a team member, and a banner picture
 sidebar and in Settings, each in the Daylight and Midnight skins. The
 `computer` views are this computer's own page on a desktop with no Cloud
 instead: the sidebar plain, in a colour and with a picture, the Appearance card
-in Advanced and Simple mode, and its circle and menu with the rail beside it.
+in Power mode and Default, and its circle and menu with the rail beside it.
 The `rail-hidden` views start with the rail hidden, the `rail-icons` ones with
 the sidebar showing only avatars, and `strip-settings` opens Settings at the
 rail's switch. The rail in these pictures is drawn on the page itself, as on an

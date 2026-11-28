@@ -122,7 +122,7 @@ export function CallSheet({ message, transcript, botName, threadId, busy, partia
               <AudioLines size={13} aria-hidden="true" />
               <span>{t("chat.callSheet.kicker")}</span>
             </div>
-            <h2 id="call-sheet-title" className="mt-0.5 truncate text-[16px] font-semibold">{title}</h2>
+            <h2 id="call-sheet-title" className="mt-0.5 truncate text-[17px] font-semibold leading-6">{title}</h2>
             <p className="mt-0.5 text-[13px] tabular-nums text-ink-secondary">{`${formatCallDuration(call.seconds)} · ${when}`}</p>
           </div>
           <button

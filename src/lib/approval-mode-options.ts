@@ -21,8 +21,8 @@ const APPROVAL_MODE_KEYS: ReadonlyArray<{
   { mode: "custom", labelKey: "approvalMode.custom.label", chipKey: "approvalMode.custom.chip", descriptionKey: "approvalMode.custom.desc", Icon: Settings },
 ];
 
-/** Simple mode's name for a level: the label Advanced mode's selector shows, so a level has one name in both modes.
- * Custom drops the config file Advanced names. Antigravity's full-access grant shows as Auto, as it does in Advanced. */
+/** Default's name for a level: the label Advanced mode's selector shows, so a level has one name in both modes.
+ * Custom drops the config file Power names. Antigravity's full-access grant shows as Auto, as it does in Power. */
 export function simpleApprovalName(mode: ApprovalMode, driverKind?: string): string {
   if (mode === "custom") return t("botSettings.simple.custom");
   if (driverKind === "antigravityAgent" && mode === "full") return t("approvalMode.antigravity.label");

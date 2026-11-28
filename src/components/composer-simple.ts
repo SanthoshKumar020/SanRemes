@@ -4,10 +4,10 @@ import { t } from "@/lib/i18n";
 import { BOT_BUTTON, botButtonStyle, botButtonTone, type BotButton } from "@/lib/bot-button";
 import { ELEVATED_COMPOSER } from "./elevated";
 
-/** Simple mode's composer pill on a wider screen: the field, the mic and the round button in one shell. */
+/** Default's composer pill on a wider screen: the field, the mic and the round button in one shell. */
 export const SIMPLE_COMPOSER = `${ELEVATED_COMPOSER} p-2 hover:ring-ink/[0.22] focus-within:ring-ink/[0.22] [transition:border-radius_300ms,box-shadow_150ms]`;
 
-/** Simple mode's small round controls in the composer: the +, the mic and Stop beside the round button. */
+/** Default's small round controls in the composer: the +, the mic and Stop beside the round button. */
 export const SIMPLE_CONTROL = "size-7 rounded-full bg-ink/[0.06] inset-ring-[0.5px] inset-ring-ink/[0.08] text-ink-tertiary hover:bg-ink/[0.09] hover:text-ink";
 
 const ROOM_FILL = { fill: "var(--color-accent)", ink: "var(--color-accent-ink)" };

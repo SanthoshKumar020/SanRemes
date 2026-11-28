@@ -4,7 +4,7 @@
 import type { ReactNode } from "react";
 
 import { t } from "@/lib/i18n";
-import { useAdvancedMode } from "@/lib/interface-mode";
+import { usePowerMode } from "@/lib/interface-mode";
 import { PHONE_LAYOUT, useMediaQuery } from "@/lib/use-media-query";
 import { useOwnerOrAdmin } from "@/lib/use-owner-or-admin";
 import type { Message } from "@/state/store";
@@ -22,11 +22,11 @@ const line = (text: string) => <p data-failed-turn-fix="line" className="mt-1.5 
 export function useFailedTurnFix(tool: NonNullable<Message["tool"]>, botId: string | undefined, threadId: string | undefined): { action?: FailedTurnAction | null; control?: ReactNode } {
   const dispatch = useStoreDispatch();
   const bot = useStoreSelector((state) => (botId ? state.bots.find((candidate) => candidate.id === botId) : undefined));
-  const phone = useMediaQuery(PHONE_LAYOUT), admin = useOwnerOrAdmin() !== false, advanced = useAdvancedMode();
+  const phone = useMediaQuery(PHONE_LAYOUT), admin = useOwnerOrAdmin() !== false, power = usePowerMode();
   const fix = settingFix(tool);
   if (fix === "spend-limit") {
     if (!admin) return { action: null, control: line(t("chat.error.askOwnerSpendLimit")) };
-    if (!advanced) return { action: null, control: line(t("chat.error.raiseSpendLimitAdvanced")) };
+    if (!power) return { action: null, control: line(t("chat.error.raiseSpendLimitAdvanced")) };
     return { action: { label: t("chat.error.openSpending"), onClick: () => dispatch({ type: "toggleAppSettings", open: true, section: "usage" }) } };
   }
   if (fix === "model" && bot && threadId && !phone) {

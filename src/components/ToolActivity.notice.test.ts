@@ -2,8 +2,8 @@ import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-const mode = vi.hoisted(() => ({ advanced: false }));
-vi.mock("@/lib/interface-mode", () => ({ useAdvancedMode: () => mode.advanced }));
+const mode = vi.hoisted(() => ({ power: false }));
+vi.mock("@/lib/interface-mode", () => ({ usePowerMode: () => mode.power }));
 
 const { ToolActivity } = await import("./ToolActivity");
 const { setLocale } = await import("@/lib/i18n");
@@ -16,13 +16,13 @@ await import("../../server/server-line-packs");
 const held = (name: string, language?: string) => ({ name: heldMemberLine(name, language), ok: false });
 
 afterEach(() => {
-  mode.advanced = false;
+  mode.power = false;
   setLocale("en");
 });
 
 describe("a server notice in ToolActivity", () => {
-  it.each([false, true])("is worded in the person's language without its English name in the details (advanced: %s)", (advanced) => {
-    mode.advanced = advanced;
+  it.each([false, true])("is worded in the person's language without its English name in the details (advanced: %s)", (power) => {
+    mode.power = power;
     setLocale("pt-br");
     const html = render(resumed);
     expect(html).toContain("Retomando após uma reinicialização");

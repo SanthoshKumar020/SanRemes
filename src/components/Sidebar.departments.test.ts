@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Action, AppState, Bot, Group, Task } from "@/state/store";
 
 const fixture = vi.hoisted(() => ({
-  values: [] as unknown[], index: 0, advanced: false, phone: false, admin: null as boolean | null,
+  values: [] as unknown[], index: 0, power: false, phone: false, admin: null as boolean | null,
   state: {} as AppState, dispatch: vi.fn(), storage: new Map<string, string>(),
   requests: [] as Array<{ path: string; method: string; body: unknown }>,
 }));
@@ -35,8 +35,8 @@ vi.mock("./DesktopCapabilities", async () => {
   const { initialDesktopCapabilities } = await import("@/lib/desktop");
   return { useDesktopCapabilities: () => ({ capabilities: initialDesktopCapabilities() }), windowFramed: () => false };
 });
-vi.mock("@/lib/thread-preferences", () => ({ useShowThreads: () => fixture.advanced }));
-vi.mock("@/lib/interface-mode", () => ({ useAdvancedMode: () => fixture.advanced, setAdvancedMode: () => {} }));
+vi.mock("@/lib/thread-preferences", () => ({ useShowThreads: () => fixture.power }));
+vi.mock("@/lib/interface-mode", () => ({ usePowerMode: () => fixture.power, setPowerMode: () => {} }));
 vi.mock("@/lib/use-owner-or-admin", () => ({ useOwnerOrAdmin: () => fixture.admin }));
 vi.mock("@/state/store-select", async (importOriginal) => (await import("@/testing/plain-store-select")).plainStoreSelect(await importOriginal()));
 vi.mock("@/state/store", async (importOriginal) => {
@@ -111,7 +111,7 @@ function drag(id: string) {
 
 beforeEach(() => {
   fixture.values = [];
-  fixture.advanced = false;
+  fixture.power = false;
   fixture.phone = false;
   fixture.admin = null;
   fixture.storage = new Map();
@@ -338,7 +338,7 @@ describe("dragging a bot", () => {
   });
 
   it("works the same in Advanced, where the bots' list has a heading", () => {
-    fixture.advanced = true;
+    fixture.power = true;
     drag("dodo");
     row("atlas").botDrag!.row("atlas").onDrop(at() as never);
     expect(header(NEW_DEPARTMENT).naming!.value).toBe("New department");
@@ -435,7 +435,7 @@ describe("a department's menu in Simple", () => {
   });
 
   it("keeps Advanced's rename dialog", () => {
-    fixture.advanced = true;
+    fixture.power = true;
     const button = { getBoundingClientRect: () => ({ right: 280, bottom: 300 }), focus: vi.fn(), isConnected: true } as unknown as HTMLButtonElement;
     const work = render().find((node) => node.type === SidebarSectionHeader && (node.props as unknown as HeaderProps).name === "Work")!.props as unknown as HeaderProps;
     work.onContextMenu!({ preventDefault: () => {}, clientX: 10, clientY: 10, currentTarget: { querySelector: () => button } } as never);

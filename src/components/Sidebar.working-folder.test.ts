@@ -6,10 +6,10 @@ import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Bot } from "@/state/store";
 
-const access = vi.hoisted(() => ({ admin: true, advanced: true }));
+const access = vi.hoisted(() => ({ admin: true, power: true }));
 vi.mock("@/lib/use-owner-or-admin", () => ({ useOwnerOrAdmin: () => access.admin }));
 vi.mock("@/lib/interface-mode", async (original) => ({
-  ...await original<typeof import("@/lib/interface-mode")>(), useAdvancedMode: () => access.advanced,
+  ...await original<typeof import("@/lib/interface-mode")>(), usePowerMode: () => access.power,
 }));
 vi.mock("./DesktopCapabilities", async (original) => ({
   ...await original<typeof import("./DesktopCapabilities")>(),
@@ -39,7 +39,7 @@ const menuItem = (label: string) => [...document.querySelectorAll<HTMLButtonElem
 
 beforeEach(() => {
   access.admin = true;
-  access.advanced = true;
+  access.power = true;
   dispatch.mockReset();
   vi.stubGlobal("fetch", () => new Promise(() => {}));
   setLocale("en");
@@ -83,8 +83,8 @@ describe("working folder through the rendered sidebar", () => {
     expect(document.querySelector('[role="dialog"]')).toBeNull();
   });
 
-  it("keeps new-thread folder creation out of Simple mode", () => {
-    access.advanced = false;
+  it("keeps new-thread folder creation out of Default", () => {
+    access.power = false;
     render();
     openMenu();
     expect(menuItem("New thread")).toBeDefined();

@@ -41,7 +41,7 @@ afterEach(async () => {
 });
 
 describe("PrimaryRail", () => {
-  it("renders only Home, Team, Needs you, Chats, Computer and Settings, each a 36px button with a 16px icon, a title and an aria-label, and no badges", async () => {
+  it("renders only Home, Team, Needs you, Chats, Computer and Settings, each a 36px button with an 18px icon, a title and an aria-label, and no badges", async () => {
     await mount({ active: "chat" });
     expect(destinations().map((button) => [button.getAttribute("data-primary-rail-destination"), button.getAttribute("aria-label"), button.getAttribute("title")])).toEqual([
       ["home", "Home", "Home"],
@@ -53,7 +53,7 @@ describe("PrimaryRail", () => {
     ]);
     for (const button of destinations()) {
       expect(button.className).toContain("size-9");
-      expect(button.querySelector("svg")?.getAttribute("width")).toBe("16");
+      expect(button.querySelector("svg")?.getAttribute("width")).toBe("18");
       expect(button.textContent).toBe("");
     }
     expect(host.querySelectorAll("button")).toHaveLength(7);

@@ -6,7 +6,7 @@ import { cn } from "@/lib/cn";
 import { compactedSinceReading } from "@/lib/context-warning";
 import { contextReading, contextRowLabel, contextRows, roomContextReadings, type ContextReading, type ContextRow } from "@/lib/context-usage";
 import { t } from "@/lib/i18n";
-import { useAdvancedMode } from "@/lib/interface-mode";
+import { usePowerMode } from "@/lib/interface-mode";
 import { formatTokens, type ContextTone } from "@/lib/usage";
 import { api } from "@/state/api";
 import { visibleMessages, type Bot, type Group, type Message } from "@/state/store";
@@ -92,7 +92,7 @@ const lastBreakdown = new Map<string, { moment: string; breakdown: ContextBreakd
 const newestRequest = new Map<string, number>();
 let requests = 0;
 
-/** The engine's own count, asked for while the panel is open in Advanced mode and again whenever a turn starts or ends. The last answer
+/** The engine's own count, asked for while the panel is open in Power mode and again whenever a turn starts or ends. The last answer
  * shows until the new one lands; none is asked for or shown between a summary or fresh start and the end of the next turn,
  * and a count taken on one branch of the conversation is dropped when another is picked. */
 function useContextBreakdown(bot: Bot | undefined, open: boolean): ContextBreakdown | null {
@@ -204,8 +204,8 @@ export function ComposerContextMenu({ bot, group, members, className }: { bot?: 
   useEffect(() => {
     if (open) panel.current?.focus();
   }, [open]);
-  const advanced = useAdvancedMode();
-  const breakdown = useContextBreakdown(group || !advanced ? undefined : bot, open);
+  const power = usePowerMode();
+  const breakdown = useContextBreakdown(group || !power ? undefined : bot, open);
   if (!bot && !group) return null;
   const context = bot && currentContext(bot, visibleMessages(bot));
   const fullest = group
@@ -222,7 +222,7 @@ export function ComposerContextMenu({ bot, group, members, className }: { bot?: 
       {open && (
         <div ref={panel} role="dialog" tabIndex={-1} aria-label={t("contextMenu.title")} data-context-panel
           className={cn("animate-pop-in absolute bottom-full end-0 z-50 mb-2 max-h-[min(28rem,calc(100dvh-8rem))] w-72 max-w-[calc(100vw-1.5rem)] overflow-y-auto overscroll-contain outline-none", MENU_SHEET)}>
-          {group ? <RoomContext group={group} members={members ?? []} detailed={advanced} /> : bot && <ChatContext bot={bot} reading={fullest ?? null} breakdown={breakdown} detailed={advanced} onDone={close} />}
+          {group ? <RoomContext group={group} members={members ?? []} detailed={power} /> : bot && <ChatContext bot={bot} reading={fullest ?? null} breakdown={breakdown} detailed={power} onDone={close} />}
         </div>
       )}
     </span>

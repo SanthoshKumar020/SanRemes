@@ -28,7 +28,7 @@ const EVERYDAY_PREFIXES: Record<string, readonly string[]> = {
   "routines and automations": ["routines.", "automations."],
   "the team map": ["canvas.", "mapComputer.", "canvasComputers."],
   "Apps": ["apps.", "connectors."],
-  "the Settings pages Simple mode shows": ["settings.section.", "settings.group.", "settings.mcpCalls.", "settings.logins."],
+  "the Settings pages Default shows": ["settings.section.", "settings.group.", "settings.mcpCalls.", "settings.logins."],
   "Settings's pages, its search and Devices": [
     "settings.page.", "settings.scope.", "settings.place.", "settings.glance.", "settings.overview.", "settings.search.",
     "devicesPage.",
@@ -58,7 +58,7 @@ const EVERYDAY_KEYS: Record<string, readonly string[]> = {
     "engineSetup.sameMachine", "engineSetup.invalidStatus", "engines.account.signInHint", "engines.trialCredit", "engines.trialCreditEnded",
     "keys.cerebras.desc", "keys.groq.desc", "keys.meta.desc",
   ],
-  "the Settings pages Simple mode shows": [
+  "the Settings pages Default shows": [
     "settings.diagnostics.subtitle", "settings.diagnostics.elsewhere", "settings.import.appsSubtitle", "settings.profiles.temporaryHint",
     "settings.profiles.myChromeUnavailable", "remote.serverPairing.error",
   ],

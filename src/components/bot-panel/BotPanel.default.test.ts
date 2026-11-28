@@ -17,7 +17,7 @@ const fixture = vi.hoisted(() => {
   vi.stubGlobal("window", { confirm: () => true });
   vi.stubGlobal("localStorage", { getItem: () => null, setItem: () => {} });
   return {
-    advanced: false,
+    power: false,
     setAdvanced: (() => {}) as (enabled: boolean) => void,
     ownerOrAdmin: false as boolean | null,
     values: [] as unknown[],
@@ -60,8 +60,8 @@ vi.mock("react", async (original) => ({
   useEffect: () => {},
 }));
 vi.mock("@/lib/interface-mode", () => ({
-  useAdvancedMode: () => fixture.advanced,
-  setAdvancedMode: (enabled: boolean) => fixture.setAdvanced(enabled),
+  usePowerMode: () => fixture.power,
+  setPowerMode: (enabled: boolean) => fixture.setAdvanced(enabled),
 }));
 vi.mock("@/lib/mcp-servers", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/lib/mcp-servers")>()),
@@ -276,7 +276,7 @@ const switches = (html: string) => html.match(/role="switch"/g)?.length ?? 0;
 const pressed = (html: string, attr: string) => [...html.matchAll(new RegExp(`${attr}="([\\w-]+)" aria-pressed="true"`, "g"))].map((match) => match[1]);
 
 beforeEach(() => {
-  fixture.advanced = false;
+  fixture.power = false;
   fixture.setAdvanced = vi.fn();
   fixture.ownerOrAdmin = false;
   fixture.slackUrl = null;
@@ -308,7 +308,7 @@ beforeEach(() => {
   (window as unknown as { ogb?: unknown }).ogb = undefined;
 });
 
-describe("the bot panel in Simple mode", () => {
+describe("the bot panel in Default", () => {
   it("has Share and a close button on top, the hero, and eight tabs with Chat first", () => {
     const bot = makeBot();
     const rendered = panel(bot);
@@ -913,16 +913,16 @@ describe("the Model tab", () => {
 });
 
 describe("the Tools tab", () => {
-  it("holds the apps and skills pages in Simple mode, and Access plus skills in Advanced mode", () => {
+  it("holds the apps and skills pages in Default, and Access plus skills in Power mode", () => {
     const simple = toolsTab(makeBot());
     expect(ofType(simple, AppsPage)).toBeDefined();
     expect(ofType(simple, SkillsPage)).toBeDefined();
     expect(ofType(simple, AccessSection)).toBeUndefined();
-    fixture.advanced = true;
-    const advanced = toolsTab(makeBot());
-    expect(ofType(advanced, AccessSection)).toBeDefined();
-    expect(ofType(advanced, SkillsSection)).toBeDefined();
-    expect(ofType(advanced, AppsPage)).toBeUndefined();
+    fixture.power = true;
+    const power = toolsTab(makeBot());
+    expect(ofType(power, AccessSection)).toBeDefined();
+    expect(ofType(power, SkillsSection)).toBeDefined();
+    expect(ofType(power, AppsPage)).toBeUndefined();
   });
 });
 
@@ -964,19 +964,19 @@ describe("the Voice tab", () => {
 });
 
 describe("the Memory tab", () => {
-  it("holds the library in both modes, and the memory upkeep only in Advanced mode", () => {
+  it("holds the library in both modes, and the memory upkeep only in Power mode", () => {
     const simple = memoryTab(makeBot());
     expect(ofType(simple, LibraryTab)).toBeDefined();
     expect(ofType(simple, MemorySection)).toBeUndefined();
-    fixture.advanced = true;
-    const advanced = memoryTab(makeBot());
-    const memory = ofType(advanced, MemorySection)!;
+    fixture.power = true;
+    const power = memoryTab(makeBot());
+    const memory = ofType(power, MemorySection)!;
     expect(memory.props.active).toBe(true);
-    expect(ofType(advanced, LibraryTab)).toBeDefined();
+    expect(ofType(power, LibraryTab)).toBeDefined();
   });
 });
 
-describe("the Advanced tab in Simple mode", () => {
+describe("the Advanced tab in Default", () => {
   it("holds the approval card and the Bot API card, and no Permissions section", () => {
     const rendered = advancedTab(makeBot());
     expect(ofType(rendered, ApprovalCard)).toBeDefined();
@@ -984,8 +984,8 @@ describe("the Advanced tab in Simple mode", () => {
     expect(ofType(rendered, PermissionsSection)).toBeUndefined();
   });
 
-  it("holds the Permissions, history and usage sections in Advanced mode, and no approval card", () => {
-    fixture.advanced = true;
+  it("holds the Permissions, history and usage sections in Power mode, and no approval card", () => {
+    fixture.power = true;
     const rendered = advancedTab(makeBot());
     expect(ofType(rendered, PermissionsSection)).toBeDefined();
     expect(ofType(rendered, HistorySection)).toBeDefined();
@@ -1003,7 +1003,7 @@ describe("the Advanced tab in Simple mode", () => {
     expect(patch).toHaveBeenLastCalledWith({ alwaysAllow: ["mcp__linear__list_issues"] });
   });
 
-  it("offers Ask for approval and Full access, as Advanced mode names them, with no hint text, and writes either for every conversation", () => {
+  it("offers Ask for approval and Full access, as Power mode names them, with no hint text, and writes either for every conversation", () => {
     const rendered = approvalCard(makeBot());
     const acts = segment(rendered, "data-approval-choice");
     expect(acts.options.map((option) => [option.value, option.label])).toEqual([["ask", "Ask for approval"], ["full", "Full access"]]);
@@ -1021,7 +1021,7 @@ describe("the Advanced tab in Simple mode", () => {
     expect(patch).not.toHaveBeenCalled();
   });
 
-  it.each([["auto", "Approve for me", undefined], ["edits", "Auto-accept edits", undefined], ["custom", "Custom", "Change this in Advanced mode"]] as const)(
+  it.each([["auto", "Approve for me", undefined], ["edits", "Auto-accept edits", undefined], ["custom", "Custom", "Change this in Power mode"]] as const)(
     "shows a bot in %s mode as a third, selected pill it cannot pick again, beside the two choices", (mode, label, tooltip) => {
       fixture.derived.approvalMode = mode;
       const rendered = approvalCard(makeBot());
@@ -1547,18 +1547,18 @@ describe("the unified bot panel", () => {
     expect(ofType(host(bot), BotPanel)!.props.linkedSection).toBe("model");
   });
 
-  it("shows the same eight tabs in Advanced mode, with the Advanced tab holding the former dialog's sections", () => {
-    fixture.advanced = true;
+  it("shows the same eight tabs in Power mode, with the Advanced tab holding the former dialog's sections", () => {
+    fixture.power = true;
     const rendered = host(makeBot());
     expect(rendered.html).toContain('id="bot-panel"');
     const tabs = [...rendered.html.matchAll(/data-panel-tab="(\w+)"/g)].map((match) => match[1]);
     expect(tabs).toEqual(["chat", "instructions", "model", "tools", "computer", "voice", "memory", "advanced"]);
     fresh();
-    const advanced = advancedTab(makeBot());
-    expect(ofType(advanced, PermissionsSection)).toBeDefined();
-    expect(ofType(advanced, HistorySection)).toBeDefined();
-    expect(ofType(advanced, UsageSection)).toBeDefined();
-    expect(ofType(advanced, AccessSection)).toBeDefined();
+    const power = advancedTab(makeBot());
+    expect(ofType(power, PermissionsSection)).toBeDefined();
+    expect(ofType(power, HistorySection)).toBeDefined();
+    expect(ofType(power, UsageSection)).toBeDefined();
+    expect(ofType(power, AccessSection)).toBeDefined();
   });
 });
 

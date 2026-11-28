@@ -462,7 +462,7 @@ describe("Settings → Engines → Claude accounts", () => {
 
 });
 
-describe("Settings → AI & models in Simple mode", () => {
+describe("Settings → AI & models in Default", () => {
   const engine = (instanceId: string, driverKind: string, authenticated: boolean, extra: Partial<InstanceInfo> = {}): InstanceInfo => ({
     instanceId, driverKind, displayName: instanceId, cliDefault: instanceId,
     snapshot: { state: "available", authenticated }, models: { default: "model", options: [] }, ...extra,
