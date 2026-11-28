@@ -1,0 +1,8 @@
+# .NET build outputs
+bin/
+obj/
+# Packaged extension — built by scripts/build.sh, delivered as a file, not committed
+*.vsix
+# Visual Studio user files
+*.user
+.vs/

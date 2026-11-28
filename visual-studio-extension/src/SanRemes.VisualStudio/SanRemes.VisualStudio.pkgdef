@@ -1,0 +1,10 @@
+[$RootKey$\Packages\{f8ba77ed-03b2-47c2-a72a-6b964468b0b4}]
+@="SanRemes.VisualStudio.SanRemesPackage"
+"InprocServer32"="$WinDir$\SYSTEM32\MSCOREE.DLL"
+"Class"="SanRemes.VisualStudio.SanRemesPackage"
+"CodeBase"="$PackageFolder$\SanRemes.VisualStudio.dll"
+
+[$RootKey$\ToolWindows\{34db0907-5d61-41e1-b5fe-0f2c31bfab80}]
+@="SanRemes"
+"Package"="{f8ba77ed-03b2-47c2-a72a-6b964468b0b4}"
+"Name"="SanRemes"
