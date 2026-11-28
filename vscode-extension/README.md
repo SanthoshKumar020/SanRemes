@@ -1,20 +1,51 @@
 # SanRemes for VS Code
 
 Chat with your SanRemes bots from inside VS Code, over the local Bot API —
-with file context, plan mode, diffs, checkpoints, terminal commands,
-permission modes, documents and video analysis. Version 3 adds permission
-modes, document creation/conversion/editing and video analysis; see the
-table at the bottom for what matches Claude Code and what does not, and why.
+or chat directly with Groq, Gemini, OpenAI or GitHub Copilot from an API key,
+with no desktop app at all (Direct mode). File context, plan mode, diffs,
+checkpoints, terminal commands, permission modes, documents and video
+analysis. Version 3 adds permission modes, document creation/conversion/editing
+and video analysis; see the table at the bottom for what matches Claude Code
+and what does not, and why.
 
 ## Install
 
 1. In VS Code: Extensions view (`Ctrl+Shift+X`) → `...` menu → **Install from VSIX…**
-2. Pick the `sanremes-0.3.0.vsix` file.
+2. Pick the `sanremes-0.3.3.vsix` file.
 3. A **SanRemes** icon appears in the Activity Bar. Open it.
 
 No marketplace listing is needed; the `.vsix` installs directly.
 
 ## First-run setup
+
+Two ways to chat — pick one. Switch any time with the **Bot API / Direct**
+button in the panel header, or the **SanRemes: Switch Chat Mode** command.
+
+### Direct mode (no desktop app)
+
+1. **Pick a provider** — Groq, Google Gemini, OpenAI, or GitHub Copilot —
+   with **SanRemes: Set Direct Provider**.
+2. **Get a key and paste it in.** The panel tells you where: Groq keys at
+   console.groq.com (free tier available), Gemini keys at Google AI Studio
+   (aistudio.google.com, free tier available), OpenAI keys at
+   platform.openai.com (paid). GitHub Copilot needs no key — install the
+   GitHub Copilot Chat extension and sign in with GitHub instead
+   (**SanRemes: Install GitHub Copilot Chat** does the install).
+   Run **SanRemes: Set Direct API Key** and paste it. Keys live in VS Code's
+   SecretStorage (on Windows, the Credential Manager) — never in a file, and
+   never logged. The panel shows at most the last 4 characters.
+3. **Test it** with **SanRemes: Test Direct Connection** — it sends a tiny
+   probe and says plainly whether the key works, is wrong, or is rate
+   limited.
+4. **Pick a model** with **SanRemes: Set Direct Model** (Groq defaults to
+   `openai/gpt-oss-120b`, Gemini to `gemini-2.5-flash`, OpenAI to
+   `gpt-4o-mini`; Copilot lists the models VS Code sees). You can also type
+   a custom model ID.
+5. Copilot mode needs **VS Code 1.90 or newer** (it uses the Language Model
+   API). On older VS Code, Copilot mode says so instead of crashing — use
+   Groq, Gemini or OpenAI there.
+
+### Bot API mode (desktop app)
 
 The extension talks to the SanRemes already running on your laptop. It does
 not start the server itself.
@@ -51,6 +82,16 @@ Settings:
 
 - **Chat sidebar.** Send messages, see replies, see when the bot is busy.
   Replies arrive whole, not streamed (see the table).
+- **Direct mode.** The **Bot API / Direct** button in the header (or
+  **SanRemes: Switch Chat Mode**) switches the panel to chat with Groq,
+  Gemini, OpenAI or GitHub Copilot straight from an API key — no desktop
+  app, no bot ID, no engine sign-ins. Same panel surface: message history,
+  @-file mentions, open file and selection, plan mode, edit/shell blocks
+  behind the same permission-mode gates, and the local `/doc` and video
+  commands. Anything that genuinely needs the bot says so in the panel
+  instead of failing silently. Chats are kept per provider, so switching
+  modes or providers never resumes the other chat. Copilot answers stream
+  and are collected into one reply; the key providers answer whole.
 - **File context.** Type `@path`, `@path:12` or `@path:12-20` and the file
   (or line range) goes to the bot with your message. The paperclip button
   picks a file to mention. The open file's path and any selection are
@@ -124,10 +165,10 @@ Settings:
 
 ## What it does not do
 
-- No streaming replies: the Bot API answers only when a turn settles.
+- No streaming replies in Bot API mode: the Bot API answers only when a turn settles. (Copilot in Direct mode streams; the panel collects the fragments into one reply.)
 - No in-extension approval answering: the server has no route for it.
-- No model picker: the model is the bot's own setting in the desktop
-  app; the Bot API has no model field.
+- No model picker in Bot API mode: the model is the bot's own setting in the desktop
+  app; the Bot API has no model field. Direct mode has a model picker per provider.
 - No subagent map, no MCP/plugin UI, no git worktrees, no background
   tasks view. Those need server support the Bot API does not expose.
 - No auto-start of the server. If SanRemes isn't running, open the app or
@@ -157,7 +198,7 @@ against the SanRemes repo's own code (`server/bot-api-host.ts`,
 | Terminal integration | Done, different surface | Claude Code runs commands in its own terminal and shows output inline. Here a Run button executes the bot's ` ```shell ` block in a visible SanRemes terminal and the output lands in the panel. In Ask mode commands run only on your click; Always allow and Full control auto-run them (destructive commands still ask in every mode). |
 | Checkpoints / undo | Done, client-side | The panel snapshots the workspace before each turn and restores the before-state per file or per turn. Claude Code's checkpoints live in the agent; these live in the extension (globalState, last 8 per thread). Binary/oversize files are not restorable. |
 | Plan mode | Done, client-side | A toggle that instructs the bot to plan and change nothing, then an Implement button. Claude Code's plan mode is a permission mode in the agent; this one is a prompt-level mode in the panel. |
-| Model selection | Not possible | The Bot API schema (`shared/bot-api.ts`) has no model field; the model is the bot's setting in the desktop app. Bot switching is supported instead. |
+| Model selection | Done in Direct mode, not possible in Bot API mode | Direct mode picks a model per provider (Groq/Gemini/OpenAI fixed lists + custom ID; Copilot lists the models VS Code sees). The Bot API schema (`shared/bot-api.ts`) has no model field; the model is the bot's setting in the desktop app. Bot switching is supported instead. |
 | Approvals / permissions | Done, panel-side | Ask / Always allow / Full control gate the panel's own Apply/Run paths, with a destructive-command deny list that still asks in every mode and a warning strip in Full control. The bot's own server-side approval mode (default Full in the desktop app) is separate. In-extension *answering* of a bot approval still needs a server route that does not exist: the Bot API would have to expose the pending card (request ID + what it asks) and an owner-only answer route wired through `answerRequest` in `server/index.ts`. The extension's AGENTS.md forbids building it until the server gains that route. |
 | Slash commands | Done, subset | `/new /plan /clear /history /model /usage /retry /mode /doc /help`. Claude Code has more (`/compact`, `/tasks`, `/mcp`, …) that need server features the Bot API does not expose. |
 | Permission modes | Done, panel-side | Ask / Always allow / Full control mirror Claude Code's `default` / `acceptEdits` / `bypassPermissions`, including the deny list and the Full-control warning. Claude Code's modes also gate the agent's own file/shell tools; here the panel mode gates the panel's Apply/Run paths, and the mode is told to the bot in the message footer. |

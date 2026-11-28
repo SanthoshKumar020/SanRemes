@@ -1,6 +1,9 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import {
+  DIRECT_SYSTEM_PROMPT,
+  MAX_DIRECT_CHARS,
+  composeDirectMessages,
   composeMessage,
   formatContextBlock,
   parseMentions,
@@ -52,6 +55,34 @@ test("composeMessage adds the plan instruction and the format note only when ask
   const withContext = composeMessage("fix it", { openFile: "src/app.ts" });
   assert.equal(withContext.contextAttached, true);
   assert.match(withContext.message, /Open file: src\/app\.ts/);
+});
+
+test("composeDirectMessages leads with the system prompt and keeps history in order", () => {
+  const messages = composeDirectMessages(
+    "fix it",
+    { openFile: "src/app.ts" },
+    [
+      { role: "user", content: "hello" },
+      { role: "assistant", content: "hi there" },
+    ],
+    {},
+  );
+  assert.deepEqual(messages[0], { role: "system", content: DIRECT_SYSTEM_PROMPT });
+  assert.deepEqual(messages[1], { role: "user", content: "hello" });
+  assert.deepEqual(messages[2], { role: "assistant", content: "hi there" });
+  assert.equal(messages[3].role, "user");
+  assert.match(messages[3].content, /fix it/);
+  assert.match(messages[3].content, /Open file: src\/app\.ts/);
+});
+
+test("composeDirectMessages drops the oldest history first over the cap", () => {
+  const big = "x".repeat(9000);
+  const history = Array.from({ length: 10 }, (_, i) => ({ role: (i % 2 === 0 ? "user" : "assistant") as "user" | "assistant", content: big }));
+  const messages = composeDirectMessages("hi", {}, history, {});
+  const total = messages.reduce((sum, entry) => sum + entry.content.length, 0);
+  assert.ok(total <= MAX_DIRECT_CHARS, `total ${total} exceeds the cap`);
+  assert.equal(messages.at(-1)?.role, "user");
+  assert.match(messages.at(-1)?.content ?? "", /hi/);
 });
 
 test("resolveMentions reads files, slices ranges and reports the missing", () => {

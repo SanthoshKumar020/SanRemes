@@ -67,6 +67,34 @@
       {
         "command": "sanremes.analyseVideo",
         "title": "SanRemes: Analyse a Video"
+      },
+      {
+        "command": "sanremes.switchChatMode",
+        "title": "SanRemes: Switch Chat Mode (Bot API / Direct)"
+      },
+      {
+        "command": "sanremes.setDirectProvider",
+        "title": "SanRemes: Set Direct Provider"
+      },
+      {
+        "command": "sanremes.setDirectKey",
+        "title": "SanRemes: Set Direct API Key"
+      },
+      {
+        "command": "sanremes.setDirectModel",
+        "title": "SanRemes: Set Direct Model"
+      },
+      {
+        "command": "sanremes.testDirectConnection",
+        "title": "SanRemes: Test Direct Connection"
+      },
+      {
+        "command": "sanremes.clearDirectKey",
+        "title": "SanRemes: Clear Direct API Key"
+      },
+      {
+        "command": "sanremes.openCopilotChat",
+        "title": "SanRemes: Install GitHub Copilot Chat"
       }
     ],
     "configuration": {
@@ -113,17 +141,17 @@
       ]
     }
   },
-  "description": "Chat with your SanRemes bots from inside VS Code, over the local Bot API — file context, plan mode, diffs, checkpoints, terminal, permission modes, documents and video analysis.",
+  "description": "Chat with your SanRemes bots from inside VS Code, over the local Bot API — or directly with Groq, Gemini, OpenAI or GitHub Copilot from an API key, no desktop app needed. File context, plan mode, diffs, checkpoints, terminal, permission modes, documents and video analysis.",
   "devDependencies": {
     "@types/node": "^22.0.0",
-    "@types/vscode": "^1.85.0",
+    "@types/vscode": "^1.90.0",
     "@vscode/vsce": "^3.2.0",
     "lucide-static": "^0.539.0",
     "typescript": "^5.6.0"
   },
   "displayName": "SanRemes",
   "engines": {
-    "vscode": "^1.85.0"
+    "vscode": "^1.90.0"
   },
   "icon": "media/icon.png",
   "keywords": [
@@ -143,10 +171,10 @@
     "compile": "tsc -p tsconfig.json",
     "compile-tests": "tsc -p tsconfig.test.json",
     "package": "vsce package",
-    "test": "npm run compile-tests && node --test out-test/botApi.test.js out-test/changes.test.js out-test/context.test.js out-test/documents.test.js out-test/edits.test.js out-test/manifest.test.js out-test/permissions.test.js out-test/sessions.test.js out-test/slash.test.js out-test/video.test.js",
+    "test": "npm run compile-tests && node --test out-test/botApi.test.js out-test/changes.test.js out-test/context.test.js out-test/copilotChat.test.js out-test/directApi.test.js out-test/documents.test.js out-test/edits.test.js out-test/manifest.test.js out-test/permissions.test.js out-test/sessions.test.js out-test/slash.test.js out-test/video.test.js",
     "typecheck": "tsc -p tsconfig.json --noEmit"
   },
-  "version": "0.3.2",
+  "version": "0.3.3",
   "dependencies": {
     "docx": "9.16.1",
     "mammoth": "1.13.0",

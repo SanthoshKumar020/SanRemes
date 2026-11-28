@@ -11,7 +11,7 @@ export const SLASH_COMMANDS: SlashCommand[] = [
   { name: "plan", description: "Toggle plan mode: the bot plans, you approve, then it builds" },
   { name: "clear", description: "Clear this chat's messages (the thread stays on the server)" },
   { name: "history", description: "Pick an earlier chat to reopen" },
-  { name: "model", description: "Show which bot and model answer, and switch bots" },
+  { name: "model", description: "Show which bot or provider and model answer, and switch bots" },
   { name: "mode", description: "Pick the permission mode: Ask, Always allow, or Full control" },
   { name: "doc", description: "Make a PDF or Word document from this chat" },
   { name: "usage", description: "Show the connection, the thread, and the call limit" },

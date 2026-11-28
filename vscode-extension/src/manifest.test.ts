@@ -9,6 +9,7 @@ type ViewEntry = { id?: string; name?: string; type?: string };
 type Manifest = {
   activationEvents?: string[];
   contributes?: { views?: Record<string, ViewEntry[]> };
+  engines?: { vscode?: string };
 };
 
 const manifest = JSON.parse(
@@ -43,5 +44,17 @@ describe("contributed chat view", () => {
 
   test('activationEvents contains "onView:sanremes.chat"', () => {
     assert.ok((manifest.activationEvents ?? []).includes("onView:sanremes.chat"));
+  });
+
+  test("engines requires VS Code 1.90 or newer (Language Model API)", () => {
+    // Copilot mode uses vscode.lm.selectChatModels, which stabilized in
+    // VS Code 1.90. Below that the API does not exist and Copilot mode must
+    // degrade gracefully instead of crashing.
+    const required = manifest.engines?.vscode ?? "";
+    const match = required.match(/(\d+)\.(\d+)/);
+    assert.ok(match, `engines.vscode is not a version: ${required}`);
+    const major = Number(match[1]);
+    const minor = Number(match[2]);
+    assert.ok(major > 1 || (major === 1 && minor >= 90), `engines.vscode ${required} is below 1.90`);
   });
 });

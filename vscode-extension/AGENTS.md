@@ -80,10 +80,42 @@
   images only enter a turn via message attachments, which the Bot API
   defuses).
 
+## What version 3.3 adds: Direct mode (no desktop app)
+
+- `src/directApi.ts`: the API-key providers — Groq and OpenAI over
+  OpenAI-compatible chat completions, Gemini over `generateContent`.
+  `DirectKeyStore` keeps one key per provider in SecretStorage
+  (`sanremes.directKey.<provider>`); keys are masked to the last 4
+  characters for display and never logged. Error mapping distinguishes a
+  bad key (401), a rate limit (429), an unreachable server and a bad
+  request. `sendDirectMessage` is the one entry point for the key
+  providers; Copilot never takes a `DirectConfig` (no key exists for it).
+- `src/copilotChat.ts`: GitHub Copilot through `vscode.lm`
+  (`selectChatModels({ vendor: "copilot" })`, `LanguageModelChat`).
+  No key, no CLI, no device code — VS Code owns the GitHub session.
+  The module never imports "vscode": it works through minimal structural
+  interfaces and the caller builds the real `LanguageModelChatMessage`
+  values, so plain-Node tests can pass a fake language-model API. The LM
+  API has no system role, so the system prompt is folded into the first
+  user message by `toCopilotMessages` in `extension.ts`. `selectChatModels`
+  stabilized in VS Code 1.90, so `engines` is `^1.90.0` and Copilot mode
+  degrades gracefully below that (plain message, never a crash).
+- Mode toggle: `sanremes.chatMode` in workspaceState (`bot` / `direct`),
+  provider in `sanremes.directProvider`, model per provider in
+  `sanremes.directModels`. Bot API mode behaviour is unchanged. Sessions
+  are tagged `direct:<provider>` in Direct mode, so switching modes never
+  resumes the other mode's chat. Direct turns reuse the local context
+  assembly (`composeDirectMessages` in `context.ts`), the edit/shell block
+  parsing and the permission-mode gates; the Bot API's document tools and
+  server-side approvals do not exist in Direct mode, and the panel says so
+  where it matters (`DIRECT_VIDEO_LIMIT_NOTE`, the `/doc` route for video
+  documents). `scripts/verify-live.mts` covers Bot API flows only and is
+  unaffected — it does not import `extension.ts`.
+
 ## Verification
 
 - `npm test`: the client against a fake HTTP server plus the pure modules
-  against temp dirs (62 tests, including a DOM-free load test that requires
+  against temp dirs (90 tests, including a DOM-free load test that requires
   the compiled documents modules in a plain Node child process — the guard
   against another activation crash like the 0.3.0 pdfjs-dist one).
 - `scripts/verify-live.mts`: the compiled client against a real isolated

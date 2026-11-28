@@ -26,6 +26,12 @@ export function chatHtml(icons: Record<string, string>, nonce: string, cspSource
   header .title { font-weight: 600; flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   header svg { width: 16px; height: 16px; flex: none; }
   .mode-label { font-size: 11px; font-weight: 600; color: var(--vscode-descriptionForeground); flex: none; }
+  .chat-mode-btn {
+    flex: none; border: 1px solid var(--vscode-sideBar-border); border-radius: 4px;
+    background: transparent; color: var(--vscode-sideBar-foreground);
+    font-family: inherit; font-size: 11px; font-weight: 600; padding: 2px 7px; cursor: pointer;
+  }
+  .chat-mode-btn:hover { background: var(--vscode-toolbar-hoverBackground); }
   .mode-btn.warn { color: var(--vscode-testing-iconFailed); }
   .warn-strip {
     display: none; padding: 6px 10px; font-size: 11px; line-height: 1.4;
@@ -120,6 +126,7 @@ export function chatHtml(icons: Record<string, string>, nonce: string, cspSource
 <header>
   <span class="dot" id="dot"></span>
   <span class="title">SanRemes</span>
+  <button class="chat-mode-btn" id="chatModeBtn" title="Chat mode: Bot API (desktop app) or Direct (API key)">Bot API</button>
   <span class="plan-badge" id="planBadge">PLAN</span>
   <button class="icon-btn mode-btn" id="modeBtn" title="Permission mode: what the panel may do without asking">${icon("shield")}</button>
   <span class="mode-label" id="modeLabel">Ask</span>
@@ -152,6 +159,9 @@ export function chatHtml(icons: Record<string, string>, nonce: string, cspSource
   const modeBtn = document.getElementById('modeBtn');
   const modeLabel = document.getElementById('modeLabel');
   const warnStrip = document.getElementById('warnStrip');
+  const chatModeBtn = document.getElementById('chatModeBtn');
+  const keyBtn = document.getElementById('keyBtn');
+  let chatMode = 'bot';
   const ICONS = ${JSON.stringify({ bot: icon("bot"), alert: icon("triangle-alert"), send: icon("send") })};
 
   function renderText(el, text) {
@@ -292,7 +302,8 @@ export function chatHtml(icons: Record<string, string>, nonce: string, cspSource
   document.getElementById('problemsBtn').addEventListener('click', () => vscode.postMessage({ type: 'command', command: 'sanremes.attachProblems' }));
   document.getElementById('newBtn').addEventListener('click', () => vscode.postMessage({ type: 'command', command: 'sanremes.newChat' }));
   document.getElementById('retryBtn').addEventListener('click', () => vscode.postMessage({ type: 'command', command: 'sanremes.retryConnection' }));
-  document.getElementById('keyBtn').addEventListener('click', () => vscode.postMessage({ type: 'command', command: 'sanremes.setApiKey' }));
+  chatModeBtn.addEventListener('click', () => vscode.postMessage({ type: 'command', command: 'sanremes.switchChatMode' }));
+  keyBtn.addEventListener('click', () => vscode.postMessage({ type: 'command', command: chatMode === 'direct' ? 'sanremes.setDirectKey' : 'sanremes.setApiKey' }));
 
   window.addEventListener('message', (event) => {
     const m = event.data || {};
@@ -312,6 +323,13 @@ export function chatHtml(icons: Record<string, string>, nonce: string, cspSource
       setPlanMode(!!m.on);
     } else if (m.type === 'setMode') {
       setMode(m.mode, m.label);
+    } else if (m.type === 'setChatMode') {
+      chatMode = m.mode || 'bot';
+      chatModeBtn.textContent = chatMode === 'direct' ? 'Direct' : 'Bot API';
+      chatModeBtn.title = 'Chat mode: ' + (m.label || chatModeBtn.textContent) + ' — click to switch';
+      keyBtn.title = chatMode === 'direct' ? 'Set Direct API key' : 'Set Bot API key';
+    } else if (m.type === 'showDirectSetup') {
+      showPanel('direct', m.title || 'Set up Direct chat', m.text || '', m.buttons || []);
     } else if (m.type === 'showFrames') {
       showFrames(m.file, m.frames);
     } else if (m.type === 'insertText') {
@@ -331,9 +349,11 @@ export function chatHtml(icons: Record<string, string>, nonce: string, cspSource
       const panel = document.createElement('div');
       panel.className = 'panel';
       const h = document.createElement('h2');
-      h.textContent = 'Chat with your bot';
+      h.textContent = m.mode === 'direct' ? 'Chat directly with ' + (m.providerLabel || 'your provider') : 'Chat with your bot';
       const p = document.createElement('p');
-      p.textContent = 'Messages go to the bot on your laptop. Mention files with @path, attach the open file and selection automatically, or use /plan to plan before building. Long answers can take a minute; approvals are answered in the desktop app.';
+      p.textContent = m.mode === 'direct'
+        ? 'Messages go straight to ' + (m.providerLabel || 'your provider') + ' with your API key — no desktop app, no bot. Mention files with @path, attach the open file and selection automatically, or use /plan to plan before building.'
+        : 'Messages go to the bot on your laptop. Mention files with @path, attach the open file and selection automatically, or use /plan to plan before building. Long answers can take a minute; approvals are answered in the desktop app.';
       panel.appendChild(h);
       panel.appendChild(p);
       messagesEl.appendChild(panel);

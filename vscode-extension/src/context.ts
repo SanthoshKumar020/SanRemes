@@ -3,6 +3,8 @@
  * block built here is appended to the message the bot sees, never shown as
  * the user's own text in the panel. */
 
+import type { DirectChatMessage } from "./directApi";
+
 export interface Mention {
   /** File path as typed, without the leading @. */
   path: string;
@@ -141,6 +143,34 @@ export function composeMessage(
     if (room > 200) message += block.slice(0, room);
   }
   return { message, contextAttached };
+}
+
+/** The system prompt sent with every Direct-mode turn. */
+export const DIRECT_SYSTEM_PROMPT =
+  "You are SanRemes, a coding helper inside VS Code. Answer plainly and concisely. When you change a file, write the change as an edit block (```edit:relative/path, the full new contents of the file). When you want a command run, write it as a shell block (```shell). Only one action per turn. Do not invent files, commands, or facts.";
+
+/** Cap on a Direct-mode request, so a long history cannot push the call over
+ * the provider's limit. The current message is already capped by
+ * composeMessage; history is dropped oldest-first when it would overflow. */
+export const MAX_DIRECT_CHARS = 30_000;
+
+/** Builds the messages a Direct provider receives: the system prompt, the
+ * recent history, and the current message with its context block. */
+export function composeDirectMessages(
+  text: string,
+  parts: ContextParts,
+  history: Array<{ role: "user" | "assistant"; content: string }>,
+  opts: { planMode?: boolean; includeFormatNote?: boolean; permissionModeLine?: string } = {},
+): DirectChatMessage[] {
+  const { message } = composeMessage(text, parts, opts);
+  const messages: DirectChatMessage[] = [{ role: "system", content: DIRECT_SYSTEM_PROMPT }];
+  for (const entry of history.slice(-10)) {
+    messages.push({ role: entry.role, content: entry.content.slice(0, 4000) });
+  }
+  messages.push({ role: "user", content: message });
+  const totalChars = (): number => messages.reduce((sum, entry) => sum + entry.content.length, 0);
+  while (totalChars() > MAX_DIRECT_CHARS && messages.length > 2) messages.splice(1, 1);
+  return messages;
 }
 
 /** Resolves parsed mentions against workspace folders. The provider passes
