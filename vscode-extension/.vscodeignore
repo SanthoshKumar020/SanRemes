@@ -1,0 +1,9 @@
+.vscode/**
+src/**
+scripts/**
+out-test/**
+**/tsconfig.json
+**/tsconfig.test.json
+**/*.map
+node_modules/lucide-static/**
+package-lock.json

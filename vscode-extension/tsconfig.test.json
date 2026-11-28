@@ -1,0 +1,1 @@
+{"compilerOptions":{"outDir":"out-test","types":["node"]},"exclude":["node_modules"],"extends":"./tsconfig.json","include":["src/botApi.ts","src/botApi.test.ts"]}

@@ -1,0 +1,231 @@
+/** The chat panel's HTML. Message text is rendered with textContent only, never
+ * innerHTML, so a bot reply cannot inject markup into the panel. Icons are the
+ * extension's own Lucide files, inlined by the provider. */
+
+export function chatHtml(icons: Record<string, string>, nonce: string): string {
+  const icon = (name: string): string => icons[name] ?? "";
+  return `<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'nonce-${nonce}';">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<style>
+  * { box-sizing: border-box; }
+  html, body { height: 100%; margin: 0; padding: 0; }
+  body {
+    display: flex; flex-direction: column; overflow: hidden;
+    background: var(--vscode-sideBar-background);
+    color: var(--vscode-sideBar-foreground);
+    font-family: var(--vscode-font-family); font-size: var(--vscode-font-size);
+  }
+  header {
+    display: flex; align-items: center; gap: 8px; padding: 8px 10px;
+    border-bottom: 1px solid var(--vscode-sideBar-border);
+  }
+  header .title { font-weight: 600; flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  header svg { width: 16px; height: 16px; flex: none; }
+  .dot { width: 8px; height: 8px; border-radius: 50%; flex: none; background: var(--vscode-charts-gray); }
+  .dot.ok { background: var(--vscode-testing-iconPassed); }
+  .dot.working { background: var(--vscode-charts-yellow); }
+  .dot.error { background: var(--vscode-testing-iconFailed); }
+  .icon-btn {
+    display: inline-flex; align-items: center; justify-content: center;
+    width: 26px; height: 26px; padding: 0; border: none; border-radius: 4px;
+    background: transparent; color: var(--vscode-sideBar-foreground); cursor: pointer;
+  }
+  .icon-btn:hover { background: var(--vscode-toolbar-hoverBackground); }
+  .icon-btn:disabled { opacity: 0.4; cursor: default; }
+  .icon-btn svg { width: 16px; height: 16px; }
+  #status {
+    padding: 6px 10px; font-size: 12px; color: var(--vscode-descriptionForeground);
+    border-bottom: 1px solid var(--vscode-sideBar-border);
+  }
+  #status:empty { display: none; }
+  #messages { flex: 1; overflow-y: auto; padding: 10px; display: flex; flex-direction: column; gap: 10px; }
+  .msg { max-width: 100%; }
+  .msg .who { display: flex; align-items: center; gap: 5px; font-size: 11px; font-weight: 600; margin-bottom: 3px; color: var(--vscode-descriptionForeground); }
+  .msg .who svg { width: 13px; height: 13px; }
+  .msg .text { white-space: pre-wrap; word-break: break-word; line-height: 1.45; }
+  .msg.user .text { background: var(--vscode-input-background); border: 1px solid var(--vscode-input-border, transparent); border-radius: 6px; padding: 7px 9px; }
+  .msg.notice .text { color: var(--vscode-descriptionForeground); font-size: 12px; border-left: 2px solid var(--vscode-charts-yellow); padding-left: 8px; }
+  .msg.error .text { color: var(--vscode-errorForeground); font-size: 12px; border-left: 2px solid var(--vscode-testing-iconFailed); padding-left: 8px; }
+  .panel { margin: auto 0; padding: 16px 12px; text-align: center; color: var(--vscode-descriptionForeground); }
+  .panel h2 { font-size: 13px; color: var(--vscode-sideBar-foreground); margin: 0 0 6px; }
+  .panel p { font-size: 12px; line-height: 1.5; margin: 0 0 12px; }
+  .panel .row { display: flex; gap: 8px; justify-content: center; flex-wrap: wrap; }
+  .btn {
+    border: 1px solid var(--vscode-button-border, transparent); border-radius: 4px;
+    background: var(--vscode-button-background); color: var(--vscode-button-foreground);
+    font-family: inherit; font-size: 12px; padding: 5px 12px; cursor: pointer;
+  }
+  .btn:hover { background: var(--vscode-button-hoverBackground); }
+  .btn.secondary { background: var(--vscode-button-secondaryBackground); color: var(--vscode-button-secondaryForeground); }
+  .btn.secondary:hover { background: var(--vscode-button-secondaryHoverBackground); }
+  #composer {
+    display: flex; gap: 6px; align-items: flex-end; padding: 8px 10px;
+    border-top: 1px solid var(--vscode-sideBar-border);
+  }
+  #composer textarea {
+    flex: 1; resize: none; min-height: 28px; max-height: 120px; padding: 5px 8px;
+    background: var(--vscode-input-background); color: var(--vscode-input-foreground);
+    border: 1px solid var(--vscode-input-border, transparent); border-radius: 4px;
+    font-family: inherit; font-size: var(--vscode-font-size);
+  }
+  #composer textarea:focus { outline: 1px solid var(--vscode-focusBorder); }
+  #composer textarea:disabled { opacity: 0.5; }
+  #sendBtn {
+    display: inline-flex; align-items: center; justify-content: center;
+    width: 28px; height: 28px; border: none; border-radius: 4px; flex: none;
+    background: var(--vscode-button-background); color: var(--vscode-button-foreground); cursor: pointer;
+  }
+  #sendBtn:hover { background: var(--vscode-button-hoverBackground); }
+  #sendBtn:disabled { opacity: 0.4; cursor: default; }
+  #sendBtn svg { width: 15px; height: 15px; }
+  .spin { animation: spin 1s linear infinite; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+</style>
+</head>
+<body>
+<header>
+  <span class="dot" id="dot"></span>
+  <span class="title">SanRemes</span>
+  <button class="icon-btn" id="newBtn" title="New chat">${icon("plus")}</button>
+  <button class="icon-btn" id="retryBtn" title="Retry connection">${icon("refresh-cw")}</button>
+  <button class="icon-btn" id="keyBtn" title="Set Bot API key">${icon("key-round")}</button>
+</header>
+<div id="status"></div>
+<div id="messages"></div>
+<div id="composer">
+  <textarea id="input" rows="1" placeholder="Message your bot…" aria-label="Message your bot"></textarea>
+  <button id="sendBtn" title="Send">${icon("send")}</button>
+</div>
+<script nonce="${nonce}">
+  const vscode = acquireVsCodeApi();
+  const messagesEl = document.getElementById('messages');
+  const inputEl = document.getElementById('input');
+  const sendBtn = document.getElementById('sendBtn');
+  const statusEl = document.getElementById('status');
+  const dotEl = document.getElementById('dot');
+  const ICONS = ${JSON.stringify({ bot: icon("bot"), alert: icon("triangle-alert"), send: icon("send") })};
+
+  function renderText(el, text) {
+    el.textContent = '';
+    const lines = String(text).split('\\n');
+    lines.forEach((line, i) => {
+      if (i > 0) el.appendChild(document.createElement('br'));
+      el.appendChild(document.createTextNode(line));
+    });
+  }
+
+  function addMessage(role, text) {
+    const wrap = document.createElement('div');
+    wrap.className = 'msg ' + role;
+    const who = document.createElement('div');
+    who.className = 'who';
+    if (role === 'bot') {
+      who.innerHTML = ICONS.bot;
+      who.appendChild(document.createTextNode('SanRemes'));
+    } else if (role === 'user') {
+      who.appendChild(document.createTextNode('You'));
+    } else {
+      who.innerHTML = ICONS.alert;
+      who.appendChild(document.createTextNode(role === 'error' ? 'Error' : 'Note'));
+    }
+    const body = document.createElement('div');
+    body.className = 'text';
+    renderText(body, text);
+    wrap.appendChild(who);
+    wrap.appendChild(body);
+    messagesEl.appendChild(wrap);
+    messagesEl.scrollTop = messagesEl.scrollHeight;
+  }
+
+  function showPanel(kind, title, text, buttons) {
+    messagesEl.textContent = '';
+    const panel = document.createElement('div');
+    panel.className = 'panel';
+    const h = document.createElement('h2');
+    h.textContent = title;
+    const p = document.createElement('p');
+    p.textContent = text;
+    panel.appendChild(h);
+    panel.appendChild(p);
+    const row = document.createElement('div');
+    row.className = 'row';
+    (buttons || []).forEach((b) => {
+      const btn = document.createElement('button');
+      btn.className = 'btn' + (b.secondary ? ' secondary' : '');
+      btn.textContent = b.label;
+      btn.addEventListener('click', () => vscode.postMessage({ type: 'command', command: b.command }));
+      row.appendChild(btn);
+    });
+    panel.appendChild(row);
+    messagesEl.appendChild(panel);
+    setComposerEnabled(false);
+  }
+
+  function setComposerEnabled(enabled) {
+    inputEl.disabled = !enabled;
+    sendBtn.disabled = !enabled;
+    if (enabled) inputEl.focus();
+  }
+
+  function send() {
+    const text = inputEl.value.trim();
+    if (!text) return;
+    inputEl.value = '';
+    vscode.postMessage({ type: 'send', text });
+  }
+
+  sendBtn.addEventListener('click', send);
+  inputEl.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); send(); }
+  });
+  document.getElementById('newBtn').addEventListener('click', () => vscode.postMessage({ type: 'command', command: 'sanremes.newChat' }));
+  document.getElementById('retryBtn').addEventListener('click', () => vscode.postMessage({ type: 'command', command: 'sanremes.retryConnection' }));
+  document.getElementById('keyBtn').addEventListener('click', () => vscode.postMessage({ type: 'command', command: 'sanremes.setApiKey' }));
+
+  window.addEventListener('message', (event) => {
+    const m = event.data || {};
+    if (m.type === 'restore') {
+      messagesEl.textContent = '';
+      (m.entries || []).forEach((e) => addMessage(e.role, e.text));
+      setComposerEnabled(!!m.composerEnabled);
+    } else if (m.type === 'append') {
+      addMessage(m.role, m.text);
+    } else if (m.type === 'setStatus') {
+      statusEl.textContent = m.text || '';
+      dotEl.className = 'dot' + (m.kind ? ' ' + m.kind : '');
+    } else if (m.type === 'setBusy') {
+      setComposerEnabled(!m.busy);
+      document.getElementById('retryBtn').classList.toggle('spin', !!m.busy);
+    } else if (m.type === 'showSetup') {
+      showPanel('setup', 'Set up SanRemes chat', 'Add the Bot API key and bot ID from the desktop app: open your bot\\'s settings, open its Bot API card, mint a key, and copy the bot ID shown there.', [
+        { label: 'Set Bot API key', command: 'sanremes.setApiKey' },
+        { label: 'Set bot ID', command: 'sanremes.setBotId', secondary: true },
+      ]);
+    } else if (m.type === 'showOffline') {
+      showPanel('offline', 'SanRemes isn\\'t running', 'The Bot API did not answer on this machine. Open the SanRemes desktop app, or run pnpm sanremes serve from the repo, then retry.', [
+        { label: 'Retry connection', command: 'sanremes.retryConnection' },
+      ]);
+    } else if (m.type === 'showEmpty') {
+      messagesEl.textContent = '';
+      const panel = document.createElement('div');
+      panel.className = 'panel';
+      const h = document.createElement('h2');
+      h.textContent = 'Chat with your bot';
+      const p = document.createElement('p');
+      p.textContent = 'Messages go to the bot on your laptop. Long answers can take a minute; approvals are answered in the desktop app.';
+      panel.appendChild(h);
+      panel.appendChild(p);
+      messagesEl.appendChild(panel);
+      setComposerEnabled(true);
+    }
+  });
+
+  vscode.postMessage({ type: 'ready' });
+</script>
+</body>
+</html>`;
+}
