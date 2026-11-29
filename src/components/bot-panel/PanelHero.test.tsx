@@ -47,3 +47,26 @@ describe("PanelHero scope", () => {
     expect(host.querySelector("[data-avatar-for='bot-1']")).not.toBeNull();
   });
 });
+
+describe("PanelHero status", () => {
+  it("shows a working bot's status under the scope line", () => {
+    renderHero({ bot: { ...bot, activity: "working" } });
+    const status = host.querySelector("[data-panel-status='working']");
+    expect(status).not.toBeNull();
+    expect(status?.textContent).toContain("Working");
+    expect(status?.querySelector(".bg-success")).not.toBeNull();
+  });
+
+  it("shows a bot waiting on you in warning", () => {
+    renderHero({ bot: { ...bot, activity: "waiting-on-you" } });
+    const status = host.querySelector("[data-panel-status='waiting-on-you']");
+    expect(status).not.toBeNull();
+    expect(status?.textContent).toContain("Needs you");
+    expect(status?.className).toContain("text-warning");
+  });
+
+  it("stays quiet for an idle bot", () => {
+    renderHero({ bot: { ...bot, activity: "idle" } });
+    expect(host.querySelector("[data-panel-status]")).toBeNull();
+  });
+});
