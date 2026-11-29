@@ -3,6 +3,7 @@ import { ArrowUpRight, Check, ChevronRight, Copy, X } from "lucide-react";
 import { cn } from "@/lib/cn";
 import { useCopyFeedback } from "@/lib/copy-text";
 import { t } from "@/lib/i18n";
+import { RowScopeContext, scopeLabelKey, scopeLabelParams, useRowScope, type SettingScope } from "./settings/settings-scope";
 
 /** True inside the Settings window: every primitive draws the one Settings look (cards with edges, 44/64 px rows). */
 export const SettingsLook = createContext(false);
@@ -102,6 +103,7 @@ export function SettingRow({
   message,
   className,
   tag,
+  scope,
   leading,
   inert,
   inertText,
@@ -113,6 +115,8 @@ export function SettingRow({
   className?: string;
   /** a short word after the title, such as Power or Early */
   tag?: string;
+  /** what the row changes; without one, its group or page decides, and outside Settings there is none */
+  scope?: SettingScope;
   /** the 32 px leading slot of an icon card: a device, a provider, a step */
   leading?: ReactNode;
   /** the row applies here but can't be changed from this page: control at 40%, quiet text and the reason under it */
@@ -132,7 +136,7 @@ export function SettingRow({
             on the whole block, so an inert row's 40% control lines up with the row, not its first line. */}
         <div className="flex min-w-0 flex-1 flex-wrap items-center gap-x-6 gap-y-3">
           <div className="flex min-w-[min(100%,7rem)] flex-1 flex-col">
-            <div id={titleId} className={cn("flex min-w-0 items-center gap-1.5 text-[14px] leading-5", quiet ? "text-ink-secondary" : "text-ink")}>{title}{tag && <SettingsTag>{tag}</SettingsTag>}</div>
+            <div id={titleId} className={cn("flex min-w-0 items-center gap-1.5 text-[14px] leading-5", quiet ? "text-ink-secondary" : "text-ink")}>{title}{tag && <SettingsTag>{tag}</SettingsTag>}<RowScopeTag scope={scope} /></div>
             {subtitle && <div className="mt-0.5 text-[13px] leading-[18px] text-ink-secondary">{subtitle}</div>}
             {message && <div className="mt-1 text-[12px] leading-4 text-ink-secondary">{message}</div>}
             {quiet && <div data-settings-reason="" className="mt-1 text-[12px] leading-4 text-ink-secondary">{inert}</div>}
@@ -148,7 +152,7 @@ export function SettingRow({
     <div role="group" aria-labelledby={titleId} className={cn("px-4", className)}>
       <div className="grid min-w-0 grid-cols-1 items-center gap-3 sm:grid-cols-[minmax(0,1fr)_auto] sm:gap-6">
         <div className="min-w-0">
-          <div id={titleId} className="text-[14px] font-medium text-ink">{title}</div>
+          <div id={titleId} className="flex flex-wrap items-center gap-1.5 text-[14px] font-medium text-ink">{title}<RowScopeTag scope={scope} /></div>
           {subtitle && <div className="mt-1 text-[12px] leading-relaxed text-pretty text-ink-secondary">{subtitle}</div>}
         </div>
         <div className="min-w-0 sm:max-w-[240px]">{children}</div>
@@ -162,16 +166,25 @@ export function SettingsTag({ children }: { children: ReactNode }) {
   return <span data-settings-tag="" className="inline-flex h-4 shrink-0 items-center rounded-full bg-ink/[0.06] px-1.5 text-[11px] font-medium leading-4 text-ink-secondary">{children}</span>;
 }
 
-export function SettingsGroup({ label, block, actions, footnote, description, children }: {
+/** The scope tag after a row's title: Global, For this place, For all bots, or For one bot by name. */
+function RowScopeTag({ scope }: { scope?: SettingScope }) {
+  const row = useRowScope(scope);
+  if (!row) return null;
+  return <span data-row-scope={row.scope.kind}><SettingsTag>{t(scopeLabelKey(row.scope), scopeLabelParams(row.scope, row.placeName))}</SettingsTag></span>;
+}
+
+export function SettingsGroup({ label, block, actions, footnote, description, scope, children }: {
   label?: string;
   block?: string;
   actions?: ReactNode;
   footnote?: ReactNode;
   description?: ReactNode;
+  /** what this group's rows change; without one, the page decides */
+  scope?: SettingScope;
   children: ReactNode;
 }) {
   const labelId = useId();
-  return (
+  const section = (
     <section
       data-settings-block={block}
       aria-labelledby={label ? labelId : undefined}
@@ -192,6 +205,7 @@ export function SettingsGroup({ label, block, actions, footnote, description, ch
       {footnote && <p className="px-4 text-[12px] leading-4 text-ink-secondary empty:hidden">{footnote}</p>}
     </section>
   );
+  return scope ? <RowScopeContext.Provider value={scope}>{section}</RowScopeContext.Provider> : section;
 }
 
 /** One card of rows. `selectWidth` gives every select in the card one width, so their left edges line up. */
@@ -212,7 +226,7 @@ export function SettingsFormFoot({ status, children }: { status?: ReactNode; chi
 }
 
 /** A row that goes somewhere: the whole row is the button, with a value and a chevron (an arrow when it leaves Settings). */
-export function SettingsLinkRow({ title, subtitle, value, badge, leading, external = false, onClick, data }: {
+export function SettingsLinkRow({ title, subtitle, value, badge, leading, external = false, onClick, data, scope }: {
   title: string;
   subtitle?: ReactNode;
   value?: ReactNode;
@@ -222,13 +236,15 @@ export function SettingsLinkRow({ title, subtitle, value, badge, leading, extern
   external?: boolean;
   onClick: () => void;
   data?: Record<string, string>;
+  /** what the row changes; without one, its group or page decides */
+  scope?: SettingScope;
 }) {
   return (
     <button type="button" onClick={onClick} {...data}
       className="group flex min-h-11 w-full cursor-pointer items-center gap-3 px-4 py-3 text-left transition-colors hover:bg-menu-hover focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus motion-reduce:transition-none">
       {leading !== undefined && <span data-settings-slot="" className={SLOT}>{leading}</span>}
       <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-        <span className="text-[14px] leading-5 text-ink">{title}</span>
+        <span className="flex flex-wrap items-center gap-1.5 text-[14px] leading-5 text-ink">{title}<RowScopeTag scope={scope} /></span>
         {subtitle && <span className="text-[13px] leading-[18px] text-pretty text-ink-secondary">{subtitle}</span>}
       </span>
       <span className="ml-3 flex shrink-0 items-center gap-1.5 text-[13px] leading-5 text-ink-secondary">
@@ -243,7 +259,7 @@ export function SettingsLinkRow({ title, subtitle, value, badge, leading, extern
 
 /** A row that opens more rows in its own card: the chevron turns, and what it reveals joins the card under a divider.
  * Use it inside SettingsRows; it replaces every native details triangle. */
-export function SettingsFoldRow({ id, title, subtitle, value, leading, open, onToggle, children }: {
+export function SettingsFoldRow({ id, title, subtitle, value, leading, open, onToggle, children, scope }: {
   id: string;
   title: string;
   subtitle?: ReactNode;
@@ -252,6 +268,8 @@ export function SettingsFoldRow({ id, title, subtitle, value, leading, open, onT
   open: boolean;
   onToggle: () => void;
   children?: ReactNode;
+  /** what the row changes; without one, its group or page decides */
+  scope?: SettingScope;
 }) {
   return <>
     <div data-settings-disclosure={id} data-settings-fold="">
@@ -259,7 +277,7 @@ export function SettingsFoldRow({ id, title, subtitle, value, leading, open, onT
         className="group flex min-h-11 w-full cursor-pointer items-center gap-3 px-4 py-3 text-left transition-colors hover:bg-menu-hover focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus motion-reduce:transition-none">
         {leading !== undefined && <span data-settings-slot="" className={SLOT}>{leading}</span>}
         <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-          <span className="text-[14px] leading-5 text-ink">{title}</span>
+          <span className="flex flex-wrap items-center gap-1.5 text-[14px] leading-5 text-ink">{title}<RowScopeTag scope={scope} /></span>
           {subtitle && <span className="text-[13px] leading-[18px] text-pretty text-ink-secondary">{subtitle}</span>}
         </span>
         <span className="ml-3 flex shrink-0 items-center gap-1.5 text-[13px] leading-5 text-ink-secondary">

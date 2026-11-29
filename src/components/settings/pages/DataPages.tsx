@@ -70,6 +70,7 @@ export function SafetySection({ listed }: { listed?: boolean }) {
   const modeChip = mode ? approvalModeOptions().find((option) => option.mode === mode)?.chip : undefined;
   return <>
     <SettingsGroup label={t("clarity.safety.title")} description={t("clarity.safety.line")} block="safety"
+      scope={{ kind: "bot", botName: bot?.name }}
       footnote={t("clarity.safety.perBot")}>
       <SettingsRows>
         {bot ? (
@@ -97,8 +98,8 @@ export function SafetySection({ listed }: { listed?: boolean }) {
 export function PeoplePage() {
   const { ctx } = useSettingsShell();
   return <>
-    {!ctx.desktop && !ctx.cloud && <SettingsGroup label={t("settings.people.members")} block="members"><PeopleSection /></SettingsGroup>}
-    {ctx.team && <SettingsGroup label={t("settings.section.botAccess")} block="bot-access"
+    {!ctx.desktop && !ctx.cloud && <SettingsGroup label={t("settings.people.members")} block="members" scope={{ kind: "place" }}><PeopleSection /></SettingsGroup>}
+    {ctx.team && <SettingsGroup label={t("settings.section.botAccess")} block="bot-access" scope={{ kind: "place" }}
       footnote={!ctx.desktop ? t("settings.people.activityIn") : undefined}><AccessOverview /></SettingsGroup>}
   </>;
 }

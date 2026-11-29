@@ -71,6 +71,16 @@ describe("the Settings window", () => {
     expect(html).not.toMatch(/data-settings-scope[^>]*>[^<]*For /);
   });
 
+  it("marks every row with its scope, so a default never reads as one bot's", () => {
+    fixture.power = true;
+    fixture.config = { rooms: {} };
+    expect(render("general")).toContain("Global");
+    const team = render("team-defaults");
+    expect(team).toContain("For all bots");
+    expect(team).toContain("For this bot");
+    expect(team).toContain("For This computer");
+  });
+
   it("says which place a place section changes, and that app sections stay on this device", () => {
     expect(render("computers")).toContain("This computer");
     expect(render("general")).toContain("SanRemes on this device");
