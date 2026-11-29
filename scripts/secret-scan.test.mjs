@@ -24,6 +24,42 @@ describe("scanText", () => {
   it("passes clean text and short values", () => {
     expect(scanText("api_key = \"test\"\npassword = \"hunter2\"\n", "test.txt")).toEqual([]);
   });
+
+  it("flags provider keys adapted from AgentShield", () => {
+    // Keys are built by concatenation so this file never holds a flaggable
+    // literal of its own.
+    const tail = "aB1cD2eF3gH4iJ5kL6mN7oP8";
+    const findings = scanText(
+      `sk-ant-${tail}\n` +
+      `sk-proj-${tail}\n` +
+      `sk-${tail}\n` +
+      `xai-${tail}\n` +
+      `lin_api_${tail}\n` +
+      `CLOUDFLARE_API_TOKEN = "${tail}"\n` +
+      `aws_secret_access_key = "${tail}qR9sT0uV1wX2yZ3aB4c"\n`,
+      "keys.txt",
+    );
+    expect(findings.map((finding) => finding.pattern)).toEqual([
+      "anthropic-api-key",
+      "openai-api-key",
+      "openai-legacy-api-key",
+      "xai-api-key",
+      "linear-api-key",
+      "cloudflare-api-token",
+      "aws-secret-key",
+    ]);
+  });
+
+  it("skips provider keys that name themselves fixtures", () => {
+    const findings = scanText(
+      "sk-ant-test-0123456789abcdef\n" +
+      `sk-ant-${"A".repeat(25)}\n` +
+      "sk-proj-abcdefghij0123456789\n" +
+      "xai-fake-0123456789abcdef\n",
+      "fixture.txt",
+    );
+    expect(findings).toEqual([]);
+  });
 });
 
 describe("allowlist", () => {

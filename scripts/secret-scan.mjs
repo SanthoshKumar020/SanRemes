@@ -22,6 +22,17 @@ export const PATTERNS = [
   { name: "stripe-live-key", pattern: /\b[rs]k_live_[A-Za-z0-9]{16,}\b/ },
   { name: "npm-token", pattern: /\bnpm_[A-Za-z0-9]{36}\b/ },
   { name: "private-key", pattern: /-----BEGIN (?:RSA |EC |DSA |OPENSSH |PGP )?PRIVATE KEY-----/ },
+  // Provider-key patterns adapted from AgentShield's secrets module
+  // (affaan-m/agentshield, MIT): the repo scan previously only covered
+  // AWS/GitHub/Slack/Stripe/npm keys, so a pasted Anthropic, OpenAI, xAI,
+  // Linear, or Cloudflare credential passed unnoticed.
+  { name: "anthropic-api-key", pattern: /\bsk-ant-[A-Za-z0-9_-]{20,}\b/, fixture: true },
+  { name: "openai-api-key", pattern: /\bsk-proj-[A-Za-z0-9_-]{20,}\b/, fixture: true },
+  { name: "openai-legacy-api-key", pattern: /\bsk-(?!ant-|proj-)[A-Za-z0-9_-]{20,}\b/, fixture: true },
+  { name: "xai-api-key", pattern: /\bxai-[A-Za-z0-9_-]{20,}\b/, fixture: true },
+  { name: "linear-api-key", pattern: /\blin_api_[A-Za-z0-9]{20,}\b/, fixture: true },
+  { name: "cloudflare-api-token", pattern: /(?:CLOUDFLARE_API_TOKEN|CLOUDFLARE_TOKEN|CF_API_TOKEN|CF_TOKEN)\s*[=:]\s*["']?[A-Za-z0-9_-]{20,}["']?/i, fixture: true },
+  { name: "aws-secret-key", pattern: /(?:aws_secret_access_key|secret_key)\s*[=:]\s*["']?[A-Za-z0-9/+=]{40}["']?/i, fixture: true },
   {
     name: "api-key-assignment",
     pattern: /(?:api[_-]?key|client[_-]?secret|access[_-]?token)\s*[:=]\s*['"][A-Za-z0-9_\-/+=]{20,}['"]/i,
@@ -39,15 +50,25 @@ export function scanText(text, file) {
   const lines = text.split("\n");
   for (let index = 0; index < lines.length; index++) {
     const line = lines[index];
-    for (const { name, pattern } of PATTERNS) {
-      if (pattern.test(line)) {
-        findings.push({ file, line: index + 1, pattern: name, preview: line.replace(pattern, "[secret]").trim().slice(0, 80) });
-        break;
-      }
+    for (const { name, pattern, fixture } of PATTERNS) {
+      const match = line.match(pattern);
+      if (!match) continue;
+      // A value that names itself a fixture (sk-ant-test-..., xai-fake-...)
+      // is a test placeholder, not a secret. Real keys are random, so these
+      // words in the value are a reliable marker; anything without one is
+      // still flagged and needs an allowlist entry.
+      if (fixture && FIXTURE_MARKER.test(match[0])) continue;
+      findings.push({ file, line: index + 1, pattern: name, preview: line.replace(pattern, "[secret]").trim().slice(0, 80) });
+      break;
     }
   }
   return findings;
 }
+
+// Words test fixtures put in fake provider keys to mark them as fake, plus
+// the non-random shapes fixtures use (one character repeated, a counting
+// sequence): a real key is random, so none of these appears in one.
+const FIXTURE_MARKER = /test|fake|example|placeholder|dummy|mock|sample|demo|(.)\1{5,}|0123456789|abcdefghij/i;
 
 /**
  * @param {unknown} value

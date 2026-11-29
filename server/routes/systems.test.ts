@@ -9,6 +9,7 @@ import { json, readBody } from "../harness/http.ts";
 import type { RequestAuth } from "../request-auth.ts";
 import { removeTempDir } from "../testing/cleanup.ts";
 import { SystemsStore } from "../systems/store.ts";
+import { PREBUILT_SYSTEMS } from "../systems/prebuilt.ts";
 import { dispatchRoutes } from "./table.ts";
 import { createSystemsRoutes } from "./systems.ts";
 
@@ -54,7 +55,7 @@ describe("systems routes", () => {
     const { call } = await serve();
     const listed = await call("/api/systems");
     expect(listed.status).toBe(200);
-    expect((listed.body.systems as unknown[]).length).toBe(5);
+    expect((listed.body.systems as unknown[]).length).toBe(PREBUILT_SYSTEMS.length);
     const created = await call("/api/systems", {
       method: "POST",
       headers: { "content-type": "application/json" },

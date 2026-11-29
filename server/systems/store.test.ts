@@ -29,9 +29,9 @@ const draft = {
 };
 
 describe("SystemsStore", () => {
-  it("seeds the six prebuilt Systems on first open", () => {
+  it("seeds the prebuilt Systems on first open", () => {
     const systems = store().list();
-    expect(systems).toHaveLength(6);
+    expect(systems).toHaveLength(PREBUILT_SYSTEMS.length);
     expect(systems.map((system) => system.id)).toEqual(PREBUILT_SYSTEMS.map((system) => system.id));
     expect(systems.every((system) => system.builtin && system.version === 1)).toBe(true);
   });
