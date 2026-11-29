@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type KeyboardEvent } from "react";
-import { MoreHorizontal, Pencil, Trash2 } from "lucide-react";
+import { MoreHorizontal, Pencil, Trash2, Workflow } from "lucide-react";
 
 import { t } from "@/lib/i18n";
 import { usePowerMode } from "@/lib/interface-mode";
@@ -10,8 +10,10 @@ import { TOOL_PAGE_TITLE, ToolPage, ToolPageHeader } from "../ToolPageShell";
 import { MiniBurger } from "./MiniBurger";
 import { RunWithInputs } from "./RunInputs";
 import { useBurgerRemoval } from "./SavedWorkflowsCard";
+import { WorkflowBuilder } from "./WorkflowBuilder";
+import { useWorkflowBuilderLink } from "./workflow-builder-link";
 
-function BurgerCard({ skill, onRemove }: { skill: SavedWorkflow; onRemove: () => void }) {
+function BurgerCard({ skill, onRemove, onBuild }: { skill: SavedWorkflow; onRemove: () => void; onBuild: () => void }) {
   const power = usePowerMode();
   const dispatch = useStoreDispatch();
   const bot = useStoreSelector((state) => (skill.botId ? state.bots.find((candidate) => candidate.id === skill.botId) : undefined));
@@ -71,6 +73,7 @@ function BurgerCard({ skill, onRemove }: { skill: SavedWorkflow; onRemove: () =>
               </span>
             )}
             items={[
+              { key: "build", label: t("skillBurger.menu.builder"), icon: <Workflow size={16} />, onSelect: onBuild },
               ...(power && skill.canChange !== false ? [{ key: "rename", label: t("skillBurger.menu.rename"), icon: <Pencil size={16} />, onSelect: () => setRenaming(skill.name) }] : []),
               ...(skill.canChange !== false ? [{ key: "delete", label: t("common.delete"), icon: <Trash2 size={16} />, onSelect: onRemove }] : []),
             ]}
@@ -94,14 +97,23 @@ export function SkillBurgersPage() {
   const dispatch = useStoreDispatch();
   const { skills, error, refresh } = useSavedBurgers();
   const { removed, problem, remove, undo } = useBurgerRemoval();
+  const link = useWorkflowBuilderLink();
+  const [building, setBuilding] = useState<string | null>(null);
+  useEffect(() => { if (link) setBuilding(link.name); }, [link]);
   const back = useRef<HTMLButtonElement>(null);
   useEffect(() => { back.current?.focus({ preventScroll: true }); }, []);
+  const built = building ? skills?.find((skill) => skill.name === building) : undefined;
 
   return (
     <ToolPage label={t("skillBurger.list.title")}>
-      <ToolPageHeader backLabel={t("automations.back")} onBack={() => dispatch({ type: "showChat" })} backRef={back}>
-        <h1 className={TOOL_PAGE_TITLE}>{t("skillBurger.list.title")}</h1>
+      <ToolPageHeader backLabel={t("automations.back")} onBack={() => (building ? setBuilding(null) : dispatch({ type: "showChat" }))} backRef={back}>
+        <h1 className={TOOL_PAGE_TITLE}>{building && built ? built.summary : t("skillBurger.list.title")}</h1>
       </ToolPageHeader>
+      {building && built ? (
+        <div className="min-h-0 flex-1 overflow-y-auto">
+          <WorkflowBuilder skill={built} onClose={() => setBuilding(null)} />
+        </div>
+      ) : (
       <div className="min-h-0 flex-1 overflow-y-auto" data-skill-burgers={skills ? skills.length : "loading"}>
         <div className="mx-auto w-full max-w-5xl p-4 sm:p-6">
           {removed && (
@@ -123,11 +135,12 @@ export function SkillBurgersPage() {
             </section>
           ) : skills ? (
             <ul aria-label={t("skillBurger.list.title")} className="grid grid-cols-[repeat(auto-fill,minmax(min(320px,100%),1fr))] gap-4">
-              {skills.map((skill) => <BurgerCard key={skill.name} skill={skill} onRemove={() => void remove(skill)} />)}
+              {skills.map((skill) => <BurgerCard key={skill.name} skill={skill} onRemove={() => void remove(skill)} onBuild={() => setBuilding(skill.name)} />)}
             </ul>
           ) : null}
         </div>
       </div>
+      )}
     </ToolPage>
   );
 }

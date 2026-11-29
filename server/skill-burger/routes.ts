@@ -60,6 +60,8 @@ const patchBody = z.union([
   z.object({ rename: z.string().min(1).max(64), sha256: z.string().max(64).optional() }).strict(),
   // Undo of a change to the steps: the id that change returned.
   z.object({ undo: z.string().min(1).max(64) }).strict(),
+  // A reordered workflow: the whole workflow, steps in their new order, replacing the copy with this hash.
+  z.object({ workflow: z.unknown(), sha256: z.string().max(64) }).strict(),
 ]);
 /** "Update the burger with this fix": what the bot did to get past a failed step goes in just before that step. */
 const fixBody = z.object({ runBotId: id, threadId: z.string().min(1).max(200), run: z.string().min(1).max(64), step: z.string().min(1).max(48) }).strict();
@@ -244,7 +246,7 @@ export function createSkillBurgerRoutes(deps: SkillBurgerRouteDeps): RouteHandle
     }
     if (method === "PATCH") {
       const body = patchBody.safeParse(await readBody(req));
-      if (!body.success) return json(res, 400, { error: "Send rename or undo." });
+      if (!body.success) return json(res, 400, { error: "Send rename, undo or a workflow." });
       if (!mayChange(auth, name)) return json(res, 403, { error: NOT_YOURS });
       if ("undo" in body.data) {
         const kept = editUndo.take(body.data.undo);
@@ -252,6 +254,12 @@ export function createSkillBurgerRoutes(deps: SkillBurgerRouteDeps): RouteHandle
         const restored = replaceWorkflowSkill({ name, workflow: kept.previous, sha256: kept.sha256, root: deps.root });
         if ("stale" in restored) return stale();
         return "error" in restored ? json(res, 422, { error: restored.error }) : json(res, 200, { skill: restored });
+      }
+      if ("workflow" in body.data) {
+        const replaced = replaceWorkflowSkill({ name, workflow: body.data.workflow, sha256: body.data.sha256, root: deps.root });
+        if ("stale" in replaced) return stale();
+        if ("error" in replaced) return json(res, 422, { error: replaced.error });
+        return json(res, 200, { skill: replaced });
       }
       const result = renameWorkflowSkill({ name, to: body.data.rename, botIds, sha256: body.data.sha256, root: deps.root });
       if ("stale" in result) return stale();

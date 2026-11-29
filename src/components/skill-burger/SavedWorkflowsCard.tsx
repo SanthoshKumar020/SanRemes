@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { Workflow } from "lucide-react";
 
 import { t } from "@/lib/i18n";
 import { usePowerMode } from "@/lib/interface-mode";
@@ -9,6 +10,7 @@ import { Card, NoteRow, TrashButton } from "../bot-panel/rows";
 import { MiniBurger } from "./MiniBurger";
 import { RunWithInputs } from "./RunInputs";
 import { LayerIcon } from "./SkillBurger";
+import { openWorkflowBuilder } from "./workflow-builder-link";
 
 /** Takes a burger away, keeping what it takes to put it back. */
 export function useBurgerRemoval() {
@@ -85,6 +87,12 @@ export function SavedWorkflowsCard({ botId, threadId }: { botId: string; threadI
                   {layer.kind === "ai" && <span className="shrink-0 text-[11px] text-ink-tertiary">{t("skillBurger.aiTag")}</span>}
                 </li>
               ))}
+              <li>
+                <button type="button" onClick={() => openWorkflowBuilder(dispatch, skill.name)}
+                  className="mt-1 flex items-center gap-1.5 rounded-md px-1 py-1 text-[13px] font-medium text-accent-text hover:bg-ink/[0.06]">
+                  <Workflow size={14} aria-hidden="true" />{t("skillBurger.menu.builder")}
+                </button>
+              </li>
             </ol>
           </div>
         );

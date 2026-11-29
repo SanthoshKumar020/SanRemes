@@ -171,6 +171,7 @@ export function RoutinesPage({ bot, derived }: PageContext) {
  * MEMORY.md, which loads in every conversation. On a Team Cloud the notes are the person's own layer of the bot's
  * memory, its topic files included, with the lines they saved to the team's memory. */
 export function MemoryPage({ bot }: PageContext) {
+  const dispatch = useStoreDispatch();
   const memory = useMemoryDoc(bot);
   const memoryOn = bot.memoryEnabled !== false;
   const teamSaved = useTeamMemoryEntries(bot.id, memory.mine && memoryOn && !bot.defaultBot?.person, memory.docs);
@@ -183,6 +184,10 @@ export function MemoryPage({ bot }: PageContext) {
   return (
     <div key={`${bot.id}:${bot.threadId}`} data-panel-memory="" className="flex flex-col gap-4 px-1 pt-2">
       {!memory.mine && <MemoryReviewNotice bot={bot} />}
+      <button type="button" onClick={() => dispatch({ type: "showMemoryBrowser" })}
+        className="self-start rounded-md px-1 py-0.5 text-[13px] font-medium text-accent-text hover:bg-ink/[0.06]">
+        {t("memoryPage.browseAll")}
+      </button>
       {thread && (thread.scoped || thread.text.trim()) && (
         <MemoryText attr="thread" label={t("memoryPage.thisThread")} doc={thread} placeholder={t("memoryPage.empty")}
           save={(text, hash) => saveThreadNotes(bot.id, bot.threadId, text, hash)} />
