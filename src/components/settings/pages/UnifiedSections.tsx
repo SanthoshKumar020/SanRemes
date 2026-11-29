@@ -119,11 +119,12 @@ export function TeamDefaultsSection() {
       <SettingsRows>
         {bot ? (
           <SettingsLinkRow title={t("clarity.boundary.botSettings.title")} subtitle={t("clarity.boundary.botSettings.line")} value={bot.name}
+            scope={{ kind: "bot", botName: bot.name }}
             onClick={() => openBotSettings(dispatch, "overview", { botId: bot.id })} />
         ) : (
-          <SettingRow title={t("clarity.boundary.botSettings.title")} subtitle={t("clarity.boundary.botSettings.line")}>{null}</SettingRow>
+          <SettingRow title={t("clarity.boundary.botSettings.title")} subtitle={t("clarity.boundary.botSettings.line")} scope={{ kind: "bot" }}>{null}</SettingRow>
         )}
-        <SettingRow title={t("clarity.boundary.teamSettings.title")} subtitle={t("clarity.boundary.teamSettings.line")}>{null}</SettingRow>
+        <SettingRow title={t("clarity.boundary.teamSettings.title")} subtitle={t("clarity.boundary.teamSettings.line")} scope={{ kind: "place" }}>{null}</SettingRow>
       </SettingsRows>
     </SettingsGroup>
   </>;
@@ -212,9 +213,10 @@ export function VoiceSoundSection() {
     <SettingsGroup label={t("call.mode.menu")} block="call">
       <SettingsRows><CallModeRow /></SettingsRows>
     </SettingsGroup>
-    {bot && <SettingsGroup block="bot-voice">
+    {bot && <SettingsGroup block="bot-voice" scope={{ kind: "bot", botName: bot.name }}>
       <SettingsRows>
         <SettingsLinkRow title={t("settings.voice.botVoice")} subtitle={t("settings.voice.botVoiceLine")} value={bot.name}
+          scope={{ kind: "bot", botName: bot.name }}
           onClick={() => openBotSettings(dispatch, "voice", { botId: bot.id })} />
       </SettingsRows>
     </SettingsGroup>}

@@ -168,7 +168,7 @@ export function RemoteTeammatesSettings() {
   }, [attempt]);
 
   return (
-    <SettingsGroup label={t("settings.remoteTeammates.title")} block="remote-teammates">
+    <SettingsGroup label={t("settings.remoteTeammates.title")} block="remote-teammates" scope={{ kind: "place" }}>
       <SettingsRows>
         {!teammates && !error && <SettingsSkeletonRows />}
         {error && <SettingsEmptyRow>

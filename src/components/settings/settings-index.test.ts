@@ -276,4 +276,28 @@ describe("search", () => {
       expect(SETTINGS_PAGES.some((page) => page.id === entry.page), entry.id).toBe(true);
     }
   });
+
+  describe("by description", () => {
+    const described = (query: string, ctx: SettingsContext = fullContext()) => searchSettings(query, ctx,
+      (entry) => t(entry.labelKey), (page) => t(page.labelKey),
+      (entry) => entry.descriptionKey ? t(entry.descriptionKey, { place: "This computer", bot: "" }) : "");
+    it("finds About you by what bots call you", () => {
+      expect(described("call you")[0]?.entry.id).toBe("about-you");
+    });
+    it("finds Approval mode by asking before it acts", () => {
+      expect(described("asks before it acts")[0]?.entry.id).toBe("safety-approval");
+    });
+    it("finds Density by how much space rows use", () => {
+      expect(described("space rows and lists")[0]?.entry.id).toBe("density");
+    });
+    it("still ranks a name match above a description match", () => {
+      expect(described("density")[0]?.entry.id).toBe("density");
+      expect(described("density")[0]?.score).toBeGreaterThan(described("space rows and lists")[0]?.score ?? 0);
+    });
+    it("has an English description for every described row", () => {
+      for (const entry of SETTINGS_INDEX.filter((row) => row.descriptionKey)) {
+        expect(en[entry.descriptionKey!], entry.id).toBeTruthy();
+      }
+    });
+  });
 });

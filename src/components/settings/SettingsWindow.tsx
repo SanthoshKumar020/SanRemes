@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { ChevronLeft, X } from "lucide-react";
 import { cn } from "@/lib/cn";
 import { t } from "@/lib/i18n";
+import { productName } from "@/lib/brand";
 import { glassPopupFrameStyle, glassPopupTopInset, GLASS_POPUP_GUTTER } from "@/lib/glass-popup";
 import { scrollWithin } from "@/lib/scroll-within";
 import { useMediaQuery } from "@/lib/use-media-query";
@@ -16,6 +17,8 @@ import { useSwitchToComputer } from "./inert";
 import { KEY_CATALOG, keyHidden, keyMatches, type KeyEntry } from "../keys/key-catalog";
 import { openKeySettings } from "../keys/key-focus";
 import { useSettingsContext, useSettingsPlace } from "./settings-context";
+import { openBotSettings } from "../bot-panel/panel-link";
+import { PageScopeContext, pageScope } from "./settings-scope";
 import { needsPower, pageById, resolveSettingsTarget, searchSettings, visiblePages, type SearchHit, type SettingsPageId } from "./settings-index";
 import { SettingsShellContext, type SettingsShell, type SettingsSub } from "./settings-shell";
 import { SettingsNav, hitLabel, pageLabel } from "./SettingsNav";
@@ -51,6 +54,7 @@ export function revealAnchor(scroller: HTMLElement | null, anchor: string | null
 export function SettingsWindow() {
   const isTop = useIsTopLayer();
   const section = useStoreSelector((state) => state.appSettingsSection), config = useStoreSelector((state) => state.config);
+  const bot = useStoreSelector((state) => state.bots.find((candidate) => candidate.id === state.selectedId));
   const unreachable = useStoreSelector((state) => Boolean(state.error)), dispatch = useStoreDispatch();
   const ctx = useSettingsContext();
   const place = useSettingsPlace();
@@ -78,7 +82,8 @@ export function SettingsWindow() {
   useEffect(markOpened, []);
 
   const hits = useMemo(() => searchSettings(query, ctx, (entry) => hitLabel({ entry, elsewhere: false, score: 0 }),
-    (candidate) => pageLabel(candidate)), [query, ctx, place]);
+    (candidate) => pageLabel(candidate),
+    (entry) => entry.descriptionKey ? t(entry.descriptionKey, { place: place.name, app: productName(), bot: "" }) : ""), [query, ctx, place]);
 
   const keyHits = useMemo(() => (ctx.client || !query.trim() ? [] : KEY_CATALOG.filter((entry) => !keyHidden(entry.id, config) && keyMatches(entry, query.trim().toLowerCase(), config)).slice(0, 8)), [ctx.client, query, config]);
   const openKey = (entry: KeyEntry) => { setQuery(""); setNarrowPage(true); dispatch(entry.uses ? openKeySettings(entry.uses, entry.id) : openKeySettings(entry.id)); };
@@ -93,7 +98,8 @@ export function SettingsWindow() {
   const openHit = (hit: SearchHit) => {
     const entry = hit.entry;
     if (entry.jump === "automations") { close(); dispatch({ type: "showRoutines", view: "list" }); return; }
-    if (entry.jump === "bot") { close(); return; }
+    // A bot's own settings live in its bot panel, not here: open the selected bot's, or just close with none.
+    if (entry.jump === "bot") { close(); if (bot) openBotSettings(dispatch, "overview", { botId: bot.id }); return; }
     if (hit.elsewhere) { computer.open?.(); return; }
     go(entry.page, entry.anchor);
   };
@@ -135,6 +141,7 @@ export function SettingsWindow() {
   }, [dispatch, isTop]);
 
   const shell: SettingsShell = { ctx, place, page: target.page, anchor, go, narrow, setSub, setHeaderAction };
+  const scope = useMemo(() => ({ scope: pageScope(target.page), placeName: place.name }), [target.page, place.name]);
   const missing = target.missing ? pageLabel(pageById(target.missing)) : undefined;
   const showList = narrow && !narrowPage;
   // Narrow header: the back label and the centred page title share 48 px of height; when the pair can't fit (half the
@@ -153,6 +160,7 @@ export function SettingsWindow() {
   return (
     <SettingsLook.Provider value={true}>
       <SettingsShellContext.Provider value={shell}>
+      <PageScopeContext.Provider value={scope}>
         <div className="glass-popup-frame" data-settings-sheet data-settings-look="simple" style={{ ...glassPopupFrameStyle(), ["--settings-narrow-top" as string]: `${glassPopupTopInset() === GLASS_POPUP_GUTTER ? 12 : glassPopupTopInset()}px` }} onMouseDown={(event) => event.target === event.currentTarget && close()}>
           <div aria-hidden="true" className="glass-scrim pointer-events-none absolute inset-0" />
           <div ref={dialogRef} role="dialog" data-look="settings" aria-modal="true" aria-labelledby="app-settings-title" tabIndex={-1} style={{ outline: "none" }}
@@ -204,6 +212,7 @@ export function SettingsWindow() {
             </div>
           </div>
         </div>
+      </PageScopeContext.Provider>
       </SettingsShellContext.Provider>
     </SettingsLook.Provider>
   );

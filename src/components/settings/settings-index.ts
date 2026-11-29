@@ -189,6 +189,8 @@ export interface SettingsIndexEntry {
   /** the section the row sits in, for its location line */
   sectionKey?: LocaleKey;
   synonyms?: string[];
+  /** the row's description, so search matches it as well as its name */
+  descriptionKey?: LocaleKey;
   /** words for which this entry ranks first */
   topFor?: string[];
   power?: boolean;
@@ -220,13 +222,13 @@ export const SETTINGS_INDEX: readonly SettingsIndexEntry[] = [
   { id: "sidebar-picture", page: "appearance", anchor: "sidebar", labelKey: "placeLook.sidebarPicture", sectionKey: "settings.overview.sidebar", topFor: ["wallpaper", "background", "sidebar image"], synonyms: ["picture", "banner", "image"] },
   { id: "show-helper", page: "appearance", anchor: "sidebar", labelKey: "settings.search.showHelper", sectionKey: "settings.overview.sidebar", synonyms: ["helper", "starter", "default bot"] },
   { id: "providers", page: "ai-models", anchor: "providers", labelKey: "settings.ai.providers", topFor: ["ollama", "lm studio", "local model", "model providers"], synonyms: ["models", "engines", "claude", "codex", "sign in", "subscription", "cli", "kimi", "cursor", "hidden providers", "unhide"] },
-  { id: "keys", page: "ai-models", anchor: "ai-keys", labelKey: "settings.ai.otherServices", topFor: ["api keys", "api key"], synonyms: ["keys", "key", "openai", "anthropic", "xai", "openrouter", "router", "base url", "mistral", "groq", "cerebras", "deepseek", "opencode", "composio", "elevenlabs"] },
+  { id: "keys", page: "ai-models", anchor: "ai-keys", labelKey: "settings.ai.otherServices", descriptionKey: "settings.ai.otherServicesLine", topFor: ["api keys", "api key"], synonyms: ["keys", "key", "openai", "anthropic", "xai", "openrouter", "router", "base url", "mistral", "groq", "cerebras", "deepseek", "opencode", "composio", "elevenlabs"] },
   { id: "backup-model", page: "ai-models", anchor: "backup-model", labelKey: "settings.recovery.title", sectionKey: "settings.ai.backupModel", power: true, synonyms: ["backup model", "fallback", "recovery"] },
   { id: "routing", page: "ai-models", anchor: "routing", labelKey: "settings.ai.routing", power: true, synonyms: ["decision and extraction", "decision", "extraction", "routing", "who answers", "jev", "typesafe", "cloudflare", "workers ai"] },
   { id: "images", page: "ai-models", anchor: "images", labelKey: "settings.ai.images", power: true, synonyms: ["image generation", "images", "generate", "picture"] },
   { id: "json-mode", page: "ai-models", anchor: "json-mode", labelKey: "settings.aiModels.jsonMode", synonyms: ["json mode", "json", "structured output"] },
   { id: "model-ranking", page: "ai-models", anchor: "model-ranking", labelKey: "settings.aiModels.modelRanking", synonyms: ["model ranking", "preferred models", "prefer", "rank models", "favourite models", "favorite models"] },
-  { id: "about-you", page: "team-defaults", anchor: "about-you", labelKey: "settings.bots.aboutYou", power: true, topFor: ["name", "my name", "photo", "avatar", "picture", "profile", "profile picture", "about me"], synonyms: ["rules", "rules for every bot"] },
+  { id: "about-you", page: "team-defaults", anchor: "about-you", labelKey: "settings.bots.aboutYou", descriptionKey: "settings.bots.aboutYouLine", power: true, topFor: ["name", "my name", "photo", "avatar", "picture", "profile", "profile picture", "about me"], synonyms: ["rules", "rules for every bot"] },
   { id: "away-emails", page: "team-defaults", anchor: "about-you", labelKey: "settings.profile.awayEmails", sectionKey: "settings.bots.aboutYou", synonyms: ["away", "emails", "email me"] },
   { id: "new-bots", page: "team-defaults", anchor: "new-bots", labelKey: "settings.bots.newBots", synonyms: ["defaults", "effort", "reasoning", "preset", "share as preset"] },
   { id: "remote-teammates", page: "team-defaults", anchor: "remote-teammates", labelKey: "settings.remoteTeammates.title", power: true, when: adminPage, synonyms: ["other servers", "remote", "another server", "bot api key", "teammates"] },
@@ -251,8 +253,8 @@ export const SETTINGS_INDEX: readonly SettingsIndexEntry[] = [
   { id: "storage", page: "privacy-data", anchor: "storage", labelKey: "settings.data.storage", power: true, when: adminPage, synonyms: ["attachments", "clear attachments", "event log", "cleanup", "retention"] },
   { id: "activity", page: "privacy-data", anchor: "activity", labelKey: "settings.section.activity", power: true, when: activityWhen, topFor: ["activity", "audit", "audit log"], synonyms: ["history", "who did what"] },
   { id: "safety", page: "privacy-data", anchor: "safety", labelKey: "clarity.safety.title", topFor: ["safety", "safety center"], synonyms: ["permissions", "allowlist", "audit", "approval mode"] },
-  { id: "safety-approval", page: "privacy-data", anchor: "safety", labelKey: "clarity.safety.approval.title", sectionKey: "clarity.safety.title", synonyms: ["approval mode", "approve", "full access", "ask first"] },
-  { id: "safety-allowlist", page: "privacy-data", anchor: "safety", labelKey: "clarity.safety.allowlist.title", sectionKey: "clarity.safety.title", synonyms: ["allowlist", "commands", "destructive", "run without asking"] },
+  { id: "safety-approval", page: "privacy-data", anchor: "safety", labelKey: "clarity.safety.approval.title", descriptionKey: "clarity.safety.approval.line", sectionKey: "clarity.safety.title", synonyms: ["approval mode", "approve", "full access", "ask first"] },
+  { id: "safety-allowlist", page: "privacy-data", anchor: "safety", labelKey: "clarity.safety.allowlist.title", descriptionKey: "clarity.safety.allowlist.line", sectionKey: "clarity.safety.title", synonyms: ["allowlist", "commands", "destructive", "run without asking"] },
   { id: "members", page: "team-defaults", anchor: "members", labelKey: "settings.people.members", synonyms: ["invite", "roles", "admins"] },
   { id: "bot-access", page: "team-defaults", anchor: "bot-access", labelKey: "settings.section.botAccess", synonyms: ["who can", "share", "permissions"] },
   { id: "account", page: "general", anchor: "you", labelKey: "settings.page.account", topFor: ["sign in", "log in", "log out", "sign out", "email"], synonyms: ["account", "sanremes cloud"] },
@@ -271,12 +273,12 @@ export const SETTINGS_INDEX: readonly SettingsIndexEntry[] = [
   { id: "notifications", page: "general", anchor: "notifications", labelKey: "notifications.title", topFor: ["notifications", "notify", "alerts"], synonyms: ["feed"] },
   { id: "sounds", page: "voice-sound", anchor: "sounds", labelKey: "settings.notificationSounds.title", topFor: ["sounds", "sound effects", "chime"], synonyms: ["notification sounds", "mute", "silent"] },
   { id: "startup", page: "general", anchor: "startup", labelKey: "settings.general.startup", when: desk, synonyms: ["open at login", "startup", "launch"] },
-  { id: "landing-page", page: "general", anchor: "startup", labelKey: "settings.landingPage.title", synonyms: ["landing page", "start page", "open on", "first screen", "home", "chats", "team"] },
+  { id: "landing-page", page: "general", anchor: "startup", labelKey: "settings.landingPage.title", descriptionKey: "settings.landingPage.line", synonyms: ["landing page", "start page", "open on", "first screen", "home", "chats", "team"] },
   { id: "analytics", page: "general", anchor: "privacy", labelKey: "settings.general.privacy", power: true, synonyms: ["analytics", "usage analytics", "privacy", "telemetry"] },
   { id: "light-dark", page: "appearance", anchor: "look", labelKey: "settings.theme.lightOrDark", topFor: ["dark mode", "night mode", "light mode"], synonyms: ["dark", "light", "system"] },
   { id: "theme", page: "appearance", anchor: "look", labelKey: "settings.theme.title", synonyms: ["skin", "looks", "themes"] },
-  { id: "density", page: "appearance", anchor: "look", labelKey: "settings.density.title", topFor: ["density", "compact"], synonyms: ["density", "compact", "comfortable", "spacing", "rows", "tight"] },
-  { id: "font-size", page: "appearance", anchor: "chat", labelKey: "settings.fontSize.title", synonyms: ["font size", "text size", "bigger text", "large text", "chat text size"] },
+  { id: "density", page: "appearance", anchor: "look", labelKey: "settings.density.title", descriptionKey: "settings.density.line", topFor: ["density", "compact"], synonyms: ["density", "compact", "comfortable", "spacing", "rows", "tight"] },
+  { id: "font-size", page: "appearance", anchor: "chat", labelKey: "settings.fontSize.title", descriptionKey: "settings.fontSize.line", synonyms: ["font size", "text size", "bigger text", "large text", "chat text size"] },
   { id: "bubbles", page: "appearance", anchor: "look", labelKey: "settings.userBubbles.simpleTitle", synonyms: ["message color", "my messages", "bubbles"] },
   { id: "tool-calls", page: "appearance", anchor: "chat", labelKey: "settings.appearance.chat", synonyms: ["tool calls", "this run", "chat width", "font", "typeface"] },
   { id: "layout", page: "appearance", anchor: "appearance", labelKey: "settings.appearance.layout", power: true, synonyms: ["show your computers", "rail", "window frame", "title bar", "threads", "tools layout", "pinned", "circles", "universal pins", "pinned panels"] },
@@ -287,7 +289,7 @@ export const SETTINGS_INDEX: readonly SettingsIndexEntry[] = [
   { id: "internal-endpoints", page: "advanced", anchor: "internal-endpoints", labelKey: "settings.advanced.internalEndpoints", synonyms: ["internal endpoints", "endpoints", "internal api"] },
   { id: "reset-options", page: "advanced", anchor: "reset-options", labelKey: "settings.advanced.resetOptions", synonyms: ["reset", "reset settings", "factory reset", "start over"] },
   { id: "apps", page: "connected-apps", labelKey: "settings.search.apps", synonyms: ["apps", "gmail", "slack", "calendar", "notion", "connect app", "integrations"] },
-  { id: "bot-settings", page: "team-defaults", labelKey: "settings.search.bot", jump: "bot", synonyms: ["approvals", "safety", "routines", "memory", "bot's notifications"] },
+  { id: "bot-settings", page: "team-defaults", labelKey: "settings.search.bot", descriptionKey: "settings.search.onEachBot", jump: "bot", synonyms: ["approvals", "safety", "routines", "memory", "bot's notifications"] },
   { id: "shortcuts", page: "shortcuts", labelKey: "sidebar.menu.shortcuts", synonyms: ["keyboard shortcuts", "hotkeys", "cheat sheet"] },
   { id: "rebind", page: "shortcuts", anchor: "rebind", labelKey: "settings.shortcuts.rebind", synonyms: ["rebind", "change shortcut", "custom shortcut", "remap"] },
 ];
@@ -318,7 +320,7 @@ function score(query: string, label: string, words: readonly string[], topFor: r
 /** Search over pages and rows. Rows that can't exist on this place but can on another place on the rail come back
  * marked `elsewhere`; with one place there are none. */
 export function searchSettings(rawQuery: string, ctx: SettingsContext, label: (entry: SettingsIndexEntry) => string,
-  pageLabel: (page: SettingsPage) => string): SearchHit[] {
+  pageLabel: (page: SettingsPage) => string, describe: (entry: SettingsIndexEntry) => string = () => ""): SearchHit[] {
   const query = norm(rawQuery);
   if (!query) return [];
   const hits: SearchHit[] = [];
@@ -332,7 +334,12 @@ export function searchSettings(rawQuery: string, ctx: SettingsContext, label: (e
     }
   }
   for (const listed of SETTINGS_INDEX) {
-    const value = score(query, label(listed), listed.synonyms ?? [], listed.topFor ?? []);
+    const labelValue = score(query, label(listed), listed.synonyms ?? [], listed.topFor ?? []);
+    // A description match ranks below any name match, so "asks before it acts" finds Approval mode without
+    // outranking a row actually named for the query.
+    const description = describe(listed);
+    const descriptionValue = description ? Math.min(score(query, description, [], []), 30) : 0;
+    const value = Math.max(labelValue, descriptionValue);
     if (!value) continue;
     const pageHere = pageById(listed.page).when(every);
     const here = pageHere && (listed.when?.(every) ?? true);

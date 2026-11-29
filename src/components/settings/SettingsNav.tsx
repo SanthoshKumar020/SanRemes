@@ -17,6 +17,7 @@ import { pageById, type SearchHit, type SettingsContext, type SettingsOwner, typ
 import { useUpdaterState } from "@/lib/updater";
 import { isMacPlatform } from "@/lib/keyboard-shortcuts";
 import { keySection, type KeyEntry } from "../keys/key-catalog";
+import { hitScope, scopeLabelKey, scopeLabelParams } from "./settings-scope";
 import { HELP_CENTER_URL, desktopAppVersion } from "@/lib/app-links";
 
 export const NAV_ITEM = "relative flex h-8 w-full shrink-0 cursor-pointer items-center gap-2 rounded-lg px-[9px] py-[7px] text-left text-[13px] leading-5 text-ink transition-colors motion-reduce:transition-none focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus";
@@ -255,6 +256,8 @@ function HitRow({ ctx, place, hit, query, onHit }: { ctx: SettingsContext; place
   const full = searchLocation(hit, place, ctx);
   const Icon = entry.jump ? null : pageById(entry.page).icon;
   const tag = hit.power && !ctx.power;
+  const scope = hitScope(entry);
+  const scopeText = t(scopeLabelKey(scope), scopeLabelParams(scope, place.name));
   // The title gets the whole width (up to two lines); the second line is "owner › page", where the owner gives way
   // first so the page name always shows, and the Power tag follows it. The full path is the row's tooltip.
   return (
@@ -272,6 +275,7 @@ function HitRow({ ctx, place, hit, query, onHit }: { ctx: SettingsContext; place
                 {where.page && <span className="min-w-0 shrink overflow-hidden text-ellipsis">{` › ${where.page}`}</span>}
               </span>
             )}
+            <span className="flex flex-none" data-row-scope={scope.kind}><SettingsTag>{scopeText}</SettingsTag></span>
             {tag && <span className="flex flex-none"><SettingsTag>{t("settings.power.tag")}</SettingsTag></span>}
           </span>
         )}
