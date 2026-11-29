@@ -5,6 +5,9 @@ export interface FirstWin {
   threadId: string;
   templateId: string;
   startedAt: number;
+  /** The job expected the bundled sample: true when it was attached, false when it could not load. */
+  sampleExpected?: boolean;
+  sampleAttached?: boolean;
 }
 
 export interface OnboardingStatus {
@@ -212,6 +215,11 @@ export function firstAis<Instance extends FirstAi>(
     const instance = group.find(ready) ?? group.find((candidate) => candidate.authentication?.method === "browser-pkce") ?? group[0];
     return instance ? [{ kind, instance }] : [];
   });
+}
+
+/** The first screen's one pill: the free Groq key when it is among the first ways, else the first of them. */
+export function firstShownAi<Entry extends { kind: FirstAiKind }>(first: readonly Entry[]): Entry | undefined {
+  return first.find((entry) => entry.kind === "groq") ?? first[0];
 }
 
 /** OpenCode's free models need no account, so its setup keeps its own words instead of the plain sign-in line. */

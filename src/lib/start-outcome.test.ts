@@ -19,6 +19,7 @@ const fileAttachmentFromFileMock = vi.fn(async (..._args: [file: File, anyType?:
 
 let state: AppState;
 let dispatched: Action[] = [];
+const onStartedMock = vi.fn();
 
 vi.mock("@/state/store", async (original) => {
   const actual = await original<typeof import("@/state/store")>();
@@ -63,7 +64,7 @@ let host: HTMLDivElement;
 let root: Root;
 let api: StartOutcome | null = null;
 function Probe() {
-  const start = useStartOutcome();
+  const start = useStartOutcome({ onStarted: (...args: unknown[]) => onStartedMock(...args) });
   api = start;
   return createElement("div", null,
     start.useError ? createElement("p", { role: "alert" }, start.useError) : null,
@@ -81,6 +82,7 @@ beforeEach(() => {
   localStorage.clear();
   dispatched = [];
   openBotMock.mockClear();
+  onStartedMock.mockClear();
   attachThreadMock.mockClear();
   attachThreadMock.mockImplementation(async (..._args: unknown[]) => {});
   fileAttachmentFromFileMock.mockClear();
@@ -172,10 +174,13 @@ describe("useStartOutcome", () => {
       threadId: "thread-new",
     });
     expect(openBotMock).toHaveBeenCalled();
+    expect(onStartedMock).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({ template: cleanCsv, sampleExpected: true, sampleAttached: true }),
+    );
     expect(document.querySelector("[data-new-bot-dialog]")).toBeNull();
   });
 
-  it("asks for a file instead when the sample cannot load", async () => {
+  it("sends nothing when the sample cannot load, and still opens the chat", async () => {
     fetchMock.mockResolvedValue({ ok: false, headers: { get: () => "text/csv" }, text: async () => "" });
     render();
     await act(async () => {
@@ -186,11 +191,11 @@ describe("useStartOutcome", () => {
       click(createButton());
       await ticks();
     });
-    expect(dispatched).toContainEqual({
-      type: "send", botId: "bot-new",
-      text: "I have a messy CSV to clean. Ask me to attach it, then tell me what is in it and what is messy before you change anything.",
-      threadId: "thread-new",
-    });
+    expect(dispatched.some((action) => action.type === "send")).toBe(false);
+    expect(openBotMock).toHaveBeenCalled();
+    expect(onStartedMock).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({ template: cleanCsv, sampleExpected: true, sampleAttached: false }),
+    );
   });
 
   it("starts a person's own file with the ask, never the sample", async () => {

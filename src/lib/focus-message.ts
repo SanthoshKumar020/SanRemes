@@ -32,6 +32,19 @@ async function loadThroughMessage(
   if (older.length) dispatch({ type: "olderMessages", threadId: owner.threadId, generation, before: heldFrom, messages: older, hasMore });
 }
 
+export interface SearchHitPreview {
+  messages: Message[];
+  activeLeafId?: string;
+}
+
+/** A search hit, read only: no dispatch, no POST — a preview cannot move the active branch. */
+export async function previewSearchHit(hit: SearchHit): Promise<SearchHitPreview> {
+  const page = await api<{ messages?: Message[]; activeLeafId?: string }>(
+    `/api/threads/${hit.threadId}/messages?around=${encodeURIComponent(hit.messageId)}&limit=21`,
+  );
+  return { messages: page.messages ?? [], activeLeafId: page.activeLeafId };
+}
+
 export async function landOnSearchHit(
   hit: SearchHit,
   state: Pick<AppState, "bots" | "groups" | "transcriptGeneration">,

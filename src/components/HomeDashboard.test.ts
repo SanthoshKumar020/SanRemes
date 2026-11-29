@@ -384,7 +384,7 @@ describe("HomeDashboard", () => {
       bots: [makeBot({
         messages: [
           makeMessage({ id: "m-user", role: "user", text: "Clean it up.", at: 1500 }),
-          makeMessage({ id: "m-done", role: "bot", text: "Here's your tidy table.\nEleven unique orders.", at: 2000, turnCompletedAt: 2000 }),
+          makeMessage({ id: "m-done", role: "bot", text: "Here's your tidy table.\n\n| order_id | date |\n| --- | --- |\n| 1001 | 2026-11-02 |", at: 2000, turnCompletedAt: 2000 }),
         ],
       })],
     };
@@ -403,7 +403,7 @@ describe("HomeDashboard", () => {
       bots: [makeBot({
         messages: [
           makeMessage({ id: "m-user", role: "user", text: "Clean it up.", at: 1500 }),
-          makeMessage({ id: "m-done", role: "bot", text: "Here's your tidy table.", at: 2000, turnCompletedAt: 2000 }),
+          makeMessage({ id: "m-done", role: "bot", text: "Here's your tidy table.\n\n| order_id | date |\n| --- | --- |\n| 1001 | 2026-11-02 |", at: 2000, turnCompletedAt: 2000 }),
         ],
       })],
     };

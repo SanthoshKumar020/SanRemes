@@ -192,7 +192,10 @@ export function WelcomeFlow({
             started
               ? void finish("completed", started.bot.id, {
                 landInChat: true,
-                firstWin: { threadId: started.threadId, templateId: started.template.id, startedAt: Date.now() },
+                firstWin: {
+                  threadId: started.threadId, templateId: started.template.id, startedAt: Date.now(),
+                  sampleExpected: started.sampleExpected, sampleAttached: started.sampleAttached,
+                },
               })
               : void finish("completed", null)
           }

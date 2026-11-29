@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   aiChoices,
   firstAis,
+  firstShownAi,
   aiWorks,
   beatsFor,
   cloudSignInDue,
@@ -206,6 +207,14 @@ describe("the welcome's first three ways to connect an AI", () => {
     expect(first([row("claudeApi", "claudeAgent", { access: "api" }), row("company", "claudeAgent", { readOnly: true }),
       row("endpoint", "codex", { access: "custom" })])).toEqual([]);
     expect(first([row("groq", "groq", { access: "api" })])).toEqual([["groq", "groq"]]);
+  });
+});
+
+describe("the first screen's one pill", () => {
+  it("is the free Groq key when it is among the first ways, else the first of them", () => {
+    expect(firstShownAi([{ kind: "copilot" }, { kind: "groq" }, { kind: "claude" }])).toEqual({ kind: "groq" });
+    expect(firstShownAi([{ kind: "copilot" }, { kind: "claude" }])).toEqual({ kind: "copilot" });
+    expect(firstShownAi([])).toBeUndefined();
   });
 });
 

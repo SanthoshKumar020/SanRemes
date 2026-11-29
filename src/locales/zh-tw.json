@@ -3141,7 +3141,6 @@
   "onboarding.meet.demo": "把任何工作交給你的機器人團隊",
   "onboarding.meet.placeholder": "歡迎使用 {app}",
   "onboarding.meet.connected": "已連線至 {name}",
-  "onboarding.meet.otherWays": "其他連線方式",
   "onboarding.meet.setupLater": "稍後設定",
   "onboarding.meet.connectAi": "連接 AI",
   "onboarding.meet.connectNamed": "連接 {name}",

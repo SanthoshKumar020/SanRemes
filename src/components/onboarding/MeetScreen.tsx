@@ -8,7 +8,7 @@ import { cn } from "@/lib/cn";
 import { ConnectAiPlaceContext, useConnectAiSteps } from "@/lib/connect-ai-events";
 import { DEFAULT_BOT_NAME, myDefaultBot, useViewerEmail } from "@/lib/default-bot";
 import { activeLocale, t } from "@/lib/i18n";
-import { aiChoices, aiWorks, firstAis, type FirstAiKind } from "@/lib/onboarding";
+import { aiChoices, aiWorks, firstAis, firstShownAi, type FirstAiKind } from "@/lib/onboarding";
 import { useStore, type InstanceInfo } from "@/state/store";
 import { freeFallback } from "../../../shared/ai-ranking";
 import { ConnectAiDialog } from "./ConnectAi";
@@ -56,9 +56,9 @@ function DemoComposer({ reduced, onTyping }: { reduced: boolean; onTyping: (typi
 }
 
 /** The first run's first screen: the app's name, its mascot and a composer typing one sentence, then one pill: the
- * first sign-in that still needs setting up, with the rest behind More ways to connect. With no AI working yet the
- * pills are the sign-ins (Copilot, Groq's free key, Claude, ChatGPT and OpenCode), and Next comes once the AI has
- * answered its test message. */
+ * free Groq key first, with the rest behind Use another provider. With no AI working yet the pills are the sign-ins
+ * (Copilot, Groq's free key, Claude, ChatGPT and OpenCode), and Next comes once the AI has answered its test
+ * message. */
 export function MeetScreen({ hosted, onNext }: { hosted: boolean; onNext: () => void }) {
   const { state } = useStore();
   const reduced = usePrefersReducedMotion();
@@ -89,7 +89,9 @@ export function MeetScreen({ hosted, onNext }: { hosted: boolean; onNext: () => 
     chatgpt: useSignInPill(choice("chatgpt"), "meet"),
     opencode: useSignInPill(choice("opencode"), "meet"),
   };
-  const shown = first.length ? [first[0]!] : [{ kind: "claude" as const, instance: lead }];
+  const shown = first.length
+    ? [firstShownAi(first)!]
+    : [{ kind: "claude" as const, instance: lead }];
   const [dialog, setDialog] = useState(false);
   const [typing, setTyping] = useState(false);
 
@@ -133,6 +135,7 @@ export function MeetScreen({ hosted, onNext }: { hosted: boolean; onNext: () => 
             {shown.map(({ kind, instance }, index) => (
               <SignInPill key={kind} pill={pills[kind]} instance={instance} quiet={index > 0}
                 name={kind === "chatgpt" ? t("cloudSignIn.codex") : undefined}
+                label={kind === "groq" ? t("onboarding.meet.startFreeGroq") : undefined}
                 setUp={kind === "chatgpt" && instance?.snapshot.state !== "available"}
                 waiting={(testing !== null && instance?.instanceId === waitsFor) || settling(instance)}
                 onDialog={() => setDialog(true)} onPick={instance && (() => setChosen(instance.instanceId))} />
@@ -150,7 +153,16 @@ export function MeetScreen({ hosted, onNext }: { hosted: boolean; onNext: () => 
             <button type="button" data-welcome-later="" onClick={() => { step("later"); onNext(); }} className="rounded touch:min-h-10 touch:px-1 transition-colors hover:text-ink">{t("onboarding.meet.setupLater")}</button>
           </p>
         )}
-        {signingIn && failure && <p role="alert" className="mt-2 text-[13px] leading-[18px] text-danger">{failure}</p>}
+        {signingIn && failure && (
+          <div role="alert" className="mt-2 flex flex-col items-center gap-1 text-[13px] leading-[18px]">
+            <p className="text-danger">{failure}</p>
+            {tested?.state === "failed" && (
+              <button type="button" onClick={tested.retry} className="rounded touch:min-h-10 touch:px-1 font-medium text-ink transition-colors hover:text-ink">
+                {t("common.checkAgain")}
+              </button>
+            )}
+          </div>
+        )}
       </div>
       {dialog && <ConnectAiDialog hosted={hosted} tested={tested} onChoose={setChosen} onClose={() => setDialog(false)} />}
     </div>

@@ -3210,7 +3210,6 @@
   "onboarding.meet.demo": "把任何任务交给你的机器人团队",
   "onboarding.meet.placeholder": "欢迎使用 {app}",
   "onboarding.meet.connected": "已连接到 {name}",
-  "onboarding.meet.otherWays": "其他连接方式",
   "onboarding.meet.setupLater": "稍后设置",
   "onboarding.meet.connectAi": "连接一个 AI",
   "onboarding.meet.connectNamed": "连接 {name}",

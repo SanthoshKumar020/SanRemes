@@ -192,11 +192,13 @@ function PasteSlot({ name, onSubmit }: { name: string; onSubmit: (code: string) 
 
 /** The first screen's 288×36 slot while an AI is still to connect: its one button, the field for the code a provider
  * shows, or the code to enter on the provider's page. A `quiet` pill is one of the choices under the first, and one
- * that already works (OpenCode's free backup) is used as it is once picked. */
-export function SignInPill({ pill, instance, name = instance?.displayName ?? "", quiet = false, setUp = false, waiting, onDialog, onPick }: {
+ * that already works (OpenCode's free backup) is used as it is once picked. `label` replaces the button's own words
+ * when the screen introduces the choice in its own terms. */
+export function SignInPill({ pill, instance, name = instance?.displayName ?? "", label, quiet = false, setUp = false, waiting, onDialog, onPick }: {
   pill: PillState;
   instance: InstanceInfo | undefined;
   name?: string;
+  label?: string;
   quiet?: boolean;
   /** Its command-line app isn't here yet: the pill says Set up, not Install or Connect. */
   setUp?: boolean;
@@ -221,10 +223,10 @@ export function SignInPill({ pill, instance, name = instance?.displayName ?? "",
   if (slot.kind === "paste") return <PasteSlot name={name} onSubmit={(code) => void submit(code)} />;
   if (slot.kind === "code") return <CodeSlot code={slot.code} />;
   const way = instance && engineReady(instance) ? "use" : pillWay(instance);
-  const label = setUp && (way === "install" || way === "dialog") ? t("onboarding.meet.setUp", { name })
+  const text = label ?? (setUp && (way === "install" || way === "dialog") ? t("onboarding.meet.setUp", { name })
     : way === "install" ? t("onboarding.meet.install", { name })
     : way === "sign-in" ? t("onboarding.meet.signIn", { name })
-    : instance ? t("onboarding.meet.connectNamed", { name }) : t("onboarding.meet.connectAi");
+    : instance ? t("onboarding.meet.connectNamed", { name }) : t("onboarding.meet.connectAi"));
   return (
     <button type="button" data-primary={quiet ? undefined : ""} data-sign-in={way} className={look}
       onClick={() => {
@@ -234,7 +236,7 @@ export function SignInPill({ pill, instance, name = instance?.displayName ?? "",
         else if (way === "sign-in") void start();
         else if (way === "dialog") onDialog();
       }}>
-      {label}
+      {text}
     </button>
   );
 }

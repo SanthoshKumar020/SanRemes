@@ -17,6 +17,9 @@ export interface StartedOutcome {
   bot: StoreBot;
   threadId: string;
   template: OutcomeTemplate;
+  /** The job expected the bundled sample: true when it was attached, false when it could not load. */
+  sampleExpected: boolean;
+  sampleAttached: boolean;
 }
 
 interface PendingFirstTask {
@@ -79,18 +82,25 @@ export function useStartOutcome(options?: {
   };
 
   const sendFirst = async (bot: StoreBot, template: OutcomeTemplate, useSample: boolean) => {
-    let text = template.firstTask;
-    if (useSample && template.sampleFile) {
+    const expectsSample = useSample && Boolean(template.sampleFile);
+    let text: string | null = template.firstTask;
+    let attached = false;
+    if (expectsSample) {
       const attachment = await prepareSample(template).catch(() => null);
-      text = attachment
-        ? composeMessage(template.firstTask, [attachment])
-        : (template.firstTaskWithoutSample ?? template.firstTask);
+      if (attachment) {
+        text = composeMessage(template.firstTask, [attachment]);
+        attached = true;
+      } else {
+        // The bundled sample could not load: send nothing, so the job does not start on a prompt that pretends
+        // the file is there. Home shows it as needing the file instead.
+        text = null;
+      }
     } else if (!useSample && template.firstTaskWithoutSample) {
       text = template.firstTaskWithoutSample;
     }
-    dispatch({ type: "send", botId: bot.id, text, threadId: bot.threadId });
+    if (text !== null) dispatch({ type: "send", botId: bot.id, text, threadId: bot.threadId });
     openBot(dispatch, bot, showThreads);
-    options?.onStarted?.({ bot, threadId: bot.threadId, template });
+    options?.onStarted?.({ bot, threadId: bot.threadId, template, sampleExpected: expectsSample, sampleAttached: attached });
   };
 
   const startSystemOn = async (bot: StoreBot, systemId: string, template: OutcomeTemplate | null, useSample: boolean) => {

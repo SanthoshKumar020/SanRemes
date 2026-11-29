@@ -2845,7 +2845,6 @@
   "onboarding.meet.demo": "어떤 일이든 봇 팀에게 맡기세요",
   "onboarding.meet.placeholder": "{app}에 오신 것을 환영해요",
   "onboarding.meet.connected": "{name}에 연결됨",
-  "onboarding.meet.otherWays": "다른 연결 방법",
   "onboarding.meet.setupLater": "나중에 설정",
   "onboarding.meet.connectAi": "AI 연결",
   "onboarding.meet.connectNamed": "{name} 연결",

@@ -283,7 +283,11 @@ See [Run SanRemes from scripts and CI](docs/headless-cli.md).
 
 ## Quick start
 
-**Windows installer:** [Download SanRemes 0.1.18 for Windows](https://github.com/SanthoshKumar020/SanRemes/releases/download/v0.1.18/SanRemes-0.1.18-setup.exe) — one-click install, no Node or terminals needed. The build is unsigned, so Windows SmartScreen will ask you to confirm it (More info → Run anyway). macOS and Ubuntu builds are not published yet — run those from source with the one-click installer below, or the manual steps after it.
+| Platform | Get it |
+| --- | --- |
+| Windows x64 | [Download SanRemes 0.1.18](https://github.com/SanthoshKumar020/SanRemes/releases/download/v0.1.18/SanRemes-0.1.18-setup.exe) — one-click install, no Node or terminals needed. The build is unsigned, so Windows SmartScreen will ask you to confirm it (More info → Run anyway). |
+| macOS | Run from source with the one-click installer below, or the manual steps after it. No installer is published yet. |
+| Ubuntu 24.04 x64 | Run from source with the one-click installer below, or the manual steps after it. No installer is published yet; Linux packaging is experimental (`.github/workflows/package-linux.yml` builds an artifact but publishes no release asset). |
 
 **One-click install:**
 
@@ -414,8 +418,8 @@ dedicated receiver through a hosted relay or a tool such as Tailscale Funnel.
 ## Status
 
 Early but real — the loop works end to end: message → agent → streamed reply → tools → approvals →
-computer use. macOS, Windows, and Ubuntu 24.04 x64 have released builds; Ubuntu remains a beta with the
-capability limits above. Rough edges to expect: hosted/mobile connectivity is still being built, and webhook
+computer use. Windows has a released installer; macOS and Ubuntu 24.04 x64 run from source (see the table in
+Quick start), with the capability limits above. Rough edges to expect: hosted/mobile connectivity is still being built, and webhook
 triggers currently use the local receiver rather than an always-on hosted relay.
 Hosted voice needs an ElevenLabs, Fish Audio, or xAI key; built-in Mac and local Chatterbox voices need no cloud key. Take-turns calls and the composer mic listen on-device on macOS and through Fish Audio speech-to-text on Windows and Linux (the same Fish Audio key as voices). See [`docs/voice-mode.md`](docs/voice-mode.md) for the design and the known gaps.
 

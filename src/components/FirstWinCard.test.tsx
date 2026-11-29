@@ -11,6 +11,7 @@ import type { Bot, Message } from "@/state/store";
 const mocks = vi.hoisted(() => ({
   state: {} as import("@/state/store").AppState,
   startTemplate: vi.fn(),
+  openBot: vi.fn(),
   onDismiss: vi.fn(),
   startOutcome: {
     startTemplate: (...args: unknown[]) => mocks.startTemplate(...args),
@@ -26,6 +27,7 @@ vi.mock("@/state/store", async (original) => {
   return {
     ...actual,
     useStore: () => ({ state: mocks.state, dispatch: vi.fn() }),
+    openBot: (...args: unknown[]) => mocks.openBot(...args),
   };
 });
 vi.mock("@/lib/start-outcome", async (original) => {
@@ -49,6 +51,8 @@ const makeBot = (over: Record<string, unknown> = {}): Bot => ({
   ...over,
 }) as unknown as Bot;
 
+const TABLE_REPLY = "Here's your tidy table.\n\n| order_id | date | product |\n| --- | --- | --- |\n| 1001 | 2026-11-02 | Wireless Mouse |";
+
 const record = (over: Record<string, unknown> = {}): OnboardingStatus => ({
   ...EMPTY_ONBOARDING,
   firstWin: { threadId: "thread-1", templateId: "clean-csv", startedAt: 1000 },
@@ -69,6 +73,7 @@ beforeEach(() => {
   setLocale("en");
   localStorage.clear();
   mocks.startTemplate.mockClear();
+  mocks.openBot.mockClear();
   mocks.onDismiss.mockClear();
   mocks.state = { ...initialState, bots: [makeBot()], connected: true, hydrated: true };
   host = document.createElement("div");
@@ -100,13 +105,13 @@ describe("FirstWinCard", () => {
     expect(button("Start another job")).toBeNull();
   });
 
-  it("shows the win with the reply's first line once it lands", () => {
+  it("shows the win with the reply's first line once the table lands", () => {
     mocks.state = {
       ...mocks.state,
       bots: [makeBot({
         messages: [
           makeMessage({ id: "m-user", role: "user", text: "Clean it up.", at: 1500 }),
-          makeMessage({ id: "m-done", role: "bot", text: "Here's your tidy table.\nEleven unique orders.", at: 2000, turnCompletedAt: 2000 }),
+          makeMessage({ id: "m-done", role: "bot", text: TABLE_REPLY, at: 2000, turnCompletedAt: 2000 }),
         ],
       })],
     };
@@ -115,6 +120,58 @@ describe("FirstWinCard", () => {
     expect(text()).toContain("Here's your tidy table.");
     expect(button("Try your own CSV")).not.toBeNull();
     expect(button("Start another job")).not.toBeNull();
+  });
+
+  it("does not claim the win for a plain reply: asking for the file is needs-input", () => {
+    mocks.state = {
+      ...mocks.state,
+      bots: [makeBot({
+        messages: [
+          makeMessage({ id: "m-done", role: "bot", text: "Please attach the CSV and I'll clean it up.", at: 2000, turnCompletedAt: 2000 }),
+        ],
+      })],
+    };
+    render(record());
+    expect(text()).toContain("Your first job needs your file.");
+    expect(text()).toContain("Please attach the CSV and I'll clean it up.");
+    expect(text()).not.toContain("now a tidy table");
+    expect(button("Open chat")).not.toBeNull();
+    click(button("Open chat"));
+    expect(mocks.openBot).toHaveBeenCalledExactlyOnceWith(
+      expect.any(Function), expect.objectContaining({ id: "bot-1" }), expect.any(Boolean),
+    );
+  });
+
+  it("a sample that could not load shows needs-input with an attach action", () => {
+    render(record({
+      firstWin: { threadId: "thread-1", templateId: "clean-csv", startedAt: 1000, sampleExpected: true, sampleAttached: false },
+    }));
+    expect(text()).toContain("Your first job needs your file.");
+    expect(text()).toContain("The sample file couldn't load");
+    expect(button("Attach your CSV")).not.toBeNull();
+    click(button("Attach your CSV"));
+    expect(mocks.openBot).toHaveBeenCalledExactlyOnceWith(
+      expect.any(Function), expect.objectContaining({ id: "bot-1" }), expect.any(Boolean),
+    );
+  });
+
+  it("a failed turn offers a retry of the same job", () => {
+    mocks.state = {
+      ...mocks.state,
+      bots: [makeBot({
+        messages: [
+          makeMessage({ id: "m-err", role: "bot", kind: "activity", text: "", at: 2000, tool: { name: "error: rate limited" } }),
+        ],
+      })],
+    };
+    render(record());
+    expect(text()).toContain("Your first job ran into a problem.");
+    expect(button("Try again")).not.toBeNull();
+    click(button("Try again"));
+    expect(mocks.startTemplate).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({ id: "clean-csv" }),
+      { sample: true },
+    );
   });
 
   it("names another job's outcome instead of the messy file", () => {
@@ -132,7 +189,7 @@ describe("FirstWinCard", () => {
     mocks.state = {
       ...mocks.state,
       bots: [makeBot({
-        messages: [makeMessage({ id: "m-done", role: "bot", text: "Here's your tidy table.", at: 2000, turnCompletedAt: 2000 })],
+        messages: [makeMessage({ id: "m-done", role: "bot", text: TABLE_REPLY, at: 2000, turnCompletedAt: 2000 })],
       })],
     };
     render(record());
@@ -157,7 +214,7 @@ describe("FirstWinCard", () => {
     mocks.state = {
       ...mocks.state,
       bots: [makeBot({
-        messages: [makeMessage({ id: "m-done", role: "bot", text: "Here's your tidy table.", at: 2000, turnCompletedAt: 2000 })],
+        messages: [makeMessage({ id: "m-done", role: "bot", text: TABLE_REPLY, at: 2000, turnCompletedAt: 2000 })],
       })],
     };
     try {

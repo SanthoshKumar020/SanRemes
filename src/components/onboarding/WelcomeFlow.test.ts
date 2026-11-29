@@ -196,27 +196,29 @@ describe("with no AI working yet", () => {
     expect(host.querySelector("h1")?.textContent).toBe("Meet SanRemes");
     expect(button("Next")).toBeUndefined();
     expect(button("Sign in with Claude")).toBeDefined();
-    expect(button("Other ways to connect")).toBeDefined();
+    expect(button("Use another provider")).toBeDefined();
     expect(host.querySelector("[data-engine-setup]"), "no setup card on the screen itself").toBeNull();
     await toChief("Set up later");
     expect(text()).toContain("Introducing your Chief of Staff");
   });
 
-  it("offers Claude first as the one pill, and the rest behind Other ways to connect", async () => {
+  it("offers Groq's free key first as the one pill, and the rest behind Use another provider", async () => {
+    const groq = { instanceId: "groq", driverKind: "groq", displayName: "Groq", access: "api", install: { docsUrl: "https://example.test" },
+      snapshot: { state: "available", authenticated: false }, authentication: { method: "paste-code" }, models: { default: "m", options: [] } } as InstanceInfo;
     const plan = { instanceId: "chatgpt", driverKind: "codex", displayName: "ChatGPT plan", install: { docsUrl: "https://example.test" },
       snapshot: { state: "available", authenticated: false }, authentication: { method: "browser-pkce" }, models: { default: "m", options: [] } } as InstanceInfo;
-    f.state = { ...f.state, instances: [signIn(), plan, notInstalledOpenCode] };
+    f.state = { ...f.state, instances: [signIn(), groq, plan, notInstalledOpenCode] };
     await show();
     const pills = [...host.querySelectorAll("[data-first-ais] button")].map((node) => node.textContent);
-    expect(pills).toEqual(["Sign in with Claude"]);
-    expect([...host.querySelectorAll("[data-primary]")].map((node) => node.textContent), "one primary pill").toEqual(["Sign in with Claude"]);
-    expect(button("Other ways to connect")).toBeDefined();
+    expect(pills).toEqual(["Start free with Groq"]);
+    expect([...host.querySelectorAll("[data-primary]")].map((node) => node.textContent), "one primary pill").toEqual(["Start free with Groq"]);
+    expect(button("Use another provider")).toBeDefined();
     expect(button("Set up later")).toBeDefined();
-    await press("Other ways to connect");
+    await press("Use another provider");
     const dialog = host.querySelector("[data-connect-ai]")!;
     expect(dialog).not.toBeNull();
-    expect(dialog.querySelector('[data-engine-setup="chatgpt"]'), "ChatGPT's setup is behind Other ways to connect").not.toBeNull();
-    expect(dialog.querySelector('[data-engine-setup="opencodeGo"]'), "OpenCode's setup is behind Other ways to connect").not.toBeNull();
+    expect(dialog.querySelector('[data-engine-setup="chatgpt"]'), "ChatGPT's setup is behind Use another provider").not.toBeNull();
+    expect(dialog.querySelector('[data-engine-setup="opencodeGo"]'), "OpenCode's setup is behind Use another provider").not.toBeNull();
   });
 
   it("says Set up ChatGPT, not Install, while Codex isn't on this computer yet", async () => {
@@ -268,7 +270,7 @@ describe("with no AI working yet", () => {
     await show();
     expect(button("Connect Claude"), "an AI set up in Terminal opens the dialog").toBeDefined();
     expect(f.checks).toEqual([]);
-    await press("Other ways to connect");
+    await press("Use another provider");
     const dialog = host.querySelector("[data-connect-ai]")!;
     expect(dialog.textContent).toContain("Connect an AI");
     expect(dialog.textContent).toContain("OpenCode's free model is ready as a backup");
@@ -282,7 +284,7 @@ describe("with no AI working yet", () => {
     f.state = { ...f.state, instances: [freeOpenCode, claude(true, "failed")] };
     await show();
     expect(host.querySelector("[role=alert]")?.textContent).toContain("Claude");
-    await press("Other ways to connect");
+    await press("Use another provider");
     expect(host.querySelector("[data-connect-ai] [data-ai-silent]")).not.toBeNull();
   });
 

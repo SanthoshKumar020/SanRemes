@@ -1,6 +1,13 @@
 // Assert the first-run workflow against a handle from `control-sanremes ui launch`.
 // The handle gate refuses live-app URLs and stopped fixtures. All profile,
 // bot and onboarding writes below stay inside that launch's disposable home.
+//
+// Launch the fixture with a routed table reply for the sample, or the first job
+// cannot honestly count as Done: a reply with no tidy table is not a result.
+//   printf '%s' '{"messy-sales.csv": "Here is your tidy table:\n\n| order_id | amount |\n| --- | --- |\n| 1 | 10 |\n"}' > /tmp/first-win-routes.json
+//   FAKE_CLAUDE_TEXT_ROUTES=/tmp/first-win-routes.json node --experimental-strip-types scripts/control-sanremes.ts ui launch
+// The last section then breaks only the sample fetch and asserts nothing is
+// sent and Home asks for the file instead.
 import assert from "node:assert/strict";
 import { mkdirSync } from "node:fs";
 import { resolve } from "node:path";
@@ -232,15 +239,64 @@ await poll(() => evaluate(`fetch('/api/bots').then(r => r.json()).then(async dat
   const answered = messages.some(m => m.role === 'bot' && m.kind === 'text' && m.turnSucceeded === true);
   return sent && answered;
 })`), true, "the first job starts with its sample attached and its bot answers");
+// Done needs a result to open, not just any reply: the bot's answer must carry the tidy table. Without the routed
+// reply (FAKE_CLAUDE_TEXT_ROUTES, see the header) the fake answers with plain text and this fails on purpose.
+const tableReply = await evaluate(`fetch('/api/bots').then(r => r.json()).then(async data => {
+  const bot = data.bots.find(b => !b.hidden && b.name === 'Data Engineer');
+  const messages = await fetch('/api/threads/' + bot.threadId + '/messages?limit=20').then(r => r.json()).then(d => d.messages);
+  const reply = messages.find(m => m.role === 'bot' && m.kind === 'text' && (m.text ?? '').includes('|'));
+  if (!reply) return false;
+  const lines = (reply.text ?? '').split('\\n');
+  const isRow = (line) => { const t = line.trim(); return t.startsWith('|') && t.endsWith('|') && t.split('|').length > 2; };
+  const isSep = (line) => { const t = line.trim(); return t.startsWith('|') && t.endsWith('|') && t.includes('-') && /^[\\s|:|-]+$/.test(t); };
+  return lines.some((line, i) => isRow(line) && isSep(lines[i + 1] ?? ''));
+})`);
+assert.equal(tableReply, true, "the bot's reply carries the tidy table — launch with FAKE_CLAUDE_TEXT_ROUTES (see the header)");
 const win = (await config()).onboarding.firstWin;
 assert.ok(win?.threadId, "the first job is recorded");
 assert.equal(win.templateId, "clean-csv", "the recorded job is the messy-file one");
 await click("Home");
 await poll(() => evaluate("document.querySelectorAll('[data-home-section=\"first-win\"]').length"), 1, "the win card is on Home");
 await textVisible("Done — your messy file is now a tidy table.");
+await textVisible("Here is your tidy table:");
 await textVisible("Try your own CSV");
 await textVisible("Start another job");
 await screenshot("first-win-done");
 console.log("PASS the first job starts with its sample attached and lands as a win on Home");
+
+// The sample failing to load is not a win: nothing is sent, and Home asks for the file instead of claiming Done.
+await evaluate("fetch('/api/config', {method:'PUT', headers:{'Content-Type':'application/json'}, body:JSON.stringify({onboarding:{completedAt:'', version:0, hintsSeen:[]}})}).then(r=>r.ok)");
+await evaluate("localStorage.removeItem('sanremes-email-gate'); setTimeout(() => location.reload(), 0); true");
+await textVisible("Meet SanRemes");
+await click("Next");
+await textVisible("Start with a win");
+// Break only the sample fetch: the app page still loads and every other call passes through.
+await evaluate(`(() => {
+  const original = window.fetch.bind(window);
+  window.fetch = (input, init) => {
+    if (String(input).startsWith('/samples/messy-sales.csv')) {
+      return Promise.resolve(new Response('not found', { status: 404, headers: { 'content-type': 'text/html' } }));
+    }
+    return original(input, init);
+  };
+  return true;
+})()`);
+await evaluate(`(() => { const row = [...document.querySelectorAll('[data-first-win] li')].find(li => li.textContent.includes('Clean up a messy CSV')); row?.querySelector('button')?.click(); return Boolean(row); })()`);
+await poll(() => evaluate(`(() => { const b = [...document.querySelectorAll('[role="dialog"] button')].find(b => b.textContent.trim() === 'Create bot'); return Boolean(b && !b.disabled); })()`), true, "the review is ready to create");
+await evaluate(`(() => { const b = [...document.querySelectorAll('[role="dialog"] button')].find(b => b.textContent.trim() === 'Create bot'); b?.click(); return Boolean(b); })()`);
+await poll(async () => Boolean((await config()).onboarding.firstWin?.threadId), true, "the job without its sample is recorded");
+const missing = (await config()).onboarding.firstWin;
+assert.equal(missing.templateId, "clean-csv", "the recorded job is the messy-file one");
+assert.equal(missing.sampleExpected, true, "the job expected the sample");
+assert.equal(missing.sampleAttached, false, "the sample did not load");
+await poll(() => evaluate(`fetch('/api/threads/${missing.threadId}/messages?limit=20').then(r => r.json()).then(d => d.messages.some(m => m.role === 'user'))`), false, "nothing was sent without the sample");
+await click("Home");
+await poll(() => evaluate("document.querySelectorAll('[data-home-section=\"first-win\"]').length"), 1, "the needs-input card is on Home");
+await textVisible("Your first job needs your file.");
+await textVisible("The sample file couldn't load, so nothing was sent yet. Attach your CSV to start the job.");
+await textVisible("Attach your CSV");
+assert.equal((await snapshot()).includes("Done — your messy file is now a tidy table."), false, "no Done claim without a result");
+await screenshot("first-win-missing-sample");
+console.log("PASS the sample failing to load sends nothing and Home asks for the file");
 await screenshot("complete");
 console.log(JSON.stringify({ ok: true, evidence, config: (await config()).onboarding }));
