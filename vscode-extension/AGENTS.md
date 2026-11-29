@@ -13,9 +13,11 @@
   probe treats any HTTP answer as "server up", a refused connection as down.
 - The Bot API listens on the webhook receiver port (`:8800` on a laptop),
   not the app port (`:8799`).
-- There is no Bot API call that answers an approval; approvals are answered
-  in the desktop app. Do not build in-extension approval answering unless
-  the server gains such a route.
+- Approvals are answered over the Bot API since v0.4.0:
+  `GET /hooks/api/bots/<botId>/approvals` lists them and
+  `POST /hooks/api/bots/<botId>/approvals/<requestId>` answers one
+  (owner key only; see `server/routes/bot-api-extended.ts`). The desktop
+  app answers them the same way over `POST /api/bots/:botId/respond`.
 - There is no streaming and no model field: replies arrive whole, and the
   model is the bot's own setting in the desktop app.
 - A key acting as the owner runs the bot at its own level with its file and
@@ -181,6 +183,37 @@
   comment were verified the same day: Groq Llama enterprise-only
   2026-08-16, Gemini 2.5 Pro/Flash 2026-12-01, Claude Sonnet 4.5
   2026-11-30, GPT-4o/GPT-4o mini on the OpenAI API until 2027-01-14.
+
+## What version 4 adds: the Hub view (twelve desktop surfaces)
+
+- `src/botApi.ts`: the desktop Hub client — approvals, systems/presets,
+  needs-you, connected apps, image generation, bot management, memory/goals/
+  artifacts, usage, vision, motion video, Job Bot, saved steps and computer
+  frames — all over the owner key. A 404/501/502 from one of these routes
+  maps to `needs_newer_server` (`isNeedsNewerServer`), because the desktop
+  at v0.1.12 has none of them; the chat message routes keep their own 404
+  mapping (`no_such_bot`). Image 409 maps to `{needsDownload: true}` with
+  the model and download URL, not an error.
+- `src/hubView.ts` (no vscode import, plain-Node testable) + `src/hub.ts`
+  (host): one Hub view (`sanremes.hub`) with twelve tabs, one per surface.
+  Approvals answer allow/deny/answer with an optional message and an
+  always-allow checkbox; apps authorise in the browser via
+  `vscode.env.openExternal`; generated images/videos save through the
+  workspace save dialog; goals add/done/pause/resume; Job Bot is read-first
+  with pause/resume/stop; Computer Use is view-only. Usage groups by
+  bot/model/day/channel and shows "unknown" for old rows without inventing
+  per-channel numbers. Vision takes a picked image file only — VS Code has
+  no stable screenshot API — and the 363 MB model download is an explicit
+  click. Every section shows the same "Needs a newer desktop server" state
+  when its route is absent.
+- `src/design.ts`: the shared stylesheet (VS Code theme variables, hub
+  state classes) imported by both `webview.ts` and `hubView.ts`.
+- `package.json`: version 0.4.0, `sanremes.hub` view (`"type": "webview"`,
+  `onView:sanremes.hub`), `sanremes.openHub` / `sanremes.refreshHub`.
+- `npm test`: 145 tests (was 117), including `src/desktop.test.ts` (every
+  new route against a fake contract server) and `src/hub.test.ts`.
+  `scripts/verify-live.mts`: 16 new Hub checks against an in-process fake
+  contract server, plus the missing-route → needs_newer_server check.
 
 ## Verification
 

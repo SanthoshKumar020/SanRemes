@@ -14,8 +14,10 @@ import { BOT_API_UPGRADE, botApiEndpoint, type BotApiReply } from "../shared/bot
 import type { AdminActionRow } from "./admin-activity.ts";
 import { isAllowedIp } from "./bot-api-allowlist.ts";
 import { BOT_API_MAX_MESSAGE_CHARS, BOT_API_MAX_PENDING, BotApiManager, botApiOwnerPrompt, botApiPrompt, withoutAttachedImages, type BotApiAttempt, type BotApiStatus } from "./bot-api.ts";
+import type { AppConfig } from "./config.ts";
 import { personKey } from "./person-key.ts";
 import type { RequestAuth } from "./request-auth.ts";
+import { createBotApiExtendedDoor } from "./routes/bot-api-extended.ts";
 import { PASS, type RouteHandler } from "./routes/table.ts";
 import { parseJson, schemaIssue } from "./schema.ts";
 import type { Message, Store } from "./store.ts";
@@ -49,7 +51,10 @@ export interface BotApiTurnOptions {
 }
 
 export interface BotApiHostDeps {
-  store: Pick<Store, "bot" | "taskByThread" | "createTask" | "patchTask" | "appendMessage" | "messagesFor" | "onChange" | "branchMessage" | "activeLeaf" | "setActiveLeaf">;
+  store: Pick<Store, "bot" | "bots" | "groups" | "taskByThread" | "createTask" | "patchTask" | "appendMessage" | "messagesFor" | "onChange" | "branchMessage" | "activeLeaf" | "setActiveLeaf" | "tasks">;
+  /** The live app config, for the extended door's connected-apps authorize call. */
+  config?: () => AppConfig;
+  dataDir?: string;
   startTurn(botId: string, text: string, opts: BotApiTurnOptions): Promise<unknown>;
   threadBusy(botId: string, threadId: string): boolean;
   /** Whether a new turn would start now, before anything is written. */
@@ -125,6 +130,7 @@ function replyText(lines: readonly Message[]): string {
 
 export function createBotApiHost(deps: BotApiHostDeps) {
   const manager = deps.manager ?? new BotApiManager();
+  const extended = createBotApiExtendedDoor({ store: deps.store, config: deps.config, dataDir: deps.dataDir });
   const waitMs = deps.waitMs ?? BOT_API_DEFAULT_WAIT_MS;
   /** Turns the API started that have not settled, per bot: the pending cap counts these. */
   const running = new Map<string, Set<string>>();
@@ -250,9 +256,10 @@ export function createBotApiHost(deps: BotApiHostDeps) {
 
   const door: IngressDoor = async (req, res, url) => {
     const match = PUBLIC_PATH.exec(url.pathname);
-    if (!match) return false;
-    const botId = match[1]!;
-    if (req.method !== "POST" && req.method !== "GET") { json(res, 405, { error: "The Bot API takes POST and GET" }); return true; }
+    const extendedMatch = !match ? /^\/hooks\/api\/(?:bots\/([\w-]{1,128})(?:\/|$))?/.exec(url.pathname) : null;
+    if (!match && !extendedMatch) return false;
+    const botId = match?.[1] ?? extendedMatch?.[1];
+    if (match && req.method !== "POST" && req.method !== "GET") { json(res, 405, { error: "The Bot API takes POST and GET" }); return true; }
     let claim: (() => void) | undefined;
     try {
       claim = deps.claimRequest?.();
@@ -264,26 +271,54 @@ export function createBotApiHost(deps: BotApiHostDeps) {
     const release = () => { claim?.(); claim = undefined; };
     try {
       if (!isAllowedIp(req.socket.remoteAddress, deps.allowlist?.() ?? [])) {
-        manager.recordRefused(botId, 403, "This address is not on the Bot API allowlist");
+        if (botId) manager.recordRefused(botId, 403, "This address is not on the Bot API allowlist");
         json(res, 403, { error: "This address is not on the Bot API allowlist" });
         return true;
       }
-      if (!manager.enabled(botId) || !deps.store.bot(botId)) {
-        if (deps.store.bot(botId)) manager.recordRefused(botId, 403, "The Bot API is off for this bot");
-        json(res, 403, { error: "The Bot API is off for this bot" });
+      const secret = bearerSecret(req);
+      if (extendedMatch) {
+        // The key names the caller, not the bot in the path: any key its owner
+        // marked as acting for them opens every alias, for any bot. A valid
+        // key without the mark is a 403; no such key is a 401.
+        const keyBot = deps.store.bots.find((bot) => manager.enabled(bot.id) && manager.authorize(bot.id, secret));
+        if (!keyBot) {
+          json(res, 401, { error: "Invalid key" });
+          return true;
+        }
+        if (!asOwner(keyBot.id)) {
+          manager.recordRefused(keyBot.id, 403, "Only a key acting as the owner may use this route");
+          json(res, 403, { error: "Only a key acting as the owner may use this route" });
+          return true;
+        }
+        if (!included()) {
+          json(res, 403, { error: BOT_API_UPGRADE });
+          return true;
+        }
+        if (!await extended(req, res, url)) json(res, 404, { error: "Unknown Bot API endpoint" });
         return true;
       }
-      if (!manager.authorize(botId, bearerSecret(req))) {
-        manager.recordRefused(botId, 401, "Invalid key");
-        json(res, 401, { error: "Invalid key" });
-        return true;
+      if (botId !== undefined) {
+        if (!manager.enabled(botId) || !deps.store.bot(botId)) {
+          if (deps.store.bot(botId)) manager.recordRefused(botId, 403, "The Bot API is off for this bot");
+          json(res, 403, { error: "The Bot API is off for this bot" });
+          return true;
+        }
+        if (!manager.authorize(botId, secret)) {
+          manager.recordRefused(botId, 401, "Invalid key");
+          json(res, 401, { error: "Invalid key" });
+          return true;
+        }
       }
       if (!included()) {
-        manager.recordRefused(botId, 403, BOT_API_UPGRADE);
+        if (botId) manager.recordRefused(botId, 403, BOT_API_UPGRADE);
         json(res, 403, { error: BOT_API_UPGRADE });
         return true;
       }
-      const keyAsOwner = asOwner(botId);
+      const keyAsOwner = botId !== undefined ? asOwner(botId) : true;
+      if (botId === undefined) {
+        json(res, 404, { error: "no such bot" });
+        return true;
+      }
       // A key acting as the owner opens threads that run unconfined; a thread it continues that was opened fenced still
       // runs confined, and an AI that can't be is refused when its turn starts.
       if (!keyAsOwner && !deps.canConfine(botId)) {

@@ -1,6 +1,7 @@
 {
   "activationEvents": [
-    "onView:sanremes.chat"
+    "onView:sanremes.chat",
+    "onView:sanremes.hub"
   ],
   "categories": [
     "Chat",
@@ -99,6 +100,14 @@
       {
         "command": "sanremes.openCopilotChat",
         "title": "SanRemes: Install GitHub Copilot Chat"
+      },
+      {
+        "command": "sanremes.openHub",
+        "title": "SanRemes: Open Hub"
+      },
+      {
+        "command": "sanremes.refreshHub",
+        "title": "SanRemes: Refresh Hub"
       }
     ],
     "configuration": {
@@ -131,6 +140,11 @@
         {
           "id": "sanremes.chat",
           "name": "Chat",
+          "type": "webview"
+        },
+        {
+          "id": "sanremes.hub",
+          "name": "Hub",
           "type": "webview"
         }
       ]
@@ -175,10 +189,10 @@
     "compile": "tsc -p tsconfig.json",
     "compile-tests": "tsc -p tsconfig.test.json",
     "package": "vsce package",
-    "test": "npm run compile-tests && node --test out-test/botApi.test.js out-test/changes.test.js out-test/context.test.js out-test/copilotChat.test.js out-test/directApi.test.js out-test/documents.test.js out-test/edits.test.js out-test/manifest.test.js out-test/permissions.test.js out-test/sessions.test.js out-test/slash.test.js out-test/video.test.js out-test/webview.test.js",
+    "test": "npm run compile-tests && node --test out-test/botApi.test.js out-test/changes.test.js out-test/context.test.js out-test/copilotChat.test.js out-test/desktop.test.js out-test/directApi.test.js out-test/documents.test.js out-test/edits.test.js out-test/hub.test.js out-test/manifest.test.js out-test/permissions.test.js out-test/sessions.test.js out-test/slash.test.js out-test/video.test.js out-test/webview.test.js",
     "typecheck": "tsc -p tsconfig.json --noEmit"
   },
-  "version": "0.3.5",
+  "version": "0.4.0",
   "dependencies": {
     "docx": "9.16.1",
     "mammoth": "1.13.0",

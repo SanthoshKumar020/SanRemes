@@ -42,6 +42,21 @@ describe("contributed chat view", () => {
     assert.equal(match[1], "sanremes.chat");
   });
 
+  test("hub view is also a webview, registered, and activated", () => {
+    const views = manifest.contributes?.views ?? {};
+    let hub: ViewEntry | undefined;
+    for (const entries of Object.values(views)) {
+      for (const entry of entries) {
+        if (entry.id === "sanremes.hub") hub = entry;
+      }
+    }
+    assert.ok(hub, 'no contributed view with id "sanremes.hub"');
+    assert.equal(hub.type, "webview");
+    const source = readFileSync(path.join(__dirname, "..", "src", "extension.ts"), "utf8");
+    assert.ok(source.includes('registerWebviewViewProvider("sanremes.hub"'), "sanremes.hub is not registered in extension.ts");
+    assert.ok((manifest.activationEvents ?? []).includes("onView:sanremes.hub"));
+  });
+
   test('activationEvents contains "onView:sanremes.chat"', () => {
     assert.ok((manifest.activationEvents ?? []).includes("onView:sanremes.chat"));
   });

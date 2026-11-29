@@ -6,6 +6,8 @@
  * the person never has to hunt for a command or a header icon to change
  * what answers. */
 
+import { SHARED_CSS } from "./design";
+
 export function chatHtml(icons: Record<string, string>, nonce: string, cspSource: string): string {
   const icon = (name: string): string => icons[name] ?? "";
   return `<!DOCTYPE html>
@@ -153,6 +155,7 @@ export function chatHtml(icons: Record<string, string>, nonce: string, cspSource
   #sendBtn svg { width: 15px; height: 15px; }
   .spin { animation: spin 1s linear infinite; }
   @keyframes spin { to { transform: rotate(360deg); } }
+  ${SHARED_CSS}
 </style>
 </head>
 <body>

@@ -21,6 +21,10 @@ export type UsageTrigger =
   | { kind: "managed-agent"; agentId: string; agentName?: string; executor?: "local" | "cloud"; runId?: string; email?: string }
   | { kind: "cloud-job"; jobId?: string; label?: string; executor?: "local" | "cloud"; email?: string };
 
+/** Where the turn came from: the Bot API (the extension calls through it), the desktop app, or a caller that did not
+ * say. Rows booked before channels existed have none and read as `unknown`. */
+export type UsageChannel = "api" | "desktop" | "extension" | "unknown";
+
 export interface UsageRow {
   at: string;
   botId: string;
@@ -36,6 +40,7 @@ export interface UsageRow {
   costUsd: number | null;
   costSource?: CostSource;
   trigger: UsageTrigger;
+  channel?: UsageChannel;
   /** The bot's department when the row was booked. */
   section?: string;
   /** A cost-code tag: the project the work belongs to, when one was set. */
@@ -57,8 +62,8 @@ export interface UsageRow {
   usageStatus?: TraceUsageStatus;
 }
 
-export type UsageGroupBy = "bot" | "model" | "user" | "day" | "engine" | "routine" | "department" | "project";
-export const USAGE_GROUPINGS: readonly UsageGroupBy[] = ["bot", "model", "user", "day", "engine", "routine", "department", "project"];
+export type UsageGroupBy = "bot" | "model" | "user" | "day" | "engine" | "routine" | "department" | "project" | "channel";
+export const USAGE_GROUPINGS: readonly UsageGroupBy[] = ["bot", "model", "user", "day", "engine", "routine", "department", "project", "channel"];
 
 /** The dimensions a group can be broken down by inside one bar; each has few enough values to stack. */
 export type UsageSplitBy = "model";
@@ -341,6 +346,15 @@ export function usageTriggerFor(auth: RequestAuth): UsageTrigger {
     : { kind: "owner" };
 }
 
+/** The channel a turn booked under, from what its request recorded: a Bot API turn is `api`, a turn the person typed
+ * in the app is `desktop`, anything else did not say and stays `unknown`. The extension calls through the Bot API, so
+ * its turns book as `api` until it identifies itself. */
+export function usageChannelFor(owner: { automation?: string; personLine?: boolean } | undefined): UsageChannel {
+  if (owner?.automation === "api") return "api";
+  if (owner?.personLine === true) return "desktop";
+  return "unknown";
+}
+
 export function queuedTurnTrigger(item: { trigger?: UsageTrigger; sender?: ResolvedSender; peerAsk?: unknown }): UsageTrigger | undefined {
   if (item.trigger) return item.trigger;
   if (item.peerAsk) return undefined;
@@ -410,6 +424,10 @@ export function usageGroupOf(row: UsageRow, groupBy: UsageGroupBy): { key: strin
       return { key: `department:${row.section ?? ""}`, label: row.section ?? "" };
     case "project":
       return { key: `project:${row.project ?? ""}`, label: row.project ?? "No project" };
+    case "channel": {
+      const channel = row.channel ?? "unknown";
+      return { key: `channel:${channel}`, label: channel };
+    }
 
     default:
       return { key: `engine:${row.driverKind}`, label: row.driverKind };

@@ -51,6 +51,10 @@ export class RecipeStore {
     return this.read(botId).recipes.find((recipe) => recipe.key === key);
   }
 
+  list(botId: string): Recipe[] {
+    return [...this.read(botId).recipes];
+  }
+
   save(botId: string, recipe: Recipe): void {
     const kept = this.read(botId).recipes.filter((existing) => existing.key !== recipe.key && existing.id !== recipe.id);
     kept.push(recipe);

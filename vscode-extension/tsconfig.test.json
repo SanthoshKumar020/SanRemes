@@ -12,6 +12,10 @@
   "include": [
     "src/botApi.ts",
     "src/botApi.test.ts",
+    "src/desktop.test.ts",
+    "src/design.ts",
+    "src/hub.test.ts",
+    "src/hubView.ts",
     "src/changes.ts",
     "src/changes.test.ts",
     "src/context.ts",

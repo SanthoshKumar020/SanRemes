@@ -4,10 +4,39 @@
  * or the user's data. Run: node --experimental-strip-types scripts/verify-live.mts
  * Exit 0 prints PASS; any failed check prints FAIL and exits 1. */
 import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import { createServer } from "node:http";
 import { tmpdir } from "node:os";
 import * as path from "node:path";
 import { launchVerificationServer, runControlOmb } from "../../scripts/control-sanremes.ts";
 import { pollThread, probe, sendMessage, waitForReply } from "../out/botApi.js";
+import {
+  answerApproval,
+  askVision,
+  attachSystem,
+  authorizeApp,
+  createBot,
+  createGoal,
+  deleteBot,
+  duplicateBot,
+  generateImage,
+  generateMotion,
+  getJobsState,
+  getUsage,
+  imageStatus,
+  isNeedsNewerServer,
+  listApprovals,
+  listBotPresets,
+  listBots,
+  listComputers,
+  listConnectedApps,
+  listGoals,
+  listJobRuns,
+  listNeedsYou,
+  listSavedSteps,
+  listSystems,
+  motionStatus,
+  pauseJobRun,
+} from "../out/botApi.js";
 import { checkpointFromChanges, diffSnapshots, restoreCheckpoint, snapshotDir } from "../out/changes.js";
 import { composeMessage, formatContextBlock } from "../out/context.js";
 import { docxToPdfBytes, extractDocxText, extractPdfText, generateDocxBytes, generatePdfBytes, markdownToBlocks } from "../out/documents.js";
@@ -158,6 +187,81 @@ try {
     check("live docx to pdf conversion keeps its words", /Round trip words/.test(convertedText), convertedText);
   } finally {
     await rm(docs, { recursive: true, force: true });
+  }
+
+  // v0.4.0: the Hub routes against an isolated fake contract server (the
+  // real desktop at v0.1.12 has none of these routes, so the live fixture
+  // cannot answer them — a 404 there must surface as needs_newer_server,
+  // which the fake server below proves by answering 404 for one route).
+  const contract = createServer((req, res) => {
+    const chunks: Buffer[] = [];
+    req.on("data", (chunk: Buffer) => chunks.push(chunk));
+    req.on("end", () => {
+      const url = req.url ?? "";
+      const body = Buffer.concat(chunks).toString("utf8");
+      const reply = (status: number, value: unknown): void => {
+        res.writeHead(status, { "Content-Type": "application/json" });
+        res.end(JSON.stringify(value));
+      };
+      if (url.endsWith("/approvals") && req.method === "GET") return reply(200, { approvals: [{ threadId: "th-1", requestId: "rq-1", botId: bot.id, title: "Approve this?" }] });
+      if (url.includes("/approvals/")) return reply(200, { ok: true, outcome: "allowed" });
+      if (url === "/hooks/api/systems") return reply(200, { systems: [{ id: "sys-1", name: "Support" }] });
+      if (url === "/hooks/api/bot-presets") return reply(200, { presets: [{ id: "pre-1", name: "Helper" }] });
+      if (url.includes("/systems/attach")) return reply(200, { ok: true });
+      if (url.includes("/needs-you")) return reply(200, { items: [{ kind: "approval", id: "rq-1" }] });
+      if (url.includes("/connectors/connected")) return reply(200, { services: { gmail: { connected: true } } });
+      if (url.includes("/apps/gmail/authorize")) return reply(200, { url: "https://accounts.example/authorize" });
+      if (url.includes("/images/status")) return reply(200, { hardware: "cpu", selected: "local", models: [{ id: "m-1" }] });
+      if (url.includes("/images/generate")) {
+        if (JSON.parse(body).prompt === "missing model") return reply(409, { error: "model not downloaded", model: "m-1", downloadUrl: "https://example/dl", needsDownload: true });
+        return reply(200, { file: "img-1.png", engine: "local", model: "m-1", ms: 10, width: 512, height: 512 });
+      }
+      if (url === "/hooks/api/bots" && req.method === "GET") return reply(200, { bots: [{ id: bot.id, name: "Scout" }] });
+      if (url === "/hooks/api/bots" && req.method === "POST") return reply(200, { id: "bot-2", name: "New" });
+      if (url.includes("/duplicate")) return reply(200, { id: "bot-3", name: "Scout (copy)" });
+      if (req.method === "DELETE") return reply(200, { ok: true });
+      if (url.includes("/goals") && req.method === "GET") return reply(200, { goals: [{ id: "g-1", title: "Ship v1", status: "active" }] });
+      if (url.includes("/goals")) return reply(200, { id: "g-2", title: "Learn dbt", status: "active" });
+      if (url.includes("/usage")) return reply(200, { rows: [{ bot: bot.id, cost: 0 }] });
+      if (url.includes("/vision")) return reply(200, { ok: true, text: "A cat.", ms: 5 });
+      if (url.includes("/motion/status")) return reply(200, { paidEnabled: false, provider: "local", ready: true });
+      if (url.includes("/motion/generate")) return reply(200, { file: "vid-1.mp4", provider: "local" });
+      if (url === "/hooks/api/jobs") return reply(200, { profile: {}, jobs: [], queue: [], runs: [{ id: "run-1" }], settings: {}, appliedToday: 0 });
+      if (url === "/hooks/api/jobs/runs") return reply(200, { runs: [{ id: "run-1", status: "running" }] });
+      if (url.includes("/runs/run-1/pause")) return reply(200, { ok: true });
+      if (url.includes("/saved-steps")) return reply(200, { recipes: [{ id: "r-1", name: "Open inbox", steps: [] }] });
+      if (url.includes("/computers/frames")) return reply(404, { error: "not found" });
+      return reply(404, { error: "not found" });
+    });
+  });
+  await new Promise<void>((resolve) => contract.listen(0, "127.0.0.1", resolve));
+  try {
+    const contractPort = (contract.address() as { port: number }).port;
+    const hubConfig = { baseUrl: `http://127.0.0.1:${contractPort}`, botId: bot.id, key };
+    check("hub: approvals list and answer", (await listApprovals(hubConfig)).length === 1 && (await answerApproval(hubConfig, "rq-1", { behavior: "allow" })).outcome === "allowed");
+    check("hub: systems, presets and attach", (await listSystems(hubConfig)).length === 1 && (await listBotPresets(hubConfig)).length === 1 && (await attachSystem(hubConfig, "sys-1")) !== undefined);
+    check("hub: needs-you and connected apps", (await listNeedsYou(hubConfig)).length === 1 && (await listConnectedApps(hubConfig)).gmail.connected === true);
+    check("hub: app authorisation returns a browser URL", (await authorizeApp(hubConfig, "gmail")) === "https://accounts.example/authorize");
+    check("hub: image status and generate", (await imageStatus(hubConfig)).hardware === "cpu" && (await generateImage(hubConfig, { prompt: "a cat" }) as { file: string }).file === "img-1.png");
+    check("hub: image 409 surfaces needs-download, not an error", ((await generateImage(hubConfig, { prompt: "missing model" })) as { needsDownload?: boolean }).needsDownload === true);
+    check("hub: bot list, create and duplicate", (await listBots(hubConfig)).length === 1 && (await createBot(hubConfig, { name: "New" })).id === "bot-2" && (await duplicateBot(hubConfig, bot.id)).id === "bot-3");
+    check("hub: bot delete", (await deleteBot(hubConfig, bot.id)) !== undefined);
+    check("hub: goals list and create", (await listGoals(hubConfig)).length === 1 && (await createGoal(hubConfig, { title: "Learn dbt" })).id === "g-2");
+    check("hub: usage by bot", ((await getUsage(hubConfig, { groupBy: "bot" })) as { rows: unknown[] }).rows.length === 1);
+    check("hub: vision answers", (await askVision(hubConfig, { imageBase64: "aGVsbG8=", mime: "image/png" })).text === "A cat.");
+    check("hub: motion status and generate", (await motionStatus(hubConfig)).ready === true && (await generateMotion(hubConfig, { prompt: "a cat walks" })).file === "vid-1.mp4");
+    check("hub: jobs state and runs", (await getJobsState(hubConfig)).appliedToday === 0 && (await listJobRuns(hubConfig)).length === 1);
+    check("hub: job run pause", (await pauseJobRun(hubConfig, "run-1")) !== undefined);
+    check("hub: saved steps list", (await listSavedSteps(hubConfig)).length === 1);
+    let needsNewer = false;
+    try {
+      await listComputers(hubConfig);
+    } catch (error) {
+      needsNewer = isNeedsNewerServer(error);
+    }
+    check("hub: a missing route reports needs_newer_server", needsNewer);
+  } finally {
+    contract.close();
   }
 } finally {
   await fixture.close();

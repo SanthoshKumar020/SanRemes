@@ -96,6 +96,7 @@ import {
   type VideoFacts,
 } from "./video";
 import { chatHtml } from "./webview";
+import { HubProvider } from "./hub";
 
 /** SecretStorage key for the Bot API key. The key is shown once on the desktop
  * app's Bot API card; VS Code keeps it in the OS credential store. */
@@ -771,6 +772,13 @@ class ChatProvider implements vscode.WebviewViewProvider {
     if (!botId) missing.push("bot ID");
     if (missing.length > 0) return { missing };
     return { config: { baseUrl, botId, key }, missing };
+  }
+
+  /** The Hub view's config: the same key and bot ID, or null when the
+   * panel is not set up yet. The Hub shows its own setup state then. */
+  async botConfig(): Promise<BotApiConfig | null> {
+    const { config } = await this.config();
+    return config ?? null;
   }
 
   private refresh(): void {
@@ -1845,6 +1853,32 @@ class ChatProvider implements vscode.WebviewViewProvider {
 
 export function activate(context: vscode.ExtensionContext): void {
   const provider = new ChatProvider(context);
+  const hubIcons: Record<string, string> = {};
+  for (const name of [
+    "bot",
+    "shield",
+    "layers",
+    "bell",
+    "plug",
+    "image",
+    "brain",
+    "wallet",
+    "eye",
+    "video",
+    "briefcase",
+    "monitor",
+    "refresh-cw",
+    "download",
+    "check-circle",
+    "external-link",
+  ]) {
+    try {
+      hubIcons[name] = fs.readFileSync(path.join(context.extensionPath, "media", "icons", `${name}.svg`), "utf8");
+    } catch {
+      hubIcons[name] = "";
+    }
+  }
+  const hub = new HubProvider(context, () => provider.botConfig(), hubIcons);
   context.subscriptions.push(
     vscode.workspace.registerTextDocumentContentProvider(BEFORE_SCHEME, {
       provideTextDocumentContent(uri: vscode.Uri): string {
@@ -1856,6 +1890,9 @@ export function activate(context: vscode.ExtensionContext): void {
       },
     }),
     vscode.window.registerWebviewViewProvider("sanremes.chat", provider, { webviewOptions: { retainContextWhenHidden: true } }),
+    vscode.window.registerWebviewViewProvider("sanremes.hub", hub, { webviewOptions: { retainContextWhenHidden: true } }),
+    vscode.commands.registerCommand("sanremes.openHub", () => vscode.commands.executeCommand("sanremes.hub.focus")),
+    vscode.commands.registerCommand("sanremes.refreshHub", () => hub.refresh()),
     vscode.commands.registerCommand("sanremes.setApiKey", async () => {
       const key = await vscode.window.showInputBox({
         title: "SanRemes Bot API key",

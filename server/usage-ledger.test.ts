@@ -11,6 +11,7 @@ import {
   summarizeUsage,
   triggerKey,
   triggerLabel,
+  usageChannelFor,
   usageCsv,
   usageFileFor,
   usageLedgerParses,
@@ -388,5 +389,28 @@ describe("usage summaries", () => {
     expect(clerk).toMatchObject({ costUsd: 0.2, estimatedUsd: 0.2 });
     expect(summary.groups.find((g) => g.label === "Scout")!.estimatedUsd).toBeNull();
     expect(summarizeUsage([rows[1]!], "bot").total).toMatchObject({ costUsd: null, estimatedUsd: null, unpriced: 1 });
+  });
+});
+
+describe("usage channels", () => {
+  it("groups by channel, reading rows booked before channels existed as unknown", () => {
+    const rows: UsageRow[] = [
+      { ...row({ at: "2026-09-01T10:00:00.000Z", channel: "api" }), at: "2026-09-01T10:00:00.000Z" } as UsageRow,
+      { ...row({ at: "2026-09-01T11:00:00.000Z", channel: "desktop" }), at: "2026-09-01T11:00:00.000Z" } as UsageRow,
+      { ...row({ at: "2026-09-02T09:00:00.000Z" }), at: "2026-09-02T09:00:00.000Z" } as UsageRow,
+    ];
+    expect(USAGE_GROUPINGS).toContain("channel");
+    expect(summarizeUsage(rows, "channel").groups.map((g) => [g.key, g.turns])).toEqual([
+      ["channel:api", 1],
+      ["channel:desktop", 1],
+      ["channel:unknown", 1],
+    ]);
+  });
+
+  it("derives the channel from what the turn recorded", () => {
+    expect(usageChannelFor({ automation: "api" })).toBe("api");
+    expect(usageChannelFor({ personLine: true })).toBe("desktop");
+    expect(usageChannelFor({ automation: "schedule" })).toBe("unknown");
+    expect(usageChannelFor(undefined)).toBe("unknown");
   });
 });
