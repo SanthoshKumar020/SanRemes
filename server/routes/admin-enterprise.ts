@@ -4,7 +4,7 @@
 // owner-only; reading the audit posture is owner or admin. Retention changes are saved to config.json like every
 // other setting; the decision-log and memory-journal prunes read the live config, so those two apply at the next
 // restart, while usage retention is read fresh on each daily sweep. Image generation lives here too: its status,
-// engine override and model downloads, under the image.change capability.
+// engine override and model downloads, plus editing a generated image, under the image.change capability.
 import { z } from "zod";
 import { existsSync } from "node:fs";
 import { join } from "node:path";
@@ -16,6 +16,7 @@ import { DATA_DIR, loadConfig, saveConfig, threadEventLogRetentionDays, type App
 import { resolveRetentionDays, type DecisionActor } from "../decision-log.ts";
 import { detectHardware, type HardwareInfo } from "../image/hardware.ts";
 import { createImageSettingsStore } from "../image/config.ts";
+import { defaultEditedName, editImageFile, normalizeEditOps, resolveEditFile } from "../image/edit.ts";
 import { createImageBackends, generateImage, imageStatus, normalizeImageOptions, resolveImageModelDir, type ImageBackend, type ImageEngineId } from "../image/image.ts";
 import { DEFAULT_IMAGE_MODELS, downloadImageModel, findImageModel, modelDownloadUrl, resolveModelPath } from "../image/models.ts";
 import { resolveMemoryJournalRetention } from "../memory-journal.ts";
@@ -71,6 +72,11 @@ const imageGenerateBody = z.object({
   cfgScale: z.number().min(0).max(20).optional(),
   negativePrompt: z.string().max(2000).optional(),
   download: z.boolean().optional(),
+}).strict();
+const imageEditBody = z.object({
+  file: z.string().min(1).max(255),
+  output: z.string().min(1).max(255).optional(),
+  ops: z.array(z.unknown()).min(1).max(20),
 }).strict();
 
 const isJson = (req: { headers: Record<string, string | string[] | undefined> }): boolean =>
@@ -322,6 +328,27 @@ export function createAdminEnterpriseRoutes(deps: AdminEnterpriseRouteDeps = def
       const result = await generateImage(options, backends, hardware);
       if (!result.ok) return json(res, 500, { error: result.reason });
       return json(res, 200, { file: result.file, engine: result.engine, model: result.model, ms: result.ms, width: result.width, height: result.height, steps: result.steps, seed: result.seed });
+    }
+    if (path === "/api/admin/image/edit") {
+      if (method !== "POST") return json(res, 405, { error: "Use POST." });
+      if (!may(auth, "image.change")) return json(res, 403, { error: capabilityRefusal(auth, "image.change") });
+      if (!isJson(req)) return json(res, 415, { error: "content-type must be application/json" });
+      const parsed = imageEditBody.safeParse(await readBody(req, 64_000));
+      if (!parsed.success) return json(res, 400, { error: "Send {\"file\": \"name.png\", \"ops\": [...]} and an optional \"output\" name." });
+      const body = parsed.data;
+      const input = resolveEditFile(deps.dataDir, body.file);
+      if (!input.ok) return json(res, 400, { error: input.reason });
+      if (!existsSync(input.file)) return json(res, 404, { error: `${body.file} is not in the image folder.` });
+      const outputName = body.output ?? defaultEditedName(body.file);
+      const output = resolveEditFile(deps.dataDir, outputName);
+      if (!output.ok) return json(res, 400, { error: output.reason });
+      const ops = normalizeEditOps(body.ops);
+      if (!ops.ok) return json(res, 400, { error: ops.reason });
+      const settings = imageSettingsStore.read();
+      const result = await editImageFile({ input: input.file, output: output.file, ops: ops.ops, python: settings.pythonPath || undefined });
+      if (!result.ok) return json(res, 500, { error: result.reason });
+      record(auth, { category: "config", action: "image.edit", changed: [body.file, outputName] });
+      return json(res, 200, { file: outputName, width: result.width, height: result.height, ms: result.ms });
     }
     return PASS;
   };

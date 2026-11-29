@@ -2,8 +2,9 @@
 
 Every file created by this piece. Existing files edited: `server/team-capabilities.ts`
 (new `image.change` capability, owner only), `server/routes/admin-enterprise.ts`
-(image status/settings/generate routes + the image state in the consolidated
-settings read), `scripts/bundle-server.mjs` (copies the Diffusers runner).
+(image status/settings/generate/edit routes + the image state in the consolidated
+settings read), `scripts/bundle-server.mjs` (copies the Diffusers runner and
+the edit runner).
 `docs/image-generation.md` (the upstream paid-providers doc) was NOT touched;
 the local system's doc is `docs/image-generation-local.md`.
 
@@ -34,6 +35,14 @@ the local system's doc is `docs/image-generation-local.md`.
 - `server/image/diffusers-run.py` — the sidecar itself: loads a pipeline by
   repo id or single-file path, picks the scheduler by model kind, writes
   one PNG, prints one JSON object.
+- `server/image/edit.ts` — the edit seam: `EditOp` steps, validation and
+  clamping, the Pillow sidecar driver, the image-folder confinement for
+  caller-supplied file names.
+- `server/image/edit.test.ts` — tests for the above, including real Pillow
+  runs against generated fixtures.
+- `server/image/edit-run.py` — the edit sidecar itself: crop, resize,
+  rotate, flip, tone adjustments, grayscale, autocontrast and named filter
+  presets, one JSON object on stdout.
 
 ## Skill
 
@@ -49,4 +58,8 @@ the local system's doc is `docs/image-generation-local.md`.
 - `third_party/stable-diffusion-cpp/README.md` — MIT attribution, no code copied.
 - `third_party/fastsdcpu/README.md` — MIT attribution, recipe adapted, no code copied.
 - `third_party/diffusers/README.md` — Apache-2.0 attribution, no code copied.
+- `third_party/photocraft/README.md` — MIT OR Apache-2.0 attribution, editing
+  model studied, no code copied.
+- `docs/image/photocraft-edit-pipeline.md` — PhotoCraft operation to
+  SanRemes implementation, the edit pipeline, what a fuller editor needs next.
 - `server/image/FILES.md` — this list.

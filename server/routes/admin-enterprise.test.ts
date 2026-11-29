@@ -1,4 +1,5 @@
-import { existsSync, mkdtempSync } from "node:fs";
+import { execFileSync } from "node:child_process";
+import { existsSync, mkdirSync, mkdtempSync } from "node:fs";
 import { createServer, type Server } from "node:http";
 import type { AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
@@ -216,5 +217,24 @@ describe("admin enterprise routes", () => {
     expect(empty.status).toBe(400);
     const settings = await call("/api/admin/settings");
     expect(settings.body).toHaveProperty("image");
+  });
+
+  it("edits a generated image through the admin route", async () => {
+    const { call, dataDir } = await serve("owner");
+    mkdirSync(join(dataDir, "image"), { recursive: true });
+    const source = join(dataDir, "image", "photo.png");
+    execFileSync("python3", ["-c", `from PIL import Image\nImage.new('RGB', (64, 48), (200, 30, 30)).save(r'${source}')`], { encoding: "utf8" });
+    const edit = await call("/api/admin/image/edit", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ file: "photo.png", ops: [{ op: "crop", x: 0, y: 0, width: 32, height: 24 }, { op: "filter", name: "noir" }] }) });
+    expect(edit.status).toBe(200);
+    expect(edit.body).toMatchObject({ file: "photo-edited.png", width: 32, height: 24 });
+    expect(existsSync(join(dataDir, "image", "photo-edited.png"))).toBe(true);
+    const missing = await call("/api/admin/image/edit", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ file: "gone.png", ops: [{ op: "grayscale" }] }) });
+    expect(missing.status).toBe(404);
+    const bad = await call("/api/admin/image/edit", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ file: "photo.png", ops: [{ op: "liquify" }] }) });
+    expect(bad.status).toBe(400);
+    const escape = await call("/api/admin/image/edit", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ file: "../photo.png", ops: [{ op: "grayscale" }] }) });
+    expect(escape.status).toBe(400);
+    const member = await serve("member");
+    expect((await member.call("/api/admin/image/edit", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ file: "photo.png", ops: [{ op: "grayscale" }] }) })).status).toBe(403);
   });
 });

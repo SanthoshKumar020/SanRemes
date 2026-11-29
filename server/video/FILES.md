@@ -8,6 +8,12 @@ Every file created by this piece. No existing file was edited.
 - `server/video/yt-dlp.test.ts` — tests for the above.
 - `server/video/ffmpeg-ops.ts` — ffmpeg command builders as pure functions: cut, trim, reframe to vertical 1080x1920, loudness normalize, burn-in captions, per-platform export presets.
 - `server/video/ffmpeg-ops.test.ts` — tests for the above.
+- `server/video/timeline.ts` — timeline / edit-decision model: Project/Timeline/Track/Clip/Transition types, validation (overlaps, gaps, ordering, transition edges and dissolve handles) and a compiler to ffmpeg `filter_complex` / `concat` / `xfade` argv on the `motion-local.ts` assembly path.
+- `server/video/timeline.test.ts` — tests for the above, including a golden ffmpeg command for a two-clip cut.
+- `server/video/consistency.ts` — ArtCraft consistency patterns as pure prompt/plan builders: character identity and location-lock blocks, pose-continuity clip prompts, kitbash-style shot planner, frame-15 audit checklist and frame extraction. No model call, no dependency.
+- `server/video/consistency.test.ts` — tests for the above.
+- `server/video/keyframes.ts` — EffectCraft motion patterns as pure functions: keyframe tracks with easings and interpolation, ffmpeg expression/filter compilers (opacity, scale, zoompan, rotate, overlay position, fades) and a named transition library (cut, fade, crossfade, dissolve, slides, wipes, xfade).
+- `server/video/keyframes.test.ts` — tests for the above.
 - `server/motion-hyperframes.ts` — optional HyperFrames `MotionProvider`: Node 22+ and CLI availability checks, HTML composition builder, render via the CLI.
 - `server/motion-hyperframes.test.ts` — tests for the above.
 - `server/video/WIRING.md` — release wiring steps (this file's sibling).

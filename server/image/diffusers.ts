@@ -30,7 +30,7 @@ export function resolvePython(configPath: string | undefined, env: NodeJS.Proces
 
 export type PythonProbe = (command: string, args: readonly string[]) => { status: number | null; stdout: string };
 
-function defaultPythonProbe(command: string, args: readonly string[]): { status: number | null; stdout: string } {
+export function defaultPythonProbe(command: string, args: readonly string[]): { status: number | null; stdout: string } {
   try {
     const result = spawnSync(command, [...args], { timeout: 30_000, encoding: "utf8", windowsHide: true });
     return { status: result.status, stdout: typeof result.stdout === "string" ? result.stdout : "" };

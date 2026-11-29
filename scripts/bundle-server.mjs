@@ -168,6 +168,10 @@ copyFileSync(join(server, "vision", "smolvlm2-run.py"), join(root, "dist-server"
 // runs read dist-server/diffusers-run.py beside the bundled server.
 copyFileSync(join(server, "image", "diffusers-run.py"), join(root, "dist-server", "diffusers-run.py"));
 
+// The image edit runner (server/image/edit.ts) shells to this Python file
+// beside itself, same as the Diffusers runner above.
+copyFileSync(join(server, "image", "edit-run.py"), join(root, "dist-server", "edit-run.py"));
+
 // Pi loads this through its own jiti and supplies TypeBox. Inline our local
 // policy module so the extension also works without the source checkout;
 // keep the Pi-owned dependency external and retain the .ts loading contract.

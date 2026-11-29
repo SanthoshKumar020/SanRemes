@@ -64,3 +64,64 @@ Files: `skills/video-shorts/`, `skills/ffmpeg/`, `skills/motion-graphics/`,
    to the same file's presets. No new tool registration is needed for either.
 4. `skills/video-catalog/catalog.md` is a reference list only. It is read by
    the `video-catalog` skill and is never executed, installed or fetched from.
+
+## 4. Consistency builders into the series clip flow
+
+Files: `server/video/consistency.ts`. Design doc:
+`docs/video/artcraft-consistency-patterns.md`. No registration is needed:
+the module is pure functions, like `ffmpeg-ops.ts`.
+
+1. Call `planSceneShots(locationLock, beats)` once per scene. It assigns a
+   camera angle, placement, and depth per shot and returns warnings for
+   clips over 10s, dialogue lines over ~25 words per 10s, and characters
+   first appearing mid-scene.
+2. Per shot, call `buildClipPrompt({ kits, location, style, shot,
+   previousEndPose: previousShot?.endPose })`. The returned `prompt` and
+   `negativePrompt` fit `ImageOptions` (2000-char cap, asserted by test):
+   pass them to the local image pipeline to generate the canon keyframe,
+   audit the keyframe, then animate from it.
+3. After each clip renders, call `extractAuditFrameArgs(clipPath, framePath)`
+   and run it against the machine's ffmpeg to pull frame 15; check it
+   against `continuityChecklist(kits, location, shots.length)`.
+4. Do not add any paid provider or key for this: every ArtCraft model in the
+   design doc's catalog is paid, and the module deliberately wires none of
+   them.
+
+## 5. Timeline compiler into the Motion assembly path
+
+Files: `server/video/timeline.ts`. Design doc:
+`docs/video/filmcraft-nle-mapping.md`. No registration is needed: the
+module is pure functions, like `ffmpeg-ops.ts`.
+
+1. Build a `Timeline` (one flattened video track; multi-track video is a
+   validation error) and call `validateTimeline(timeline)` before compiling.
+   It rejects overlapping clips and bad transition edges, and warns on gaps.
+2. Call `compileTimeline(timeline)` to get ffmpeg argv on the exact
+   assembly path `server/motion-local.ts` already uses (inputs, one
+   `-filter_complex`, `-map`, libx264/yuv420p, aac, `+faststart`). Cuts go
+   through `concat`, gaps become black lavfi segments, dissolves become an
+   `xfade` chain with NLE-style handles, and the render is clamped to the
+   video duration with `-t` so a longer music bed cannot stretch the clip.
+3. Audio dips through dissolves: the compiler does no constant-power audio
+   crossfade. Say so if a dissolve sounds uneven; do not claim otherwise.
+
+## 6. Keyframe and transition compilers into the Motion assembly path
+
+Files: `server/video/keyframes.ts`. Design doc:
+`docs/video/effectcraft-motion-patterns.md`. No registration is needed:
+the module is pure functions, like `ffmpeg-ops.ts`.
+
+1. Describe motion as a `KeyframeTrack` (property, time-ordered keys with
+   time/value/easing) and sample it with `sampleTrack` /
+   `sampleScalarTrack`. Named easings are linear, ease-in, ease-out,
+   ease-in-out, and hold; arbitrary curves go through `{ cubicBezier }`.
+2. Compile a scalar track to a guarded ffmpeg expression with
+   `trackExpression`, or use the filter compilers directly:
+   `opacityFilter`, `scaleFilter`, `zoompanFilter`, `rotateFilter`,
+   `overlayPositionOptions`, `fadeInOutFilter`. Opacity goes through `geq`
+   alpha with `T` (colorchannelmixer takes no time variable), and scale
+   sets `eval=frame` (the default `eval=init` rejects frame variables).
+3. Pick transitions from the `TRANSITIONS` library (cut, fade, crossfade,
+   dissolve, slides, wipes) and render a dissolve between two inputs with
+   `xfadeFilter`. The compilers were smoke-tested against real ffmpeg 8.1.2
+   renders on this VM.
