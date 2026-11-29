@@ -87,7 +87,7 @@ export function shelfEntries(
 ): ShelfEntry[] {
   const entries: ShelfEntry[] = [];
   for (const owner of [...bots, ...groups]) {
-    for (const message of owner.messages) {
+    for (const message of owner.messages ?? []) {
       if (message.role !== "bot") continue;
       entries.push(...entriesForMessage(message, owner, firstWin));
     }

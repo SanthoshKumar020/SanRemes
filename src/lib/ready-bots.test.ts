@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { MAUS_COLORS } from "./mascot";
-import { CLASSIC_ROLE_IDS, READY_BOT_CATEGORIES, READY_BOTS, checkerTemplate, matchesReadyBot, readyBot, readyBotCopy, readyBotTemplate } from "./ready-bots";
+import { CLASSIC_ROLE_IDS, READY_BOT_CATEGORIES, READY_BOT_DIVISIONS, READY_BOTS, checkerTemplate, matchesReadyBot, readyBot, readyBotBestFor, readyBotCopy, readyBotDivision, readyBotTemplate } from "./ready-bots";
 import { setLocale } from "./i18n";
 import en from "@/locales/en.json";
 import { MASCOT_BODY_IDS } from "../../shared/mascot-bodies";
@@ -90,6 +90,29 @@ describe("matchesReadyBot", () => {
     const dataEngineer = readyBot("agency-data-engineer")!;
     expect(["data engineer", "pipeline", "ETL", "PySpark", "pipelines"].every((query) => matchesReadyBot(dataEngineer, query))).toBe(true);
     expect(matchesReadyBot(dataEngineer, "blog post")).toBe(false);
+  });
+});
+
+describe("readyBotBestFor", () => {
+  it("names the job in a few words for every bot, from its own line or its first example", () => {
+    for (const bot of READY_BOTS) {
+      const best = readyBotBestFor(bot);
+      expect(best.length).toBeGreaterThan(0);
+      expect(best.length).toBeLessThanOrEqual(120);
+      if (bot.bestFor !== undefined) expect(best).toBe(bot.bestFor);
+      else expect(best).toBe(bot.tryAsking[0]);
+    }
+    expect(readyBotBestFor(readyBot("inbox")!)).toBe("clearing your inbox each morning");
+  });
+});
+
+describe("readyBotDivision", () => {
+  it("puts every bot in a known specialty: the agency manifest's division, or general for the classics", () => {
+    for (const bot of READY_BOTS) expect(READY_BOT_DIVISIONS).toContain(readyBotDivision(bot));
+    expect(readyBotDivision(readyBot("agency-data-engineer")!)).toBe("engineering");
+    expect(readyBotDivision(readyBot("agency-ui-designer")!)).toBe("design");
+    expect(readyBotDivision(readyBot("assistant")!)).toBe("general");
+    expect(readyBotDivision(readyBot("plant-care")!)).toBe("general");
   });
 });
 

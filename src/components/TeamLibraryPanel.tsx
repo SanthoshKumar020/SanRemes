@@ -12,6 +12,7 @@ import { ArrowLeft, Check, ExternalLink, Github, Loader2, Plus, Search, Users, X
 import { useCallback, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { catalogCopy, catalogMatches, type TeamCatalog, type TeamCatalogEntry } from "@/lib/team-catalog";
+import { readyBot } from "@/lib/ready-bots";
 
 import { ReadyBotGallery } from "./ReadyBotGallery";
 import { OrgLibraryTab } from "./TeamLibraryPanelOrg";
@@ -41,10 +42,13 @@ export function TeamLibraryPanel({
   onClose,
   onImported,
   returnFocusRef,
+  focusBotId,
 }: {
   onClose: () => void;
   onImported: (result: TeamImportResult) => void;
   returnFocusRef: React.RefObject<HTMLButtonElement | null>;
+  /** A ready-made bot to land on, from the command palette: the gallery narrows to it. */
+  focusBotId?: string | null;
 }) {
   const { dispatch } = useStore();
   const dialogRef = useRef<HTMLDivElement>(null);
@@ -57,6 +61,10 @@ export function TeamLibraryPanel({
   const [search, setSearch] = useState("");
   const [error, setError] = useState("");
   const [nestedDialog, setNestedDialog] = useState(false);
+  useEffect(() => {
+    const bot = focusBotId ? readyBot(focusBotId) : undefined;
+    if (bot) setSearch(bot.name);
+  }, [focusBotId]);
   const [orgListing, setOrgListing] = useState<OrgLibraryListing | null>(null);
   const [orgBusy, setOrgBusy] = useState<string | null>(null);
   const [orgNotice, setOrgNotice] = useState("");
@@ -330,7 +338,7 @@ export function TeamLibraryPanel({
                   />
                 </section>
               )}
-              <ReadyBotGallery search={search} onDialog={setNestedDialog} onAdded={onClose} />
+              <ReadyBotGallery search={search} focusBotId={focusBotId ?? null} onDialog={setNestedDialog} onAdded={onClose} />
               <div className="mb-3 text-[12px] font-medium text-ink-tertiary">
                 {search ? t("templates.searchResults") : t("templates.communityTemplates")}
               </div>

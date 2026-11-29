@@ -1,4 +1,5 @@
 import { matchTerms, scoreFields, type ScorableFields } from "./bot-suggest";
+import { catalogEntry } from "./catalog-search";
 import { READY_BOTS, readyBotCopy, type ReadyBot } from "./ready-bots";
 import type { SystemRecord } from "./systems";
 
@@ -52,6 +53,8 @@ function termWeights(documents: string[]): (term: string) => number {
 }
 
 function botFields(bot: ReadyBot): { fields: ScorableFields; document: string } {
+  const entry = catalogEntry(bot);
+  if (entry) return { fields: entry.fields, document: `${entry.fields.name} ${entry.fields.title} ${entry.fields.description} ${entry.fields.asks} ${entry.fields.soul} ${(entry.fields.aliases ?? []).join(" ")}`.toLowerCase() };
   const copy = readyBotCopy(bot);
   const fields = {
     name: bot.name,
@@ -87,7 +90,9 @@ export function recommend(query: string, systems: readonly SystemRecord[], limit
   const phrase = query.trim().toLowerCase();
   const bots = READY_BOTS.map((bot) => ({ bot, ...botFields(bot) }));
   const teams = systems.map((system) => ({ system, ...systemFields(system) }));
-  const weight = termWeights([...bots.map((entry) => entry.document), ...teams.map((entry) => entry.document)]);
+  const unweighted = termWeights([...bots.map((entry) => entry.document), ...teams.map((entry) => entry.document)]);
+  const weights = new Map(terms.map((term) => [term, unweighted(term)] as const));
+  const weight = (term: string) => weights.get(term) ?? 1;
   const scored: Recommendation[] = [
     ...bots.map(({ bot, fields }) => {
       const { score, terms: matched } = scoreFields(fields, terms, phrase, weight);

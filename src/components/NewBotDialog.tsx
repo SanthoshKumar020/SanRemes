@@ -14,6 +14,7 @@ import { useOwnerOrAdmin } from "@/lib/use-owner-or-admin";
 import { usePowerMode } from "@/lib/interface-mode";
 import { announceNewBot, reportsToFor, startingTemplate, type BotDefaultsAnswer } from "@/lib/new-bot";
 import { useShowThreads } from "@/lib/thread-preferences";
+import { recordReadyBotViewed } from "@/lib/recent-bots";
 import { useTeamPeople } from "@/state/team-people";
 import { visibilityFromForm, type VisibilityMode } from "./bot-settings/VisibilitySection";
 import type { Routine } from "@/lib/routines";
@@ -82,6 +83,7 @@ function NewBotEditor({ defaultsMode = false, onClose, onCreated, readyBotId }: 
   const [checkerModel, setCheckerModel] = useState<{ other: ModelSelection | null; start: ModelSelection } | undefined>(undefined);
   useEffect(() => {
     let cancelled = false;
+    if (readyBotId) recordReadyBotViewed(readyBotId);
     const ready = defaultsMode || !readyBotId ? undefined : readyBot(readyBotId);
     void api<BotDefaultsAnswer & { checkerModelSelection?: ModelSelection | null }>(`/api/bot-defaults${ready?.checker ? "?checker=1" : ""}`)
       .then(result => {

@@ -26,6 +26,7 @@ import { SidebarThreadLabels, ThreadFoldChevron, useFillOnLabel } from "./Sideba
 import { RoomMark, StackedBots } from "./StackedBots";
 import { LocalComputerAutoWarning } from "./LocalComputerAutoWarning";
 import { nextRename } from "@/lib/rename";
+import { onOpenTeamLibrary } from "@/lib/open-team-library";
 import { useDesktopCapabilities, windowFramed } from "./DesktopCapabilities";
 import { MIN_QUERY, SearchResults } from "./SearchResults";
 import { ImportDialog, ShareDepartmentDialog, TeamDialog, TeamLibraryPanel, TeamSettingsDialog } from "./lazy-screens";
@@ -970,6 +971,8 @@ export const Sidebar = memo(function Sidebar({ open, onClose, collapseToIcons = 
   const [newTaskFolderBotId, setNewTaskFolderBotId] = useState<string | null>(null);
   const newTaskFolderBot = state.bots.find((bot) => bot.id === newTaskFolderBotId);
   const [teamLibraryOpen, setTeamLibraryOpen] = useState(false);
+  const [teamLibraryFocusBot, setTeamLibraryFocusBot] = useState<string | null>(null);
+  useEffect(() => onOpenTeamLibrary((botId) => { setTeamLibraryFocusBot(botId); setTeamLibraryOpen(true); }), []);
   const [importUrl, setImportUrl] = useState<string | null>(null);
   const [archivedBotsOpen, setArchivedBotsOpen] = useState(false);
   const [teamFeedback, setTeamFeedback] = useState<{
@@ -1605,6 +1608,7 @@ export const Sidebar = memo(function Sidebar({ open, onClose, collapseToIcons = 
       {!remoteClient && teamLibraryOpen && (
         <TeamLibraryPanel
           returnFocusRef={importReturnRef}
+          focusBotId={teamLibraryFocusBot}
           onClose={() => setTeamLibraryOpen(false)}
           onImported={(result) => {
             setTeamLibraryOpen(false);

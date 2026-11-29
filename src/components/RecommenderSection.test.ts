@@ -146,6 +146,14 @@ describe("RecommenderSection", () => {
     expect(text()).not.toContain("I couldn't tell what you want to do");
   });
 
+  it("says what a suggested bot is best for, before it is used", () => {
+    render();
+    typeQuery("clean up this CSV and load it into our data warehouse");
+    expect(text()).toContain("Suggested for you");
+    expect(text()).toContain("Data Engineer");
+    expect(text()).toContain("Best for: Design a medallion lakehouse for our orders data");
+  });
+
   it("asks for clearer words instead of guessing", () => {
     render();
     typeQuery("zxqv jklm");

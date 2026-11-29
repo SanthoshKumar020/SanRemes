@@ -85,10 +85,10 @@ describe("CommandPalette go to", () => {
 
   it("moves through go-to rows with the arrow keys", () => {
     const input = open();
-    type(input, "routines");
-    expect(host.textContent).toContain("Routines");
+    type(input, "team");
+    expect(host.textContent).toContain("Team map");
     key(input, "ArrowDown");
     key(input, "Enter");
-    expect(fixture.dispatch).toHaveBeenCalledWith({ type: "showRoutines", view: "list" });
+    expect(fixture.dispatch).toHaveBeenCalledWith({ type: "showTeamMap" });
   });
 });

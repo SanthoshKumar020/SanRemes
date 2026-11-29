@@ -1,8 +1,8 @@
 import { t } from "@/lib/i18n";
 import type { LocaleKey } from "@/locales";
-import { memo, useEffect, useRef, useState } from "react";
+import { memo, useEffect, useMemo, useRef, useState } from "react";
 import { CalendarClock, Clapperboard, FileText, HardDrive, Home, Image as ImageIcon, Inbox, LayoutTemplate, Map, MessageSquare, Newspaper, Palette, PenTool, Plus, Repeat, Search, Settings, SunMoon, Table2, Users, UsersRound, Wallet } from "lucide-react";
-import { BotAvatar } from "./Avatar";
+import { BotAvatar, SanRemesAvatar } from "./Avatar";
 import { openCreatePanel, type CreatePanelView } from "./CreatePanel";
 import { api, openBot } from "@/state/store";
 import { useInboxView } from "@/state/inbox";
@@ -17,10 +17,21 @@ import { landOnSearchHit } from "@/lib/focus-message";
 import { imeComposing } from "@/lib/send-key";
 import { readColorScheme } from "@/lib/color-scheme";
 import { applySkinChoice, THEME_SKINS } from "@/lib/skins";
+import { suggestBots } from "@/lib/bot-suggest";
+import { readyBotBestFor, type ReadyBot } from "@/lib/ready-bots";
+import { openTeamLibrary } from "@/lib/open-team-library";
+import { pageById, searchSettings, type SearchHit as SettingsSearchHit } from "@/components/settings/settings-index";
+import { hitLabel, pageLabel } from "@/components/settings/SettingsNav";
+import { useSettingsContext } from "@/components/settings/settings-context";
+import { shelfEntries, type ShelfEntry } from "@/lib/results-shelf";
+import { openShelfEntry } from "./ResultsShelf";
 
 type PaletteEntry =
   | { kind: "bot"; bot: BotApartFromTurns }
   | { kind: "room"; group: GroupApartFromTurns }
+  | { kind: "catalog"; bot: ReadyBot }
+  | { kind: "setting"; hit: SettingsSearchHit }
+  | { kind: "result"; entry: ShelfEntry }
   | { kind: "theme" }
   | { kind: "create"; view: CreatePanelView; createKind?: CreateKind; labelKey: string; icon: typeof Plus }
   | { kind: "go"; action: GoToAction }
@@ -110,6 +121,20 @@ export const CommandPalette = memo(function CommandPalette({ onOpenChange }: { o
   }, [onOpenChange, open]);
 
   const q = query.trim().toLowerCase();
+  const settingsCtx = useSettingsContext();
+  const catalogHits = useMemo(() => (q ? suggestBots(q, 5).map((suggestion) => suggestion.bot) : []), [q]);
+  const settingsHits = useMemo(
+    () => (q ? searchSettings(q, settingsCtx, (entry) => hitLabel({ entry, elsewhere: false, score: 0 }),
+      (page) => pageLabel(page)).filter((hit) => !hit.elsewhere).slice(0, 5) : []),
+    [q, settingsCtx],
+  );
+  const resultHits = useMemo(() => {
+    if (!q) return [];
+    const state = store.state();
+    return shelfEntries(state.bots, state.groups)
+      .filter((entry) => `${entry.title} ${entry.detail}`.toLowerCase().includes(q))
+      .slice(0, 4);
+  }, [q, store]);
 
   useEffect(() => {
     if (!open || !q) {
@@ -153,12 +178,21 @@ export const CommandPalette = memo(function CommandPalette({ onOpenChange }: { o
     ...createCommands.map((command): PaletteEntry => ({ kind: "create", view: command.view, createKind: command.createKind, labelKey: command.labelKey, icon: command.icon })),
     ...goToCommands.map((command): PaletteEntry => ({ kind: "go", action: command.action })),
     ...(themeCommand ? [{ kind: "theme" } as const] : []),
+    ...catalogHits.map((bot): PaletteEntry => ({ kind: "catalog", bot })),
+    ...settingsHits.map((hit): PaletteEntry => ({ kind: "setting", hit })),
+    ...resultHits.map((entry): PaletteEntry => ({ kind: "result", entry })),
     ...(q ? messageHits.map((hit): PaletteEntry => ({ kind: "message", hit })) : []),
   ];
   const selected = entries.length ? Math.min(cursor, entries.length - 1) : 0;
 
   const activate = async (entry: PaletteEntry) => {
-    if (entry.kind === "create") {
+    if (entry.kind === "catalog") {
+      openTeamLibrary(entry.bot.id);
+    } else if (entry.kind === "setting") {
+      dispatch({ type: "toggleAppSettings", open: true, section: entry.hit.entry.page });
+    } else if (entry.kind === "result") {
+      openShelfEntry(entry.entry, store.state(), dispatch, showThreads);
+    } else if (entry.kind === "create") {
       openCreatePanel({ view: entry.view, kind: entry.createKind });
     } else if (entry.kind === "go") {
       switch (entry.action) {
@@ -215,7 +249,10 @@ export const CommandPalette = memo(function CommandPalette({ onOpenChange }: { o
   const createOffset = bots.length + rooms.length;
   const goToOffset = createOffset + createCommands.length;
   const themeOffset = goToOffset + goToCommands.length;
-  const messageOffset = themeOffset + (themeCommand ? 1 : 0);
+  const catalogOffset = themeOffset + (themeCommand ? 1 : 0);
+  const settingsOffset = catalogOffset + catalogHits.length;
+  const resultsOffset = settingsOffset + settingsHits.length;
+  const messageOffset = resultsOffset + resultHits.length;
 
   const row = (key: string, index: number, onPick: () => void, children: React.ReactNode, twoLine = false) => (
     <button
@@ -350,6 +387,59 @@ export const CommandPalette = memo(function CommandPalette({ onOpenChange }: { o
                 <span className="truncate text-[14px] text-ink">{t("palette.toggleTheme")}</span>
               </>,
             )}
+          {catalogHits.length > 0 && (
+            <div className="px-3 pb-1 pt-2 text-[12px] font-medium text-ink-tertiary">
+              {t("palette.catalogBots")}
+            </div>
+          )}
+          {catalogHits.map((bot, i) =>
+            row(
+              `catalog:${bot.id}`,
+              catalogOffset + i,
+              () => void activate({ kind: "catalog", bot }),
+              <>
+                <SanRemesAvatar color={bot.look.color} bodyId={bot.look.mascotBody} size={22} animated={false} label={bot.name} />
+                <span className="truncate text-[14px] text-ink">{bot.name}</span>
+                <span className="min-w-0 truncate text-[13px] text-ink-secondary">{readyBotBestFor(bot)}</span>
+              </>,
+            ),
+          )}
+          {settingsHits.length > 0 && (
+            <div className="px-3 pb-1 pt-2 text-[12px] font-medium text-ink-tertiary">
+              {t("palette.settings")}
+            </div>
+          )}
+          {settingsHits.map((hit, i) => {
+            const Icon = pageById(hit.entry.page).icon;
+            return row(
+              `setting:${hit.entry.id}`,
+              settingsOffset + i,
+              () => void activate({ kind: "setting", hit }),
+              <>
+                {Icon ? <Icon size={16} className="mx-[3px] shrink-0 text-ink-secondary" /> : <Settings size={16} className="mx-[3px] shrink-0 text-ink-secondary" />}
+                <span className="truncate text-[14px] text-ink">{hitLabel(hit)}</span>
+                <span className="min-w-0 truncate text-[13px] text-ink-secondary">{pageLabel(pageById(hit.entry.page))}</span>
+              </>,
+            );
+          })}
+          {resultHits.length > 0 && (
+            <div className="px-3 pb-1 pt-2 text-[12px] font-medium text-ink-tertiary">
+              {t("palette.results")}
+            </div>
+          )}
+          {resultHits.map((entry, i) => {
+            const Icon = entry.kind === "data" ? Table2 : entry.kind === "file" ? FileText : MessageSquare;
+            return row(
+              `result:${entry.id}`,
+              resultsOffset + i,
+              () => void activate({ kind: "result", entry }),
+              <>
+                <Icon size={16} className="mx-[3px] shrink-0 text-ink-secondary" />
+                <span className="truncate text-[14px] text-ink">{entry.title}</span>
+                <span className="min-w-0 truncate text-[13px] text-ink-secondary">{entry.detail}</span>
+              </>,
+            );
+          })}
           {q && messageHits.length > 0 && (
             <div className="px-3 pb-1 pt-2 text-[12px] font-medium text-ink-tertiary">
               {t("palette.messages")}

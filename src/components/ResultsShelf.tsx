@@ -8,12 +8,34 @@ import { outcomeTemplate } from "@/lib/outcome-templates";
 import { shelfDownload, shelfEntries, type ShelfEntry } from "@/lib/results-shelf";
 import { saveTemplateFromOutcome } from "@/lib/saved-templates";
 import { useShowThreads } from "@/lib/thread-preferences";
-import { api, openBot, useStore } from "@/state/store";
+import { api, openBot, useStore, type Action, type Bot } from "@/state/store";
 
 function entryIcon(kind: ShelfEntry["kind"]) {
   if (kind === "data") return <Table2 size={14} aria-hidden="true" className="shrink-0 text-ink-secondary" />;
   if (kind === "file") return <FileText size={14} aria-hidden="true" className="shrink-0 text-ink-secondary" />;
   return <MessageSquare size={14} aria-hidden="true" className="shrink-0 text-ink-secondary" />;
+}
+
+/** Open the chat a shelf result came from, without jumping to one message. */
+export function openShelfChat(entry: ShelfEntry, state: { bots: readonly Bot[] }, dispatch: (action: Action) => void, showThreads: boolean): void {
+  const bot = state.bots.find((candidate) => candidate.id === entry.botId);
+  if (bot) openBot(dispatch, bot, showThreads);
+  else dispatch({ type: "select", id: entry.botId });
+}
+
+/** Open a shelf result where it lives: the data card, the file download, or the chat message it came from. */
+export function openShelfEntry(entry: ShelfEntry, state: { bots: readonly Bot[] }, dispatch: (action: Action) => void, showThreads: boolean): void {
+  if (entry.kind === "data" && entry.cardId) {
+    dispatch({ type: "openDataResult", botId: entry.botId, cardId: entry.cardId });
+    return;
+  }
+  if (entry.kind === "file") {
+    const download = shelfDownload(entry);
+    if (download) window.open(download.url, "_blank", "noopener");
+    return;
+  }
+  openShelfChat(entry, state, dispatch, showThreads);
+  dispatch({ type: "focusMessage", threadId: entry.threadId, messageId: entry.messageId });
 }
 
 /** The completed tables, reports, and draft files in one place: open the result, download it, or go to
@@ -36,25 +58,8 @@ export function ResultsShelf() {
   const [busyExport, setBusyExport] = useState<string | null>(null);
   if (entries.length === 0) return null;
 
-  const goToChat = (entry: ShelfEntry) => {
-    const bot = state.bots.find((candidate) => candidate.id === entry.botId);
-    if (bot) openBot(dispatch, bot, showThreads);
-    else dispatch({ type: "select", id: entry.botId });
-  };
-
-  const openEntry = (entry: ShelfEntry) => {
-    if (entry.kind === "data" && entry.cardId) {
-      dispatch({ type: "openDataResult", botId: entry.botId, cardId: entry.cardId });
-      return;
-    }
-    if (entry.kind === "file") {
-      const download = shelfDownload(entry);
-      if (download) window.open(download.url, "_blank", "noopener");
-      return;
-    }
-    goToChat(entry);
-    dispatch({ type: "focusMessage", threadId: entry.threadId, messageId: entry.messageId });
-  };
+  const openEntry = (entry: ShelfEntry) => openShelfEntry(entry, state, dispatch, showThreads);
+  const goToChat = (entry: ShelfEntry) => openShelfChat(entry, state, dispatch, showThreads);
 
   const downloadEntry = async (entry: ShelfEntry) => {
     if (entry.kind === "data" && entry.cardId) {

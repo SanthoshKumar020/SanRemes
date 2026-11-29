@@ -11,19 +11,21 @@ vi.mock("./lazy-screens", () => ({
 vi.mock("@/state/store", () => ({ useStore: () => ({ dispatch: opened.dispatch, state: opened.state }) }));
 
 const { ReadyBotGallery } = await import("./ReadyBotGallery");
-const { READY_BOTS } = await import("@/lib/ready-bots");
+const { READY_BOTS, readyBotDivision } = await import("@/lib/ready-bots");
 
 let root: Root;
 let host: HTMLElement;
 const onDialog = vi.fn();
 const onAdded = vi.fn();
 
-function render(search = "") {
-  flushSync(() => root.render(createElement(ReadyBotGallery, { search, onDialog, onAdded })));
+function render(search = "", focusBotId?: string | null) {
+  flushSync(() => root.render(createElement(ReadyBotGallery, { search, focusBotId, onDialog, onAdded })));
 }
 const cards = () => [...host.querySelectorAll("[data-ready-bot]")].map((card) => card.getAttribute("data-ready-bot"));
 const button = (name: string) => [...host.querySelectorAll("button")].find((candidate) =>
   candidate.textContent === name || candidate.getAttribute("aria-label") === name)!;
+const chip = (label: string) => [...host.querySelectorAll("button")].find((candidate) =>
+  candidate.textContent?.startsWith(label))!;
 const describeTask = (value: string) => {
   const input = host.querySelector("#ready-bots-describe") as HTMLInputElement;
   const setter = Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, "value")!.set!;
@@ -39,6 +41,7 @@ beforeEach(() => {
   opened.dispatch.mockReset();
   onDialog.mockClear();
   onAdded.mockClear();
+  localStorage.clear();
 });
 afterEach(() => { flushSync(() => root.unmount()); host.remove(); vi.unstubAllGlobals(); });
 
@@ -150,5 +153,56 @@ describe("ready-made bots gallery", () => {
     expect(onDialog).not.toHaveBeenCalled();
     expect(botLimitShown()).toBe(true);
     closeBotLimit();
+  });
+
+  it("shows what each bot is best for, and what it needs, before first use", () => {
+    render("plant");
+    const card = host.querySelector('[data-ready-bot="plant-care"]')!.textContent;
+    expect(card).toContain("Best for: keeping a journal of your houseplants");
+    expect(card).toContain("Try: “Add my monstera: living room, bright indirect light”");
+    render("data engineer");
+    const engineer = host.querySelector('[data-ready-bot="agency-data-engineer"]')!.textContent;
+    expect(engineer).toContain("Best for: Design a medallion lakehouse for our orders data");
+    expect(engineer).not.toContain("Try:");
+    render("inbox");
+    const inbox = host.querySelector('[data-ready-bot="inbox"]')!.textContent;
+    expect(inbox).toContain("Works best with Gmail");
+  });
+
+  it("narrows to a specialty inside a category, with a count on each chip", () => {
+    render();
+    flushSync(() => chip("Engineering ·").click());
+    const engineering = READY_BOTS.filter((bot) => readyBotDivision(bot) === "engineering");
+    expect(cards()).toEqual(engineering.slice(0, 24).map((bot) => bot.id));
+    expect(host.textContent).toContain(`Showing 24 of ${engineering.length}`);
+    expect(cards()).toContain("agency-data-engineer");
+    expect(cards()).not.toContain("agency-ui-designer");
+    const allChips = [...host.querySelectorAll("button")].filter((candidate) => candidate.textContent === "All");
+    flushSync(() => allChips[1]!.click());
+    expect(cards()).toEqual(READY_BOTS.slice(0, 24).map((bot) => bot.id));
+  });
+
+  it("recommends the bots whose apps are already connected", () => {
+    opened.state = { config: { gmail: { configured: true } } as never, bots: [] };
+    render();
+    expect(host.textContent).toContain("Recommended for you");
+    expect(host.textContent).toContain("Uses Gmail you already connected");
+    expect(host.textContent).toContain("Inbox");
+  });
+
+  it("shows the bots recently opened to review, with when", () => {
+    localStorage.setItem("sanremes:recent-ready-bots", JSON.stringify([{ id: "plant-care", at: Date.now() }]));
+    render();
+    expect(host.textContent).toContain("Recently viewed");
+    expect(host.textContent).toContain("Viewed just now");
+    expect(host.textContent).toContain("Fern");
+  });
+
+  it("landing on one bot from the palette clears the filters so its card is on the page", () => {
+    render();
+    flushSync(() => button("Design").click());
+    expect(cards()).not.toContain("plant-care");
+    render("plant", "plant-care");
+    expect(cards()).toEqual(["plant-care"]);
   });
 });

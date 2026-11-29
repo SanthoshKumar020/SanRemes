@@ -1,8 +1,9 @@
-import { useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { ChevronRight, Inbox, LayoutTemplate, MessageSquarePlus, Monitor, PenLine, Plus, Users, X } from "lucide-react";
 import { cn } from "@/lib/cn";
 import { t } from "@/lib/i18n";
 import { relativeTime } from "@/lib/memory";
+import { onOpenTeamLibrary } from "@/lib/open-team-library";
 import { useShowThreads } from "@/lib/thread-preferences";
 import { api, openBot, openThread, useStore, type Bot as StoreBot } from "@/state/store";
 import { openInbox, useInboxSupport, useInboxView } from "@/state/inbox";
@@ -176,6 +177,8 @@ export function HomeDashboard() {
   const [guideDismissed, setGuideDismissed] = useState(homeGuideDismissed);
   const [firstWinHidden, setFirstWinHidden] = useState(firstWinDismissed);
   const [libraryOpen, setLibraryOpen] = useState(false);
+  const [libraryFocusBot, setLibraryFocusBot] = useState<string | null>(null);
+  useEffect(() => onOpenTeamLibrary((botId) => { setLibraryFocusBot(botId); setLibraryOpen(true); }), []);
   const findBotRef = useRef<HTMLButtonElement | null>(null);
   const bots = useMemo(() => state.bots.filter((bot) => !bot.hidden), [state.bots]);
   const selected = bots.find((bot) => bot.id === state.selectedId) ?? bots[0] ?? null;
@@ -537,7 +540,7 @@ export function HomeDashboard() {
           </>
         )}
       </div>
-      {libraryOpen && <TeamLibraryPanel returnFocusRef={findBotRef} onClose={() => setLibraryOpen(false)} onImported={() => setLibraryOpen(false)} />}
+      {libraryOpen && <TeamLibraryPanel returnFocusRef={findBotRef} focusBotId={libraryFocusBot} onClose={() => setLibraryOpen(false)} onImported={() => setLibraryOpen(false)} />}
     </main>
   );
 }

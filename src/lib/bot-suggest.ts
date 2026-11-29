@@ -1,4 +1,5 @@
-import { READY_BOTS, readyBotCopy, type ReadyBot } from "./ready-bots";
+import { READY_BOTS, type ReadyBot } from "./ready-bots";
+import { catalogEntry } from "./catalog-search";
 
 export interface BotSuggestion {
   bot: ReadyBot;
@@ -70,15 +71,9 @@ export function scoreFields(
 }
 
 function scoreBot(bot: ReadyBot, terms: string[], phrase: string): { score: number; terms: string[] } {
-  const copy = readyBotCopy(bot);
-  return scoreFields({
-    name: bot.name,
-    title: copy.title,
-    description: copy.description,
-    asks: bot.tryAsking.join(" "),
-    soul: bot.soul,
-    aliases: bot.aliases ?? [],
-    category: bot.category,
+  return scoreFields(catalogEntry(bot)?.fields ?? {
+    name: bot.name, title: bot.title, description: bot.description, asks: bot.tryAsking.join(" "),
+    soul: bot.soul, aliases: bot.aliases ?? [], category: bot.category,
   }, terms, phrase);
 }
 

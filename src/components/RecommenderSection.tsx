@@ -6,7 +6,7 @@ import { TemplateJobCard } from "@/components/TemplateJobCard";
 import { configuredAppSlugs, readyBotBadges, useAppLabels, type CapabilityBadge } from "@/lib/bot-capabilities";
 import { t } from "@/lib/i18n";
 import { OUTCOME_TEMPLATES } from "@/lib/outcome-templates";
-import { readyBot, readyBotCopy } from "@/lib/ready-bots";
+import { readyBot, readyBotBestFor, readyBotCopy } from "@/lib/ready-bots";
 import { recommend, type Recommendation } from "@/lib/recommend";
 import { useStartOutcome } from "@/lib/start-outcome";
 import { deleteSavedTemplate, savedAsOutcomeTemplate, useSavedTemplates } from "@/lib/saved-templates";
@@ -109,6 +109,7 @@ function RecommendationRow({ recommendation, badges, busy, onStart }: {
       <div className="min-w-0 flex-1">
         <p className="truncate text-[13px] font-medium text-ink">{recommendation.name} · {kind}</p>
         <p className="truncate text-[12px] text-ink-tertiary">{recommendation.outcome}</p>
+        {bot && <p className="truncate text-[12px] text-ink-tertiary">{t("readyBots.bestFor", { text: readyBotBestFor(bot) })}</p>}
         <CapabilityBadges badges={badges} />
       </div>
       <button type="button" disabled={busy} onClick={onStart}

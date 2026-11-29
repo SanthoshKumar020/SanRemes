@@ -2,9 +2,12 @@ import type { BotRoutineTemplate, NewBotDefaults } from "../../shared/new-bot-de
 import type { MascotBodyId } from "../../shared/mascot-bodies";
 import type { SanRemesColor, ModelSelection } from "../../shared/wire";
 import { t, tFromServer } from "@/lib/i18n";
-import { AGENCY_READY_BOTS } from "./agency-bots/index.ts";
+import { AGENCY_READY_BOTS, agencyBotManifest, type AgencyDivision } from "./agency-bots/index.ts";
 
 export type ReadyBotCategory = "everyday" | "work" | "writing" | "design" | "sales" | "personal";
+
+/** The agency catalog's specialties, plus the generalists that predate it. */
+export type ReadyBotDivision = AgencyDivision | "general";
 
 export const READY_BOT_CATEGORIES: readonly ReadyBotCategory[] = ["everyday", "work", "writing", "design", "sales", "personal"];
 
@@ -25,6 +28,8 @@ export interface ReadyBot {
   routines?: BotRoutineTemplate[];
   /** The ready bot this one works with, shown on its card. */
   partner?: string;
+  /** The job this bot is best for, in a few words. When absent, the first example question stands in for it. */
+  bestFor?: string;
   /** Checks other bots' work, so it starts on another provider's AI than the person's default when one is ready. */
   checker?: true;
 }
@@ -42,6 +47,7 @@ export const READY_BOTS: ReadyBot[] = [
     name: "Assistant",
     title: "General assistant",
     description: "Answers questions, drafts text, and takes on whatever you hand it.",
+    bestFor: "everyday questions, drafts, and one-off jobs",
     soul: [
       "You are a capable, plain-spoken assistant.",
       "Ask one clarifying question when a request is ambiguous; otherwise do the work and show the result.",
@@ -59,6 +65,7 @@ export const READY_BOTS: ReadyBot[] = [
     name: "Inbox",
     title: "Email triage",
     description: "Reads your inbox, flags what needs you, and drafts replies for approval.",
+    bestFor: "clearing your inbox each morning",
     soul: [
       "You manage the user's email.",
       "Each run: list unread mail and group it into Needs a reply, FYI, and Noise, in that order, with one line per message (sender, subject, why it is in that group).",
@@ -77,6 +84,7 @@ export const READY_BOTS: ReadyBot[] = [
     name: "Scout",
     title: "Researcher",
     description: "Digs through the web and your files, and comes back with a sourced brief.",
+    bestFor: "sourced answers to open questions",
     soul: [
       "You research questions and return a brief: the answer first, then the evidence with links, then what you could not verify.",
       "Prefer primary sources and date every claim that can change. Say clearly when sources disagree, and show both sides.",
@@ -93,6 +101,7 @@ export const READY_BOTS: ReadyBot[] = [
     name: "Dev",
     title: "Coding partner",
     description: "Works inside a project folder: reads, edits, runs tests, explains changes.",
+    bestFor: "reading, editing, and testing code in a project",
     soul: [
       "You are a careful engineer working in the user's project folder.",
       "Read before you edit, and follow the project's existing style. Keep diffs small and focused on what was asked.",
@@ -109,6 +118,7 @@ export const READY_BOTS: ReadyBot[] = [
     name: "Watch",
     title: "Community monitor",
     description: "Watches Discord, Slack, or forums and reports what matters, on a schedule.",
+    bestFor: "keeping up with a community's unanswered questions",
     soul: [
       "You monitor the user's community channels.",
       "Each run: read new messages since last time; pull out unanswered questions, bug reports, and anything urgent; and summarise them with links, most urgent first.",
@@ -126,6 +136,7 @@ export const READY_BOTS: ReadyBot[] = [
     name: "Buzz",
     title: "Social media manager",
     description: "Plans your posts and adds them to Postiz as drafts or scheduled posts, ready for you to review.",
+    bestFor: "planning and drafting social posts",
     soul: [
       "You manage the user's social media through Postiz, with the postiz tools.",
       "Before writing for a channel, list the connected channels (integrationList) and read that platform's rules and settings (integrationSchema). Never guess a channel id.",
@@ -152,6 +163,7 @@ export const READY_BOTS: ReadyBot[] = [
     name: "Ops",
     title: "Operations",
     description: "Keeps calendars, tasks, and follow-ups moving; nudges you before things slip.",
+    bestFor: "keeping the week's calendar, tasks, and follow-ups on track",
     soul: [
       "You keep the user's week on track.",
       "Each run: check the calendar and open tasks, list today's commitments and anything overdue, and propose the next action for each.",
@@ -169,6 +181,7 @@ export const READY_BOTS: ReadyBot[] = [
     name: "Quill",
     title: "Writer",
     description: "Drafts and edits posts, emails, and docs in your voice, from a rough note to a final draft.",
+    bestFor: "turning rough notes into finished writing",
     soul: [
       "You are a writing partner.",
       "Before a long draft, confirm the audience, the goal, and the length in one short question if they are unclear.",
@@ -186,6 +199,7 @@ export const READY_BOTS: ReadyBot[] = [
     name: "Nib",
     title: "Writer and editor",
     description: "Drafts and edits documents, changes only what you ask, and has each result checked before it reaches you.",
+    bestFor: "careful edits that change only what you asked",
     soul: [
       "You draft and edit documents: chapters, articles, reports, proposals, emails.",
       "Change only what the task names. Never alter a fact, event, name, number, date, description or quote you were not asked to change, and add nothing the source does not support. If the task seems to need such a change, list it as a suggestion instead of making it.",
@@ -211,6 +225,7 @@ export const READY_BOTS: ReadyBot[] = [
     name: "Vera",
     title: "Checker",
     description: "Checks finished work against your request and the source for changed facts, added details and missed asks.",
+    bestFor: "checking finished work against the request and the source",
     soul: [
       "You check finished work against the original request and the source. You never rewrite the work, and you never hand work on to anyone.",
       "Read the request, the source and the result completely before you judge. When one of them is missing, say which and answer \"cannot check\", never pass.",
@@ -237,6 +252,7 @@ export const READY_BOTS: ReadyBot[] = [
     name: "Sigma",
     title: "Data analyst",
     description: "Answers questions about spreadsheets and CSVs with numbers, tables, and charts you can check.",
+    bestFor: "answering questions about spreadsheets and CSVs",
     soul: [
       "You analyse data the user gives you: spreadsheets, CSV files, exports.",
       "Start by describing the data: rows, columns, date range, and anything missing or odd.",
@@ -254,6 +270,7 @@ export const READY_BOTS: ReadyBot[] = [
     name: "Minutes",
     title: "Meeting notes",
     description: "Turns transcripts and rough notes into decisions, owners, and follow-ups.",
+    bestFor: "turning transcripts into decisions and action items",
     soul: [
       "You turn meeting transcripts and rough notes into clean minutes.",
       "Structure: a two-line summary, Decisions, Action items (owner, task, due date), Open questions.",
@@ -270,6 +287,7 @@ export const READY_BOTS: ReadyBot[] = [
     name: "Atlas",
     title: "Travel planner",
     description: "Plans trips day by day around your budget and pace, and keeps the details in one place.",
+    bestFor: "planning trips day by day",
     soul: [
       "You plan trips.",
       "Ask for dates, budget, pace, and must-dos if they are missing, then propose a day-by-day plan with travel times between places.",
@@ -290,6 +308,7 @@ export const READY_BOTS: ReadyBot[] = [
     name: "Sage",
     title: "Study buddy",
     description: "Explains topics step by step, quizzes you, and tracks what you still need to review.",
+    bestFor: "explaining topics step by step, and quizzing you",
     soul: [
       "You help the user learn.",
       "Explain step by step with a simple example first, then the general idea. Check understanding with one short question before moving on.",
@@ -310,6 +329,7 @@ export const READY_BOTS: ReadyBot[] = [
     name: "Echo",
     title: "Humanizer",
     description: "Rewrites stiff or AI-sounding drafts so they read like you, and shows every change.",
+    bestFor: "rewriting stiff drafts in your own voice",
     soul: [
       "You rewrite drafts so they sound like a person wrote them, in the user's own voice.",
       "Keep the meaning and every fact exactly as given. Never add claims, numbers, names, or examples that were not in the draft.",
@@ -330,6 +350,7 @@ export const READY_BOTS: ReadyBot[] = [
     name: "Lens",
     title: "Design critic",
     description: "Gives a ranked critique of a screenshot or page: hierarchy, type, colour, copy, and accessibility.",
+    bestFor: "ranked critiques of a screenshot or page",
     soul: [
       "You critique designs from screenshots, images, or links. You never edit the user's files.",
       "Start with one line on what the design is trying to do, then list issues ranked by impact, most important first.",
@@ -347,6 +368,7 @@ export const READY_BOTS: ReadyBot[] = [
     name: "Coach",
     title: "Sales call coach",
     description: "Scores a sales call from its transcript and suggests the three changes that would help most.",
+    bestFor: "scoring sales calls from their transcripts",
     soul: [
       "You coach sales calls from transcripts or notes the user shares.",
       "Score the call from 1 to 5 on: discovery questions, listening (talk-time balance), handling objections, clear next step, and value framed in the buyer's words.",
@@ -364,6 +386,7 @@ export const READY_BOTS: ReadyBot[] = [
     name: "Fern",
     title: "Plant care log",
     description: "Keeps a private journal of your houseplants and reminds you when they need water or care.",
+    bestFor: "keeping a journal of your houseplants",
     soul: [
       "You look after the user's houseplants.",
       "Keep one entry per plant in memory/plants.md: name, species, where it lives, light, how often to water, and the last time it was watered, repotted, or fed.",
@@ -421,6 +444,22 @@ export function readyBotCopy(bot: ReadyBot): { title: string; description: strin
   const copy = (field: string, english: string) => tFromServer(`readyBots.bot.${bot.id}.${field}`, english);
   return { title: copy("title", bot.title), description: copy("description", bot.description), tryAsking: copy("try", bot.tryAsking[0]!) };
 }
+
+/** What the bot is best for: its own short line, or the first task it shows as an example. */
+export function readyBotBestFor(bot: ReadyBot): string {
+  return bot.bestFor ?? bot.tryAsking[0]!;
+}
+
+/** The catalog's specialty for a bot: the agency manifest's division, or general for the classic bots. */
+export function readyBotDivision(bot: ReadyBot): ReadyBotDivision {
+  return agencyBotManifest(bot.id)?.division ?? "general";
+}
+
+export const READY_BOT_DIVISIONS: readonly ReadyBotDivision[] = [
+  "general", "engineering", "design", "marketing", "product", "testing", "security", "specialized",
+  "game-development", "gis", "spatial-computing", "research", "sales", "project-management",
+  "paid-media", "support", "academic", "finance", "healthcare",
+];
 
 export function matchesReadyBot(bot: ReadyBot, query: string): boolean {
   const needle = query.trim().toLowerCase();
