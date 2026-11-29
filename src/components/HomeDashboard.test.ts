@@ -262,11 +262,31 @@ describe("HomeDashboard", () => {
     expect(card).not.toBeNull();
     expect(card?.textContent).toContain("Ada is asking you");
     expect(card?.textContent).toContain("Which model?");
-    expect(card?.querySelector(".bg-warning")).not.toBeNull();
+    expect(card?.querySelector('[class*="bg-warning"]')).not.toBeNull();
     click(button("Open conversation"));
     expect(openThreadMock).toHaveBeenCalledExactlyOnceWith(
       expect.anything(), { botId: "bot-1", threadId: "thread-1" }, state, expect.anything(),
     );
+  });
+
+  it("needs-you card's action is the primary button while something needs deciding", () => {
+    const item = { kind: "question", id: "n1", at: 1, botId: "bot-1", threadId: "thread-1", text: "Which model?" } as unknown as NeedsYouItem;
+    teamPeople = { people: [], me: null, admin: false, needsYou: [item] } as unknown as TeamPeople;
+    state = { ...state, bots: [makeBot()] };
+    render();
+    const action = button("Open conversation");
+    expect(action).not.toBeNull();
+    expect(action?.className).toContain("ui-button-primary");
+  });
+
+  it("a bot waiting on you reads in warning, not the same quiet grey as idle", () => {
+    state = { ...state, bots: [makeBot({ activity: "waiting-on-you" }), makeBot({ id: "bot-2", threadId: "thread-2", name: "Bo", activity: "idle" })] };
+    render();
+    const rows = [...host.querySelectorAll('[data-home-section="bots"] li')];
+    expect(rows.length).toBe(2);
+    expect(rows[0]?.textContent).toContain("Needs you");
+    expect(rows[0]?.querySelector(".text-warning")).not.toBeNull();
+    expect(rows[1]?.querySelector(".text-warning")).toBeNull();
   });
 
   it("an undecided inbox row opens the inbox on its line", () => {

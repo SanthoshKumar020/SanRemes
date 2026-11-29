@@ -159,6 +159,19 @@ export function PanelHero({ bot, activeState, patch, editorOpen, onToggleEditor 
         </button>
       )}
       <p data-panel-scope className="mt-1 text-[12px] leading-4 text-ink-tertiary">{t("botPanel.scope.forBot", { name: bot.name })}</p>
+      {bot.activity === "working" || bot.activity === "waiting-on-you" || bot.activity === "dead" ? (
+        <p role="status" data-panel-status={bot.activity}
+          className={cn("mt-1.5 flex items-center gap-1.5 text-[12px] leading-4",
+            bot.activity === "waiting-on-you" && "font-medium text-warning",
+            bot.activity === "dead" && "font-medium text-danger",
+            bot.activity === "working" && "text-ink-secondary")}>
+          <span aria-hidden="true" className={cn("size-2 rounded-full",
+            bot.activity === "working" && "bg-success",
+            bot.activity === "waiting-on-you" && "bg-warning",
+            bot.activity === "dead" && "bg-danger")} />
+          {t(bot.activity === "working" ? "home.bots.working" : bot.activity === "waiting-on-you" ? "home.bots.waiting" : "home.bots.dead")}
+        </p>
+      ) : null}
     </div>
   );
 }

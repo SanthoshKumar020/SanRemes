@@ -52,7 +52,13 @@ function FeatureRow({ name }: { name: Feature }) {
 function PowerModeRow() {
   const on = usePowerMode();
   return (
-    <SettingRow title={t("settings.powerMode.title")} subtitle={t("settings.powerMode.subtitle")}>
+    <SettingRow
+      title={t("settings.powerMode.title")}
+      subtitle={<>
+        {t("settings.powerMode.subtitle")}
+        <span className="mt-0.5 block text-[12px] leading-4 text-ink-tertiary">{t("settings.powerMode.whenToUse")}</span>
+      </>}
+    >
       <Switch data-settings-power-switch="" checked={on} aria-label={t("settings.powerMode.title")} onClick={() => setPowerMode(!on)} />
     </SettingRow>
   );

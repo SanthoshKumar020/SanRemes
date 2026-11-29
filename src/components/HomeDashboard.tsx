@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState, useCallback } from "react";
-import { ChevronRight, Inbox, LayoutTemplate, MessageSquarePlus, Monitor, PenLine, Plus, Users, X } from "lucide-react";
+import { ChevronRight, Hand, Inbox, LayoutTemplate, MessageSquarePlus, Monitor, PenLine, Plus, Users, X } from "lucide-react";
 import { cn } from "@/lib/cn";
 import type { ActivityEntry } from "@/lib/activity";
 import { buildFeedItems, inboxRowToFeedInput, needsYouToFeedInput, type FeedNeedInput } from "@/lib/activity-feed";
@@ -114,13 +114,13 @@ function greetingKey(hour: number): GreetingKey {
   return hour < 12 ? "home.greeting.morning" : hour < 18 ? "home.greeting.afternoon" : "home.greeting.evening";
 }
 
-const BOT_STATUS: Record<NonNullable<StoreBot["activity"]> | "idle", { key: LocaleKey; dot: string }> = {
-  working: { key: "home.bots.working", dot: "bg-success" },
-  "waiting-on-you": { key: "home.bots.waiting", dot: "bg-warning" },
-  idle: { key: "home.bots.idle", dot: "bg-ink-tertiary" },
-  "no-signal": { key: "home.bots.noSignal", dot: "bg-warning" },
-  dead: { key: "home.bots.dead", dot: "bg-danger" },
-  "parked.computer": { key: "home.bots.parked", dot: "bg-ink-tertiary" },
+const BOT_STATUS: Record<NonNullable<StoreBot["activity"]> | "idle", { key: LocaleKey; dot: string; tone: string }> = {
+  working: { key: "home.bots.working", dot: "bg-success", tone: "" },
+  "waiting-on-you": { key: "home.bots.waiting", dot: "bg-warning", tone: "font-medium text-warning" },
+  idle: { key: "home.bots.idle", dot: "bg-ink-tertiary", tone: "" },
+  "no-signal": { key: "home.bots.noSignal", dot: "bg-warning", tone: "" },
+  dead: { key: "home.bots.dead", dot: "bg-danger", tone: "font-medium text-danger" },
+  "parked.computer": { key: "home.bots.parked", dot: "bg-ink-tertiary", tone: "" },
 };
 
 export { briefCompletedToday, type BriefDoneItem } from "@/lib/activity-feed";
@@ -296,13 +296,15 @@ export function HomeDashboard() {
         {(attention || attentionRow) && (
           <section data-home-section="attention" aria-label={t("home.attention.title")} className="rounded-xl border border-warning/40 bg-warning/5 p-4">
             <div className="flex flex-col items-start gap-3 sm:flex-row sm:items-start">
-              <span aria-hidden="true" className="mt-1.5 size-2 shrink-0 rounded-full bg-warning" />
+              <span aria-hidden="true" className="flex size-8 shrink-0 items-center justify-center rounded-full bg-warning/15 text-warning">
+                <Hand size={16} />
+              </span>
               <div className="min-w-0 flex-1">
                 <h2 className="text-[17px] font-semibold leading-6 text-ink">{t("home.attention.title")}</h2>
                 <p className="mt-0.5 truncate text-[13px] leading-[18px] text-ink">{attentionTitle}</p>
                 {attentionText && <p className="mt-0.5 truncate text-[13px] leading-[18px] text-ink-secondary">{attentionText}</p>}
               </div>
-              <button type="button" className="ui-button shrink-0 touch:min-h-10" onClick={openAttention}>
+              <button type="button" className="ui-button ui-button-primary shrink-0 touch:min-h-10" onClick={openAttention}>
                 {t(attentionRow || !attention?.threadId ? "home.attention.openInbox" : "home.attention.openConversation")}
               </button>
             </div>
@@ -403,7 +405,7 @@ export function HomeDashboard() {
                       className="flex w-full min-w-0 items-center gap-3 rounded-xl px-3 py-2 text-left hover:bg-ink/[0.06] focus-visible:outline focus-visible:outline-2 focus-visible:outline-focus touch:py-3">
                       <span aria-hidden="true" className={cn("size-2 shrink-0 rounded-full", status.dot)} />
                       <span className="min-w-0 flex-1 truncate text-[13px] font-medium leading-[18px] text-ink">{bot.name}</span>
-                      <span className="shrink-0 text-[12px] leading-4 text-ink-secondary">{t(status.key)}</span>
+                      <span className={cn("shrink-0 text-[12px] leading-4 text-ink-secondary", status.tone)}>{t(status.key)}</span>
                     </button>
                   </li>
                 );
