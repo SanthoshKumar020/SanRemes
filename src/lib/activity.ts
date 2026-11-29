@@ -80,6 +80,15 @@ export function formatValue(value: unknown): string {
   return text.length > 160 ? `${text.slice(0, 157)}…` : text;
 }
 
+/** A changed setting in plain words: the field's own name, not its code name. An unknown field falls back to its
+ * path spaced out, so the log never hides a change behind a missing key. */
+export function changeFieldLabel(path: string): string {
+  const base = path.split(".")[0] ?? path;
+  const key = `activity.field.${base}` as LocaleKey;
+  if (known(key)) return t(key);
+  return base.replace(/([a-z0-9])([A-Z])/g, "$1 $2").replace(/^./, (first) => first.toUpperCase());
+}
+
 import type { ActivityOutcome, ActivityRow } from "../../shared/activity";
 
 export type { ActivityOutcome, ActivityRow };

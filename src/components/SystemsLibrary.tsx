@@ -1,7 +1,8 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { MoreHorizontal, Plus } from "lucide-react";
 
 import { attachThread, createSystem, deleteSystem, duplicateSystem, setBotDefault, systemUsage, updateSystem, useSystems, type SystemInput, type SystemRecord } from "@/lib/systems";
+import { downloadSystemFile, parseSystemImport, systemExportText, systemShareFilename } from "@/lib/system-share";
 import { SYSTEMS_STRINGS as S } from "@/lib/systems-strings";
 import { useStore, type Bot } from "@/state/store";
 import { SystemsBuilder } from "./SystemsBuilder";
@@ -17,6 +18,17 @@ export function SystemsLibrary() {
   const [editing, setEditing] = useState<SystemRecord | "new" | null>(null);
   const [deleted, setDeleted] = useState<SystemRecord | null>(null);
   const [actionError, setActionError] = useState("");
+  const importInput = useRef<HTMLInputElement>(null);
+
+  /** A shared file imports as a new System: its name and instructions, never the sender's id or version. */
+  const importFile = async (file: File) => {
+    const input = parseSystemImport(await file.text());
+    if (!input) {
+      setActionError(S.importFailed);
+      return;
+    }
+    await run(() => createSystem(input));
+  };
   const bots = state.bots.filter((bot) => !bot.hidden);
   const data = { systems, botDefaults, threadAttachments };
 
@@ -71,6 +83,7 @@ export function SystemsLibrary() {
   const rowItems = (system: SystemRecord): SidebarMenuItem[] => [
     { key: "edit", label: S.edit, onSelect: () => setEditing(system) },
     { key: "duplicate", label: S.duplicate, onSelect: () => { void run(() => duplicateSystem(system.id)); } },
+    { key: "export", label: S.exportSystem, onSelect: () => downloadSystemFile(systemShareFilename(system.name), systemExportText(system)) },
     {
       key: "default",
       label: S.setAsDefault,
@@ -107,10 +120,21 @@ export function SystemsLibrary() {
     <div className="flex flex-col gap-3">
       <div className="flex items-center justify-between gap-3">
         <h2 className="text-[17px] font-semibold leading-6 text-ink">{S.systemsTitle}</h2>
-        <button type="button" className="ui-button ui-button-primary ui-button-pill touch:min-h-10" onClick={() => setEditing("new")}>
-          <Plus size={16} aria-hidden="true" />
-          {S.newSystem}
-        </button>
+        <span className="flex items-center gap-2">
+          <button type="button" className="ui-button ui-button-pill touch:min-h-10" onClick={() => importInput.current?.click()}>
+            {S.importSystem}
+          </button>
+          <input ref={importInput} type="file" accept=".json,application/json" className="hidden" aria-label={S.importSystem}
+            onChange={(event) => {
+              const file = event.target.files?.[0];
+              event.target.value = "";
+              if (file) void importFile(file);
+            }} />
+          <button type="button" className="ui-button ui-button-primary ui-button-pill touch:min-h-10" onClick={() => setEditing("new")}>
+            <Plus size={16} aria-hidden="true" />
+            {S.newSystem}
+          </button>
+        </span>
       </div>
       {actionError && <p className="text-[13px] leading-[18px] text-danger">{actionError}</p>}
       {deleted && (

@@ -2,7 +2,7 @@ import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, describe, expect, it } from "vitest";
 
-import { activityQuery, describeEntry, formatValue, whoLabel, type ActivityEntry } from "@/lib/activity";
+import { activityQuery, changeFieldLabel, describeEntry, formatValue, whoLabel, type ActivityEntry } from "@/lib/activity";
 import { setLocale } from "@/lib/i18n";
 import { ActivityRow } from "./ActivitySection";
 
@@ -27,10 +27,21 @@ describe("activity helpers", () => {
     expect(describeEntry(visibility)).toBe("Changed who can see a bot: Payroll");
     expect(describeEntry(approval)).toBe("Approved: Bash in Ops");
     expect(describeEntry({ ...visibility, action: "future.thing", target: undefined })).toBe("future.thing");
+    expect(describeEntry({ ...visibility, action: "bot.allowlist.add", target: { kind: "bot", id: "b1", name: "Ops" } }))
+      .toBe("Saved a command the bot may run without asking: Ops");
+    expect(describeEntry({ ...visibility, action: "bot.allowlist.remove", target: { kind: "bot", id: "b1", name: "Ops" } }))
+      .toBe("Removed a saved command: Ops");
     expect(whoLabel("Command line")).toBe("Command line");
     expect(whoLabel("")).toBe("—");
     expect(formatValue({ people: ["ada@example.test"] })).toBe('{"people":["ada@example.test"]}');
     expect(formatValue(null)).toBe("—");
+  });
+
+  it("names changed settings in plain words, and never hides an unknown one", () => {
+    expect(changeFieldLabel("approvalMode")).toBe("Approval mode");
+    expect(changeFieldLabel("connectorScopes.apps.gmail")).toBe("App access");
+    expect(changeFieldLabel("outbound.policy")).toBe("Sends");
+    expect(changeFieldLabel("futureField")).toBe("Future Field");
   });
 });
 
@@ -39,7 +50,7 @@ describe("activity row", () => {
     const html = renderToStaticMarkup(createElement(ActivityRow, { entry: visibility }));
     expect(html).toContain("boss@example.test");
     expect(html).toContain("Changed who can see a bot: Payroll");
-    expect(html).toContain("Changed: visibility");
+    expect(html).toContain("Changed: Who can see it");
     expect(html).toContain('aria-expanded="false"');
   });
 

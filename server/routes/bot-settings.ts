@@ -1,5 +1,6 @@
 import { approvalModeFor, type ApprovalMode } from "../../shared/approval-mode.ts";
 import { botAvatarUrlFromStoredPath } from "../../shared/bot-avatar.ts";
+import type { AdminActionRow } from "../admin-activity.ts";
 import type { CommandAllowlistResponse } from "../../shared/command-allowlist.ts";
 import type { WireBot } from "../../shared/wire.ts";
 import { deleteAttachment, saveImage } from "../attachments.ts";
@@ -28,8 +29,10 @@ export interface BotSettingsRouteDeps {
   store: Store;
   cfg: AppConfig;
   registry: Pick<ProviderRegistry, "get">;
-  commandAllowlist: Pick<CommandAllowlistStore, "add" | "remove">;
+  commandAllowlist: Pick<CommandAllowlistStore, "add" | "remove" | "list" | "counts">;
   commandAllowlistDrivers: ReadonlySet<string>;
+  /** The audit log's record for a saved or removed command grant; absent in tests that never touch the allowlist. */
+  record?(auth: RequestAuth, row: Omit<AdminActionRow, "at" | "actor">): void;
   cloudHome: boolean;
   cloudOwnerProfileFields: readonly ("name" | "title" | "description" | "soul" | "notifications")[];
   hostedModels: ReturnType<typeof hostedModelPolicy>;
@@ -68,7 +71,7 @@ export function createBotSettingsRoutes(deps: BotSettingsRouteDeps): RouteHandle
     commandAllowlistDrivers: COMMAND_ALLOWLIST_DRIVERS, cloudHome: CLOUD_HOME, cloudOwnerProfileFields: CLOUD_OWNER_PROFILE_FIELDS,
     hostedModels, supportsApprovalMode, directTurnBots, broadcast, notificationListed, wireBot, cloudOwnerSession, storedAvatarExists,
     requestedTaskBot, threadBusy, activeGroupTurnForBot, checkedModelSelection, engineSwitchNeedsAsk, readCursor,
-    canManageCommandAllowlist, commandAllowlistResponse, cardAnswerRefusal,
+    canManageCommandAllowlist, commandAllowlistResponse, cardAnswerRefusal, record,
   } = deps;
   const pinnedClientThread = pinnedClientThreadGuard(store);
   return async ({ req, res, url, path, method, auth, json, readBody }) => {
@@ -194,6 +197,11 @@ export function createBotSettingsRoutes(deps: BotSettingsRouteDeps): RouteHandle
       if (changed) broadcast({ kind: "bot", bot: visible });
       return json(res, 200, { bot: visible });
     }
+    // Two segments, so the bot-lifecycle route's GET /api/bots/:id never reads this as a bot id.
+    if (path === "/api/bots/command-allowlist/counts" && method === "GET") {
+      if (!canManageCommandAllowlist(auth)) return json(res, 403, { error: "Only the owner or an admin can manage command permissions." });
+      return json(res, 200, { counts: commandAllowlist.counts() });
+    }
     m = path.match(/^\/api\/bots\/([\w-]+)\/command-allowlist(?:\/([\w-]+))?$/);
     if (m && ["GET", "POST", "DELETE"].includes(method)) {
       if (!canManageCommandAllowlist(auth)) return json(res, 403, { error: "Only the owner or an admin can manage command permissions." });
@@ -207,10 +215,16 @@ export function createBotSettingsRoutes(deps: BotSettingsRouteDeps): RouteHandle
           return json(res, 400, { error: "This provider does not supply structured command approvals." });
         }
         commandAllowlist.add(bot.id, candidate);
+        record?.(auth, { category: "bot", action: "bot.allowlist.add", target: { kind: "bot", id: bot.id, name: bot.name },
+          after: { command: candidate.command, cwd: candidate.cwd } });
         return json(res, 200, commandAllowlistResponse(bot));
       }
       if (method === "DELETE" && m[2]) {
-        commandAllowlist.remove(bot.id, m[2]);
+        const ruleId = m[2];
+        const removed = commandAllowlist.list(bot.id).find((rule) => rule.id === ruleId);
+        commandAllowlist.remove(bot.id, ruleId);
+        if (removed) record?.(auth, { category: "bot", action: "bot.allowlist.remove", target: { kind: "bot", id: bot.id, name: bot.name },
+          before: { command: removed.command, cwd: removed.cwd } });
         return json(res, 200, commandAllowlistResponse(bot));
       }
       return json(res, 405, { error: "Unsupported command allowlist operation" });

@@ -102,6 +102,13 @@ export class CommandAllowlistStore {
     return this.rules.filter((rule) => rule.botId === botId).map(({ botId: _botId, ...rule }) => rule);
   }
 
+  /** Saved rule counts per bot, for the Safety center's overview; bots with none are absent. */
+  counts(): Record<string, number> {
+    const counts: Record<string, number> = {};
+    for (const rule of this.rules) counts[rule.botId] = (counts[rule.botId] ?? 0) + 1;
+    return counts;
+  }
+
   add(botId: string, value: CommandAllowlistCandidate): CommandAllowlistRule {
     this.assertWritable();
     validateBotId(botId);

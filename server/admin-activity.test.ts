@@ -127,6 +127,16 @@ describe("what a row records", () => {
     expect(botChangeRows({ id: "b" }, before, after).map((row) => row.changed)).toEqual([["approvalMode", "composio"]]);
   });
 
+  it("records a bot's outbound rule changing, and nothing when it stays put", () => {
+    const before = botAuditSnapshot({ id: "b", outbound: { policy: "ask" } });
+    const after = botAuditSnapshot({ id: "b", outbound: { policy: "allow" } });
+    expect(botChangeRows({ id: "b", name: "Legal" }, before, after)).toEqual([
+      { category: "bot", action: "bot.update", target: { kind: "bot", id: "b", name: "Legal" }, changed: ["outbound"],
+        before: { outbound: { policy: "ask" } }, after: { outbound: { policy: "allow" } } },
+    ]);
+    expect(botChangeRows({ id: "b" }, before, before)).toEqual([]);
+  });
+
   it("follows a bot's helper-model switch: putting a bot back on the helper decides where its text may go", () => {
     const off = botAuditSnapshot({ id: "b", helperModel: false });
     const on = botAuditSnapshot({ id: "b", helperModel: true });

@@ -54,6 +54,17 @@ describe("command allowlist", () => {
     expect(store.matches("bot-a", { ...candidate(), command: "echo file.ts" })).toBe(false);
   });
 
+  it("counts saved rules per bot for the Safety center, leaving bots with none out", () => {
+    const store = new CommandAllowlistStore(filename);
+    expect(store.counts()).toEqual({});
+    store.add("bot-a", candidate());
+    store.add("bot-a", { ...candidate(), command: "echo *.ts" });
+    store.add("bot-b", candidate());
+    expect(store.counts()).toEqual({ "bot-a": 2, "bot-b": 1 });
+    store.clear("bot-a");
+    expect(store.counts()).toEqual({ "bot-b": 1 });
+  });
+
   it("persists revocations and cannot remove a different bot's rule", () => {
     const store = new CommandAllowlistStore(filename);
     const a = store.add("bot-a", candidate());

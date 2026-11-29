@@ -5,7 +5,7 @@ import { api } from "@/state/store";
 import { routineLineText } from "@/lib/activity-text";
 import { cn } from "@/lib/cn";
 import { intlLocale, t } from "@/lib/i18n";
-import { ACTIVITY_WHATS, activityQuery, describeEntry, formatValue, whoLabel, type ActivityEntry, type ActivityFilters, type ActivityWhat } from "@/lib/activity";
+import { ACTIVITY_WHATS, activityQuery, changeFieldLabel, describeEntry, formatValue, whoLabel, type ActivityEntry, type ActivityFilters, type ActivityWhat } from "@/lib/activity";
 import type { LocaleKey } from "@/locales";
 import { Select } from "./Select";
 import { Card, SETTINGS_INLINE_INPUT, SettingRow, SettingsEmptyRow, SettingsFormFoot, SettingsGroup, SettingsLook, SettingsRows } from "./SettingsPrimitives";
@@ -28,7 +28,7 @@ export function ActivityRow({ entry }: { entry: ActivityEntry }) {
           {detail && (
             <button type="button" onClick={() => setOpen(!open)} aria-expanded={open} className="cursor-pointer mt-0.5 flex items-center gap-1 text-[12px] text-ink-secondary hover:text-ink">
               <ChevronRight size={12} className={cn("transition-transform", open && "rotate-90")} />
-              {t("activity.changed", { paths: (entry.changed ?? []).join(", ") || "—" })}
+              {t("activity.changed", { paths: (entry.changed ?? []).map(changeFieldLabel).join(", ") || "—" })}
             </button>
           )}
           {detail && open && entry.type === "admin" && (
@@ -38,7 +38,7 @@ export function ActivityRow({ entry }: { entry: ActivityEntry }) {
               <dd className="text-ink-secondary">{t("activity.after")}</dd>
               {(entry.changed ?? Object.keys({ ...entry.before, ...entry.after })).map((path) => (
                 <div key={path} className="contents">
-                  <dt className="font-mono text-ink-secondary">{path}</dt>
+                  <dt className="text-ink-secondary">{changeFieldLabel(path)}</dt>
                   <dd className="min-w-0 break-all font-mono text-ink">{formatValue(entry.before?.[path])}</dd>
                   <dd className="min-w-0 break-all font-mono text-ink">{formatValue(entry.after?.[path])}</dd>
                 </div>

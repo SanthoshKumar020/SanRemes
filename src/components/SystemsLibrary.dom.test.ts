@@ -131,4 +131,51 @@ describe("SystemsLibrary", () => {
     await renderLibrary();
     expect(host.textContent).toContain("No Systems yet.");
   });
+
+  it("imports a shared file as a new System, without the sender's id or version", async () => {
+    await renderLibrary();
+    const input = host.querySelector<HTMLInputElement>('input[type="file"]')!;
+    expect(input.getAttribute("aria-label")).toBe("Import from file");
+    const file = new File([JSON.stringify({ ...cannedSystems[0], id: "someone-elses-id", version: 9 })], "job-application.system.json", { type: "application/json" });
+    Object.defineProperty(input, "files", { value: [file] });
+    await act(async () => { input.dispatchEvent(new Event("change", { bubbles: true })); });
+    await act(async () => {});
+    const posted = apiMock.mock.calls.filter(([path, init]) => path === "/api/systems" && init?.method === "POST");
+    expect(posted).toHaveLength(1);
+    const body = JSON.parse(posted[0]![1]!.body!);
+    expect(body).not.toHaveProperty("id");
+    expect(body).not.toHaveProperty("version");
+    expect(body).toMatchObject({ name: "Job Application", instructions: "Never invent experience." });
+  });
+
+  it("says so when the file is not a System", async () => {
+    await renderLibrary();
+    const input = host.querySelector<HTMLInputElement>('input[type="file"]')!;
+    const file = new File(["not a system"], "broken.system.json", { type: "application/json" });
+    Object.defineProperty(input, "files", { value: [file] });
+    await act(async () => { input.dispatchEvent(new Event("change", { bubbles: true })); });
+    await act(async () => {});
+    expect(apiMock.mock.calls.filter(([path, init]) => path === "/api/systems" && init?.method === "POST")).toHaveLength(0);
+    expect(host.textContent).toContain("That file is not a System. Try another file.");
+  });
+
+  it("exports a System as a file from its row menu", async () => {
+    await renderLibrary();
+    const downloads: string[] = [];
+    const click = HTMLAnchorElement.prototype.click;
+    HTMLAnchorElement.prototype.click = function (this: HTMLAnchorElement) { downloads.push(this.download); };
+    vi.stubGlobal("URL", { ...URL, createObjectURL: () => "blob:system", revokeObjectURL: () => {} });
+    try {
+      const trigger = host.querySelector<HTMLButtonElement>('button[aria-label="Job Application"]')!;
+      await act(async () => { trigger.click(); });
+      await act(async () => {});
+      const item = Array.from(document.body.querySelectorAll('[role="menuitem"]')).find((entry) => entry.textContent === "Export as file") as HTMLElement;
+      expect(item).toBeDefined();
+      await act(async () => { item.click(); });
+      expect(downloads).toEqual(["job-application.system.json"]);
+    } finally {
+      HTMLAnchorElement.prototype.click = click;
+      vi.unstubAllGlobals();
+    }
+  });
 });

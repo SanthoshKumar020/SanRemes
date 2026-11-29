@@ -22,6 +22,7 @@ import { WorkspacesSection } from "../../WorkspacesSection";
 import { PowerPagePart } from "../PowerSection";
 import { useSettingsShell } from "../settings-shell";
 import { MoveSection } from "./PlacePages";
+import { SafetyDashboard } from "./SafetyDashboard";
 
 export function VaultPage() {
   return <div data-settings-block="saved" className="flex flex-col gap-6"><VaultSettings /></div>;
@@ -59,7 +60,8 @@ export function DataPage({ listed }: { listed?: boolean }) {
 }
 
 /** One place for permissions, allowlists and the audit log. Approval modes and allowlists are per bot, so the
- * rows show the selected bot's and open its panel, where they live; the log is this place's own, for admins. */
+ * rows show the selected bot's and open its panel, where they live; the dashboard below reads every bot's
+ * permissions at once, and the log is this place's own, for admins. */
 export function SafetySection({ listed }: { listed?: boolean }) {
   const { ctx } = useSettingsShell();
   const dispatch = useStoreDispatch();
@@ -91,6 +93,7 @@ export function SafetySection({ listed }: { listed?: boolean }) {
       </SettingsRows>
     </SettingsGroup>
     {allowlistBot && <CommandAllowlistDialog botId={allowlistBot.id} botName={allowlistBot.name} onClose={() => setAllowlistBot(null)} />}
+    <SafetyDashboard />
     {ctx.admin && <PowerPagePart anchor="activity" listed={listed}><ActivitySection /></PowerPagePart>}
   </>;
 }
