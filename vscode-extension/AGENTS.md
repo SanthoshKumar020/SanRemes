@@ -2,29 +2,25 @@
 
 ## The contract this extension relies on
 
-- `POST {base}/hooks/api/bots/<botId>/messages`, `Authorization: Bearer bak_…`,
-  JSON `{message, thread?, wait?}` (wait in seconds, max 300). See
-  `server/bot-api-host.ts` and `shared/bot-api.ts`.
-- `200 {reply, thread}`; `202 {thread, status: "working" | "needs_approval"}`;
-  `401` bad key, `403` API off / not allowed, `404` no such bot/thread,
-  `409` busy, `429` 10 calls a minute, `502` could not answer.
-- `GET` the same URL with `?thread=<id>` reads a thread back. A GET with no
-  thread answers 404 "no such thread" once the key and API are good — the
-  probe treats any HTTP answer as "server up", a refused connection as down.
-- The Bot API listens on the webhook receiver port (`:8800` on a laptop),
-  not the app port (`:8799`).
-- Approvals are answered over the Bot API since v0.4.0:
-  `GET /hooks/api/bots/<botId>/approvals` lists them and
-  `POST /hooks/api/bots/<botId>/approvals/<requestId>` answers one
-  (owner key only; see `server/routes/bot-api-extended.ts`). The desktop
-  app answers them the same way over `POST /api/bots/:botId/respond`.
-- There is no streaming and no model field: replies arrive whole, and the
-  model is the bot's own setting in the desktop app.
-- A key acting as the owner runs the bot at its own level with its file and
-  shell tools (`botApiThread()` in `server/index.ts` is false for owner
-  threads, so the `bot-api-fence.ts` confinement does not apply). A fenced
-  key can only answer from what the bot already knows; the panel detects
-  that refusal text and says so.
+The extension is Direct-only since v0.6.1: it talks to each provider's
+API from VS Code and has no desktop app and no server behind it. The old
+Bot API contract (`POST {base}/hooks/api/bots/<botId>/messages`, Bearer
+`bak_…`, webhook receiver port `:8800`) was removed in v0.6.1 — do not
+reintroduce it.
+
+- Copilot via `vscode.lm` (`selectChatModels({ vendor: "copilot" })`,
+  `LanguageModelChat`). No key; VS Code owns the GitHub session. The LM
+  API has no system role, so the system message is dropped, never folded
+  into user text — folding it made Copilot refuse every request.
+- Groq, OpenAI, DeepSeek, xAI Grok and Mistral over OpenAI-compatible
+  chat completions; Gemini over `generateContent`; Claude over the
+  Messages API. Keys live in SecretStorage (`sanremes.directKey.<provider>`),
+  masked to the last 4 characters for display, never logged.
+- There is no streaming for the key providers: replies arrive whole.
+  Copilot streams and the panel collects the fragments into one reply.
+- There are no document tools and no tool calls in Direct mode: replies
+  are plain text with ` ```edit:path ` / ` ```shell ` blocks the panel
+  applies behind the permission-mode gates.
 
 ## What version 2 adds over the chat-only version 1
 
@@ -58,9 +54,10 @@
   `pdf-lib`, DOCX text via `mammoth`, PDF text via `pdf2json` (a fork of pdf.js ported to Node,
   no DOM). Make a PDF/DOCX from the chat, DOCX↔PDF conversion, edit-as-text round trip
   (extract → edit in VS Code → regenerate). Words survive; layout, fonts and images do not.
-  Legacy `.doc` is refused plainly (needs LibreOffice). The bot's own filegen tools
-  (`filegen_document` / `filegen_pdf` / `filegen_presentation`) are taught in the message
-  footer; the panel offers Open on generated `.pdf` / `.docx` / `.pptx` paths in replies
+  Legacy `.doc` is refused plainly (needs LibreOffice). The provider
+  writes a document as a Markdown file through an edit block, or as plain
+  text the panel turns into a PDF or Word document with `/doc`; the panel
+  offers Open on `.pdf` / `.docx` / `.pptx` paths in replies
   (PDF opens in VS Code; Word/PowerPoint files are shown in the file manager — VS Code has
   no built-in editor for them). **documents.ts itself imports nothing heavy: the libraries
   live in documents-io.ts, loaded by dynamic import at first use. pdfjs-dist was removed
@@ -72,15 +69,12 @@
 - `src/video.ts`: video analysis, honest subset. The panel copies a picked
   video into `<workspace>/sanremes-videos/`, reads duration/size with
   ffprobe and extracts up to 4 keyframes with ffmpeg (both need ffmpeg on
-  PATH), shows the frames in the panel, and briefs the bot with the facts
-  and the path. The bot cannot see the frames and there is no transcript:
-  **there is no Bot API upload route** (`server/bot-api-host.ts` accepts
-  text-only `{message, thread?, wait?}`) and no turn transcription tool
-  (Whisper lives only in `server/meetings/speech.ts`). Building either is a
+  PATH), shows the frames in the panel, and briefs the provider with the facts
+  and the path. The provider cannot see the frames and there is no transcript:
+  **the provider receives text only and there is no upload route** and no turn transcription tool
+  (Whisper lives only in the desktop app's `server/meetings/speech.ts`). Building either is a
   server change for its own verified turn — recorded as a gap, not built
-  here. Vision is engine-dependent (Copilot ACP accepts image input, but
-  images only enter a turn via message attachments, which the Bot API
-  defuses).
+  here. Vision is provider-dependent; images enter a turn only as message attachments where the provider accepts them.
 
 ## What version 3.3 adds: Direct mode (no desktop app)
 
@@ -101,21 +95,21 @@
   The module never imports "vscode": it works through minimal structural
   interfaces and the caller builds the real `LanguageModelChatMessage`
   values, so plain-Node tests can pass a fake language-model API. The LM
-  API has no system role, so the system prompt is folded into the first
-  user message by `toCopilotMessages` in `extension.ts`. `selectChatModels`
+  API has no system role, so the system message is dropped, never folded
+  into user text (v0.6.1: folding it into the first user message made
+  Copilot refuse every request as an injection attempt). `selectChatModels`
   stabilized in VS Code 1.90, so `engines` is `^1.90.0` and Copilot mode
   degrades gracefully below that (plain message, never a crash).
-- Mode toggle: `sanremes.chatMode` in workspaceState (`bot` / `direct`),
-  provider in `sanremes.directProvider`, model per provider in
-  `sanremes.directModels`. Bot API mode behaviour is unchanged. Sessions
-  are tagged `direct:<provider>` in Direct mode, so switching modes never
-  resumes the other mode's chat. Direct turns reuse the local context
+- No mode toggle: the extension is Direct-only since v0.6.1. Provider in
+  `sanremes.directProvider`, model per provider in
+  `sanremes.directModels`. Sessions are tagged `direct:<provider>` in Direct mode, so switching providers never
+  resumes the other provider's chat. Direct turns reuse the local context
   assembly (`composeDirectMessages` in `context.ts`), the edit/shell block
-  parsing and the permission-mode gates; the Bot API's document tools and
-  server-side approvals do not exist in Direct mode, and the panel says so
-  where it matters (`DIRECT_VIDEO_LIMIT_NOTE`, the `/doc` route for video
-  documents). `scripts/verify-live.mts` covers Bot API flows only and is
-  unaffected — it does not import `extension.ts`.
+  parsing and the permission-mode gates; the panel says so where it
+  matters (`DIRECT_VIDEO_LIMIT_NOTE`, the `/doc` route for video
+  documents). `scripts/verify-live.mts` drives the compiled modules
+  against real temp trees on disk — Direct-only, no fixture server, no
+  network — and does not import `extension.ts`.
 
 ## What version 3.4 changes: chat-first Direct mode, Alpme-style
 
@@ -126,12 +120,10 @@
   group labelled with its status — key set / needs key / signed in).
   Picking a provider without a key shows its key field **inline in the
   panel**, with the page that issues the key; Copilot shows its sign-in
-  state instead of a key field. The setup screen still offers both paths
-  up front (Bot API key + bot ID; Direct with all eight provider buttons,
-  each running `sanremes.setupDirect` with the provider id as the arg).
-  The header toggle stays a segmented control showing both labels
-  (`Bot API / Direct`) with the active one highlighted; `SanRemes: Switch
-  Chat Mode` is unchanged.
+  state instead of a key field. The setup screen offers Direct with all
+  eight provider buttons, each running `sanremes.setupDirect` with the
+  provider id as the arg. There is no header toggle (v0.6.1 removed it
+  with the Bot API).
 - Providers (`src/directApi.ts`): Groq, Gemini and OpenAI, Claude over the
   Messages API (`sendAnthropic`, `x-api-key` + `anthropic-version:
   2023-06-01`, `max_tokens` 8192, text-block assembly), DeepSeek, xAI
@@ -234,7 +226,9 @@
 - `src/walkthrough.ts`: 7 steps, `WALKTHROUGH_ID = "sanremes.getStarted"`; the walkthrough has no media images, so no media keys are declared.
 - Bot API mode streaming is progress events only (server/bot-api-host.ts): POST `{stream: true}` returns SSE `started` → `working` (every 2s) → terminal `reply`/`needs_approval`/`still_working`/`error`; GET `?thread=&stream=1` follows an open thread (up to 5 min). `BotApiStreamEvent` is mirrored in `shared/bot-api.ts`. Token streaming is a gap with an exact reason: the engine answers whole via `startTurn`'s single `onSettled` callback; no token callback exists in the host; adding one needs engine changes in `server/index.ts` — no token deltas are faked.
 - The Hub is fifteen tabs (the twelve from v0.4.0 plus MCP, Hand-offs, Audit). `hub.test.ts` pins the count at 15.
-- `npm test`: 266 tests. `scripts/verify-live.mts` covers Bot API flows only and is unaffected — it does not import `extension.ts`.
+- `npm test`: 266 tests. `scripts/verify-live.mts` drives the compiled
+  modules against real temp trees on disk — Direct-only, no fixture
+  server — and does not import `extension.ts`.
 
 ## What version 6 adds: development bots, standalone
 
@@ -244,19 +238,71 @@
 - The Hub Dev bots tab loads locally (`loadSection` special-cases it before the Bot API config check), so it works with no key, no bot ID and no desktop running. There is no offline or old-desktop state for it — it cannot be offline.
 - `npm test`: 273 tests. `scripts/verify-live.mts`: 5 new dev-bot checks (66 count, Data Engineer name, search, soul in the Direct system message with no Bot API call).
 
+## What version 6.1 changes: Direct-only, Copilot refusal fix, visible dev bots
+
+- **Copilot refusal — root cause and fix.** Every Direct Copilot message
+  was answered "Sorry, I can't assist with that." — even "hii" — because
+  `toCopilotMessages` folded the Direct system prompt into the first user
+  message and `runDirectTurn` appended the permission line plus
+  `EDIT_FORMAT_NOTE` ("edits and shell commands you propose run without
+  asking", "change files and run commands with your own tools", filegen
+  document tools) to it. Copilot's prompt-injection guard refused the
+  whole request; the trigger rode in every turn, so every message was
+  refused. Fix: `copilotRequestMessages` in `src/copilotChat.ts` drops
+  the system message, never folds it; a short `COPILOT_FORMAT_NOTE`
+  (plain proposal wording, no "run", no "without asking", no filegen, no
+  "your own tools"); `runDirectTurn` suppresses the permission line and
+  the format note for Copilot; `EDIT_FORMAT_NOTE` rewritten accurately
+  (no tools exist in Direct mode). `isCopilotRefusal` /
+  `COPILOT_REFUSAL` turn the stock refusal into a plain `CopilotError`
+  "blocked" with guidance (run SanRemes: Test Direct Connection; if the
+  test answers, the request was refused — if not, check GitHub sign-in /
+  Copilot allowance or pick another provider) instead of showing the
+  refusal as an answer. Tests: system dropped / never folded, a greeting
+  and a build request get an answer in the test double, refusal
+  detection, refusal becomes a plain error.
+- **Bot API removed entirely.** Deleted `src/botApi.ts`, `src/botApi.test.ts`,
+  `src/desktop.test.ts`. `src/hub.ts` / `src/hubView.ts` rewritten local-only:
+  three sections (devbots, handoffs, audit) — no approvals, systems,
+  apps, image, bots, memory, usage, vision, video, jobs, computer or MCP.
+  `src/extension.ts`: `runBotTurn`, `handleResult`, `switchBot`,
+  `setApiKey` / `setBotId` / `switchBot` / `switchChatMode` commands,
+  `ChatMode` / `parseChatMode`, the Bot API key/bot-ID SecretStorage
+  entries, `botConfig`, `errorText`, the panel mode toggle and the
+  two-path setup screen all gone; `send()` goes straight to `sendDirect()`.
+  `package.json`: commands `sanremes.setApiKey`, `sanremes.setBotId`,
+  `sanremes.switchBot`, `sanremes.switchChatMode` and settings
+  `sanremes.botApiUrl`, `sanremes.botId` removed; description rewritten
+  Direct-only. The 5 built-in templates and the 66 dev bots keep working
+  in Direct mode (their souls become the system prompt, as in v0.6.0).
+- **Dev bots visible in the panel.** `src/webview.ts`: a **Dev bots**
+  button in the panel header (Lucide `code` icon, title "Development
+  bots — pick one of the 66 built-in bots and chat with it") posts
+  `sanremes.useDevBot`; the `setDevBot` handler marks it active and shows
+  the armed bot's name in its title. The Hub Dev bots tab and the palette
+  commands stay.
+- `scripts/verify-live.mts` rewritten Direct-only: the fixture server,
+  Bot API probe/send/poll and Hub-contract checks are gone; the composed-
+  message, snapshot/diff/restore, permission, video and document checks
+  run against the compiled modules on real temp trees, plus new checks
+  (Copilot system dropped, greeting answered, refusal → plain error;
+  no Bot API copy or command in the panel HTML, Hub exactly three tabs,
+  no Bot API command in the manifest; Dev bots button in the panel header).
+- `npm test`: 238 tests. `scripts/verify-live.mts`: 31 checks, all PASS.
+
 ## Verification
 
 - `npm test`: the client against a fake HTTP server plus the pure modules
   against temp dirs (117 tests, including a DOM-free load test that requires
   the compiled documents modules in a plain Node child process — the guard
   against another activation crash like the 0.3.0 pdfjs-dist one).
-- `scripts/verify-live.mts`: the compiled client against a real isolated
-  fixture server with a fake engine (`launchVerificationServer`), mirroring
-  `server/bot-api.e2e.test.ts`, plus the composed-message shape over the
-  wire, snapshot/diff/restore on real files, the permission-mode line in
-  the composed message, permission gating decisions, video keyframe times,
-  and document round-trips on real files on disk. Never verify against the
-  live app or data.
+- `scripts/verify-live.mts`: the compiled modules against real temp trees
+  and real files on disk — Direct-only, no fixture server, no network —
+  plus the composed-message shape, snapshot/diff/restore on real files,
+  the permission-mode line in the composed message, permission gating
+  decisions, video keyframe times, document round-trips on real files on
+  disk, the Copilot refusal fix, the no-Bot-API panel/manifest checks and
+  the dev-bot checks. Never verify against the live app or data.
 - VS Code itself cannot be launched on this Linux VM, so the panel UI is
   verified by packaging + tests, not by clicking through it. Say so in
   release notes; do not claim a live UI test. The end-to-end "bot edits a

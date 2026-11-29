@@ -1,12 +1,12 @@
 /** Video analysis in the panel: what the extension can do on its own, and
- * what it asks the bot to do. The extension reads the facts (duration,
+ * what it asks the provider to do. The extension reads the facts (duration,
  * resolution, keyframes) with ffprobe/ffmpeg when they are on PATH and shows
- * the frames to the person; the bot gets the facts and the file's path. The
- * bot cannot see the frames through the Bot API — its messages carry text
- * only, and a file tool cannot show it media — so the brief says so instead
- * of pretending otherwise. What the bot can do from the brief: write the
- * document with its file-generation tools, and turn tutorial steps the
- * person confirms into edit and shell blocks the panel applies. */
+ * the frames to the person; the provider gets the facts and the file's path.
+ * The provider cannot see the frames — its messages carry text only, and a
+ * file tool cannot show it media — so the brief says so instead of
+ * pretending otherwise. What the provider can do from the brief: write the
+ * document as a Markdown file, and turn tutorial steps the person confirms
+ * into edit and shell blocks the panel applies. */
 
 /** Video containers the server's own frame sampler accepts (turn-video.ts). */
 export const VIDEO_EXTENSIONS = [".mp4", ".webm", ".mov"] as const;
@@ -94,11 +94,11 @@ export function detectFfmpeg(run: (command: string, args: readonly string[]) => 
   }
 }
 
-/** The message the panel sends the bot about a video. It names the file and
- * the facts, asks for a document and tutorial steps, and says plainly that
- * the bot cannot see the frames. In Direct mode there are no document tools,
- * so the brief asks for a Markdown file or plain text instead. */
-export function videoBrief(facts: VideoFacts, direct = false): string {
+/** The message the panel sends the provider about a video. It names the file
+ * and the facts, asks for a document and tutorial steps, and says plainly
+ * that the provider cannot see the frames. There are no document tools, so
+ * the brief asks for a Markdown file or plain text instead. */
+export function videoBrief(facts: VideoFacts): string {
   const lines: string[] = [
     `Analyse this video: ${facts.relativePath} (${facts.fileName}).`,
   ];
@@ -113,21 +113,13 @@ export function videoBrief(facts: VideoFacts, direct = false): string {
   }
   if (!facts.ffmpegAvailable) lines.push("ffmpeg is not installed on this machine, so no frames or duration were read.");
   lines.push(
-    direct
-      ? "Tell me what this video is most likely about from its name and these facts, and ask me for the spoken steps or the parts I want followed. " +
-          "When I confirm the steps, write the document as a Markdown file with an edit block, or as plain text I can turn into a PDF or Word document with /doc, and, if it is a how-to, give me the steps as file edits and shell commands I can apply here."
-      : "Tell me what this video is most likely about from its name and these facts, and ask me for the spoken steps or the parts I want followed. " +
-          "When I confirm the steps, write a document about the video with your document tools and, if it is a how-to, give me the steps as file edits and shell commands I can apply here.",
+    "Tell me what this video is most likely about from its name and these facts, and ask me for the spoken steps or the parts I want followed. " +
+      "When I confirm the steps, write the document as a Markdown file with an edit block, or as plain text I can turn into a PDF or Word document with /doc, and, if it is a how-to, give me the steps as file edits and shell commands I can apply here.",
   );
   return lines.join("\n");
 }
 
 /** The limit the panel shows with every video analysis, so the person is
- * never left guessing why the bot cannot describe the footage. */
-export const VIDEO_LIMIT_NOTE =
-  "The bot cannot watch this video: its messages carry text only, and there is no video-upload route in the Bot API yet, so no frames or spoken words reach it. What works now: the facts and keyframes above, a document written from them and from the steps you confirm, and the bot turning those steps into edits and commands. True watch-and-do needs a server upload route for the Bot API — it does not exist yet.";
-
-/** The same limit, for Direct mode: the provider gets text only, so no
- * frames or spoken words reach it either. */
+ * never left guessing why the provider cannot describe the footage. */
 export const DIRECT_VIDEO_LIMIT_NOTE =
   "The provider cannot watch this video: it receives text only, and there is no video-upload route here, so no frames or spoken words reach it. What works now: the facts and keyframes above, a document written from them and from the steps you confirm, and the provider turning those steps into edits and commands.";

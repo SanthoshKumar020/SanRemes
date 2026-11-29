@@ -84,7 +84,7 @@ test("matchSymbols ranks exact, then prefix, then substring matches", () => {
   const symbols = [
     { name: "sendDirectMessage", kind: "function", file: "src/directApi.ts", line: 1 },
     { name: "send", kind: "function", file: "src/extension.ts", line: 2 },
-    { name: "sendMessage", kind: "function", file: "src/botApi.ts", line: 3 },
+    { name: "sendMessage", kind: "function", file: "src/other.ts", line: 3 },
     { name: "resend", kind: "function", file: "src/other.ts", line: 4 },
   ];
   const matches = matchSymbols("send", symbols);

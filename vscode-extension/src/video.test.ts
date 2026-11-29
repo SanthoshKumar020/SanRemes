@@ -4,7 +4,7 @@ import { describe, test } from "node:test";
 import assert from "node:assert/strict";
 
 import {
-  VIDEO_LIMIT_NOTE,
+  DIRECT_VIDEO_LIMIT_NOTE,
   detectFfmpeg,
   ffmpegFrameArgs,
   ffprobeArgs,
@@ -93,14 +93,14 @@ describe("videoBrief", () => {
     assert.match(brief, /2m 5s/);
     assert.match(brief, /1920x1080/);
     assert.match(brief, /you cannot see them/);
-    assert.match(brief, /write a document/);
+    assert.match(brief, /write the document as a Markdown file/);
   });
   test("says when ffmpeg was missing", () => {
     const brief = videoBrief({ fileName: "setup.mp4", relativePath: "setup.mp4", frameTimes: [], ffmpegAvailable: false });
     assert.match(brief, /ffmpeg is not installed/);
   });
   test("the limit note names the missing route", () => {
-    assert.match(VIDEO_LIMIT_NOTE, /no video-upload route/);
-    assert.match(VIDEO_LIMIT_NOTE, /cannot watch this video/);
+    assert.match(DIRECT_VIDEO_LIMIT_NOTE, /no video-upload route/);
+    assert.match(DIRECT_VIDEO_LIMIT_NOTE, /cannot watch this video/);
   });
 });

@@ -1,7 +1,6 @@
-/** Setup screen + mode toggle: the panel must offer both chat paths up front,
- * and the header must show both mode labels — the 0.3.3 setup screen only
- * offered the Bot API flow, and the toggle showed only the current mode, so
- * a fresh install never revealed Direct mode. */
+/** Direct-only panel: no Bot API path anywhere, the model picker and the
+ * inline key form are the setup paths, and the 66 development bots are one
+ * click away in the panel header — the 0.6.0 Hub tab alone was not found. */
 import { readFileSync } from "node:fs";
 import * as path from "node:path";
 import { describe, test } from "node:test";
@@ -14,44 +13,38 @@ const manifest = JSON.parse(
   readFileSync(path.join(__dirname, "..", "package.json"), "utf8"),
 ) as { contributes?: { commands?: Array<{ command?: string }> } };
 
-describe("setup screen offers both paths", () => {
-  test("Bot API path is present with its two steps", () => {
-    assert.ok(html.includes("Bot API — desktop app"));
-    assert.ok(html.includes("Set Bot API key"));
-    assert.ok(html.includes("Set bot ID"));
-  });
-
-  test("Direct path is present with all eight providers", () => {
-    assert.ok(html.includes("Direct — API key, no desktop app"));
-    for (const label of ["Groq", "Google Gemini", "OpenAI", "Claude", "DeepSeek", "xAI Grok", "Mistral", "GitHub Copilot"]) {
-      assert.ok(html.includes(label), `setup screen is missing provider ${label}`);
-    }
-  });
-
-  test("provider buttons run the setup command with the provider as arg", () => {
-    assert.ok(html.includes("sanremes.setupDirect"));
-    for (const provider of ["groq", "gemini", "openai", "anthropic", "deepseek", "xai", "mistral", "copilot"]) {
-      assert.ok(html.includes(`'${provider}'`), `setup screen never passes provider ${provider}`);
-    }
-    assert.ok(html.includes("msg.arg = arg"), "command messages do not carry the arg");
-  });
-
-  test("the setup screen is what showSetup renders", () => {
-    assert.ok(html.includes("showSetupPanel()"), "showSetup does not render the two-path panel");
+describe("no Bot API path remains in the panel", () => {
+  test("no Bot API copy, toggle, label or command", () => {
+    assert.ok(!html.includes("Bot API"), "panel still mentions the Bot API");
+    assert.ok(!html.includes("botModeLabel"), "panel still has the Bot API mode label");
+    assert.ok(!html.includes("switchChatMode"), "panel still switches chat mode");
+    assert.ok(!html.includes("setApiKey"), "panel still sets a Bot API key");
+    assert.ok(!html.includes("setBotId"), "panel still sets a bot ID");
+    assert.ok(!html.includes("showSetupPanel"), "panel still renders the two-path setup screen");
+    assert.ok(!html.includes("showOffline"), "panel still renders the desktop-offline screen");
+    assert.ok(!html.includes("setChatMode"), "panel still handles a chat-mode message");
+    assert.ok(!extensionSource.includes("Bot API"), "extension.ts still mentions the Bot API");
   });
 });
 
-describe("header mode toggle", () => {
-  test("shows both labels, not just the current mode", () => {
-    assert.ok(html.includes('data-mode="bot"'), "toggle has no Bot API segment");
-    assert.ok(html.includes('data-mode="direct"'), "toggle has no Direct segment");
-    assert.ok(html.includes('class="seg'), "toggle segments are missing");
+describe("development bots are one click away in the panel header", () => {
+  test("header has a Dev bots button that opens the picker", () => {
+    assert.ok(html.includes('id="devBotsBtn"'), "panel has no Dev bots button");
+    assert.ok(html.includes("Development bots"), "Dev bots button has no such title");
+    assert.ok(html.includes("sanremes.useDevBot"), "Dev bots button does not open the picker");
   });
 
-  test("switching mode moves the active segment instead of rewriting the label", () => {
-    assert.ok(html.includes("querySelectorAll('.seg')"), "mode switch does not update the segments");
-    assert.ok(html.includes("classList.toggle('on'"), "mode switch does not mark the active segment");
-    assert.ok(!html.includes("chatModeBtn.textContent ="), "mode switch still rewrites the button text");
+  test("the host marks the armed bot on the button", () => {
+    assert.ok(html.includes("setDevBot"), "panel has no setDevBot handler");
+    assert.ok(html.includes("Development bot: "), "panel never shows the armed bot's name");
+    assert.ok(html.includes("classList.add('active')"), "panel never marks the button active");
+    assert.ok(extensionSource.includes('type: "setDevBot"'), "host never posts setDevBot");
+  });
+
+  test("sanremes.useDevBot is contributed and registered", () => {
+    const commands = manifest.contributes?.commands ?? [];
+    assert.ok(commands.some((entry) => entry.command === "sanremes.useDevBot"), "useDevBot is not in contributes.commands");
+    assert.ok(extensionSource.includes('registerCommand("sanremes.useDevBot"'), "useDevBot is not registered in extension.ts");
   });
 });
 
@@ -68,12 +61,6 @@ describe("composer bar (chat-first Direct panel)", () => {
     assert.ok(html.includes("setModelPicker"), "host has no setModelPicker handler");
     assert.ok(html.includes("createElement('optgroup')"), "model picker does not group by provider");
     assert.ok(html.includes("group.status"), "model picker does not show the provider status");
-  });
-
-  test("the setup screen passes the provider ids the host understands", () => {
-    for (const id of ["groq", "gemini", "openai", "anthropic", "deepseek", "xai", "mistral", "copilot"]) {
-      assert.ok(html.includes(`'${id}'`), `setup screen never passes provider id ${id}`);
-    }
   });
 });
 
@@ -105,12 +92,6 @@ describe("setup command wiring", () => {
     assert.ok(commands.some((entry) => entry.command === "sanremes.setupDirect"), "setupDirect is not in contributes.commands");
     assert.ok(extensionSource.includes('registerCommand("sanremes.setupDirect"'), "setupDirect is not registered in extension.ts");
     assert.ok(extensionSource.includes("startDirectSetup"), "setupDirect has no startDirectSetup handler");
-  });
-
-  test("Switch Chat Mode command still exists", () => {
-    const commands = manifest.contributes?.commands ?? [];
-    assert.ok(commands.some((entry) => entry.command === "sanremes.switchChatMode"), "switchChatMode went missing");
-    assert.ok(extensionSource.includes('registerCommand("sanremes.switchChatMode"'), "switchChatMode is not registered in extension.ts");
   });
 
   test("webview command messages pass their arg to the host", () => {

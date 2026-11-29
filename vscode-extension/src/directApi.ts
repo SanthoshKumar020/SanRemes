@@ -324,18 +324,11 @@ export function parseDirectProvider(value: unknown): DirectProvider {
   return "groq";
 }
 
-export type ChatMode = "bot" | "direct";
-
-/** An unknown stored value fails closed to Bot API mode, the old behaviour. */
-export function parseChatMode(value: unknown): ChatMode {
-  return value === "direct" ? "direct" : "bot";
-}
-
 /** One content part of a chat message: plain text, or an image the person
  * pasted into the panel (OpenAI-shaped image_url, data URL). Chat
  * completions and Azure pass parts through as-is; Gemini and Claude get
- * them converted to their own image shapes; Copilot and the Bot API take
- * text only, so images never reach them. */
+ * them converted to their own image shapes; Copilot takes text only, so
+ * images never reach it. */
 export type DirectContentPart =
   | { type: "text"; text: string }
   | { type: "image_url"; image_url: { url: string } };

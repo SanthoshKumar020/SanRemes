@@ -1,9 +1,5 @@
 /** Hand-off notes between bots: one bot writes what it did, what is open and
- * what it decided, and another bot reads it. There is no shared-memory route
- * on the server to carry one: the Bot API door exposes only a read-only
- * per-bot GET /hooks/api/bots/<id>/memory and /memory/file, and the desktop's
- * memory routes (/api/bots/<id>/memory, /memory/notes, /memory/skills) are
- * per-bot too. Until a server route exists, notes live in globalState and
+ * what it decided, and another bot reads it. Notes live in globalState and
  * travel as text the person pastes into the next bot's chat. */
 
 export interface HandoffNoteInput {
@@ -35,10 +31,6 @@ export interface MementoShape {
 export const HANDOFFS_KEY = "sanremes.handoffs";
 export const MAX_HANDOFFS = 20;
 export const MAX_HANDOFF_TEXT_CHARS = 8_000;
-
-/** The server route a shared-memory feature needs and does not have yet. */
-export const SERVER_HANDOFF_GAP =
-  "No server route carries a hand-off between bots: the Bot API door has only a read-only per-bot memory GET, and the desktop memory routes are per-bot. Hand-offs stay local until a shared route is added.";
 
 export function createHandoff(input: HandoffNoteInput, now: Date = new Date()): HandoffNote {
   const clean = (items: string[] | undefined): string[] =>

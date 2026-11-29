@@ -1,7 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import {
-  BOT_API_IMAGE_NOTE,
   IMAGE_CAPABILITIES,
   MAX_IMAGES_PER_TURN,
   attachImagesToTurn,
@@ -47,25 +46,18 @@ test("parsePastedImage accepts PNG and rejects non-images and oversize images", 
   assert.match(parsePastedImage(big, {}).error ?? "", /over 5 MB/);
 });
 
-test("Bot API mode holds every image and says so plainly", () => {
-  const result = attachImagesToTurn([image("a")], { chatMode: "bot" });
-  assert.deepEqual(result.attached, []);
-  assert.equal(result.held.length, 1);
-  assert.equal(result.note, BOT_API_IMAGE_NOTE);
-});
-
 test("an unsupported provider holds images with the cannot-see note", () => {
-  const result = attachImagesToTurn([image("a")], { chatMode: "direct", provider: "groq", model: "openai/gpt-oss-120b" });
+  const result = attachImagesToTurn([image("a")], { provider: "groq", model: "openai/gpt-oss-120b" });
   assert.deepEqual(result.attached, []);
   assert.match(result.note ?? "", /cannot see images/);
-  const vision = attachImagesToTurn([image("a")], { chatMode: "direct", provider: "groq", model: "meta-llama/llama-4-scout-17b-16e-instruct" });
+  const vision = attachImagesToTurn([image("a")], { provider: "groq", model: "meta-llama/llama-4-scout-17b-16e-instruct" });
   assert.equal(vision.attached.length, 1);
   assert.equal(vision.note, null);
 });
 
 test("at most four images ride one turn; the rest are held", () => {
   const images = Array.from({ length: 6 }, (_, i) => image(`img-${i}`));
-  const result = attachImagesToTurn(images, { chatMode: "direct", provider: "openai", model: "gpt-6-luna" });
+  const result = attachImagesToTurn(images, { provider: "openai", model: "gpt-6-luna" });
   assert.equal(result.attached.length, MAX_IMAGES_PER_TURN);
   assert.equal(result.held.length, 2);
   assert.match(result.note ?? "", /Only 4 images can go in one turn/);

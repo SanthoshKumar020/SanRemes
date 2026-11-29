@@ -3,7 +3,14 @@
  * provides the models. The API streams; the panel collects the fragments and
  * shows one whole reply. This module never imports "vscode": the caller builds
  * real LanguageModelChatMessage values and passes them in as unknown, so the
- * module stays testable in plain Node with a fake language-model API. */
+ * module stays testable in plain Node with a fake language-model API.
+ *
+ * The API has no system role, so the system message is dropped here, never
+ * folded into user text: Copilot's prompt-injection guard refuses requests
+ * whose first user message carries identity and action instructions
+ * ("Sorry, I can't assist with that."), even a bare greeting. The caller
+ * keeps the role and the reply format as plain proposal wording on the
+ * first user message instead. */
 
 export interface CopilotModelInfo {
   id: string;
@@ -34,6 +41,44 @@ export interface CopilotModel {
  * fake instead of the real API. */
 export interface LanguageModelApi {
   selectChatModels(selector?: { vendor?: string; family?: string }): PromiseLike<CopilotModel[]>;
+}
+
+/** The stock refusal Copilot returns when its content filter declines a
+ * request. It is the model's own reply, never an extension message. */
+export const COPILOT_REFUSAL = "Sorry, I can't assist with that.";
+
+/** Whether a collected reply is that stock refusal, alone or with trailing
+ * text. A genuine refusal must never be shown as if it were an answer. */
+export function isCopilotRefusal(text: string): boolean {
+  const trimmed = text.trim();
+  return trimmed === COPILOT_REFUSAL || trimmed.startsWith(`${COPILOT_REFUSAL} `) || trimmed.startsWith(`${COPILOT_REFUSAL}\n`);
+}
+
+/** Reply format for Copilot turns, appended to the first user message only.
+ * Phrased as a proposal format: no "run", no "without asking", no tools
+ * that do not exist in this mode. */
+export const COPILOT_FORMAT_NOTE =
+  "Reply format for this chat: when you propose changing a file, put the complete new contents in a fenced block marked edit: followed by the workspace-relative path (for example ```edit:src/app.ts). When you propose a command for me to run, put it in a ```shell fenced block.";
+
+/** One turn for a Copilot request: user or assistant only. The API has no
+ * system role, so the system message is dropped, never folded into user
+ * text. */
+export interface CopilotRequestMessage {
+  role: "user" | "assistant";
+  content: string;
+}
+
+/** Drops the system message and keeps the user/assistant turns in order.
+ * The caller already flattened each message to plain text. */
+export function copilotRequestMessages(
+  messages: readonly { role: "system" | "user" | "assistant"; content: string }[],
+): CopilotRequestMessage[] {
+  const out: CopilotRequestMessage[] = [];
+  for (const entry of messages) {
+    if (entry.role === "system") continue;
+    out.push({ role: entry.role, content: entry.content });
+  }
+  return out;
 }
 
 /** False on VS Code older than 1.90, where vscode.lm has no selectChatModels. */
@@ -74,10 +119,10 @@ export interface SendCopilotMessageOptions {
 
 /** Sends the messages to a Copilot model and collects the streamed fragments
  * into one reply. The stored model id wins; an unknown id falls back to the
- * first available model. The Language Model API has no system role, so the
- * caller folds the system prompt into the first user message. onProgress,
- * when given, reports each fragment as it arrives; the reply is still one
- * whole string. */
+ * first available model. The caller sends user/assistant turns only — the
+ * API has no system role. onProgress, when given, reports each fragment as
+ * it arrives; the reply is still one whole string. A stock refusal throws
+ * instead of being returned as an answer. */
 export async function sendCopilotMessage(
   lm: LanguageModelApi,
   modelId: string | undefined,
@@ -108,6 +153,12 @@ export async function sendCopilotMessage(
     }
   } catch (error) {
     throw mapCopilotError(error);
+  }
+  if (isCopilotRefusal(text)) {
+    throw new CopilotError(
+      "blocked",
+      "Copilot refused that request — its content filter declined it, not the extension. Run SanRemes: Test Direct Connection: if the test answers, this request was refused; if it does not, check the GitHub sign-in and Copilot allowance, or pick another provider.",
+    );
   }
   return text;
 }

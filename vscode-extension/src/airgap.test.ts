@@ -18,7 +18,7 @@ describe("air-gap profile", () => {
   test("off allows every provider; on allows only the local ones", () => {
     const off = { enabled: false };
     const on = { enabled: true };
-    for (const provider of ["groq", "gemini", "openai", "anthropic", "deepseek", "xai", "mistral", "copilot", "bot"]) {
+    for (const provider of ["groq", "gemini", "openai", "anthropic", "deepseek", "xai", "mistral", "copilot"]) {
       assert.equal(airgapAllowsProvider(off, provider), true);
       assert.equal(airgapAllowsProvider(on, provider), false);
     }
@@ -33,7 +33,6 @@ describe("air-gap profile", () => {
   test("blocked providers get a plain message naming where the work would go", () => {
     const on = { enabled: true };
     assert.ok(airgapBlockReason(on, "groq")!.includes("groq"));
-    assert.ok(airgapBlockReason(on, "bot")!.includes("Bot API mode"));
     assert.ok(airgapBlockReason(on, "copilot")!.includes("GitHub"));
     assert.ok(airgapBlockReason(on, "groq")!.includes("Ollama"));
     assert.equal(airgapBlockReason({ enabled: false }, "groq"), null);

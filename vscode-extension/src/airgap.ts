@@ -1,14 +1,14 @@
 /** The air-gapped profile: when it is on, nothing leaves this machine. Only
  * providers that run locally are allowed, and a local endpoint must point at
- * this machine. Key providers, Copilot and Bot API mode are blocked with a
- * plain message, never silently. The setting is a workspace setting, off by
- * default; the host enforces it before any provider is picked or any key is
- * read. Ollama, LM Studio and the generic local endpoint do not exist as
- * Direct providers yet — this module gates the ids so the providers can be
- * added without changing the gate. */
+ * this machine. Key providers and Copilot are blocked with a plain message,
+ * never silently. The setting is a workspace setting, off by default; the
+ * host enforces it before any provider is picked or any key is read.
+ * Ollama, LM Studio and the generic local endpoint do not exist as Direct
+ * providers yet — this module gates the ids so the providers can be added
+ * without changing the gate. */
 
 export type LocalProvider = "ollama" | "lmstudio" | "local";
-export type BlockedProvider = "groq" | "gemini" | "openai" | "anthropic" | "deepseek" | "xai" | "mistral" | "copilot" | "bot";
+export type BlockedProvider = "groq" | "gemini" | "openai" | "anthropic" | "deepseek" | "xai" | "mistral" | "copilot";
 
 export const AIRGAP_LOCAL_PROVIDERS: readonly LocalProvider[] = ["ollama", "lmstudio", "local"];
 export const AIRGAP_SETTING = "sanremes.airgap";
@@ -36,7 +36,6 @@ export function airgapAllowsProvider(profile: AirgapProfile, provider: string): 
 /** The plain message for a blocked provider, or null when it is allowed. */
 export function airgapBlockReason(profile: AirgapProfile, provider: string): string | null {
   if (airgapAllowsProvider(profile, provider)) return null;
-  if (provider === "bot") return "Air-gap is on: Bot API mode sends your work to the desktop app's engine, so it is off while local-only is on.";
   if (provider === "copilot") return "Air-gap is on: Copilot sends your work to GitHub's servers, so it is off while local-only is on.";
   return `Air-gap is on: ${provider} sends your work to its servers, so it is off while local-only is on. Use Ollama, LM Studio, or a local endpoint instead.`;
 }

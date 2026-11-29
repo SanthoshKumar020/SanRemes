@@ -1,6 +1,6 @@
 /** Development bots built into the extension: the 66 engineering templates
  * from the desktop gallery, bundled as data so the extension works
- * standalone — no desktop app, no Bot API call. Templates adapted from
+ * standalone — no desktop app, no network call. Templates adapted from
  * agency-agents (MIT), https://github.com/msitarzewski/agency-agents —
  * full licence text: third_party/agency-agents/LICENSE. */
 

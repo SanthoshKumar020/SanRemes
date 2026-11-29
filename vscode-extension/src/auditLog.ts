@@ -1,10 +1,7 @@
 /** The panel's own audit log: every action it takes on its own — an edit it
  * auto-applied, a shell command it auto-ran, a checkpoint it restored — with
  * the permission mode that allowed it and the thread it acted in. Append-only
- * and capped; entries are never edited after the fact. The desktop keeps a
- * fuller log on its side (GET /api/admin-activity on the app port, backed by
- * server/admin-activity.ts), but that route is not on the Bot API door, so
- * this log is what the panel can show without a server change. */
+ * and capped; entries are never edited after the fact. */
 
 import type { PermissionMode } from "./permissions";
 
@@ -31,11 +28,6 @@ export interface AuditMementoShape {
 
 export const AUDIT_LOG_KEY = "sanremes.auditLog";
 export const MAX_AUDIT_ENTRIES = 200;
-
-/** The desktop audit route, for the integration that wires a server read:
- * GET /api/admin-activity?from&to&what&who exists on the app port but has no
- * /hooks/api/... alias, so the Bot API door cannot reach it yet. */
-export const SERVER_AUDIT_ROUTE = "/api/admin-activity";
 
 export const AUDIT_ACTION_LABELS: Record<AuditAction, string> = {
   "edit-applied": "Edit auto-applied",
@@ -145,22 +137,4 @@ export function isSharedCheckpoint(value: unknown): value is SharedCheckpoint {
     typeof checkpoint.botId === "string" && typeof checkpoint.label === "string" &&
     typeof checkpoint.at === "string" && Array.isArray(checkpoint.files) &&
     checkpoint.files.every((file) => typeof file.path === "string" && typeof file.hash === "string");
-}
-
-/** A row from the desktop's GET /api/admin-activity, reshaped into a Hub row
- * so the Hub can show server and panel actions in one list. The server's
- * action is shown verbatim — it is not one of this log's three actions, so
- * it is never forced into one. */
-export function serverAuditRow(row: unknown): AuditRow | null {
-  if (typeof row !== "object" || row === null) return null;
-  const candidate = row as { type?: unknown; at?: unknown; action?: unknown; target?: unknown; what?: unknown };
-  if (candidate.type !== "admin" || typeof candidate.at !== "string" || typeof candidate.action !== "string") return null;
-  const target = candidate.target as { kind?: unknown; id?: unknown; name?: unknown } | undefined;
-  return {
-    at: candidate.at,
-    action: candidate.action,
-    target: typeof target?.name === "string" ? target.name : typeof target?.id === "string" ? target.id : typeof target?.kind === "string" ? target.kind : "",
-    mode: "server",
-    thread: "",
-  };
 }

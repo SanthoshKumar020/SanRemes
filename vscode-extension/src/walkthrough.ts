@@ -52,7 +52,7 @@ export const WALKTHROUGH_STEPS: readonly WalkthroughStep[] = [
   {
     id: "hub",
     title: "Open the Hub for the rest",
-    description: "Approvals, systems, memory, goals, usage and the Job Bot live in the Hub view — open it from the SanRemes: Open Hub command.",
+    description: "Development bots, hand-offs and the audit log live in the Hub view — open it from the SanRemes: Open Hub command.",
     completionEvents: ["onCommand:sanremes.openHub"],
   },
 ];

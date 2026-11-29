@@ -3,7 +3,6 @@ import assert from "node:assert/strict";
 import { describe, test } from "node:test";
 import {
   HandoffStore,
-  SERVER_HANDOFF_GAP,
   createHandoff,
   handoffToBotPrompt,
   handoffToMarkdown,
@@ -82,10 +81,5 @@ describe("hand-off notes", () => {
     assert.ok(store.listForBot("other").every((note) => !note.toBotId));
     await store.remove(notes[21]!.id);
     assert.equal(store.list().some((note) => note.id === notes[21]!.id), false);
-  });
-
-  test("the server gap is stated, not hidden", () => {
-    assert.ok(SERVER_HANDOFF_GAP.includes("No server route"));
-    assert.ok(SERVER_HANDOFF_GAP.includes("read-only"));
   });
 });

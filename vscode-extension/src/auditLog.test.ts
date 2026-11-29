@@ -1,17 +1,15 @@
-/** The audit log: append-only entries, row rendering, shared shapes, and the server-row mapping. */
+/** The audit log: append-only entries, row rendering and shared shapes. */
 import assert from "node:assert/strict";
 import { describe, test } from "node:test";
 import {
   AUDIT_ACTION_LABELS,
   AuditLog,
-  SERVER_AUDIT_ROUTE,
   auditActionLabel,
   auditLogRows,
   createAuditEntry,
   isAuditEntry,
   isSharedCheckpoint,
   isSharedRuleSet,
-  serverAuditRow,
   type AuditEntry,
 } from "./auditLog";
 
@@ -77,22 +75,5 @@ describe("audit log", () => {
       files: [{ path: "src/a.ts", hash: "abc" }],
     }), true);
     assert.equal(isSharedCheckpoint({ id: "c1", files: [{ path: "a" }] }), false);
-  });
-
-  test("server admin rows map to display rows verbatim, never to a panel action", () => {
-    const row = serverAuditRow({
-      type: "admin", at: "2026-11-29T09:00:00.000Z", who: "ada@example.test", what: "bot",
-      action: "bot.update", target: { kind: "bot", id: "b1", name: "Scout" },
-    });
-    assert.deepEqual(row, {
-      at: "2026-11-29T09:00:00.000Z",
-      action: "bot.update",
-      target: "Scout",
-      mode: "server",
-      thread: "",
-    });
-    assert.equal(serverAuditRow({ type: "approval", at: "x", action: "allow" }), null);
-    assert.equal(serverAuditRow(null), null);
-    assert.equal(SERVER_AUDIT_ROUTE, "/api/admin-activity");
   });
 });

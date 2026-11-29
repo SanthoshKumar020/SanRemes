@@ -10,24 +10,12 @@
   "contributes": {
     "commands": [
       {
-        "command": "sanremes.setApiKey",
-        "title": "SanRemes: Set Bot API Key"
-      },
-      {
-        "command": "sanremes.setBotId",
-        "title": "SanRemes: Set Bot ID"
-      },
-      {
         "command": "sanremes.newChat",
         "title": "SanRemes: New Chat"
       },
       {
         "command": "sanremes.retryConnection",
         "title": "SanRemes: Retry Connection"
-      },
-      {
-        "command": "sanremes.switchBot",
-        "title": "SanRemes: Switch Bot"
       },
       {
         "command": "sanremes.showHistory",
@@ -68,10 +56,6 @@
       {
         "command": "sanremes.analyseVideo",
         "title": "SanRemes: Analyse a Video"
-      },
-      {
-        "command": "sanremes.switchChatMode",
-        "title": "SanRemes: Switch Chat Mode (Bot API / Direct)"
       },
       {
         "command": "sanremes.setDirectProvider",
@@ -160,16 +144,6 @@
     ],
     "configuration": {
       "properties": {
-        "sanremes.botApiUrl": {
-          "default": "http://127.0.0.1:8800",
-          "description": "Base URL of the SanRemes Bot API on this machine. The desktop app listens on port 8800.",
-          "type": "string"
-        },
-        "sanremes.botId": {
-          "default": "",
-          "description": "ID of the SanRemes bot to chat with. Shown on the bot's Bot API card in the desktop app.",
-          "type": "string"
-        },
         "sanremes.attachOpenFile": {
           "default": true,
           "description": "Include the path of the file open in the editor with each message.",
@@ -207,7 +181,7 @@
         },
         "sanremes.airgap": {
           "default": false,
-          "description": "Local only: allow only Ollama, LM Studio and local endpoints. Key providers, Copilot and Bot API mode are blocked while this is on.",
+          "description": "Local only: allow only Ollama, LM Studio and local endpoints. Key providers and Copilot are blocked while this is on.",
           "type": "boolean"
         }
       },
@@ -215,7 +189,7 @@
     },
     "walkthroughs": [
       {
-        "description": "Chat with your bots, Copilot or a free Groq key — then plan, build and undo safely.",
+        "description": "Chat with a development bot, Copilot or a free Groq key — then plan, build and undo safely.",
         "id": "sanremes.getStarted",
         "steps": [
           {
@@ -268,7 +242,7 @@
             "completionEvents": [
               "onCommand:sanremes.openHub"
             ],
-            "description": "Approvals, systems, memory, goals, usage and the Job Bot live in the Hub view — open it from the SanRemes: Open Hub command.",
+            "description": "Development bots, hand-offs and the audit log live in the Hub view — open it from the SanRemes: Open Hub command.",
             "id": "hub",
             "title": "Open the Hub for the rest"
           }
@@ -300,7 +274,7 @@
       ]
     }
   },
-  "description": "Chat with your SanRemes bots from inside VS Code, over the local Bot API — or directly with Groq, Gemini, OpenAI, Claude, DeepSeek, xAI, Mistral, OpenRouter, Ollama, LM Studio, Together, Fireworks, Azure OpenAI or GitHub Copilot from an API key, no desktop app needed. File context, plan mode, diffs, checkpoints, terminal, permission modes, documents and video analysis.",
+  "description": "Chat in VS Code with Groq, Gemini, OpenAI, Claude, DeepSeek, xAI, Mistral, OpenRouter, Ollama, LM Studio, Together, Fireworks, Azure OpenAI or GitHub Copilot from an API key — plus 66 built-in development bots, no desktop app needed. File context, plan mode, diffs, checkpoints, terminal, permission modes, documents and video analysis.",
   "devDependencies": {
     "@types/node": "^22.0.0",
     "@types/vscode": "^1.90.0",
@@ -330,10 +304,10 @@
     "compile": "tsc -p tsconfig.json",
     "compile-tests": "tsc -p tsconfig.test.json",
     "package": "vsce package",
-    "test": "npm run compile-tests && node --test out-test/airgap.test.js out-test/auditLog.test.js out-test/autocomplete.test.js out-test/botApi.test.js out-test/changes.test.js out-test/codeIndex.test.js out-test/context.test.js out-test/copilotChat.test.js out-test/dataEngineer.test.js out-test/desktop.test.js out-test/devBots.test.js out-test/directApi.test.js out-test/documents.test.js out-test/edits.test.js out-test/feedbackLoop.test.js out-test/hub.test.js out-test/imagePaste.test.js out-test/manifest.test.js out-test/onboarding.test.js out-test/permissions.test.js out-test/planDocs.test.js out-test/rules.test.js out-test/sessions.test.js out-test/sharedMemory.test.js out-test/slash.test.js out-test/statusStrip.test.js out-test/templates.test.js out-test/tokenMeter.test.js out-test/video.test.js out-test/walkthrough.test.js out-test/webview.test.js",
+    "test": "npm run compile-tests && node --test out-test/airgap.test.js out-test/auditLog.test.js out-test/autocomplete.test.js out-test/changes.test.js out-test/codeIndex.test.js out-test/context.test.js out-test/copilotChat.test.js out-test/dataEngineer.test.js out-test/devBots.test.js out-test/directApi.test.js out-test/documents.test.js out-test/edits.test.js out-test/feedbackLoop.test.js out-test/hub.test.js out-test/imagePaste.test.js out-test/manifest.test.js out-test/onboarding.test.js out-test/permissions.test.js out-test/planDocs.test.js out-test/rules.test.js out-test/sessions.test.js out-test/sharedMemory.test.js out-test/slash.test.js out-test/statusStrip.test.js out-test/templates.test.js out-test/tokenMeter.test.js out-test/video.test.js out-test/walkthrough.test.js out-test/webview.test.js",
     "typecheck": "tsc -p tsconfig.json --noEmit"
   },
-  "version": "0.6.0",
+  "version": "0.6.1",
   "dependencies": {
     "docx": "9.16.1",
     "mammoth": "1.13.0",

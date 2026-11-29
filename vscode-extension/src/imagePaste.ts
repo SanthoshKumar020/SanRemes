@@ -1,8 +1,7 @@
 /** Pasted images: the webview hands the host a base64 data URL, the host
  * keeps it per turn and attaches it only when the active provider can
- * actually see images. The Bot API takes text only, so images never go
- * there. Capability is per model, not per provider: several providers
- * offer vision only on some of their models. */
+ * actually see images. Capability is per model, not per provider: several
+ * providers offer vision only on some of their models. */
 
 export type ImageProvider = "copilot" | "openai" | "anthropic" | "gemini" | "groq" | "deepseek" | "xai" | "mistral";
 
@@ -21,7 +20,6 @@ export const MAX_IMAGES_PER_TURN = 4;
 export const SUPPORTED_IMAGE_MIMES = ["image/png", "image/jpeg", "image/webp", "image/gif"] as const;
 
 export const IMAGE_NOT_SUPPORTED_NOTE = "This provider cannot see images — the image was kept with this turn but not sent. Describe it in words, or switch to a provider that supports images.";
-export const BOT_API_IMAGE_NOTE = "The Bot API is text-only, so this image was not sent to the bot. Describe it in words instead.";
 
 export interface ImageCapability {
   /** Whether the provider's configured models in this extension see images. */
@@ -103,16 +101,13 @@ export interface TurnImages {
   note: string | null;
 }
 
-/** Decide what happens to pasted images on this turn. Bot API mode holds
- * them all; a provider that cannot see images holds them; anything over
- * the per-turn cap is held with the rest. */
+/** Decide what happens to pasted images on this turn. A provider that
+ * cannot see images holds them; anything over the per-turn cap is held
+ * with the rest. */
 export function attachImagesToTurn(
   images: PastedImage[],
-  opts: { chatMode: "bot" | "direct"; provider?: ImageProvider; model?: string },
+  opts: { provider?: ImageProvider; model?: string },
 ): TurnImages {
-  if (opts.chatMode === "bot") {
-    return { attached: [], held: images, note: images.length > 0 ? BOT_API_IMAGE_NOTE : null };
-  }
   const provider = opts.provider ?? "groq";
   const { supported, note } = imageSupport(provider, opts.model);
   if (!supported) return { attached: [], held: images, note: images.length > 0 ? note : null };

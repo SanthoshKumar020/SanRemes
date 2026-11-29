@@ -17,8 +17,8 @@ export interface SessionRecord {
 }
 
 /** One tab in the session tab bar: the id, the title, when it was last
- * touched, and the mode tag it is filed under (direct:<provider>:<mode> or
- * bot:<botId>:<mode>), so tabs never mix chats from different modes. */
+ * touched, and the mode tag it is filed under (direct:<provider>:<mode>),
+ * so tabs never mix chats from different providers. */
 export interface SessionTab {
   id: string;
   title: string;

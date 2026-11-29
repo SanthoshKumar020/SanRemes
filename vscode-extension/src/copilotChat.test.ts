@@ -1,8 +1,12 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import {
+  COPILOT_FORMAT_NOTE,
   COPILOT_INSTALL_HINT,
+  COPILOT_REFUSAL,
   CopilotError,
+  copilotRequestMessages,
+  isCopilotRefusal,
   listCopilotModels,
   lmAvailable,
   probeCopilot,
@@ -141,4 +145,64 @@ test("sendCopilotMessage reports progress per fragment without changing the repl
 test("sendCopilotMessage without onProgress behaves exactly as before", async () => {
   const lm = fakeLm([fakeModel("gpt-4.1", ["ok"])]);
   assert.equal(await sendCopilotMessage(lm, "gpt-4.1", [{ role: "user", content: "Hi" }]), "ok");
+});
+
+test("copilotRequestMessages drops the system message and keeps the turns in order", () => {
+  const messages = [
+    { role: "system" as const, content: "You are SanRemes, a coding assistant. Edits and shell commands you propose run without asking." },
+    { role: "user" as const, content: "hii" },
+    { role: "assistant" as const, content: "Hello!" },
+    { role: "user" as const, content: "build a ecommerce website" },
+  ];
+  assert.deepEqual(copilotRequestMessages(messages), [
+    { role: "user", content: "hii" },
+    { role: "assistant", content: "Hello!" },
+    { role: "user", content: "build a ecommerce website" },
+  ]);
+});
+
+test("copilotRequestMessages never folds system text into a user message", () => {
+  const out = copilotRequestMessages([
+    { role: "system" as const, content: "You are SanRemes" },
+    { role: "user" as const, content: "hii" },
+  ]);
+  assert.equal(out.length, 1);
+  assert.equal(out[0].content, "hii");
+  assert.ok(!out.some((entry) => entry.content.includes("SanRemes")));
+});
+
+test("a greeting and a build request get an answer, not a blanket refusal", async () => {
+  const lm = fakeLm([fakeModel("gpt-4.1", ["Hi there! ", "What shall we build?"])]);
+  const greeting = await sendCopilotMessage(lm, "gpt-4.1", copilotRequestMessages([{ role: "system", content: "You are SanRemes" }, { role: "user", content: "hii" }]));
+  assert.equal(greeting, "Hi there! What shall we build?");
+  const build = await sendCopilotMessage(lm, "gpt-4.1", copilotRequestMessages([{ role: "system", content: "You are SanRemes" }, { role: "user", content: "build a ecommerce website" }]));
+  assert.equal(build, "Hi there! What shall we build?");
+});
+
+test("isCopilotRefusal matches the stock refusal alone or with trailing text", () => {
+  assert.equal(isCopilotRefusal(COPILOT_REFUSAL), true);
+  assert.equal(isCopilotRefusal(`${COPILOT_REFUSAL} I cannot help with that.`), true);
+  assert.equal(isCopilotRefusal(`${COPILOT_REFUSAL}\nPlease try something else.`), true);
+  assert.equal(isCopilotRefusal("Sorry, I can't assist with that request."), false);
+  assert.equal(isCopilotRefusal("Here is the code you asked for."), false);
+});
+
+test("sendCopilotMessage turns the stock refusal into a plain error, not an answer", async () => {
+  const lm = fakeLm([fakeModel("gpt-4.1", ["Sorry, I can't ", "assist with that."])]);
+  await assert.rejects(sendCopilotMessage(lm, "gpt-4.1", [{ role: "user", content: "hii" }]), (error: unknown) => {
+    assert.ok(error instanceof CopilotError && error.code === "blocked");
+    assert.match(error.message, /Test Direct Connection/);
+    assert.match(error.message, /not the extension/);
+    return true;
+  });
+});
+
+test("COPILOT_FORMAT_NOTE carries no action or authority language", () => {
+  assert.ok(!/run (commands|without asking)/i.test(COPILOT_FORMAT_NOTE));
+  assert.ok(!/without asking/i.test(COPILOT_FORMAT_NOTE));
+  assert.ok(!/filegen/i.test(COPILOT_FORMAT_NOTE));
+  assert.ok(!/your own tools/i.test(COPILOT_FORMAT_NOTE));
+  assert.ok(!/You are SanRemes/i.test(COPILOT_FORMAT_NOTE));
+  assert.match(COPILOT_FORMAT_NOTE, /edit:/);
+  assert.match(COPILOT_FORMAT_NOTE, /```shell/);
 });

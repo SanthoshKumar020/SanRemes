@@ -48,11 +48,10 @@ describe("dev bots catalog", () => {
     assert.equal(devBotById("agency-no-such-bot"), undefined);
   });
 
-  test("the soul reaches the model through the template path, with no Bot API involved", () => {
+  test("the soul reaches the model through the template path, with no network call involved", () => {
     // The host stores the picked bot's soul as the session's template
-    // addition and appends it to the system message in Direct mode (and to
-    // the first message in Bot API mode) — the same slot the five built-in
-    // templates use. This pins the shape that join produces.
+    // addition and appends it to the system message — the same slot the
+    // five built-in templates use. This pins the shape that join produces.
     const bot = devBotById("agency-data-engineer")!;
     const system = `You are SanRemes, a coding helper inside VS Code.\n\n${bot.soul}`;
     assert.ok(system.startsWith("You are SanRemes, a coding helper inside VS Code."));

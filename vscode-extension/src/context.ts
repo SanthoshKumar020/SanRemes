@@ -50,8 +50,8 @@ export interface ResolvedExtra {
   content: string;
 }
 
-/** Cap on the whole context block, so the message stays under the Bot API's
- * 20,000-character limit with room for the user's own words. */
+/** Cap on the whole context block, so the message stays under the
+ * 20,000-character send limit with room for the user's own words. */
 export const MAX_CONTEXT_CHARS = 12_000;
 /** Cap on one file's contents inside the context block. */
 export const MAX_FILE_CHARS = 4_000;
@@ -238,14 +238,10 @@ export function formatContextBlock(parts: ContextParts): string {
   return lines.join("\n");
 }
 
-/** Instruction appended to the first message of a thread, so the bot knows
- * how to hand changes back to the panel. When the bot can reach the files
- * itself it uses its own tools; the blocks below are the fallback for when
- * it cannot. */
-export const EDIT_FORMAT_NOTE = [
-  "You are chatting from VS Code. When you can, change files and run commands with your own tools. When you cannot reach a file, reply with its complete new contents in a fenced block marked edit: followed by the workspace-relative path, for example ```edit:src/app.ts. When you want the user to run a command in VS Code instead of running it yourself, put it in a ```shell fenced block.",
-  "When the user asks for a document, build it with your document tools (filegen_document for .docx, filegen_pdf for .pdf, filegen_presentation for .pptx) and reply with the saved file path. When the user asks to convert a document, say which tool you used and the saved path of the result.",
-].join(" ");
+/** Instruction appended to the first message of a thread, so the model knows
+ * how to hand changes back to the panel. */
+export const EDIT_FORMAT_NOTE =
+  "You are chatting from VS Code. Reply with a file's complete new contents in a fenced block marked edit: followed by the workspace-relative path, for example ```edit:src/app.ts. When you want the user to run a command in VS Code, put it in a ```shell fenced block.";
 
 /** What a turn may do. Chat answers only; Plan proposes, never applies;
  * Build applies edits and commands behind the permission-mode gates. The
@@ -284,9 +280,9 @@ export const CHAT_INSTRUCTION =
 export const PLAN_INSTRUCTION =
   "Plan only: do not change any files and do not run any commands. Write a concrete step-by-step plan for this task, naming the files each step touches. End with one line: 'Ready to implement — say so and I will do it.'";
 
-/** Builds the full message the bot receives: the user's text, the mode
- * instruction, and the context block, kept under the Bot API's message
- * limit. The edit-format note only goes out in Build mode, when the bot
+/** Builds the full message the provider receives: the user's text, the mode
+ * instruction, and the context block, kept under the 20,000-character send
+ * limit. The edit-format note only goes out in Build mode, when the model
  * may actually write edit blocks. */
 export function composeMessage(
   text: string,

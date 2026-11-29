@@ -4,7 +4,6 @@
 export type ConnectionState = "ok" | "working" | "error" | "offline";
 
 export interface StatusStripInput {
-  chatMode: "bot" | "direct";
   providerLabel?: string;
   model?: string;
   workMode?: string;
@@ -53,11 +52,8 @@ const CONNECTION_LABELS: Record<ConnectionState, string> = {
 
 export function statusStripModel(input: StatusStripInput): StatusStripModel {
   const now = input.now ?? Date.now();
-  const modelLabel =
-    input.chatMode === "direct"
-      ? [input.providerLabel, input.model].filter(Boolean).join(" · ") || "Direct"
-      : "Bot API";
-  const modeParts = [input.chatMode === "direct" ? "Direct" : "Bot API"];
+  const modelLabel = [input.providerLabel, input.model].filter(Boolean).join(" · ") || "Direct";
+  const modeParts = ["Direct"];
   if (input.workMode && input.workMode !== "build") modeParts.push(input.workMode);
   if (input.permissionModeLabel) modeParts.push(input.permissionModeLabel);
   const modeLabel = modeParts.join(" · ");

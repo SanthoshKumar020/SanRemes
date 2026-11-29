@@ -1,8 +1,8 @@
-/** First-run onboarding: which of the three setup cards to show, and what state
+/** First-run onboarding: which of the two setup cards to show, and what state
  * each is in. Pure state logic; the panel renders the cards from this model.
  * Copilot is the primary path: no key, VS Code owns the GitHub session. */
 
-export type OnboardingCardId = "copilot" | "groq" | "bot";
+export type OnboardingCardId = "copilot" | "groq";
 
 export type OnboardingCardState = "ready" | "needs_setup" | "unavailable";
 
@@ -28,8 +28,6 @@ export interface OnboardingState {
   copilotModelsAvailable: boolean;
   /** Whether a Groq key is saved in SecretStorage. */
   groqKeySet: boolean;
-  /** Whether a Bot API key and a bot ID are both configured. */
-  botConfigured: boolean;
 }
 
 /** Copilot mode uses vscode.lm.selectChatModels, which stabilized in VS Code
@@ -49,7 +47,7 @@ export function vscodeAtLeast(version: string | null, minimum: string): boolean 
   return true;
 }
 
-/** The three first-run cards, Copilot first and primary. A card is ready when
+/** The two first-run cards, Copilot first and primary. A card is ready when
  * its path can chat immediately; needs_setup when one step is missing;
  * unavailable only when the machine cannot do it at all. */
 export function onboardingCards(state: OnboardingState): OnboardingCard[] {
@@ -78,16 +76,7 @@ export function onboardingCards(state: OnboardingState): OnboardingCard[] {
     command: "sanremes.setupDirect",
     arg: "groq",
   };
-  const bot: OnboardingCard = {
-    id: "bot",
-    title: "Connect an existing SanRemes bot",
-    description: "Chat with a bot on your laptop through the desktop app's Bot API.",
-    primary: false,
-    state: state.botConfigured ? "ready" : "needs_setup",
-    reason: state.botConfigured ? undefined : "Mint a key on the bot's Bot API card and copy the bot ID shown there.",
-    command: "sanremes.setApiKey",
-  };
-  return [copilot, groq, bot];
+  return [copilot, groq];
 }
 
 /** True when every path still needs a step: the panel shows onboarding. */

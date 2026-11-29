@@ -24,7 +24,6 @@ import {
   isRetiredDirectModel,
   listDirectModels,
   maskKey,
-  parseChatMode,
   parseDirectProvider,
   probeDirect,
   sendAnthropic,
@@ -182,14 +181,11 @@ test("retired models are flagged and none of them is listed anywhere", () => {
   }
 });
 
-test("parseDirectProvider and parseChatMode fail closed", () => {
+test("parseDirectProvider fails closed to Groq", () => {
   assert.equal(parseDirectProvider("gemini"), "gemini");
   assert.equal(parseDirectProvider("copilot"), "copilot");
   assert.equal(parseDirectProvider("nope"), "groq");
   assert.equal(parseDirectProvider(undefined), "groq");
-  assert.equal(parseChatMode("direct"), "direct");
-  assert.equal(parseChatMode("bot"), "bot");
-  assert.equal(parseChatMode("nope"), "bot");
 });
 
 test("maskKey shows only the last four characters", () => {
