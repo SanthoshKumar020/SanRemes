@@ -572,17 +572,16 @@ describe("briefCompletedToday", () => {
     expect(briefCompletedToday(bots, now)).toEqual([]);
   });
 
-  it("shows the brief's finished work and its empty line", () => {
+  it("shows the finished work in What happened", () => {
     const now = Date.now();
     state = {
       ...state,
       bots: [makeBot({ messages: [makeMessage({ role: "bot", kind: "text", text: "Finished the draft", at: now, turnCompletedAt: now })] })],
     };
     render();
-    const brief = host.querySelector('[data-home-section="brief"]');
-    expect(brief?.textContent).toContain("Today");
-    expect(brief?.textContent).toContain("What your bots finished");
-    expect(brief?.textContent).toContain("Finished the draft");
-    expect(brief?.textContent).toContain("Nothing needs you right now.");
+    const section = host.querySelector('[data-home-section="what-happened"]');
+    expect(section?.textContent).toContain("What happened");
+    expect(section?.textContent).toContain("1 tasks finished");
+    expect(section?.textContent).toContain("Finished the draft");
   });
 });

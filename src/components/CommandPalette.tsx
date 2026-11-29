@@ -56,7 +56,7 @@ const CREATE_COMMANDS: ReadonlyArray<{ view: CreatePanelView; createKind?: Creat
 type GoToAction = "home" | "chats" | "brief" | "team" | "team-map" | "needs-you" | "craft" | "routines" | "workflows" | "spending" | "settings" | "new-bot";
 
 /** The main places, including the clarity surfaces that live on Home and in Settings: the daily brief is Home's
- * brief section, saved workflows sit in Settings → Computers → Automation, and spending is Settings → AI models. */
+ * "What happened" section, saved workflows sit in Settings → Computers → Automation, and spending is Settings → AI models. */
 const GO_TO_COMMANDS: ReadonlyArray<{ action: GoToAction; labelKey: LocaleKey; icon: typeof Plus; keywords: string }> = [
   { action: "home", labelKey: "palette.goHome", icon: Home, keywords: "home dashboard start" },
   { action: "chats", labelKey: "palette.goChats", icon: MessageSquare, keywords: "chats conversations threads messages" },

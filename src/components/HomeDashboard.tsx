@@ -1,6 +1,9 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState, useCallback } from "react";
 import { ChevronRight, Inbox, LayoutTemplate, MessageSquarePlus, Monitor, PenLine, Plus, Users, X } from "lucide-react";
 import { cn } from "@/lib/cn";
+import type { ActivityEntry } from "@/lib/activity";
+import { buildFeedItems, inboxRowToFeedInput, needsYouToFeedInput, type FeedNeedInput } from "@/lib/activity-feed";
+import { firstWinState } from "@/lib/first-win";
 import { t } from "@/lib/i18n";
 import { relativeTime } from "@/lib/memory";
 import { onOpenTeamLibrary } from "@/lib/open-team-library";
@@ -13,6 +16,7 @@ import { attachThread, useSystems } from "@/lib/systems";
 import { useSharedGoals } from "@/lib/clarity-goals";
 import { requestTeamView } from "@/lib/team-view";
 import { PrebuiltSystemsGallery } from "./PrebuiltSystemsGallery";
+import { ActivityFeed } from "./ActivityFeed";
 import { FirstWinCard, dismissFirstWin, firstWinDismissed } from "./FirstWinCard";
 import { RecommenderSection } from "./RecommenderSection";
 import { ResultsShelf } from "./ResultsShelf";
@@ -119,38 +123,7 @@ const BOT_STATUS: Record<NonNullable<StoreBot["activity"]> | "idle", { key: Loca
   "parked.computer": { key: "home.bots.parked", dot: "bg-ink-tertiary" },
 };
 
-export interface BriefDoneItem {
-  botId: string;
-  threadId: string;
-  botName: string;
-  detail: string;
-  at: number;
-}
-
-/** What bots finished today: each bot's latest finished turn, from its messages' completed-turn stamps. */
-export function briefCompletedToday(bots: readonly StoreBot[], now = Date.now()): BriefDoneItem[] {
-  const start = new Date(now);
-  start.setHours(0, 0, 0, 0);
-  const dayStart = start.getTime();
-  const rows: BriefDoneItem[] = [];
-  for (const bot of bots) {
-    if (bot.hidden) continue;
-    const done = bot.messages.filter(
-      (message) => message.role === "bot" && message.kind === "text" && (message.turnCompletedAt ?? 0) >= dayStart && (message.text ?? "").trim(),
-    );
-    const last = done[done.length - 1];
-    if (last) {
-      rows.push({
-        botId: bot.id,
-        threadId: bot.threadId,
-        botName: bot.name,
-        detail: (last.text ?? "").split("\n")[0] ?? "",
-        at: last.turnCompletedAt ?? last.at,
-      });
-    }
-  }
-  return rows.sort((a, b) => b.at - a.at).slice(0, 3);
-}
+export { briefCompletedToday, type BriefDoneItem } from "@/lib/activity-feed";
 
 const GOAL_STATUS_KEY: Record<string, LocaleKey> = {
   active: "clarity.goals.active",
@@ -183,12 +156,27 @@ export function HomeDashboard() {
   const bots = useMemo(() => state.bots.filter((bot) => !bot.hidden), [state.bots]);
   const selected = bots.find((bot) => bot.id === state.selectedId) ?? bots[0] ?? null;
   const recent = useMemo(() => recentConversations(state.bots), [state.bots]);
-  const doneToday = useMemo(() => briefCompletedToday(state.bots), [state.bots]);
   const { goals, loading: goalsLoading } = useSharedGoals(bots);
   const needs = team?.needsYou ?? [];
   const attention = needs[0] ?? null;
   const attentionRow = !attention ? (inbox?.rows.find((row) => row.tab === "needs-you") ?? null) : null;
   const hasUserMessage = state.bots.some((bot) => bot.messages.some((message) => message.role === "user"));
+  const [adminEntries, setAdminEntries] = useState<ActivityEntry[]>([]);
+  const [adminError, setAdminError] = useState<string | null>(null);
+  const loadAdmin = useCallback(async () => {
+    try {
+      const body = await api("/api/admin-activity?limit=200") as { entries?: ActivityEntry[] };
+      if (Array.isArray(body?.entries)) {
+        setAdminEntries(body.entries);
+        setAdminError(null);
+      }
+    } catch {
+      setAdminError("load");
+    }
+  }, []);
+  useEffect(() => {
+    void loadAdmin();
+  }, [loadAdmin]);
 
   const newChat = () => {
     if (selected && selected.yourAccess !== "view") dispatch({ type: "newTask", botId: selected.id });
@@ -248,10 +236,20 @@ export function HomeDashboard() {
     }
     openNeedsItem(attention);
   };
-  const briefNeeds = [
-    ...needs.slice(0, 3).map((item) => ({ key: item.id, title: needsTitle(item), text: "text" in item ? item.text : "", open: () => openNeedsItem(item) })),
-    ...(inbox?.rows.filter((row) => row.tab === "needs-you").slice(0, 3).map((row) => ({ key: row.id, title: row.text, text: "", open: () => openInbox({ reading: row.id }) })) ?? []),
-  ].slice(0, 3);
+  const feedNeeds = useMemo<FeedNeedInput[]>(() => [
+    ...needs.map((item) => needsYouToFeedInput(item, needsTitle(item), "text" in item ? item.text : undefined)),
+    ...(inbox?.rows.filter((row) => row.tab === "needs-you").map((row) => inboxRowToFeedInput(row)) ?? []),
+  ], [needs, inbox]);
+  const firstWin = useMemo(() => firstWinState(state.bots, state.config?.onboarding), [state.bots, state.config?.onboarding]);
+  const feedItems = useMemo(() => buildFeedItems({
+    bots: state.bots,
+    groups: state.groups,
+    routines: state.routines,
+    routineRuns: state.routineRuns,
+    needs: feedNeeds,
+    adminEntries,
+    firstWin: firstWin.status === "ready" ? { templateId: firstWin.templateId, resultMessageId: firstWin.resultMessageId } : undefined,
+  }), [state.bots, state.groups, state.routines, state.routineRuns, feedNeeds, adminEntries, firstWin]);
 
   const sendFirst = (bot: StoreBot, promptKey: LocaleKey) => {
     dispatch({ type: "send", botId: bot.id, text: t(promptKey), threadId: bot.threadId });
@@ -350,50 +348,13 @@ export function HomeDashboard() {
           </div>
         </section>
 
-        <ResultsShelf />
-
-        <section data-home-section="brief" aria-label={t("clarity.brief.title")}>
-          <h2 className="text-[17px] font-semibold leading-6 text-ink">{t("clarity.brief.title")}</h2>
-          <h3 className="mt-3 text-[13px] font-medium leading-[18px] text-ink-secondary">{t("clarity.brief.didTitle")}</h3>
-          {doneToday.length === 0 ? (
-            <p className="mt-1 text-[13px] leading-[18px] text-ink-secondary">{t("clarity.brief.didEmpty")}</p>
-          ) : (
-            <ul className="mt-1 flex flex-col">
-              {doneToday.map((row) => (
-                <li key={`${row.botId}:${row.at}`}>
-                  <button type="button" onClick={() => openRecent(row)}
-                    className="flex w-full min-w-0 items-center gap-3 rounded-xl px-3 py-2 text-left hover:bg-ink/[0.06] focus-visible:outline focus-visible:outline-2 focus-visible:outline-focus">
-                    <span className="min-w-0 flex-1">
-                      <span className="block truncate text-[13px] font-medium leading-[18px] text-ink">{row.botName}</span>
-                      <span className="block truncate text-[12px] leading-4 text-ink-secondary">
-                        {row.detail}{` · ${relativeTime(row.at)}`}
-                      </span>
-                    </span>
-                    <ChevronRight size={14} aria-hidden="true" className="shrink-0 text-ink-tertiary rtl:-scale-x-100" />
-                  </button>
-                </li>
-              ))}
-            </ul>
-          )}
-          <h3 className="mt-4 text-[13px] font-medium leading-[18px] text-ink-secondary">{t("clarity.brief.needsTitle")}</h3>
-          {briefNeeds.length === 0 ? (
-            <p className="mt-1 text-[13px] leading-[18px] text-ink-secondary">{t("clarity.brief.needsEmpty")}</p>
-          ) : (
-            <ul className="mt-1 flex flex-col">
-              {briefNeeds.map((row) => (
-                <li key={row.key}>
-                  <button type="button" onClick={row.open}
-                    className="flex w-full min-w-0 items-center gap-3 rounded-xl px-3 py-2 text-left hover:bg-ink/[0.06] focus-visible:outline focus-visible:outline-2 focus-visible:outline-focus">
-                    <span className="min-w-0 flex-1">
-                      <span className="block truncate text-[13px] font-medium leading-[18px] text-ink">{row.title}</span>
-                      {row.text && <span className="block truncate text-[12px] leading-4 text-ink-secondary">{row.text}</span>}
-                    </span>
-                    <ChevronRight size={14} aria-hidden="true" className="shrink-0 text-ink-tertiary rtl:-scale-x-100" />
-                  </button>
-                </li>
-              ))}
-            </ul>
-          )}
+        <section data-home-section="what-happened" aria-label={t("feed.title")}>
+          <h2 className="text-[17px] font-semibold leading-6 text-ink">{t("feed.title")}</h2>
+          <div className="mt-2">
+            <ActivityFeed items={feedItems} adminError={adminError} onRefreshAdmin={() => void loadAdmin()}>
+              <ResultsShelf />
+            </ActivityFeed>
+          </div>
         </section>
 
         <YourDaySection />
