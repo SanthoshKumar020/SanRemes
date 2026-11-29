@@ -5,6 +5,7 @@ import { dirname, join } from "node:path";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { createDesktopPrefs } from "./desktop-prefs.mjs";
+import { DICTATION_SHORTCUT_UNAVAILABLE } from "./dictate-keys.mjs";
 import { installTalk, isTalkPanel } from "./talk-main.mjs";
 import { TALK_LABELS } from "./talk-panel.mjs";
 import { TALK_SHORTCUT_UNAVAILABLE } from "./talk-shortcut.mjs";
@@ -19,10 +20,11 @@ const englishLabels = { labels: TALK_LABELS, dismiss: "Dismiss", release: "Let g
 
 function harness({ packaged = true, appleSpeech = true, windowsSpeech = false, remote = false, register, serve = () => undefined } = {}) {
   const h = { handlers: new Map(), guards: new Map(), started: [], stopped: [], finished: [], requests: [], links: [], reveals: 0, log: [],
-    registered: new Map(), windows: [], busy: false, fail: {}, away: false, starting: false };
+    registered: new Map(), windows: [], busy: false, fail: {}, away: false, starting: false, focused: null };
   const owners = new Map();
   class FakeBrowserWindow {
     static fromWebContents(contents) { return owners.get(contents) ?? null; }
+    static getAllWindows() { return h.windows; }
     constructor(options = {}) {
       Object.assign(this, { options, name: options.name, destroyed: false, events: new EventEmitter() });
       this.webContents = Object.assign(new EventEmitter(), { sent: [], scripts: [], setWindowOpenHandler() {} });
@@ -32,6 +34,7 @@ function harness({ packaged = true, appleSpeech = true, windowsSpeech = false, r
       h.windows.push(this);
     }
     on(...args) { this.events.on(...args); }
+    focus() { h.focused = this; }
     setAlwaysOnTop() {}
     setVisibleOnAllWorkspaces() {}
     setBounds() {}
@@ -71,6 +74,7 @@ function harness({ packaged = true, appleSpeech = true, windowsSpeech = false, r
     localRequest: route => { h.requests.push(["local", route]); return answer(route); }, dataDir: () => "/Users/a/.sanremes" });
   h.handle = (channel, event, ...args) => h.handlers.get(channel)(event, ...args);
   h.press = () => h.registered.get("Control+Alt+Space")();
+  h.pressDictate = () => h.registered.get("Control+Alt+D")();
   h.page = name => new FakeBrowserWindow({ name });
   h.box = () => h.windows.findLast(win => isTalkPanel(win));
   h.click = what => h.box().webContents.emit("ipc-message", {}, `talk-panel:${what}`);
@@ -101,16 +105,17 @@ test("main tells the talk wiring when home changes and which skin the app painte
 
 test("the talk bridge keys stay off other servers' pages; a call can be reported from My Cloud's page", () => {
   const list = name => preload.match(new RegExp(`const ${name} = (?:new Set\\()?\\[([^\\]]*)\\]`))[1];
-  assert.doesNotMatch(list("REMOTE_SAFE"), /talkShortcut|callActive/);
+  assert.doesNotMatch(list("REMOTE_SAFE"), /talkShortcut|callActive|dictationShortcut/);
   assert.match(list("HOME_PAGE"), /"callActive"/);
-  assert.doesNotMatch(list("HOME_PAGE"), /talkShortcut/);
+  assert.doesNotMatch(list("HOME_PAGE"), /talkShortcut|dictationShortcut/);
 });
 
 test("every microphone channel answers only this computer's page; a call can be reported from My Cloud's page too", () => {
   const { guards, handlers } = harness();
   assert.deepEqual(Object.fromEntries(guards), {
     "speech:start": "localOnly", "speech:stop": "localOnly", "speech:finish": "localOnly",
-    "talk-shortcut:state": "localOnly", "talk-shortcut:set": "localOnly", "call:active": "localOrHome",
+    "talk-shortcut:state": "localOnly", "talk-shortcut:set": "localOnly",
+    "dictation-shortcut:state": "localOnly", "dictation-shortcut:set": "localOnly", "call:active": "localOrHome",
   });
   assert.deepEqual([...handlers.keys()], [...guards.keys()]);
 });
@@ -150,12 +155,57 @@ test("the shortcut is offered only with Apple speech, on a desktop that is not a
     const h = harness(options);
     h.start();
     assert.equal(h.handle("talk-shortcut:state", {}).available, false);
-    assert.deepEqual([...h.registered.keys()], []);
+    assert.equal(h.registered.has("Control+Alt+Space"), false);
+    assert.equal(h.registered.has("Control+Alt+D"), options.remote !== true, "dictation needs no Apple speech");
   }
   const h = harness();
   h.start();
   assert.equal(h.handle("talk-shortcut:state", {}).available, true);
+  assert.deepEqual([...h.registered.keys()], ["Control+Alt+Space", "Control+Alt+D"]);
+});
+
+test("the dictate key is offered without Apple speech, on any desktop that is not a remote client of another computer", () => {
+  for (const options of [{ appleSpeech: false }, { appleSpeech: false, windowsSpeech: true }, { remote: true }]) {
+    const h = harness(options);
+    h.start();
+    assert.equal(h.handle("dictation-shortcut:state", {}).available, options.remote !== true);
+    assert.equal(h.registered.has("Control+Alt+D"), options.remote !== true);
+  }
+  const h = harness();
+  h.start();
+  assert.equal(h.handle("dictation-shortcut:state", {}).available, true);
+  assert.deepEqual([...h.registered.keys()].sort(), ["Control+Alt+D", "Control+Alt+Space"]);
+  h.talk.close();
+  assert.deepEqual([...h.registered.keys()], [], "quitting lets both keys go");
+});
+
+test("before the dictate shortcut is set up its setting says unavailable; afterwards a change passes on only what it understands", () => {
+  const h = harness();
+  assert.equal(h.handle("dictation-shortcut:state", {}), DICTATION_SHORTCUT_UNAVAILABLE);
+  assert.equal(h.handle("dictation-shortcut:set", {}, { enabled: false }), DICTATION_SHORTCUT_UNAVAILABLE);
+  h.start();
+  const shown = state => ({ enabled: state.enabled, key: state.key, taken: state.taken });
+  assert.deepEqual(shown(h.handle("dictation-shortcut:set", {}, { enabled: "no", key: 7, extra: 1 })), { enabled: true, key: "ctrl-alt-d", taken: false });
+  assert.deepEqual(shown(h.handle("dictation-shortcut:set", {}, { enabled: false })), { enabled: false, key: "ctrl-alt-d", taken: false });
   assert.deepEqual([...h.registered.keys()], ["Control+Alt+Space"]);
+  h.handle("dictation-shortcut:set", {}, { enabled: true, key: "ctrl-shift-d" });
+  assert.deepEqual([...h.registered.keys()].sort(), ["Control+Alt+Space", "Control+Shift+D"]);
+  h.talk.close();
+});
+
+test("a dictate press brings the app forward and toggles dictation in the chat composer, never in the talk box", () => {
+  const h = harness();
+  const page = h.page("page");
+  h.start();
+  h.press();
+  const box = h.box();
+  h.pressDictate();
+  assert.equal(h.reveals, 1);
+  assert.equal(h.focused, page);
+  assert.deepEqual(page.webContents.sent, [["dictation:toggle"]]);
+  assert.deepEqual(h.windows.filter(win => win.webContents.sent.some(([channel]) => channel === "dictation:toggle")), [page]);
+  assert.equal(box.webContents.sent.some(([channel]) => channel === "dictation:toggle"), false);
+  h.talk.close();
 });
 
 test("before the shortcut is set up its setting says unavailable; afterwards a change passes on only what it understands", () => {
@@ -166,9 +216,9 @@ test("before the shortcut is set up its setting says unavailable; afterwards a c
   const shown = state => ({ enabled: state.enabled, key: state.key, taken: state.taken });
   assert.deepEqual(shown(h.handle("talk-shortcut:set", {}, { enabled: "no", key: 7, extra: 1 })), { enabled: true, key: "ctrl-opt-space", taken: false });
   assert.deepEqual(shown(h.handle("talk-shortcut:set", {}, { enabled: false })), { enabled: false, key: "ctrl-opt-space", taken: false });
-  assert.deepEqual([...h.registered.keys()], []);
+  assert.deepEqual([...h.registered.keys()], ["Control+Alt+D"]);
   h.handle("talk-shortcut:set", {}, { enabled: true, key: "ctrl-shift-space" });
-  assert.deepEqual([...h.registered.keys()], ["Control+Shift+Space"]);
+  assert.deepEqual([...h.registered.keys()].sort(), ["Control+Alt+D", "Control+Shift+Space"]);
   h.talk.close();
   assert.deepEqual([...h.registered.keys()], [], "quitting lets the key go");
 });
@@ -256,17 +306,19 @@ test("clicking the box opens its chat by a link with both ids escaped, or else j
   h.talk.close();
 });
 
-test("while home is My Cloud or this computer's copy is frozen the shortcut is unavailable and the key free; home here again takes it back", () => {
+test("while home is My Cloud or this computer's copy is frozen both shortcuts are unavailable and the keys free; home here again takes them back", () => {
   const h = harness();
   h.away = true;
   h.start();
   assert.equal(h.handle("talk-shortcut:state", {}).available, false);
+  assert.equal(h.handle("dictation-shortcut:state", {}).available, false);
   assert.deepEqual([...h.registered.keys()], []);
   assert.equal(h.handle("talk-shortcut:set", {}, { enabled: false }).available, false, "a change does nothing meanwhile");
   h.away = false;
   h.talk.homeChanged();
   assert.equal(h.handle("talk-shortcut:state", {}).available, true);
-  assert.deepEqual([...h.registered.keys()], ["Control+Alt+Space"]);
+  assert.equal(h.handle("dictation-shortcut:state", {}).available, true);
+  assert.deepEqual([...h.registered.keys()], ["Control+Alt+Space", "Control+Alt+D"]);
   h.away = true;
   h.talk.homeChanged();
   assert.deepEqual([...h.registered.keys()], []);

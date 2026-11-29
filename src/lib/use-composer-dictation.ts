@@ -3,12 +3,27 @@ import { useDesktopCapabilities } from "@/components/DesktopCapabilities";
 import { withOpenSettings } from "@/components/OpenSystemSettings";
 import { useStoreSelector } from "@/state/store-select";
 import { t } from "./i18n";
+import { applyDictationDictionary, readDictationDictionary } from "./dictation-dictionary";
 import { listensHere, recordsClips, speechBridge } from "./speech";
 
-export function useComposerDictation({ draftId, text, onText }: {
+/** The heard line lands where the caret is, not at the end of the draft: the paste-at-cursor half of hotkey
+ * dictation. Joining spaces only where the text around the caret has none keeps `hello world` whole. */
+export function insertDictationText(base: string, at: number, line: string): { text: string; caret: number } {
+  const heard = line.trim();
+  const position = Math.max(0, Math.min(at, base.length));
+  const before = base.slice(0, position);
+  const after = base.slice(position);
+  const spaceBefore = before && !/\s$/.test(before) ? " " : "";
+  const spaceAfter = after && !/^\s/.test(after) ? " " : "";
+  return { text: `${before}${spaceBefore}${heard}${spaceAfter}${after}`, caret: before.length + spaceBefore.length + heard.length };
+}
+
+export function useComposerDictation({ draftId, text, onText, caretAt, onCaret }: {
   draftId: string;
   text: string;
   onText: (text: string) => void;
+  caretAt?: () => number;
+  onCaret?: (at: number) => void;
 }) {
   const { capabilities } = useDesktopCapabilities();
   const config = useStoreSelector((state) => state.config);
@@ -19,7 +34,9 @@ export function useComposerDictation({ draftId, text, onText }: {
   const [speechError, setSpeechError] = useState<ReactNode>(null);
   const draft = useRef({ id: draftId, text });
   draft.current = { id: draftId, text };
-  const session = useRef({ draftId: "", base: "" });
+  const live = useRef({ onCaret });
+  live.current = { onCaret };
+  const session = useRef({ draftId: "", base: "", caret: 0 });
   const cancel = useRef<(() => void) | null>(null);
   const finish = useRef<(() => void) | null>(null);
   const stop = useCallback(() => {
@@ -37,6 +54,7 @@ export function useComposerDictation({ draftId, text, onText }: {
     }
     setSpeechError(null);
     const base = session.current.base;
+    const dictionary = readDictationDictionary();
     let lastText = base;
     let active = true;
     const cancelSession = () => {
@@ -54,9 +72,15 @@ export function useComposerDictation({ draftId, text, onText }: {
         return;
       }
       if (typeof line.text !== "string" || !line.text.trim()) return;
-      lastText = base ? `${base}${/\s$/.test(base) ? "" : " "}${line.text}` : line.text;
+      const heard = applyDictationDictionary(line.text, dictionary);
+      if (!heard.trim()) return;
+      // Each line carries the whole transcript so far, so every line is rebuilt from the text as it was when
+      // dictation started, at the caret as it was then: a second line replaces the first, it never doubles it.
+      const inserted = insertDictationText(base, session.current.caret, heard);
+      lastText = inserted.text;
       draft.current.text = lastText;
       onText(lastText);
+      live.current.onCaret?.(inserted.caret);
     });
     const offEnd = bridge.onSpeechEnd(({ code, reason, message }) => {
       if (!active || draft.current.id !== draftId) return;
@@ -94,7 +118,7 @@ export function useComposerDictation({ draftId, text, onText }: {
       if (finish.current) finish.current();
       else stop();
     } else {
-      session.current = { draftId, base: text };
+      session.current = { draftId, base: text, caret: caretAt?.() ?? text.length };
       setRecording(true);
     }
   };

@@ -3,7 +3,7 @@ import { DEEPSEEK_RECORDING_MAX_MS } from "../../shared/deepseek-voice";
 import type { ConfigStatus } from "@/state/store";
 import { cacheDesktopCapabilities, initialDesktopCapabilities } from "./desktop";
 import { createEndpointer, fishSpeech } from "./fish-speech";
-import { CALL_ENDPOINT_MS, fishListeningReady, listensHere, missingListenKey, recordsClips, scribeChosen, speechBridge } from "./speech";
+import { CALL_ENDPOINT_MS, fishListeningReady, listensHere, missingListenKey, recordsClips, scribeChosen, speechBridge, voiceStudioChosen } from "./speech";
 
 const withDictation = (dictation: DesktopCapabilities["dictation"]): DesktopCapabilities =>
   ({ ...initialDesktopCapabilities(), dictation });
@@ -150,6 +150,31 @@ describe("hearing through ElevenLabs Scribe by choice", () => {
     expect(speechBridge(notChosen)).toBe(ogb);
     expect(speechBridge(included)).toBe(ogb);
     expect(scribeChosen(included)).toBe(false);
+  });
+});
+
+describe("hearing through VoiceStudio", () => {
+  const chosen = { tts: { hearWith: "voicestudio" } } as unknown as ConfigStatus;
+
+  it("records in the page on the Mac too, with no key to save", () => {
+    const ogb = { speechStart: vi.fn() };
+    vi.stubGlobal("window", { ogb });
+    cacheDesktopCapabilities(withDictation(APPLE));
+    expect(voiceStudioChosen(chosen)).toBe(true);
+    expect(speechBridge(chosen)).toBe(fishSpeech);
+    expect(recordsClips(fishSpeech)).toBe(true);
+    expect(fishListeningReady(chosen)).toBe(true);
+    expect(missingListenKey(withDictation(APPLE), chosen)).toBeNull();
+    expect(listensHere(withDictation(APPLE), chosen)).toBe(true);
+    expect(listensHere(withDictation({ available: false, engine: "none", onDevice: false }), chosen)).toBe(false);
+  });
+
+  it("changes nothing without the choice", () => {
+    const ogb = { speechStart: vi.fn() };
+    vi.stubGlobal("window", { ogb });
+    cacheDesktopCapabilities(withDictation(APPLE));
+    expect(voiceStudioChosen(null)).toBe(false);
+    expect(speechBridge(null)).toBe(ogb);
   });
 });
 

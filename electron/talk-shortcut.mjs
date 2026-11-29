@@ -4,7 +4,12 @@ const KEY_LIST = Object.entries(TALK_KEYS).map(([id, { label }]) => ({ id, label
 
 export const TALK_SHORTCUT_UNAVAILABLE = Object.freeze({ available: false, enabled: false, key: DEFAULT_TALK_KEY, keys: KEY_LIST, taken: false });
 
-export function createTalkShortcut({ globalShortcut, prefs, available, onPress }) {
+/** One global shortcut's register/apply/state machine, shared by the talk shortcut and the dictate-into-composer
+ * shortcut: `keys`/`defaultKey` are the talk table unless a caller passes its own, and `prefs` is that shortcut's
+ * four methods (the dictate shortcut passes an adapter over its own desktop prefs). */
+export function createTalkShortcut({ globalShortcut, prefs, available, onPress, keys = TALK_KEYS, defaultKey = DEFAULT_TALK_KEY }) {
+  const keyList = Object.entries(keys).map(([id, { label }]) => ({ id, label }));
+  const keyOf = () => keys[prefs.talkKey()] ?? keys[defaultKey];
   let registered = null, taken = false, offered = false;
   const release = () => {
     if (registered) globalShortcut.unregister(registered);
@@ -15,12 +20,12 @@ export function createTalkShortcut({ globalShortcut, prefs, available, onPress }
     release();
     offered = available();
     if (!offered || !prefs.talkShortcut()) return;
-    const { accelerator } = TALK_KEYS[prefs.talkKey()];
+    const { accelerator } = keyOf();
     if (globalShortcut.register(accelerator, onPress)) registered = accelerator;
     else taken = true;
   };
   apply();
-  const state = () => ({ available: available(), enabled: prefs.talkShortcut(), key: prefs.talkKey(), keys: KEY_LIST, taken });
+  const state = () => ({ available: available(), enabled: prefs.talkShortcut(), key: prefs.talkKey(), keys: keyList, taken });
   return {
     state,
     set(change) {
@@ -33,7 +38,7 @@ export function createTalkShortcut({ globalShortcut, prefs, available, onPress }
     refresh() {
       if (available() !== offered) apply();
     },
-    releaseModifiers: () => [...TALK_KEYS[prefs.talkKey()].release],
+    releaseModifiers: () => [...keyOf().release],
     close: release,
   };
 }

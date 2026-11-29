@@ -416,6 +416,22 @@ test("the talk shortcut is on with ⌃⌥Space until changed, and the choice sur
   assert.equal(junk.talkKey(), "ctrl-opt-space");
 });
 
+test("the dictate shortcut is on with ⌃⌥D until changed, and the choice survives a restart", () => {
+  let saved = null;
+  const prefs = createDesktopPrefs({ read: () => saved, write: value => { saved = structuredClone(value); } });
+  assert.equal(prefs.dictationShortcut(), true);
+  assert.equal(prefs.dictationKey(), "ctrl-alt-d");
+  prefs.setDictationShortcut(false);
+  assert.equal(prefs.setDictationKey("ctrl-shift-d"), true);
+  for (const key of ["cmd-d", "__proto__", "toString", 7]) assert.equal(prefs.setDictationKey(key), false);
+  const restarted = createDesktopPrefs({ read: () => saved, write: () => {} });
+  assert.equal(restarted.dictationShortcut(), false);
+  assert.equal(restarted.dictationKey(), "ctrl-shift-d");
+  const junk = createDesktopPrefs({ read: () => ({ dictationShortcut: "off", dictationKey: "toString" }), write: () => {} });
+  assert.equal(junk.dictationShortcut(), true);
+  assert.equal(junk.dictationKey(), "ctrl-alt-d");
+});
+
 test("each server keeps its own Quick asks chat; nothing malformed is read back", () => {
   let saved = null;
   const prefs = createDesktopPrefs({ read: () => saved, write: value => { saved = structuredClone(value); } });

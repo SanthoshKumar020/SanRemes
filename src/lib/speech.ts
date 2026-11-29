@@ -26,6 +26,10 @@ export function ownElevenLabsKey(config: ConfigStatus | null | undefined): boole
 export const scribeChosen = (config: ConfigStatus | null | undefined) =>
   config?.tts?.hearWith === "elevenlabs" && ownElevenLabsKey(config);
 
+/** The person chose to be heard through the VoiceStudio running on this computer, on every computer that can listen
+ * at all. No key: VoiceStudio needs none on loopback. */
+export const voiceStudioChosen = (config: ConfigStatus | null | undefined) => config?.tts?.hearWith === "voicestudio";
+
 /** Windows hears for free on the computer, until the person saves a key the server can hear with: then that key, as
  * before Windows had its own helper. */
 const windowsKeyHears = (capabilities: DesktopCapabilities, config: ConfigStatus | null | undefined) =>
@@ -46,6 +50,7 @@ export function speechBridge(config: ConfigStatus | null | undefined): SpeechBri
   const capabilities = desktopCapabilitiesNow();
   if (capabilities.dictation.available && scribeChosen(config)) return fishSpeech;
   if (capabilities.dictation.available && deepseekHears(config)) return deepseekSpeech;
+  if (capabilities.dictation.available && voiceStudioChosen(config)) return fishSpeech;
   return pageRecords(capabilities, config) ? fishSpeech : globalThis.window?.ogb;
 }
 
@@ -59,8 +64,9 @@ export function stopListening(): void {
 }
 
 /** A key the server listens with: DeepSeek while it is the voice; otherwise Fish Audio, or the person's own
- * ElevenLabs key (not the plan's included voice). */
+ * ElevenLabs key (not the plan's included voice). VoiceStudio needs no key at all. */
 export function fishListeningReady(config: ConfigStatus | null | undefined): boolean {
+  if (voiceStudioChosen(config)) return true;
   if (scribeChosen(config)) return true;
   if (deepseekHears(config)) return savedState(keyEntry("deepseek"), config).configured;
   if (savedState(keyEntry("fishAudio"), config).configured) return true;
@@ -69,6 +75,7 @@ export function fishListeningReady(config: ConfigStatus | null | undefined): boo
 
 /** The key this computer still needs before the server can hear it, if any. */
 export function missingListenKey(capabilities: DesktopCapabilities, config: ConfigStatus | null | undefined): "fish" | "deepseek" | null {
+  if (voiceStudioChosen(config)) return null;
   if (!serverHears(capabilities, config) || fishListeningReady(config)) return null;
   return deepseekHears(config) ? "deepseek" : "fish";
 }

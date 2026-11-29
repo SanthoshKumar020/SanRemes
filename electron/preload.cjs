@@ -314,6 +314,19 @@ const bridge = {
       ...(typeof change?.key === "string" ? { key: change.key } : {}),
     }),
   },
+  /** The global dictate-into-composer key: state/set like the talk shortcut, plus the press event main sends. */
+  dictationShortcut: {
+    state: () => ipcRenderer.invoke("dictation-shortcut:state"),
+    set: (change) => ipcRenderer.invoke("dictation-shortcut:set", {
+      ...(typeof change?.enabled === "boolean" ? { enabled: change.enabled } : {}),
+      ...(typeof change?.key === "string" ? { key: change.key } : {}),
+    }),
+  },
+  onDictationToggle: (cb) => {
+    const handler = () => cb();
+    ipcRenderer.on("dictation:toggle", handler);
+    return () => ipcRenderer.removeListener("dictation:toggle", handler);
+  },
   callActive: (active) => ipcRenderer.invoke("call:active", active === true).then(() => undefined),
   onOpenAppSettings: (cb) => {
     appSettingsListeners.add(cb);
