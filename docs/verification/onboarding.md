@@ -1,14 +1,16 @@
 # Welcome flow and guided tour
 
-The first run is two screens, then the chat (Oct 27 2026): "Meet SanRemes"
+The first run is three screens, then the chat (Nov 29 2026): "Meet SanRemes"
 (a composer typing one sentence and Next; with no AI working, the same pill
 signs one in, with "Other ways to connect · Set up later" under it), then
 "Introducing your Chief of Staff" over an empty app (Create Chief of Staff, and
-Choose an existing bot where the person has bots). The Chief step shows only
-for a SanRemes not yet introduced where no other bot is the Chief. It lands in
-the Chief's chat, where SanRemes's three lines, its follow-up (written once by
-the server, `POST /api/bots/:id/helper-followup`) and chips offer only what is
-still missing. The app tour starts only from Settings → Replay app tour.
+Choose an existing bot where the person has bots), then "Start with a win"
+(pick a finished job; the messy-file job is first and always available, with a
+shipped sample already attached, and a job whose requirement is not met says so
+and waits). The Chief step shows only
+for a SanRemes not yet introduced where no other bot is the Chief. Starting a
+job lands in that bot's chat and records the job, so Home shows the win when
+its reply lands; skipping the third screen lands on Home. The app tour starts only from Settings → Replay app tour.
 
 Launch the isolated full-app fixture following [Chat UI](chat-ui.md):
 
@@ -27,14 +29,17 @@ first-run onboarding through the fixture-only `?onboarding=1` entry. It uses
 the real renderer and fake-engine server. No provider login, real phone
 pairing, native permissions or user workspace is involved.
 
-Assertions cover the two screens: no field, step count, Back or Skip on the
-first; a reload on the second coming back to it; Create landing in the Chief's
-chat with its first messages and one saved follow-up even when the completion
+Assertions cover the three screens: no field, step count, Back or Skip on the
+first; a reload on the second coming back to it; Create opening the third, whose
+messy-file job is first and whose sample is served as a CSV (a missing sample
+still falls back to the app page), and skipping it landing in the Chief's chat
+with its first messages and one saved follow-up even when the completion
 save fails, and the next browser without this one's mark seeing the welcome
 again, without the Chief step SanRemes already had, and saving it (with
 `met-chief-v1`); no app tour after the welcome or a reload; automatic
 starter-model selection and a successful first composer message without opening
-the model picker; every app tour step from Settings, persistence after reload,
+the model picker; starting the messy-file job from the third screen, its bot
+answering, the job recorded, and Home showing the win with its next steps; every app tour step from Settings, persistence after reload,
 Settings replay, skipping while Next is saving, closing a welcome replay while
 its save is pending, and replay on legacy installs with a failed-save retry.
 Screenshots are retained in `.sanremes-scratch/verify-evidence/onboarding/` with a
@@ -79,7 +84,7 @@ What each first-run surface depends on, and how it was checked:
 
 | Who opens the app | What they get | Checked by |
 |---|---|---|
-| Desktop app, own server (full bridge, `remoteClient` present) | The two-screen first run, decided without a new request | `src/components/onboarding/WelcomeGate.test.ts`, `src/components/onboarding/WelcomeFlow.test.ts` |
+| Desktop app, own server (full bridge, `remoteClient` present) | The three-screen first run, decided without a new request | `src/components/onboarding/WelcomeGate.test.ts`, `src/components/onboarding/WelcomeFlow.test.ts` |
 | Hosted workspace opened inside the desktop app (reduced bridge, no `remoteClient`) | Treated like a browser: the server is asked | `src/components/onboarding/WelcomeGate.test.ts` |
 | Packaged desktop with the organization bridge | An optional "Using SanRemes at work?" row under Other ways in Connect an AI; a signed-in Company engine counts as ready | `src/components/onboarding/beats/OrganisationRow.test.ts`, `src/components/onboarding/ConnectAi.test.ts` (fake bridge) |
 | Browser, admin of a hosted workspace | The first screen only, with the shared-workspace line, then the chat | `src/components/onboarding/WelcomeGate.test.ts`, `src/components/onboarding/WelcomeFlow.test.ts`, `src/lib/onboarding.test.ts` |
@@ -165,18 +170,38 @@ and with their result, are covered in Settings by
 `src/components/HelperIntro.test.ts`. Not covered here: the packaged Electron
 window itself.
 
-## Two screens, then the chat (Oct 27 2026)
+## Three screens, then the chat (Nov 29 2026)
 
 ```sh
 pnpm exec vitest run src/lib/onboarding.test.ts src/lib/welcome-draft.test.ts src/lib/default-bot.test.ts src/lib/corner-popup.test.ts src/components/onboarding src/components/HelperIntro.test.ts src/components/AppNotices.test.ts src/components/SanRemesWelcome.gate.test.ts
 ```
 
 - `src/components/onboarding/WelcomeFlow.test.ts` renders the flow in
-  happy-dom: two screens with an AI working (Next, then Create, landing in the
-  Chief's chat with its first messages staged); with none, the first screen
+  happy-dom: three screens with an AI working (Next, then Create, then a first
+  job, skipping it landing on Home with the record saved and no job recorded);
+  with none, the first screen
   holding Connect an AI, Next held until one connects and Later moving on;
   Escape and Enter; a reload on the second screen; a hosted admin's one screen;
   a replay saving nothing about a first chat.
+- `src/components/onboarding/FirstWinBeat.test.ts` covers the third screen: the
+  messy-file job first, one tap starting it, the posts job waiting for Postiz
+  with its reason, and exploring on your own finishing with nothing started.
+- `src/lib/start-outcome.test.ts` covers the one start path Home and the welcome
+  share: a bot job opening the review and sending its first step with the sample
+  attached, the ask instead when the sample cannot load, a team job attaching
+  and sending, a suggestion opening the review without sending, and a failed
+  team start saying so.
+- `src/lib/first-win.test.ts` covers the win state: nothing without a record,
+  started without a reply, replies before the job or unfinished not counting,
+  and the latest finished reply's first line.
+- `src/components/FirstWinCard.test.ts` and `src/components/HomeDashboard.test.ts`
+  cover the card in the guide slot: running until the reply lands, the win with
+  the reply's first line and its two next steps, trying your own CSV with the
+  ask, going back to the recommender, and dismissing to the ready card.
+- `src/components/onboarding/WelcomeGate.test.ts` covers landing in the chat a
+  first job started in, instead of Home.
+- `server/static-files.test.ts` covers the sample served as `text/csv`, and a
+  missing one still falling back to the app page.
 - `src/components/onboarding/ChiefIntro.test.ts` covers Create (SanRemes made the
   Chief only where there is none, an existing Chief never replaced), Choose with
   its radio list and Confirm (a bot whose AI cannot lead held back), Escape

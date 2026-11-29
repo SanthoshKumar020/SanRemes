@@ -12,6 +12,10 @@ let state: AppState;
 let dispatched: Action[] = [];
 const openBotMock = vi.fn();
 const attachThreadMock = vi.fn(async (..._args: unknown[]) => {});
+const fetchMock = vi.fn();
+const fileAttachmentFromFileMock = vi.fn(async (..._args: [file: File, anyType?: boolean]) => ({
+  kind: "file" as const, id: "att-1", path: "/files/messy-sales.csv", name: "messy-sales.csv", size: 900,
+}));
 
 vi.mock("@/state/store", async (original) => {
   const actual = await original<typeof import("@/state/store")>();
@@ -28,6 +32,10 @@ vi.mock("@/lib/systems", () => ({
     botDefaults: {}, threadAttachments: {}, loading: false, error: false, refresh: async () => ({}),
   }),
 }));
+vi.mock("@/lib/composer-attachments", async (original) => {
+  const actual = await original<typeof import("@/lib/composer-attachments")>();
+  return { ...actual, fileAttachmentFromFile: (...args: Parameters<typeof actual.fileAttachmentFromFile>) => fileAttachmentFromFileMock(...args) };
+});
 vi.mock("./lazy-screens", () => ({
   NewBotDialog: (props: { readyBotId?: string; onClose: () => void; onCreated?: (bot: Bot) => void }) =>
     createElement("div", { "data-new-bot-dialog": props.readyBotId ?? "" },
@@ -71,6 +79,14 @@ beforeEach(() => {
   openBotMock.mockClear();
   attachThreadMock.mockClear();
   attachThreadMock.mockImplementation(async (..._args: unknown[]) => {});
+  fileAttachmentFromFileMock.mockClear();
+  fetchMock.mockReset();
+  fetchMock.mockResolvedValue({
+    ok: true,
+    headers: { get: (name: string) => (name === "content-type" ? "text/csv" : null) },
+    text: async () => "order_id,date,product\n1001,2026-11-02,Wireless Mouse\n",
+  });
+  vi.stubGlobal("fetch", fetchMock);
   state = { ...initialState, connected: true, hydrated: true, bots: [makeBot()], selectedId: "bot-1" };
   host = document.createElement("div");
   document.body.append(host);
@@ -79,6 +95,7 @@ beforeEach(() => {
 afterEach(() => {
   flushSync(() => root.unmount());
   host.remove();
+  vi.unstubAllGlobals();
 });
 
 function render() {
@@ -125,18 +142,37 @@ describe("RecommenderSection", () => {
     expect(openBotMock).toHaveBeenCalled();
   });
 
-  it("starting a bot job opens the review and sends its first step on create", () => {
+  it("starting a bot job opens the review and sends its first step with the sample attached on create", async () => {
     render();
     click(rowButton("Clean up a messy CSV"));
     expect(document.querySelector("[data-new-bot-dialog]")?.getAttribute("data-new-bot-dialog")).toBe("agency-data-engineer");
-    click([...document.querySelectorAll("button")].find((one) => one.textContent?.trim() === "Create") ?? null);
+    await act(async () => {
+      click([...document.querySelectorAll("button")].find((one) => one.textContent?.trim() === "Create") ?? null);
+      for (let i = 0; i < 10; i++) await Promise.resolve();
+    });
+    expect(fetchMock).toHaveBeenCalledWith("/samples/messy-sales.csv");
+    expect(dispatched).toContainEqual({
+      type: "send", botId: "bot-new",
+      text: "Here's a sample messy sales file I attached. Clean it up and give me back a tidy table, and tell me what was wrong with it.\n\n<attached-file path=\"/files/messy-sales.csv\" name=\"messy-sales.csv\" />",
+      threadId: "thread-new",
+    });
+    expect(openBotMock).toHaveBeenCalled();
+    expect(document.querySelector("[data-new-bot-dialog]")).toBeNull();
+  });
+
+  it("starting a bot job asks for a file when the sample cannot load", async () => {
+    fetchMock.mockResolvedValue({ ok: false, headers: { get: () => "text/csv" }, text: async () => "" });
+    render();
+    click(rowButton("Clean up a messy CSV"));
+    await act(async () => {
+      click([...document.querySelectorAll("button")].find((one) => one.textContent?.trim() === "Create") ?? null);
+      for (let i = 0; i < 10; i++) await Promise.resolve();
+    });
     expect(dispatched).toContainEqual({
       type: "send", botId: "bot-new",
       text: "I have a messy CSV to clean. Ask me to attach it, then tell me what is in it and what is messy before you change anything.",
       threadId: "thread-new",
     });
-    expect(openBotMock).toHaveBeenCalled();
-    expect(document.querySelector("[data-new-bot-dialog]")).toBeNull();
   });
 
   it("a suggested bot opens the review without sending anything on create", () => {

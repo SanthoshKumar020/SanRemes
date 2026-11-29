@@ -2,10 +2,11 @@ import { useCallback, useEffect, useRef, useState, type KeyboardEvent as ReactKe
 import { setEmailGateDone, track } from "@/lib/analytics";
 import { cn } from "@/lib/cn";
 import { chiefStepFits, myDefaultBot, setChiefStepOpen, useViewerEmail } from "@/lib/default-bot";
-import { beatsFor, completionPatch, firstRunPatch, markWelcomeFinished, resumeBeat, showWelcome, type BeatId } from "@/lib/onboarding";
+import { beatsFor, completionPatch, firstRunPatch, markWelcomeFinished, resumeBeat, showWelcome, type BeatId, type FirstWin } from "@/lib/onboarding";
 import { clearWelcomeDraft, readWelcomeDraft, saveWelcomeDraft } from "@/lib/welcome-draft";
 import { api, useStore } from "@/state/store";
 import { ChiefIntro } from "./ChiefIntro";
+import { FirstWinBeat } from "./FirstWinBeat";
 import { MeetScreen } from "./MeetScreen";
 import { localDesktopPage } from "./WelcomeGate";
 
@@ -46,8 +47,9 @@ function trapTab(event: ReactKeyboardEvent<HTMLElement>, root: HTMLElement | nul
   }
 }
 
-/** The first run: two screens, then the chat. Meeting the app (with an AI to connect when none works), then the Chief of
- * Staff over the app itself. Its end is the chat with the bot chosen there (`onDone`). */
+/** The first run: three screens, then the chat. Meeting the app (with an AI to connect when none works), then the
+ * Chief of Staff over the app itself, then picking a first job that starts in its own chat. Its end is the chat
+ * with the bot the job started in (`onDone`, landing there), or Home when the person explores on their own. */
 export function WelcomeFlow({
   onDone,
   replay = false,
@@ -55,7 +57,7 @@ export function WelcomeFlow({
   embedded = false,
   hosted = false,
 }: {
-  onDone: (botId: string | null) => void;
+  onDone: (botId: string | null, landInChat?: boolean) => void;
   replay?: boolean;
   initialBeat?: BeatId;
   embedded?: boolean;
@@ -86,16 +88,17 @@ export function WelcomeFlow({
   }, []);
 
   const finish = useCallback(
-    async (reason: "completed" | "skipped", botId: string | null) => {
+    async (reason: "completed" | "skipped", botId: string | null, extra?: { landInChat?: boolean; firstWin?: FirstWin }) => {
       if (finishing.current) return;
       finishing.current = true;
       track("onboarding_completed", { reason, at: beat, replay });
       setEmailGateDone("submitted");
       if (!replay && !embedded) markWelcomeFinished();
       if (keepsDraft) clearWelcomeDraft();
-      onDone(botId);
+      if (extra?.landInChat) onDone(botId, true);
+      else onDone(botId);
       try {
-        const patch = replay ? completionPatch() : firstRunPatch(record.current, new Date());
+        const patch = replay ? completionPatch() : firstRunPatch(record.current, new Date(), extra?.firstWin);
         const config = await api("/api/config", { method: "PUT", body: JSON.stringify(patch), signal: AbortSignal.timeout(10_000) });
         dispatch({ type: "configStatus", config });
       } catch {
@@ -104,20 +107,30 @@ export function WelcomeFlow({
     [beat, dispatch, onDone, replay, embedded, keepsDraft, hosted],
   );
 
-  // The first screen fades away before the Chief step comes up; a timer moves on, since a hidden window runs no
+  // The first screen fades away before the next beat comes up; a timer moves on, since a hidden window runs no
   // animation to its end.
   const toChief = beats.includes("chief") && chiefStepFits(state.bots, sanremes);
+  const toFirst = beats.includes("first");
   const leaving = useRef(false);
-  const next = useCallback(() => {
+  const advance = useCallback((nextBeat: BeatId) => {
     if (finishing.current || leaving.current) return;
-    if (!toChief) return void finish("completed", null);
     leaving.current = true;
     root.current?.animate([{ opacity: 1 }, { opacity: 0 }], { duration: LEAVE_MS, easing: "ease-in", fill: "forwards" });
     setTimeout(() => {
       root.current?.getAnimations().forEach((animation) => animation.cancel());
-      setBeat("chief");
+      leaving.current = false;
+      setBeat(nextBeat);
     }, LEAVE_MS);
-  }, [toChief, finish]);
+  }, []);
+  const next = useCallback(() => {
+    if (toChief) return advance("chief");
+    if (toFirst) return advance("first");
+    return void finish("completed", null);
+  }, [toChief, toFirst, advance, finish]);
+  const chiefDone = useCallback((botId: string | null) => {
+    if (toFirst) return advance("first");
+    return void finish("completed", botId);
+  }, [toFirst, advance, finish]);
 
   const chief = beat === "chief";
   useEffect(() => {
@@ -143,7 +156,12 @@ export function WelcomeFlow({
       next();
       return;
     }
-    if (beat === "meet" && event.key === "Enter" && event.target === root.current) {
+    if (beat === "first" && event.key === "Escape") {
+      event.preventDefault();
+      void finish("completed", null);
+      return;
+    }
+    if ((beat === "meet" || beat === "first") && event.key === "Enter" && event.target === root.current) {
       event.preventDefault();
       root.current.querySelector<HTMLButtonElement>("[data-primary]:not([disabled])")?.click();
       return;
@@ -167,7 +185,18 @@ export function WelcomeFlow({
       )}
     >
       {chief ? (
-        <ChiefIntro replay={replay} onLeave={fadeScrim} onDone={(botId) => void finish("completed", botId)} />
+        <ChiefIntro replay={replay} onLeave={fadeScrim} onDone={(botId) => void chiefDone(botId)} />
+      ) : beat === "first" ? (
+        <FirstWinBeat
+          onDone={(started) =>
+            started
+              ? void finish("completed", started.bot.id, {
+                landInChat: true,
+                firstWin: { threadId: started.threadId, templateId: started.template.id, startedAt: Date.now() },
+              })
+              : void finish("completed", null)
+          }
+        />
       ) : (
         <MeetScreen hosted={hosted} onNext={next} />
       )}

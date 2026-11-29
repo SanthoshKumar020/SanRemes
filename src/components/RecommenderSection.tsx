@@ -1,87 +1,20 @@
 import { useMemo, useState } from "react";
-import { createPortal } from "react-dom";
 import { Search, Users } from "lucide-react";
 
-import { stoppedAtBotLimit } from "@/lib/bot-limit";
 import { t } from "@/lib/i18n";
 import { OUTCOME_TEMPLATES, type OutcomeTemplate } from "@/lib/outcome-templates";
 import { readyBot, readyBotCopy } from "@/lib/ready-bots";
 import { recommend, type Recommendation } from "@/lib/recommend";
-import { attachThread, useSystems } from "@/lib/systems";
-import { useShowThreads } from "@/lib/thread-preferences";
-import { openBot, useStore, type Bot as StoreBot } from "@/state/store";
+import { useStartOutcome } from "@/lib/start-outcome";
+import { useSystems } from "@/lib/systems";
 import { SanRemesAvatar } from "./Avatar";
-import { NewBotDialog } from "./lazy-screens";
 
-/** Home's way in: describe the job in plain words and get the closest bots and teams, or start with a
- * finished job whose first step is already written. */
 export function RecommenderSection() {
-  const { state, dispatch } = useStore();
-  const showThreads = useShowThreads();
   const { systems, loading: systemsLoading } = useSystems();
   const [query, setQuery] = useState("");
-  const [addingBotId, setAddingBotId] = useState<string | null>(null);
-  const [pendingFirstTask, setPendingFirstTask] = useState<string | null>(null);
-  const [systemBusyId, setSystemBusyId] = useState<string | null>(null);
-  const [useError, setUseError] = useState("");
-  const bots = state.bots.filter((bot) => !bot.hidden);
-  const selected = bots.find((bot) => bot.id === state.selectedId) ?? bots[0] ?? null;
+  const { startTemplate, startRecommendation, systemBusyId, useError, dialog } = useStartOutcome();
   const recommendations = useMemo(() => recommend(query, systems), [query, systems]);
   const described = query.trim().length > 0;
-
-  const sendFirst = (bot: StoreBot, text: string) => {
-    dispatch({ type: "send", botId: bot.id, text, threadId: bot.threadId });
-    openBot(dispatch, bot, showThreads);
-  };
-
-  const startSystemOn = async (bot: StoreBot, systemId: string, firstTask: string | null) => {
-    setSystemBusyId(systemId);
-    setUseError("");
-    try {
-      await attachThread(bot.threadId, systemId);
-      if (firstTask) sendFirst(bot, firstTask);
-      else openBot(dispatch, bot, showThreads);
-    } catch {
-      setUseError(t("clarity.systems.useFailed"));
-    } finally {
-      setSystemBusyId(null);
-    }
-  };
-
-  const startSystem = (systemId: string, firstTask: string | null) => {
-    if (!selected) {
-      dispatch({ type: "newBot", onCreated: (bot) => void startSystemOn(bot, systemId, firstTask) });
-      return;
-    }
-    void startSystemOn(selected, systemId, firstTask);
-  };
-
-  const startBot = (botId: string, firstTask: string | null) => {
-    if (stoppedAtBotLimit(state)) return;
-    setPendingFirstTask(firstTask);
-    setAddingBotId(botId);
-  };
-
-  const startRecommendation = (recommendation: Recommendation) => {
-    if (recommendation.kind === "bot") startBot(recommendation.id, null);
-    else startSystem(recommendation.id, null);
-  };
-
-  const startTemplate = (template: OutcomeTemplate) => {
-    if (template.kind === "bot") startBot(template.targetId, template.firstTask);
-    else startSystem(template.targetId, template.firstTask);
-  };
-
-  const onBotCreated = (bot: StoreBot) => {
-    const firstTask = pendingFirstTask;
-    setPendingFirstTask(null);
-    if (firstTask) sendFirst(bot, firstTask);
-  };
-
-  const closeDialog = () => {
-    setAddingBotId(null);
-    setPendingFirstTask(null);
-  };
 
   return (
     <section data-home-section="recommender" aria-label={t("clarity.recommend.title")}>
@@ -120,10 +53,7 @@ export function RecommenderSection() {
       </ul>
       {useError && <p role="alert" className="mt-3 text-[13px] leading-[18px] text-danger">{useError}</p>}
 
-      {addingBotId && createPortal(
-        <NewBotDialog readyBotId={addingBotId} onClose={closeDialog} onCreated={(bot) => onBotCreated(bot)} />,
-        document.body,
-      )}
+      {dialog}
     </section>
   );
 }

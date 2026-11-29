@@ -29,7 +29,7 @@ import { SharedWorkspaceHint } from "./SharedWorkspaceHint";
 import { useWelcomeViewer, WelcomeGate } from "./WelcomeGate";
 import { WelcomeFlow } from "./WelcomeFlow";
 
-type Node = ReactElement<Record<string, unknown> & { onClick?: () => void; onClose?: () => void; onDone?: (botId: string | null) => void; children?: ReactNode }>;
+type Node = ReactElement<Record<string, unknown> & { onClick?: () => void; onClose?: () => void; onDone?: (botId: string | null, landInChat?: boolean) => void; children?: ReactNode }>;
 function render(component: () => ReactNode) {
   fixture.index = 0;
   fixture.effects = [];
@@ -104,6 +104,14 @@ describe("who gets the welcome flow", () => {
     gate(LOCAL_VIEWER).tree!.props.onDone!(null);
     expect(store.dispatch).not.toHaveBeenCalledWith(expect.objectContaining({ type: "showHome" }));
     expect(store.dispatch).not.toHaveBeenCalledWith(expect.objectContaining({ type: "select" }));
+  });
+
+  it("lands in the chat a first job started in, instead of Home", () => {
+    vi.stubGlobal("window", LOCAL_PAGE);
+    store.state = { ...store.state, bots: [{ id: "sanremes", chiefOfStaff: true }, { id: "research" }] };
+    gate(LOCAL_VIEWER).tree!.props.onDone!("research", true);
+    expect(store.dispatch).toHaveBeenCalledWith({ type: "select", id: "research" });
+    expect(store.dispatch).not.toHaveBeenCalledWith(expect.objectContaining({ type: "showHome" }));
   });
 
   it("with no choice made, lands with the Chief of Staff wherever it sits in the list, else the first bot", () => {

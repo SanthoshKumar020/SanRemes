@@ -12,6 +12,7 @@ const MIME: Record<string, string> = {
   ".png": "image/png",
   ".ico": "image/x-icon",
   ".json": "application/json",
+  ".csv": "text/csv",
   ".webmanifest": "application/manifest+json",
   ".woff2": "font/woff2",
 };

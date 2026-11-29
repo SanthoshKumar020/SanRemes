@@ -276,12 +276,21 @@ describe("persistence patches", () => {
     expect(firstRunPatch({ ...EMPTY_ONBOARDING, hintsSeen: [MET_CHIEF_HINT] }, now).onboarding, "already met").toEqual({ completedAt: now.toISOString(), version: WELCOME_VERSION });
     expect(completionPatch(now).onboarding, "a replay says nothing about a first chat").not.toHaveProperty("hintsSeen");
   });
+
+  it("records the first job a first run started, in the same patch", () => {
+    const now = new Date("2026-10-27T12:00:00.000Z");
+    const firstWin = { threadId: "thread-1", templateId: "clean-csv", startedAt: 1760000000000 };
+    expect(firstRunPatch(undefined, now, firstWin)).toEqual({
+      onboarding: { completedAt: now.toISOString(), version: WELCOME_VERSION, hintsSeen: [MET_CHIEF_HINT], firstWin },
+    });
+    expect(firstRunPatch(undefined, now).onboarding, "no job started").not.toHaveProperty("firstWin");
+  });
 });
 
 describe("the first run's screens", () => {
-  it("is two screens, meeting the app and then the Chief of Staff, whatever this computer has", () => {
-    expect(beatsFor({})).toEqual(["meet", "chief"]);
-    expect(beatsFor({ hosted: false })).toEqual(["meet", "chief"]);
+  it("is three screens, meeting the app, then the Chief of Staff, then a first job, whatever this computer has", () => {
+    expect(beatsFor({})).toEqual(["meet", "chief", "first"]);
+    expect(beatsFor({ hosted: false })).toEqual(["meet", "chief", "first"]);
   });
 
   it("gives a hosted place's admin only the first: their team's bots and Chief are set up already", () => {

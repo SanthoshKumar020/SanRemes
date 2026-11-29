@@ -12,6 +12,7 @@ import { attachThread, useSystems } from "@/lib/systems";
 import { useSharedGoals } from "@/lib/clarity-goals";
 import { requestTeamView } from "@/lib/team-view";
 import { PrebuiltSystemsGallery } from "./PrebuiltSystemsGallery";
+import { FirstWinCard, dismissFirstWin, firstWinDismissed } from "./FirstWinCard";
 import { RecommenderSection } from "./RecommenderSection";
 import { TeamLibraryPanel } from "./lazy-screens";
 import { YourDaySection } from "./YourDaySection";
@@ -172,6 +173,7 @@ export function HomeDashboard() {
   const showThreads = useShowThreads();
   const { systems } = useSystems();
   const [guideDismissed, setGuideDismissed] = useState(homeGuideDismissed);
+  const [firstWinHidden, setFirstWinHidden] = useState(firstWinDismissed);
   const [libraryOpen, setLibraryOpen] = useState(false);
   const findBotRef = useRef<HTMLButtonElement | null>(null);
   const bots = useMemo(() => state.bots.filter((bot) => !bot.hidden), [state.bots]);
@@ -196,6 +198,10 @@ export function HomeDashboard() {
   const dismissGuide = () => {
     dismissHomeGuide();
     setGuideDismissed(true);
+  };
+  const dismissWin = () => {
+    dismissFirstWin();
+    setFirstWinHidden(true);
   };
   const openRecent = (row: Pick<RecentConversation, "botId" | "threadId">) => {
     const bot = state.bots.find((candidate) => candidate.id === row.botId);
@@ -482,8 +488,12 @@ export function HomeDashboard() {
           )}
         </section>
 
-        {!guideDismissed && !hasUserMessage && (
-          <section data-home-section="guide" aria-label={t("clarity.guide.title")} className="rounded-xl border border-hairline bg-card p-4">
+        {state.config?.onboarding?.firstWin && !firstWinHidden ? (
+          <FirstWinCard record={state.config.onboarding} onDismiss={dismissWin} />
+        ) : (
+          <>
+            {!guideDismissed && !hasUserMessage && (
+              <section data-home-section="guide" aria-label={t("clarity.guide.title")} className="rounded-xl border border-hairline bg-card p-4">
             <div className="flex items-center justify-between gap-2">
               <h2 className="text-[17px] font-semibold leading-6 text-ink">{t("clarity.guide.title")}</h2>
               <button type="button" aria-label={t("home.guide.dismiss")} title={t("home.guide.dismiss")}
@@ -518,6 +528,8 @@ export function HomeDashboard() {
             </div>
             <p className="mt-1 text-[13px] leading-[18px] text-ink-secondary">{t("home.guide.readyBody")}</p>
           </section>
+            )}
+          </>
         )}
       </div>
       {libraryOpen && <TeamLibraryPanel returnFocusRef={findBotRef} onClose={() => setLibraryOpen(false)} onImported={() => setLibraryOpen(false)} />}

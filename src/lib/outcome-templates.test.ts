@@ -36,8 +36,17 @@ describe("OUTCOME_TEMPLATES", () => {
     expect(outcomeTemplate("no-such-job")).toBeUndefined();
   });
 
+  it("ships the messy-file job with its sample and its fallback ask", () => {
+    const csv = outcomeTemplate("clean-csv");
+    expect(csv?.sampleFile).toEqual({ name: "messy-sales.csv", url: "/samples/messy-sales.csv" });
+    expect(csv?.firstTask).toContain("sample messy sales file I attached");
+    expect(csv?.firstTaskWithoutSample).toContain("Ask me to attach it");
+    expect(outcomeTemplate("weekly-posts")?.requires).toBe("postiz");
+    expect(outcomeTemplate("ship-feature")?.requires).toBeUndefined();
+  });
+
   it("carries no personal details of any person", () => {
-    const text = OUTCOME_TEMPLATES.map((template) => `${template.name} ${template.outcome} ${template.firstTask}`).join("\n");
+    const text = OUTCOME_TEMPLATES.map((template) => `${template.name} ${template.outcome} ${template.firstTask} ${template.firstTaskWithoutSample ?? ""}`).join("\n");
     expect(text).not.toMatch(/swache|karthikeyan|santhosh|vaniyambadi|2\.3\s*(yrs|years)|3\.6\s*lpa|6\s*lpa/i);
   });
 });

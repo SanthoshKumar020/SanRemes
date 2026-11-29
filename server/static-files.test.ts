@@ -43,4 +43,15 @@ describe("serveStatic", () => {
     expect(get("/rail/more").body).toBe("app");
     expect(get("/assets/rail-1a2b.js").headers["cache-control"]).toBe("public, max-age=31536000, immutable");
   });
+
+  it("answers a shipped sample as a CSV, never as the app page", () => {
+    mkdirSync(join(dir, "samples"));
+    writeFileSync(join(dir, "samples", "messy-sales.csv"), "order_id,date\n1001,2026-11-02\n");
+    const sample = get("/samples/messy-sales.csv");
+    expect(sample.body).toBe("order_id,date\n1001,2026-11-02\n");
+    expect(sample.headers["content-type"]).toBe("text/csv");
+    const missing = get("/samples/no-such.csv");
+    expect(missing.body).toBe("app");
+    expect(missing.headers["content-type"]).toBe("text/html");
+  });
 });

@@ -1,12 +1,20 @@
 import { ONBOARDING_CLOUD_HINT, WELCOME_VERSION } from "../../electron/onboarding-record.mjs";
 import { freeFallback, rankAis, type AiTestState, type RankableAi } from "../../shared/ai-ranking";
 
+export interface FirstWin {
+  threadId: string;
+  templateId: string;
+  startedAt: number;
+}
+
 export interface OnboardingStatus {
   completedAt: string;
   version: number;
   reelSeen: boolean;
   hintsSeen: string[];
   firstTurnAt?: string;
+  /** The first job the person started: the chat it runs in. */
+  firstWin?: FirstWin;
 }
 
 export { ONBOARDING_CLOUD_HINT, WELCOME_VERSION };
@@ -78,9 +86,10 @@ export const MET_CHIEF_HINT = "met-chief-v1";
 export function firstRunPatch(
   record: OnboardingStatus | undefined,
   now: Date = new Date(),
-): { onboarding: { completedAt: string; version: number; hintsSeen?: string[] } } {
+  firstWin?: FirstWin,
+): { onboarding: { completedAt: string; version: number; hintsSeen?: string[]; firstWin?: FirstWin } } {
   const have = record?.hintsSeen ?? [];
-  return { onboarding: { ...completionPatch(now).onboarding, ...(have.includes(MET_CHIEF_HINT) ? {} : { hintsSeen: [...have, MET_CHIEF_HINT] }) } };
+  return { onboarding: { ...completionPatch(now).onboarding, ...(have.includes(MET_CHIEF_HINT) ? {} : { hintsSeen: [...have, MET_CHIEF_HINT] }), ...(firstWin ? { firstWin } : {}) } };
 }
 
 export function hintSeen(record: OnboardingStatus | undefined, id: string): boolean {
@@ -96,15 +105,16 @@ export function hintSeenPatch(
 }
 
 
-export type BeatId = "meet" | "chief";
+export type BeatId = "meet" | "chief" | "first";
 
 /** Every screen the first run can show, in the order it shows them. */
-export const BEAT_ORDER: readonly BeatId[] = ["meet", "chief"];
+export const BEAT_ORDER: readonly BeatId[] = ["meet", "chief", "first"];
 
-/** Two screens, then the chat: meeting the app (and connecting an AI when none works), then the Chief of Staff. A hosted
- * place's admin only meets the app: their team's bots and Chief are already set up. */
+/** Three screens, then the chat: meeting the app (and connecting an AI when none works), then the Chief of
+ * Staff, then picking a first job. A hosted place's admin only meets the app: their team's bots and Chief are
+ * already set up. */
 export function beatsFor(options: { hosted?: boolean }): BeatId[] {
-  return options.hosted ? ["meet"] : ["meet", "chief"];
+  return options.hosted ? ["meet"] : ["meet", "chief", "first"];
 }
 
 /** Where a reloaded first run opens: the saved screen while it is offered, else the first. */

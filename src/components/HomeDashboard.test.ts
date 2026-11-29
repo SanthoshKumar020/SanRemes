@@ -4,6 +4,7 @@ import { flushSync } from "react-dom";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { setLocale } from "@/lib/i18n";
+import { EMPTY_ONBOARDING } from "@/lib/onboarding";
 import type { Action, AppState, Bot, InstanceInfo, Message } from "@/state/store";
 import type { TeamPeople } from "@/state/team-people";
 import type { InboxView } from "../../shared/inbox";
@@ -335,6 +336,54 @@ describe("HomeDashboard", () => {
     };
     render();
     expect(host.querySelector('[data-home-section="guide"]')).toBeNull();
+    expect(host.querySelector('[data-home-section="guide-ready"]')).not.toBeNull();
+  });
+
+  it("the first win takes the guide slot while it runs, then shows the win instead of the guide", () => {
+    const firstWin = { threadId: "thread-1", templateId: "clean-csv", startedAt: 1000 };
+    state = {
+      ...state,
+      config: { onboarding: { ...EMPTY_ONBOARDING, completedAt: "2026-11-29T00:00:00.000Z", version: 1, firstWin } } as unknown as AppState["config"],
+      bots: [makeBot({ messages: [makeMessage({ id: "m-user", role: "user", text: "Clean it up.", at: 1500 })] })],
+    };
+    render();
+    expect(host.querySelector('[data-home-section="first-win"]')).not.toBeNull();
+    expect(text()).toContain("Your first job is running.");
+    expect(host.querySelector('[data-home-section="guide"]')).toBeNull();
+    expect(host.querySelector('[data-home-section="guide-ready"]')).toBeNull();
+
+    state = {
+      ...state,
+      bots: [makeBot({
+        messages: [
+          makeMessage({ id: "m-user", role: "user", text: "Clean it up.", at: 1500 }),
+          makeMessage({ id: "m-done", role: "bot", text: "Here's your tidy table.\nEleven unique orders.", at: 2000, turnCompletedAt: 2000 }),
+        ],
+      })],
+    };
+    render();
+    expect(text()).toContain("Done — your messy file is now a tidy table.");
+    expect(text()).toContain("Here's your tidy table.");
+    expect(host.querySelector('[data-home-section="guide"]')).toBeNull();
+    expect(host.querySelector('[data-home-section="guide-ready"]')).toBeNull();
+  });
+
+  it("dismissing the first win brings the ready card back", () => {
+    const firstWin = { threadId: "thread-1", templateId: "clean-csv", startedAt: 1000 };
+    state = {
+      ...state,
+      config: { onboarding: { ...EMPTY_ONBOARDING, completedAt: "2026-11-29T00:00:00.000Z", version: 1, firstWin } } as unknown as AppState["config"],
+      bots: [makeBot({
+        messages: [
+          makeMessage({ id: "m-user", role: "user", text: "Clean it up.", at: 1500 }),
+          makeMessage({ id: "m-done", role: "bot", text: "Here's your tidy table.", at: 2000, turnCompletedAt: 2000 }),
+        ],
+      })],
+    };
+    render();
+    expect(host.querySelector('[data-home-section="first-win"]')).not.toBeNull();
+    click(host.querySelector('[data-home-section="first-win"] button[aria-label="Dismiss"]'));
+    expect(host.querySelector('[data-home-section="first-win"]')).toBeNull();
     expect(host.querySelector('[data-home-section="guide-ready"]')).not.toBeNull();
   });
 

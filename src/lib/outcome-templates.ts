@@ -8,6 +8,9 @@ export interface OutcomeTemplate {
   targetId: string;
   /** The first step, already written: sent as the opening message when the job starts. */
   firstTask: string;
+  sampleFile?: { name: string; url: string };
+  firstTaskWithoutSample?: string;
+  requires?: "postiz";
 }
 
 /** Complete jobs, not just bots: each one names its team or bot and its first step, so starting it lands the
@@ -43,7 +46,9 @@ export const OUTCOME_TEMPLATES: readonly OutcomeTemplate[] = [
     outcome: "A tidy table from your messy file, with a list of what was wrong.",
     kind: "bot",
     targetId: "agency-data-engineer",
-    firstTask: "I have a messy CSV to clean. Ask me to attach it, then tell me what is in it and what is messy before you change anything.",
+    firstTask: "Here's a sample messy sales file I attached. Clean it up and give me back a tidy table, and tell me what was wrong with it.",
+    sampleFile: { name: "messy-sales.csv", url: "/samples/messy-sales.csv" },
+    firstTaskWithoutSample: "I have a messy CSV to clean. Ask me to attach it, then tell me what is in it and what is messy before you change anything.",
   },
   {
     id: "weekly-review",
@@ -60,6 +65,7 @@ export const OUTCOME_TEMPLATES: readonly OutcomeTemplate[] = [
     kind: "bot",
     targetId: "social",
     firstTask: "Plan next week's posts from my notes and add them to Postiz as drafts for me to review.",
+    requires: "postiz",
   },
   {
     id: "review-code",

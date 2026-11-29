@@ -68,7 +68,7 @@ await evaluate("localStorage.clear(); sessionStorage.clear(); localStorage.setIt
 await textVisible("Meet SanRemes");
 await evaluate("document.documentElement.dataset.reducedMotion = 'true'; true");
 await screenshot("welcome");
-// Two screens, no form: the first asks nothing and shows no steps, Back or Skip.
+// Three screens, no form: the first asks nothing and shows no steps, Back or Skip.
 assert.equal(await evaluate("document.querySelectorAll('[data-welcome] input').length"), 0, "no field on the first screen");
 for (const gone of ["Step 1", "Back", "Skip", "Your name"]) assert.equal((await snapshot()).includes(gone), false, gone);
 await click("Next");
@@ -77,7 +77,7 @@ await textVisible("Introducing your Chief of Staff");
 await evaluate("setTimeout(() => location.reload(), 0); true");
 await textVisible("Introducing your Chief of Staff");
 await screenshot("chief");
-console.log("PASS the first run is two screens, and a reload keeps the second");
+console.log("PASS the first run is three screens, and a reload keeps the second");
 
 // The completion write failing never keeps the person out of the chat.
 await evaluate(`(() => {
@@ -92,6 +92,15 @@ await evaluate(`(() => {
   return true;
 })()`);
 await click("Create Chief of Staff");
+// The third screen is a first job: the messy-file job first, with its sample really the file.
+await textVisible("Start with a win");
+await textVisible("Clean up a messy CSV");
+assert.equal(await evaluate("fetch('/samples/messy-sales.csv').then(r => r.headers.get('content-type'))"), "text/csv", "the sample is served as CSV");
+assert.equal(await evaluate("fetch('/samples/messy-sales.csv').then(r => r.text()).then(t => t.startsWith('order_id,'))"), true, "the sample is the file");
+assert.equal(await evaluate("fetch('/samples/no-such.csv').then(r => r.headers.get('content-type'))"), "text/html", "a missing sample still falls back to the app page");
+await screenshot("first-win");
+console.log("PASS the first run has a third screen, a first job, and its sample served as CSV");
+await click("I'll explore on my own");
 await poll(() => evaluate("document.querySelectorAll('[data-welcome]').length"), 0, "Create lands in the chat");
 // The welcome lands in the chat with the Chief (the server's first bot): its first messages, no AI asked.
 const first = await evaluate("fetch('/api/bots').then(r => r.json()).then(data => data.bots.find(bot => bot.chiefOfStaff && !bot.hidden))");
@@ -115,10 +124,13 @@ assert.notEqual(selected?.snapshot.authenticated, false, "starter uses a connect
 assert.equal(starter.modelSelection.model, selected.models.default);
 // The failed save left the server's record empty: a browser without this one's local mark shows the welcome again,
 // and this time it is saved.
-// SanRemes has met the person by now, so the Chief step is not shown again: Next lands in the Chief's chat.
+// SanRemes has met the person by now, so the Chief step is not shown again: Next shows the first job screen,
+// and skipping it lands in the Chief's chat.
 await evaluate("localStorage.removeItem('sanremes-email-gate'); setTimeout(() => location.reload(), 0); true");
 await textVisible("Meet SanRemes");
 await click("Next");
+await textVisible("Start with a win");
+await click("I'll explore on my own");
 await poll(() => evaluate("document.querySelectorAll('[data-welcome]').length"), 0, "Next lands in the chat");
 await textVisible(composer);
 await poll(async () => Boolean((await config()).onboarding.completedAt), true, "welcome completion saved");
@@ -201,5 +213,34 @@ await textVisible("This is where you talk to your bots");
 await click("Skip tour");
 await poll(async () => (await config()).onboarding.hintsSeen.filter((id: string) => id.startsWith("tour.")).length, TOUR_STEPS.length, "legacy replay saved");
 console.log("PASS legacy-install replay and failed replay retry");
+
+// The first job, started from the welcome's third screen, lands as a win on Home.
+await evaluate("fetch('/api/config', {method:'PUT', headers:{'Content-Type':'application/json'}, body:JSON.stringify({onboarding:{completedAt:'', version:0, hintsSeen:[]}})}).then(r=>r.ok)");
+await evaluate("localStorage.removeItem('sanremes-email-gate'); setTimeout(() => location.reload(), 0); true");
+await textVisible("Meet SanRemes");
+await click("Next");
+await textVisible("Start with a win");
+// The messy-file job is first: one tap starts it in its own chat.
+await evaluate(`(() => { const row = [...document.querySelectorAll('[data-first-win] li')].find(li => li.textContent.includes('Clean up a messy CSV')); row?.querySelector('button')?.click(); return Boolean(row); })()`);
+await poll(() => evaluate(`(() => { const b = [...document.querySelectorAll('[role="dialog"] button')].find(b => b.textContent.trim() === 'Create bot'); return Boolean(b && !b.disabled); })()`), true, "the review is ready to create");
+await evaluate(`(() => { const b = [...document.querySelectorAll('[role="dialog"] button')].find(b => b.textContent.trim() === 'Create bot'); b?.click(); return Boolean(b); })()`);
+await poll(() => evaluate(`fetch('/api/bots').then(r => r.json()).then(async data => {
+  const bot = data.bots.find(b => !b.hidden && b.name === 'Data Engineer');
+  if (!bot) return false;
+  const messages = await fetch('/api/threads/' + bot.threadId + '/messages?limit=20').then(r => r.json()).then(d => d.messages);
+  const sent = messages.some(m => m.role === 'user' && (m.text ?? '').includes('messy-sales.csv'));
+  const answered = messages.some(m => m.role === 'bot' && m.kind === 'text' && m.turnSucceeded === true);
+  return sent && answered;
+})`), true, "the first job starts with its sample attached and its bot answers");
+const win = (await config()).onboarding.firstWin;
+assert.ok(win?.threadId, "the first job is recorded");
+assert.equal(win.templateId, "clean-csv", "the recorded job is the messy-file one");
+await click("Home");
+await poll(() => evaluate("document.querySelectorAll('[data-home-section=\"first-win\"]').length"), 1, "the win card is on Home");
+await textVisible("Done — your messy file is now a tidy table.");
+await textVisible("Try your own CSV");
+await textVisible("Start another job");
+await screenshot("first-win-done");
+console.log("PASS the first job starts with its sample attached and lands as a win on Home");
 await screenshot("complete");
 console.log(JSON.stringify({ ok: true, evidence, config: (await config()).onboarding }));

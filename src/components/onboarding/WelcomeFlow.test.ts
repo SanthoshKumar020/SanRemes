@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
-// The first run: two screens, then the chat. Meeting the app (and connecting an AI when none works), then the Chief of
-// Staff over the app; what it saves, where it lands, and what a reload or a replay does.
+// The first run: three screens, then the chat. Meeting the app (and connecting an AI when none works), then the Chief of
+// Staff over the app, then a first job; what it saves, where it lands, and what a reload or a replay does.
 import { act, createElement } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -96,7 +96,7 @@ afterEach(async () => {
 });
 
 describe("a new install's first run", () => {
-  it("is two screens with an AI already working: Next, then Create, and it lands in the Chief's chat", async () => {
+  it("is three screens with an AI already working: Next, then Create, then a first job — skipping it lands on Home", async () => {
     await show();
     expect(host.querySelector("h1")?.textContent).toBe("Meet SanRemes");
     expect(host.querySelector("[data-demo-composer]")?.textContent, "reduced motion shows the whole sentence").toContain("Hand off any task to your team of bots");
@@ -116,10 +116,18 @@ describe("a new install's first run", () => {
     expect(f.landed).toHaveBeenCalledWith("sanremes");
     expect(f.dispatch).toHaveBeenCalledWith({ type: "updateBot", botId: "sanremes", patch: { welcomed: true } });
     await tick(CHIEF_FADE_MS);
-    expect(f.onDone).toHaveBeenCalledExactlyOnceWith("sanremes");
+    expect(f.onDone, "creating the Chief moves on to a first job, not out of the welcome").not.toHaveBeenCalled();
+    await tick(100);
+    expect(host.querySelector("[data-welcome]")?.getAttribute("data-welcome")).toBe("first");
+    expect(text()).toContain("Start with a win");
+    expect(text()).toContain("Clean up a messy CSV");
     expect(introStaged("sanremes"), "its first messages arrive one at a time").toBe(true);
+
+    await press("I'll explore on my own");
+    expect(f.onDone).toHaveBeenCalledExactlyOnceWith(null);
     await act(async () => {});
     expect(saved()).toEqual([{ onboarding: expect.objectContaining({ version: WELCOME_VERSION, hintsSeen: [MET_CHIEF_HINT] }) }]);
+    expect(saved()[0].onboarding, "no job started").not.toHaveProperty("firstWin");
   });
 
   it("counts an AI once it answered one tiny test message, and never before", async () => {
@@ -142,6 +150,8 @@ describe("the Chief step", () => {
     await press("Next");
     await tick(100);
     expect(text()).not.toContain("Introducing your Chief of Staff");
+    expect(text(), "the Chief step is skipped, the first job is not").toContain("Start with a win");
+    await press("I'll explore on my own");
     expect(f.onDone).toHaveBeenCalledExactlyOnceWith(null);
     expect(chiefStep).toBe(false);
   };
@@ -170,6 +180,8 @@ describe("What's new", () => {
     await toChief();
     await press("Create Chief of Staff");
     await tick(CHIEF_FADE_MS);
+    await tick(100);
+    await press("I'll explore on my own");
     await act(async () => {});
     expect(seen).not.toHaveBeenCalled();
     expect(saved()[0].onboarding.hintsSeen).toEqual([MET_CHIEF_HINT]);
@@ -327,6 +339,8 @@ describe("other first runs", () => {
     await toChief();
     await press("Create Chief of Staff");
     await tick(CHIEF_FADE_MS);
+    await tick(100);
+    await press("I'll explore on my own");
     await act(async () => {});
     expect(saved()[0].onboarding).not.toHaveProperty("hintsSeen");
     expect(introStaged("sanremes"), "a replay lands in a chat that may be long under way").toBe(false);

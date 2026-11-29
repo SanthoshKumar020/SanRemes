@@ -74,12 +74,12 @@ export function WelcomeGate({ viewer }: { viewer: WelcomeViewer | null }) {
     <WelcomeFlow
       replay={replay}
       hosted={viewer.hosted}
-      onDone={(botId) => {
+      onDone={(botId, landInChat) => {
         setDismissed(true);
         dispatch({ type: "toggleWelcome", open: false });
         // A first run ends on Home; otherwise it ends in the chat with the bot it chose, else its Chief; the app
-        // tour starts only from Settings.
-        if (!replay && !state.bots.some((bot) => bot.section === "Jobs")) {
+        // tour starts only from Settings. A first job ends in the chat it started in.
+        if (!replay && !landInChat && !state.bots.some((bot) => bot.section === "Jobs")) {
           dispatch({ type: "showHome" });
           return;
         }
