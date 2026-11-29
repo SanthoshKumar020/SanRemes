@@ -132,6 +132,16 @@ describe("admin enterprise routes", () => {
     const on = await call("/api/admin/motion", put({ paidEnabled: true }));
     expect(on.status).toBe(200);
     expect((on.body as { ready: boolean }).ready).toBe(true);
+    const pickedOff = await call("/api/admin/motion/generate", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ prompt: "a harbour", provider: "hyperframes" }) });
+    expect(pickedOff.status).toBe(200);
+    expect((pickedOff.body as { provider: string }).provider).toBe("local");
+    expect((pickedOff.body as { hyperframesReason?: string }).hyperframesReason).toContain("not installed");
+    expect(existsSync((pickedOff.body as { file: string }).file)).toBe(true);
+    const off = await call("/api/admin/motion", put({ paidEnabled: false }));
+    expect(off.status).toBe(200);
+    const pickedGated = await call("/api/admin/motion/generate", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ prompt: "a harbour", provider: "hyperframes" }) });
+    expect(pickedGated.status).toBe(409);
+    expect(((pickedGated.body as { error: string }).error)).toContain("Motion is off");
     const member = await serve("member");
     expect((await member.call("/api/admin/motion", put({ paidEnabled: false })))).toMatchObject({ status: 403 });
     expect((await member.call("/api/admin/compliance")).status).toBe(403);

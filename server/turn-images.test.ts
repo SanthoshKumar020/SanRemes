@@ -1,12 +1,14 @@
-import { mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, rmSync, symlinkSync, truncateSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 import { afterEach, describe, expect, it, vi } from "vitest";
 
+import { FILE_MAX_BYTES } from "./attachments.ts";
 import { chatUserContent } from "./drivers/chat-images.ts";
-import { extractReplayImages, extractSteerImages, extractTurnImages, nativeClips, REPLAYED_IMAGE_NOTE, turnMedia, videoFramesWithin } from "./turn-images.ts";
+import { downloadVideoLinks, extractTurnImagesWithVideoLinks, extractVideoLinks, extractReplayImages, extractSteerImages, extractTurnImages, nativeClips, REPLAYED_IMAGE_NOTE, turnMedia, videoFramesWithin } from "./turn-images.ts";
 import { videoFrameImages } from "./turn-video.ts";
+import { YT_DLP_PERMISSION_NOTE } from "./video/yt-dlp.ts";
 
 vi.mock("./turn-video.ts", async (original) => {
   const actual = await original<typeof import("./turn-video.ts")>();
@@ -398,5 +400,82 @@ describe("native video clips", () => {
   it("gives no clip to an engine without a video limit, so it keeps getting frames", () => {
     expect(nativeClips([clip(10)], { nativeImageInput: true })).toEqual([]);
     expect(nativeClips([clip(10)], { nativeVideoBytes: 100 })).toEqual([]);
+  });
+});
+
+describe("video links", () => {
+  const link = "https://example.test/watch?v=abc123";
+  const probeOk = () => ({ status: 0, stdout: "2026.01.01\n" });
+  const downloadStub = (bytes = 0) => async (_file: string, args: readonly string[]) => {
+    const outDir = join(args[args.indexOf("-o") + 1]!.split("/%(title)s")[0]!, "");
+    const file = join(outDir, "title [abc123].mp4");
+    writeFileSync(file, "");
+    if (bytes > 0) truncateSync(file, bytes);
+    return { stdout: `${file}\n`, stderr: "" };
+  };
+
+  it("takes a bare link on its own line, not a link inside prose or an attachment tag", () => {
+    expect(extractVideoLinks(`have a look\n${link}\n`)).toEqual([link]);
+    expect(extractVideoLinks(`watch this ${link} when you can`)).toEqual([]);
+    expect(extractVideoLinks(`<attached-file path="/attachments/x.mp4" />`)).toEqual([]);
+    expect(extractVideoLinks(`${link}.`)).toEqual([link]);
+  });
+
+  it("downloads the first bare link as an mp4 with the permission note, under the bot's working folder", async () => {
+    const root = mkdtempSync(join(tmpdir(), "sanremes-video-link-"));
+    try {
+      const downloaded = await downloadVideoLinks([{ text: `here it is\n${link}\n`, videos: [] }], root, { probe: probeOk, run: downloadStub() });
+      expect(downloaded.video).toMatchObject({ mime: "video/mp4", bytes: 0 });
+      expect(downloaded.video?.path.startsWith(join(root, "video-links"))).toBe(true);
+      expect(downloaded.note).toBe(YT_DLP_PERMISSION_NOTE);
+      expect(downloaded.lineIndex).toBe(0);
+    } finally { rmSync(root, { recursive: true, force: true }); }
+  });
+
+  it("leaves the turn alone when a video is already attached, and says why when yt-dlp is missing", async () => {
+    const root = mkdtempSync(join(tmpdir(), "sanremes-video-link-"));
+    try {
+      const attached = { path: "/attachments/clip.mp4", mime: "video/mp4" as const, bytes: 10 };
+      expect(await downloadVideoLinks([{ text: link, videos: [attached] }], root, { probe: probeOk, run: downloadStub() }))
+        .toEqual({ lineIndex: -1 });
+      const missing = await downloadVideoLinks([{ text: link, videos: [] }], root, { probe: () => ({ status: 1, stdout: "" }) });
+      expect(missing.video).toBeUndefined();
+      expect(missing.note).toContain("not installed");
+    } finally { rmSync(root, { recursive: true, force: true }); }
+  });
+
+  it("refuses a video past the attachment limit and removes the file", async () => {
+    const root = mkdtempSync(join(tmpdir(), "sanremes-video-link-"));
+    try {
+      const downloaded = await downloadVideoLinks([{ text: link, videos: [] }], root, { probe: probeOk, run: downloadStub(FILE_MAX_BYTES + 1) });
+      expect(downloaded.video).toBeUndefined();
+      expect(downloaded.note).toContain("100 MB");
+      expect(downloaded.note).toContain("not downloaded");
+    } finally { rmSync(root, { recursive: true, force: true }); }
+  });
+
+  it("samples a downloaded link's frames into the burst and carries the permission note", async () => {
+    const root = mkdtempSync(join(tmpdir(), "sanremes-video-link-"));
+    const sampler = vi.mocked(videoFrameImages), actual = sampler.getMockImplementation()!;
+    sampler.mockImplementation(async (videos) => videos?.length ? [{ path: "/tmp/f.jpg", mime: "image/jpeg", bytes: 1, source: "video-frame" }] : []);
+    try {
+      const media = await turnMedia([{ text: link, images: [], videos: [] }], { nativeImageInput: true }, { videoDownloadDir: root, downloadOptions: { probe: probeOk, run: downloadStub(1024) } });
+      expect(media.videos).toEqual([]);
+      expect(media.images).toEqual([{ path: "/tmp/f.jpg", mime: "image/jpeg", bytes: 1, source: "video-frame" }]);
+      expect(media.videoLinkNote).toBe(YT_DLP_PERMISSION_NOTE);
+    } finally { sampler.mockImplementation(actual); rmSync(root, { recursive: true, force: true }); }
+  });
+
+  it("extracts a link into the turn's videos without touching a message that has none", async () => {
+    const root = mkdtempSync(join(tmpdir(), "sanremes-video-link-"));
+    try {
+      const withLink = await extractTurnImagesWithVideoLinks(link, { videoDownloadDir: root, downloadOptions: { probe: probeOk, run: downloadStub() } });
+      expect(withLink.videos).toHaveLength(1);
+      expect(withLink.videos[0]?.mime).toBe("video/mp4");
+      expect(withLink.videoLinkNote).toBe(YT_DLP_PERMISSION_NOTE);
+      const plain = await extractTurnImagesWithVideoLinks("just words", { videoDownloadDir: root, downloadOptions: { probe: probeOk, run: downloadStub() } });
+      expect(plain.videos).toEqual([]);
+      expect(plain.videoLinkNote).toBeUndefined();
+    } finally { rmSync(root, { recursive: true, force: true }); }
   });
 });

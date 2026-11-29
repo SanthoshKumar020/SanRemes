@@ -14,6 +14,7 @@ import { DATA_DIR, loadConfig, saveConfig, threadEventLogRetentionDays, type App
 import { resolveRetentionDays, type DecisionActor } from "../decision-log.ts";
 import { resolveMemoryJournalRetention } from "../memory-journal.ts";
 import { generateMotion, createStubMotionProvider, motionStatus } from "../motion.ts";
+import { createHyperframesMotionProvider, hyperframesStatus } from "../motion-hyperframes.ts";
 import { createLocalMotionProvider, localMotionStatus } from "../motion-local.ts";
 import type { RequestAuth } from "../request-auth.ts";
 import { capabilityRefusal, may, roleOf, teamCapabilities } from "../team-capabilities.ts";
@@ -44,7 +45,7 @@ const retentionBody = z.object({
 const complianceBody = z.object({ auditStrict: z.boolean() }).strict();
 const allowlistBody = z.object({ allowlist: z.array(z.string()).max(1000) }).strict();
 const motionBody = z.object({ paidEnabled: z.boolean() }).strict();
-const generateBody = z.object({ prompt: z.string().min(1).max(20_000) }).strict();
+const generateBody = z.object({ prompt: z.string().min(1).max(20_000), provider: z.enum(["local", "hyperframes"]).optional() }).strict();
 
 const isJson = (req: { headers: Record<string, string | string[] | undefined> }): boolean =>
   String(req.headers["content-type"] ?? "").split(";", 1)[0]!.trim().toLowerCase() === "application/json";
@@ -69,10 +70,12 @@ export function createAdminEnterpriseRoutes(deps: AdminEnterpriseRouteDeps = def
   };
   const record = (auth: RequestAuth, row: Omit<AdminActionRow, "at" | "actor">) =>
     appendAdminAction(deps.dataDir, { ...row, actor: actorOf(auth) });
-  const motionState = (settings: ReturnType<typeof deps.settings.read>) =>
-    motionStatus(settings, localMotionStatus().available
+  const motionState = (settings: ReturnType<typeof deps.settings.read>) => ({
+    ...motionStatus(settings, localMotionStatus().available
       ? createLocalMotionProvider({ outDir: join(deps.dataDir, "motion") })
-      : createStubMotionProvider());
+      : createStubMotionProvider()),
+    hyperframes: hyperframesStatus(),
+  });
   return async ({ req, res, path, method, auth, json, readBody }) => {
     if (path === "/api/admin/capabilities") {
       if (method !== "GET") return json(res, 405, { error: "Use GET." });
@@ -195,9 +198,25 @@ export function createAdminEnterpriseRoutes(deps: AdminEnterpriseRouteDeps = def
       const parsed = generateBody.safeParse(await readBody(req, 64_000));
       if (!parsed.success) return json(res, 400, { error: "Send {\"prompt\": \"…\"}." });
       const settings = deps.settings.read();
+      let hyperframesReason: string | undefined;
+      if ((parsed.data.provider ?? "local") === "hyperframes") {
+        const hyperframesProvider = createHyperframesMotionProvider({ outDir: join(deps.dataDir, "motion") });
+        if (!settings.motionPaid) {
+          const refused = await generateMotion(settings, parsed.data.prompt, hyperframesProvider);
+          return json(res, 409, { error: refused.reason });
+        }
+        const status = hyperframesStatus();
+        if (status.available) {
+          const result = await generateMotion(settings, parsed.data.prompt, hyperframesProvider);
+          if (result.ok) return json(res, 200, { file: result.file, provider: "hyperframes" });
+          hyperframesReason = result.reason;
+        } else {
+          hyperframesReason = status.reason;
+        }
+      }
       if (localMotionStatus().available) {
         const result = await generateMotion(settings, parsed.data.prompt, createLocalMotionProvider({ outDir: join(deps.dataDir, "motion") }));
-        if (result.ok) return json(res, 200, { file: result.file, provider: "local" });
+        if (result.ok) return json(res, 200, { file: result.file, provider: "local", ...(hyperframesReason ? { hyperframesReason } : {}) });
         return json(res, 500, { error: result.reason });
       }
       const result = await generateMotion(settings, parsed.data.prompt);

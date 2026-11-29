@@ -34,11 +34,12 @@ describe("agency bot templates", () => {
     }
   });
 
-  it("ids are unique and do not collide with the built-in ready bots", () => {
+  it("ids are unique, appear once in READY_BOTS, and lead the gallery in order", () => {
     const ids = AGENCY_READY_BOTS.map((bot) => bot.id);
     expect(new Set(ids).size).toBe(ids.length);
-    const builtIn = new Set(READY_BOTS.map((bot) => bot.id));
-    for (const id of ids) expect(builtIn.has(id)).toBe(false);
+    const allIds = READY_BOTS.map((bot) => bot.id);
+    expect(new Set(allIds).size).toBe(allIds.length);
+    expect(READY_BOTS.slice(0, AGENCY_READY_BOTS.length)).toEqual(AGENCY_READY_BOTS);
   });
 
   it("partner ids point at templates in this set", () => {

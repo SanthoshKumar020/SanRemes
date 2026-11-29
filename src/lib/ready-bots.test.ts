@@ -89,7 +89,13 @@ describe("matchesReadyBot", () => {
 
 describe("readyBotCopy", () => {
   it("reads each bot's words from the catalog, and keeps a bot's own English when the catalog has none", () => {
-    for (const bot of READY_BOTS) for (const field of ["title", "description", "try"]) expect(Object.hasOwn(en, `readyBots.bot.${bot.id}.${field}`), `${bot.id}.${field}`).toBe(true);
+    for (const bot of READY_BOTS) {
+      if (bot.id.startsWith("agency-")) {
+        expect(readyBotCopy(bot)).toEqual({ title: bot.title, description: bot.description, tryAsking: bot.tryAsking[0] });
+        continue;
+      }
+      for (const field of ["title", "description", "try"]) expect(Object.hasOwn(en, `readyBots.bot.${bot.id}.${field}`), `${bot.id}.${field}`).toBe(true);
+    }
     const unlisted = { ...readyBot("humanizer")!, id: "not-in-the-catalog", title: "Its title", description: "Its words", tryAsking: ["Its ask"] };
     try {
       setLocale("pt-br");
@@ -124,10 +130,10 @@ describe("the social media manager", () => {
 describe("the checked-work pair", () => {
   const editor = readyBot("editor")!, checker = readyBot("checker")!;
 
-  it("names each other, and only the checker asks for another provider's AI", () => {
+  it("names each other, and the checkers ask for another provider's AI", () => {
     expect(editor).toMatchObject({ title: "Writer and editor", partner: "checker" });
     expect(checker).toMatchObject({ title: "Checker", partner: "editor", checker: true });
-    expect(READY_BOTS.filter((bot) => bot.checker).map((bot) => bot.id)).toEqual(["checker"]);
+    expect(READY_BOTS.filter((bot) => bot.checker).map((bot) => bot.id)).toEqual(["agency-code-reviewer", "agency-ai-generated-code-auditor", "checker"]);
     for (const bot of READY_BOTS) if (bot.partner) expect(readyBot(bot.partner)?.partner).toBe(bot.id);
   });
 

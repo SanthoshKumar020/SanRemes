@@ -1,5 +1,5 @@
-import { lstatSync, realpathSync, statSync } from "node:fs";
-import { dirname, extname, resolve } from "node:path";
+import { lstatSync, realpathSync, rmSync, statSync } from "node:fs";
+import { dirname, extname, join, resolve } from "node:path";
 
 import { fromMarkdown } from "mdast-util-from-markdown";
 
@@ -9,6 +9,7 @@ import { CHAT_IMAGE_BUDGET, chatMediaUrlBytes } from "./drivers/chat-images.ts";
 import { decodeAttachmentAttribute } from "./message-file.ts";
 import { escapeAttribute } from "../src/lib/composer-attachments.ts";
 import { videoFrameImages } from "./turn-video.ts";
+import { downloadVideoUrl, validateVideoUrl, YT_DLP_PERMISSION_NOTE, type DownloadVideoOptions } from "./video/yt-dlp.ts";
 
 export const TURN_IMAGE_MAX_COUNT = 10;
 /** Total image bytes one turn may carry: the 40 MB it was when a turn took four images, so engine requests don't grow. */
@@ -183,6 +184,76 @@ export function extractTurnImages(
 
 const mediaUrlBytes = (media: readonly { mime: string; bytes: number }[]) => media.reduce((total, item) => total + chatMediaUrlBytes(item), 0);
 
+/** A video link on its own line, with sentence punctuation trimmed off the end. */
+export function extractVideoLinks(text: string): string[] {
+  const links: string[] = [];
+  for (const line of text.split("\n")) {
+    const trimmed = line.trim().replace(/[.,;:!?]+$/, "").replace(/\)$/, (match) => (line.includes("(") ? match : ""));
+    if (/^https?:\/\/\S+$/.test(trimmed)) links.push(trimmed);
+  }
+  return links;
+}
+
+export interface DownloadedVideoLink {
+  video?: TurnVideoInput;
+  /** What the turn should say about the link: the permission note on success, the refusal reason otherwise. */
+  note?: string;
+  /** Which line the link came from, so its frames sample with that line's videos. */
+  lineIndex: number;
+}
+
+/** The first bare video link across the lines, downloaded as an mp4 the frame sampling treats like an attached video.
+ * Lines that already carry an attached video win: only one video is sampled per turn. A refusal leaves the turn
+ * untouched apart from the note, so the bot can say why the link was not seen. */
+export async function downloadVideoLinks(
+  lines: readonly { text?: string; videos?: readonly TurnVideoInput[] }[],
+  workingDir: string,
+  options: DownloadVideoOptions = {},
+): Promise<DownloadedVideoLink> {
+  if (lines.some((line) => line.videos?.length)) return { lineIndex: -1 };
+  for (let index = 0; index < lines.length; index += 1) {
+    const links = extractVideoLinks(lines[index]?.text ?? "");
+    if (!links.length) continue;
+    const link = links[0]!;
+    const validated = validateVideoUrl(link);
+    if (!validated.ok) return { note: validated.reason, lineIndex: index };
+    const downloaded = await downloadVideoUrl(validated.url, join(workingDir, "video-links"), options);
+    if (!downloaded.ok) return { note: downloaded.reason, lineIndex: index };
+    try {
+      const bytes = statSync(downloaded.file).size;
+      if (bytes > FILE_MAX_BYTES) {
+        rmSync(downloaded.file, { force: true });
+        return { note: "That video is larger than the 100 MB attachment limit, so it was not downloaded.", lineIndex: index };
+      }
+      return { video: { path: downloaded.file, mime: "video/mp4", bytes }, note: YT_DLP_PERMISSION_NOTE, lineIndex: index };
+    } catch {
+      return { note: "The video downloaded but could not be read, so it was not used.", lineIndex: index };
+    }
+  }
+  return { lineIndex: -1 };
+}
+
+export interface ExtractTurnImagesWithVideoLinksOptions extends ExtractTurnImagesOptions {
+  videoDownloadDir?: string;
+  downloadOptions?: DownloadVideoOptions;
+}
+
+/** extractTurnImages plus the video-link download, for a turn whose videos are sampled from the returned list. */
+export async function extractTurnImagesWithVideoLinks(
+  text: string,
+  options: ExtractTurnImagesWithVideoLinksOptions = {},
+): Promise<ReturnType<typeof extractTurnImages> & { videoLinkNote?: string }> {
+  const extracted = extractTurnImages(text, options);
+  if (!options.videoDownloadDir || extracted.videos.length > 0) return extracted;
+  const downloaded = await downloadVideoLinks([{ text: extracted.text }], options.videoDownloadDir, options.downloadOptions);
+  if (!downloaded.video && !downloaded.note) return extracted;
+  return {
+    ...extracted,
+    videos: [...extracted.videos, ...(downloaded.video ? [downloaded.video] : [])],
+    videoLinkNote: downloaded.note,
+  };
+}
+
 /** The clips an engine that takes video gets as they are, each file once: those within its byte limit that also keep the turn's `images` inside the request's media budget. */
 export function nativeClips(videos: readonly TurnVideoInput[], engine: Pick<ProviderAdapter["capabilities"], "nativeImageInput" | "nativeVideoBytes">,
   images: readonly TurnImageInput[] = []): TurnVideoInput[] {
@@ -215,17 +286,28 @@ export async function videoFramesWithin(earlier: number, videos: readonly TurnVi
 }
 
 /** A burst's media: clips chosen once for all its lines against every line's pictures, then each line's pictures and the frames of its clips not sent. */
-export async function turnMedia(lines: readonly { images: readonly TurnImageInput[]; videos: readonly TurnVideoInput[] }[],
-  engine: Pick<ProviderAdapter["capabilities"], "nativeImageInput" | "nativeVideoBytes">): Promise<{ images: TurnImageInput[]; videos: TurnVideoInput[] }> {
-  const pictures = lines.flatMap((line) => line.images);
-  const videos = nativeClips(lines.flatMap((line) => line.videos), engine, pictures);
+export interface TurnMediaOptions {
+  /** The bot's working folder: a bare video link in the lines is downloaded under it and sampled like an attached video. */
+  videoDownloadDir?: string;
+  downloadOptions?: DownloadVideoOptions;
+}
+
+export async function turnMedia(lines: readonly { text?: string; images: readonly TurnImageInput[]; videos: readonly TurnVideoInput[] }[],
+  engine: Pick<ProviderAdapter["capabilities"], "nativeImageInput" | "nativeVideoBytes">,
+  options: TurnMediaOptions = {}): Promise<{ images: TurnImageInput[]; videos: TurnVideoInput[]; videoLinkNote?: string }> {
+  const downloaded = options.videoDownloadDir ? await downloadVideoLinks(lines, options.videoDownloadDir, options.downloadOptions) : { lineIndex: -1 } as DownloadedVideoLink;
+  const effectiveLines = downloaded.video && downloaded.lineIndex >= 0
+    ? lines.map((line, index) => (index === downloaded.lineIndex ? { ...line, videos: [...line.videos, downloaded.video!] } : line))
+    : lines;
+  const pictures = effectiveLines.flatMap((line) => line.images);
+  const videos = nativeClips(effectiveLines.flatMap((line) => line.videos), engine, pictures);
   const images: TurnImageInput[] = [], frames: TurnImageInput[] = [];
-  for (const line of lines) {
+  for (const line of effectiveLines) {
     const sampled = await videoFramesWithin(pictures.length + frames.length, line.videos, videos, [...pictures, ...frames]);
     frames.push(...sampled);
     images.push(...line.images, ...sampled);
   }
-  return { images, videos };
+  return { images, videos, ...(downloaded.note ? { videoLinkNote: downloaded.note } : {}) };
 }
 
 export function extractSteerImages(

@@ -158,6 +158,11 @@ const catalogSnapshot = join(root, "dist-server", "model-catalog", "models-dev.s
 mkdirSync(dirname(catalogSnapshot), { recursive: true });
 copyFileSync(join(server, "model-catalog", "models-dev.snapshot.json"), catalogSnapshot);
 
+// The vision runner (server/vision/smolvlm2.ts) shells to this Python file
+// beside itself: source runs read server/vision/smolvlm2-run.py, packaged
+// runs read dist-server/smolvlm2-run.py beside the bundled server.
+copyFileSync(join(server, "vision", "smolvlm2-run.py"), join(root, "dist-server", "smolvlm2-run.py"));
+
 // Pi loads this through its own jiti and supplies TypeBox. Inline our local
 // policy module so the extension also works without the source checkout;
 // keep the Pi-owned dependency external and retain the .ts loading contract.

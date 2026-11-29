@@ -58,7 +58,7 @@ describe("ready-made bots gallery", () => {
   it("narrows to a category and back to all", () => {
     render();
     flushSync(() => button("Design").click());
-    expect(cards()).toEqual(["design-critic"]);
+    expect(cards()).toEqual(["agency-ui-designer", "agency-ux-architect", "agency-brand-guardian", "agency-visual-storyteller", "agency-short-video-editing-coach", "design-critic"]);
     expect(button("Design").getAttribute("aria-pressed")).toBe("true");
     flushSync(() => button("All").click());
     expect(cards()).toHaveLength(READY_BOTS.length);
