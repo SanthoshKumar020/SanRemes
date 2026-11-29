@@ -420,6 +420,7 @@ export const CLIENT_ALLOW: ReadonlyArray<{ methods: readonly string[]; path: Reg
   { methods: ["POST"], path: /^\/api\/files$/ },
   // voice: labels and audio, never the key
   { methods: ["GET"], path: /^\/api\/tts\/voices$/ },
+  { methods: ["GET"], path: /^\/api\/tts\/voicestudio\/status$/ }, // reachability and engines of the person's own VoiceStudio
   { methods: ["POST"], path: /^\/api\/tts\/prepare$/ },
   { methods: ["POST"], path: /^\/api\/tts\/speak$/ },
   // routines: the input carries no cwd or permission field

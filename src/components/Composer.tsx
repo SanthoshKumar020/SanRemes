@@ -1,6 +1,7 @@
 import { directMessageSent, roomMessageSent } from "@/lib/product-events";
 import { TeamAudienceLabel } from "./TeamSideSwitch";
 import { useComposerDictation } from "@/lib/use-composer-dictation";
+import { useDictationHotkeyTarget } from "@/lib/use-dictation-hotkey";
 import { ComposerForkError, useComposerFork } from "./ComposerFork";
 import { useCallback, useEffect, useMemo, useRef, useState, type SetStateAction } from "react";
 import { Mic, Square } from "lucide-react";
@@ -235,7 +236,18 @@ export function Composer({
     },
     [text, editText, editAttachments],
   );
-  const { recording, ready: micReady, speechError, toggle: toggleMic, stop: stopDictation } = useComposerDictation({ draftId, text, onText: editText });
+  const { recording, ready: micReady, speechError, toggle: toggleMic, stop: stopDictation } = useComposerDictation({
+    draftId, text, onText: editText, caretAt: () => caretRef.current,
+    onCaret: (at) => {
+      setCaret(at);
+      requestAnimationFrame(() => inputRef.current?.setSelectionRange(at, at));
+    },
+  });
+  useDictationHotkeyTarget({
+    toggle: toggleMic,
+    isFocused: () => document.activeElement === inputRef.current,
+    isLive: () => micReady,
+  });
   const fork = useComposerFork({ ownerId: forkOwnerId, kind: group ? "group" : "bot", threadId,
     branchLeafId: group ? undefined : bot?.activeLeafId ?? undefined, draftId, text, editText, stopDictation });
   const micShown = !locked && !busy && micReady;

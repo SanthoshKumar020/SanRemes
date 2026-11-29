@@ -1,6 +1,7 @@
 import nativeText from "./native-text.cjs";
 import skins from "./skin-overlay.cjs";
-import { createTalkPanel } from "./talk-panel.mjs";
+import { DEFAULT_DICTATE_KEY, DICTATE_KEYS, DICTATION_SHORTCUT_UNAVAILABLE } from "./dictate-keys.mjs";
+import { createTalkPanel, isTalkPanel } from "./talk-panel.mjs";
 import { createTalkServer } from "./talk-server.mjs";
 import { createTalkSession } from "./talk-session.mjs";
 import { createCallPresence, createTalkShortcut, TALK_SHORTCUT_UNAVAILABLE } from "./talk-shortcut.mjs";
@@ -16,7 +17,7 @@ export function installTalk({ ipcMain, localOnly, localOrHome, BrowserWindow, ap
   const callPresence = createCallPresence();
   // The page's microphone listens through the Mac's or Windows' own speech helper; the talk shortcut stays Mac only.
   const nativeSpeech = appleSpeech || windowsSpeech;
-  let shortcut = null, session = null, panel = null, theme = null;
+  let shortcut = null, dictate = null, session = null, panel = null, theme = null;
 
   ipcMain.handle("speech:start", localOnly("speech:start", (event, options) => {
     const win = BrowserWindow.fromWebContents(event.sender);
@@ -38,6 +39,11 @@ export function installTalk({ ipcMain, localOnly, localOrHome, BrowserWindow, ap
     enabled: typeof change?.enabled === "boolean" ? change.enabled : undefined,
     key: typeof change?.key === "string" ? change.key : undefined,
   }) ?? TALK_SHORTCUT_UNAVAILABLE));
+  ipcMain.handle("dictation-shortcut:state", localOnly("dictation-shortcut:state", () => dictate?.state() ?? DICTATION_SHORTCUT_UNAVAILABLE));
+  ipcMain.handle("dictation-shortcut:set", localOnly("dictation-shortcut:set", (_event, change) => dictate?.set({
+    enabled: typeof change?.enabled === "boolean" ? change.enabled : undefined,
+    key: typeof change?.key === "string" ? change.key : undefined,
+  }) ?? DICTATION_SHORTCUT_UNAVAILABLE));
   ipcMain.handle("call:active", localOrHome("call:active", (event, active) => {
     callPresence.set(event.sender, active === true);
   }));
@@ -64,13 +70,36 @@ export function installTalk({ ipcMain, localOnly, localOrHome, BrowserWindow, ap
           openChat: chat => (chat ? openLink(`sanremes://thread/${encodeURIComponent(chat.threadId)}?bot=${encodeURIComponent(chat.botId)}`) : reveal()),
         });
         shortcut = createTalkShortcut({ globalShortcut, prefs, available: () => appleSpeech && !remote() && !away(), onPress: logged("press", () => session.press()) });
+        // The dictate key works from any app on any desktop platform: it brings the app forward and toggles dictation
+        // in the chat composer there, where the in-app ⌘D/Ctrl+D already toggles it. The talk shortcut's Apple-speech
+        // gate does not apply: the page's own recorder hears where the desktop has no speech helper.
+        dictate = createTalkShortcut({
+          globalShortcut,
+          prefs: {
+            talkShortcut: () => prefs.dictationShortcut(),
+            setTalkShortcut: (enabled) => prefs.setDictationShortcut(enabled),
+            talkKey: () => prefs.dictationKey(),
+            setTalkKey: (id) => prefs.setDictationKey(id),
+          },
+          available: () => !remote() && !away(),
+          onPress: logged("dictate", () => {
+            reveal();
+            const win = BrowserWindow.getAllWindows().find((candidate) => !isTalkPanel(candidate));
+            if (win && !win.isDestroyed()) {
+              win.focus();
+              win.webContents.send("dictation:toggle");
+            }
+          }),
+          keys: DICTATE_KEYS,
+          defaultKey: DEFAULT_DICTATE_KEY,
+        });
       } catch (error) {
         session = null;
         log(`talk shortcut unavailable: ${error?.message ?? error}`);
       }
     },
     /** Home changed (My Cloud, or this computer again): the key is let go or taken again to match. */
-    homeChanged: logged("home change", () => shortcut?.refresh()),
+    homeChanged: logged("home change", () => { shortcut?.refresh(); dictate?.refresh(); }),
     /** A page painted the app's skin (its id, resolved from the Theme setting): the box takes its light or dark. */
     skin(id) {
       if (!skins.isKnownSkin(id)) return;
@@ -83,6 +112,7 @@ export function installTalk({ ipcMain, localOnly, localOrHome, BrowserWindow, ap
     close() {
       logged("close", () => session?.close())();
       logged("close", () => shortcut?.close())();
+      logged("close", () => dictate?.close())();
     },
   };
 }

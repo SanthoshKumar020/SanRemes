@@ -374,6 +374,10 @@ const __APP_VERSION__: string;
       speechFinish?(): Promise<void>;
       /** This computer's page only: Settings → General's talk shortcut. */
       talkShortcut?: import("../../electron/talk-shortcut.mjs").TalkShortcutBridge;
+      /** This computer's page only: Settings → General's dictate-into-composer shortcut. */
+      dictationShortcut?: import("../../electron/dictate-keys.mjs").DictationShortcutBridge;
+      /** The dictate shortcut was pressed in another app: toggle dictation in the open chat composer. */
+      onDictationToggle?(cb: () => void): () => void;
       /** A call holds the microphone, so the talk shortcut waits. */
       callActive?(active: boolean): Promise<void>;
       onSpeechTranscript(

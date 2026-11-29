@@ -75,6 +75,20 @@ entry says so.
   Apache-2.0 (dual licence, at the licensee's option) — ArtCraft Team and
   the EffectCraft contributors — attribution in
   `third_party/effectcraft/README.md`. Keyframes/easings are SanRemes's own TypeScript.
+- **OpenWhispr** — <https://github.com/OpenWhispr/openwhispr> — MIT —
+  Copyright (c) 2025 OpenWhispr. Dictation patterns only, studied from its
+  public docs and repository: a global hotkey that dictates into any app,
+  offline local transcription, a spoken-to-written dictionary, and restoring
+  the clipboard after a paste. No OpenWhispr code is in this product; the
+  dictate shortcut, the dictionary and the caret-aware insertion are
+  SanRemes's own TypeScript.
+- **VoiceStudio** — <https://github.com/debpalash/VoiceStudio> — GNU Affero
+  General Public License v3.0 — an optional external voice engine SanRemes
+  talks to over its local HTTP API (transcription only) when the person runs
+  it separately. No VoiceStudio code is in this product; the client in
+  `server/tts/voicestudio.ts` is SanRemes's own TypeScript. Its default
+  OmniVoice weights are CC-BY-NC (non-commercial) and its licence must be
+  accepted in VoiceStudio before its API answers.
 
 ## 4. Code adapted into the product
 
@@ -250,6 +264,11 @@ entry says so.
 
 ## 8. Deliberately NOT in the product
 
+- **VoiceStudio** (debpalash/VoiceStudio) — GNU Affero General Public
+  License v3.0 — its code is deliberately NOT embedded: SanRemes only calls
+  the VoiceStudio the person runs separately, over its local HTTP API
+  (AGPL forbids embedding in Apache-2.0 SanRemes). Its default OmniVoice
+  weights are CC-BY-NC (non-commercial).
 - **JARVIS** (`affaan-m/JARVIS`) — no licence shown — avoided entirely:
   no code and no patterns reused (a face-identification product).
 - **duh** (multi-model consensus) — GNU Affero General Public License

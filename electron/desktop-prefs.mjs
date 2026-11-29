@@ -7,6 +7,7 @@ import path from "node:path";
 import nativeText from "./native-text.cjs";
 import { onboardingHints } from "./onboarding-record.mjs";
 import { DEFAULT_TALK_KEY, isTalkKey } from "./talk-keys.mjs";
+import { DEFAULT_DICTATE_KEY, isDictateKey } from "./dictate-keys.mjs";
 import { createUpdatesConsent, parseUpdatesConsent, registerUpdatesConsent } from "./updates-consent.mjs";
 import { accountFullName } from "./system-name.mjs";
 
@@ -68,6 +69,8 @@ function parse(raw) {
     ...(updatesConsent ? { updatesConsent } : {}),
     ...(typeof record.talkShortcut === "boolean" ? { talkShortcut: record.talkShortcut } : {}),
     ...(isTalkKey(record.talkKey) ? { talkKey: record.talkKey } : {}),
+    ...(typeof record.dictationShortcut === "boolean" ? { dictationShortcut: record.dictationShortcut } : {}),
+    ...(isDictateKey(record.dictationKey) ? { dictationKey: record.dictationKey } : {}),
     ...(typeof record.railHidden === "boolean" ? { railHidden: record.railHidden } : {}),
     ...(typeof record.windowFrame === "boolean" ? { windowFrame: record.windowFrame } : {}),
     ...(Object.keys(quickAsks).length ? { quickAsks } : {}) };
@@ -138,6 +141,15 @@ export function createDesktopPrefs({ read, write }) {
     setTalkKey(id) {
       if (!isTalkKey(id)) return false;
       if (current().talkKey !== id) save({ ...current(), talkKey: id });
+      return true;
+    },
+    /** The dictate-into-composer key: on until switched off, like the talk shortcut. */
+    dictationShortcut: () => current().dictationShortcut ?? true,
+    setDictationShortcut(enabled) { save({ ...current(), dictationShortcut: enabled === true }); },
+    dictationKey: () => current().dictationKey ?? DEFAULT_DICTATE_KEY,
+    setDictationKey(id) {
+      if (!isDictateKey(id)) return false;
+      if (current().dictationKey !== id) save({ ...current(), dictationKey: id });
       return true;
     },
     quickAsksChat(server) {
