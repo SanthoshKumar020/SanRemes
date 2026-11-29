@@ -4,6 +4,7 @@ import { cn } from "@/lib/cn";
 import { t } from "@/lib/i18n";
 import type { LocaleKey } from "@/locales";
 import { useModalDialog } from "@/hooks/use-modal-dialog";
+import { applyCreativePreset, CREATIVE_PRESETS } from "@/lib/creative-presets";
 import { useMcpServers } from "@/lib/mcp-servers";
 import { useStore } from "@/state/store";
 import {
@@ -25,6 +26,7 @@ export type CreatePanelView = "create" | "craft" | "templates" | "suite";
 export interface OpenCreatePanelDetail {
   view?: CreatePanelView;
   kind?: CreateKind;
+  craftKind?: CraftKind;
   templateId?: string;
 }
 
@@ -151,6 +153,10 @@ export function CreatePanel() {
         setKind(detail.kind);
         setTemplate(null);
       }
+      if (detail.craftKind) {
+        setCraft(detail.craftKind);
+        setView("craft");
+      }
       if (detail.templateId) {
         const picked = ARTIFACT_TEMPLATES.find((entry) => entry.id === detail.templateId);
         if (picked) {
@@ -182,6 +188,16 @@ export function CreatePanel() {
   const useTemplate = (entry: TemplateEntry) => {
     setTemplate(entry);
     setKind(entry.kind);
+    setView("create");
+  };
+  const usePreset = (id: (typeof CREATIVE_PRESETS)[number]["id"]) => {
+    const preset = CREATIVE_PRESETS.find((entry) => entry.id === id);
+    if (!preset) return;
+    const applied = applyCreativePreset(preset);
+    setKind(applied.kind);
+    setTemplate(applied.template);
+    setTitle(applied.title);
+    setPrompt(applied.prompt);
     setView("create");
   };
   const typeRow = (key: string, selected: boolean, onPick: () => void, icon: ReactNode, name: string, desc: string) => (
@@ -267,6 +283,22 @@ export function CreatePanel() {
         <div className="min-h-0 flex-1 overflow-y-auto px-4 py-3">
           {view === "create" && (
             <div className="flex flex-col gap-3">
+              <div>
+                <p className="mb-2 text-[12px] font-medium text-ink-tertiary">{t("clarity.presets.title")}</p>
+                <div className="flex flex-wrap gap-1.5">
+                  {CREATIVE_PRESETS.map((preset) => (
+                    <button
+                      key={preset.id}
+                      type="button"
+                      onClick={() => usePreset(preset.id)}
+                      title={t(preset.descriptionKey)}
+                      className="rounded-full border border-hairline bg-card px-3 py-1.5 text-[13px] text-ink hover:bg-raised-hover"
+                    >
+                      {t(preset.nameKey)}
+                    </button>
+                  ))}
+                </div>
+              </div>
               <div className="flex flex-col gap-2">
                 {CREATE_KINDS.map((entry) => {
                   const Icon = CREATE_ICON[entry];

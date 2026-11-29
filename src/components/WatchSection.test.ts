@@ -135,3 +135,43 @@ describe("WatchSection", () => {
     expect(host.textContent).toContain("No page watches yet");
   });
 });
+
+describe("WatchSection templates", () => {
+  const useButton = (name: string) => {
+    const row = [...host.querySelectorAll("li")].find((entry) => entry.textContent?.includes(name));
+    expect(row, `template row ${name}`).toBeDefined();
+    return row!.querySelector("button")!;
+  };
+
+  it("lists the ready-made rules", async () => {
+    await renderSection();
+    expect(host.textContent).toContain("Ready-made rules");
+    for (const label of ["Watch a page for changes", "Watch my inbox", "Watch a price", "Watch a job posting"]) {
+      expect(host.textContent).toContain(label);
+    }
+  });
+
+  it("enables the inbox rule in one tap", async () => {
+    await renderSection();
+    await act(async () => {
+      useButton("Watch my inbox").dispatchEvent(new MouseEvent("click", { bubbles: true }));
+    });
+    await act(async () => {
+      await Promise.resolve();
+    });
+    const post = calls.find((call) => call.path === "/api/bots/b1/browser-watches" && (call.options as { method?: string } | undefined)?.method === "POST");
+    expect(post).toBeDefined();
+    expect(JSON.stringify(post!.options)).toContain("Watch my inbox");
+    expect(JSON.stringify(post!.options)).toContain("https://mail.google.com/mail/u/0/#inbox");
+  });
+
+  it("prefills the name for a rule that still needs its page address, and adds nothing yet", async () => {
+    await renderSection();
+    await act(async () => {
+      useButton("Watch a page for changes").dispatchEvent(new MouseEvent("click", { bubbles: true }));
+    });
+    expect((host.querySelector("#clarity-watch-name") as HTMLInputElement).value).toBe("Watch a page for changes");
+    expect((host.querySelector("#clarity-watch-url") as HTMLInputElement).value).toBe("");
+    expect(calls.some((call) => (call.options as { method?: string } | undefined)?.method === "POST")).toBe(false);
+  });
+});

@@ -222,18 +222,18 @@ describe("Computer panel tabs", () => {
   });
 
   it("shows Screen, Browser, Data and Files in Default, and Android after Screen while a phone is connected", () => {
-    expect(tabs(render(makeBot()))).toEqual(["Screen", "Browser", "Data", "Files"]);
+    expect(tabs(render(makeBot()))).toEqual(["Screen", "Browser", "Data", "Files", "Replay"]);
     fixture.android = true;
-    expect(tabs(render(makeBot()))).toEqual(["Screen", "Phone", "Browser", "Data", "Files"]);
+    expect(tabs(render(makeBot()))).toEqual(["Screen", "Phone", "Browser", "Data", "Files", "Replay"]);
   });
 
   it("keeps the Advanced tabs unchanged", () => {
     fixture.power = true;
     fixture.android = true;
-    expect(tabs(render(makeBot()))).toEqual(["Screen", "Routines", "Phone", "Browser", "Data"]);
+    expect(tabs(render(makeBot()))).toEqual(["Screen", "Routines", "Phone", "Browser", "Data", "Replay"]);
     fixture.config = {};
     fixture.android = false;
-    expect(tabs(render(makeBot()))).toEqual(["Screen", "Routines", "Browser", "Data"]);
+    expect(tabs(render(makeBot()))).toEqual(["Screen", "Routines", "Browser", "Data", "Replay"]);
   });
 
   it("reads a Routines view stored by Advanced as the Computer tab in Simple", () => {

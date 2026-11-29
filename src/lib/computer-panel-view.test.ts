@@ -32,6 +32,13 @@ describe("computer panel view persistence", () => {
     expect(readComputerPanelView("other", storage)).toBe("computer");
   });
 
+  it("round-trips the Replay tab", () => {
+    const values = new Map<string, string>();
+    const storage = { getItem: (key: string) => values.get(key) ?? null, setItem: (key: string, value: string) => { values.set(key, value); } };
+    writeComputerPanelView("scout", "replay", storage);
+    expect(readComputerPanelView("scout", storage)).toBe("replay");
+  });
+
   it("round-trips the Data tab", () => {
     const values = new Map<string, string>();
     const storage = { getItem: (key: string) => values.get(key) ?? null, setItem: (key: string, value: string) => { values.set(key, value); } };
@@ -47,8 +54,8 @@ describe("computer panel view availability", () => {
   });
 
   it("shows Simple Computer, Browser, Data and Files, and Advanced adds Routines", () => {
-    expect(computerPanelTabs({ power: false })).toEqual(["computer", "browser", "data", "files"]);
-    expect(computerPanelTabs({ power: true })).toEqual(["computer", "routines", "browser", "data"]);
+    expect(computerPanelTabs({ power: false })).toEqual(["computer", "browser", "data", "files", "replay"]);
+    expect(computerPanelTabs({ power: true })).toEqual(["computer", "routines", "browser", "data", "replay"]);
     expect(resolveComputerPanelView("routines", { power: false })).toBe("computer");
     expect(resolveComputerPanelView("routines", { power: true })).toBe("routines");
   });

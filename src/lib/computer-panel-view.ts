@@ -1,11 +1,11 @@
-export type ComputerPanelView = "computer" | "browser" | "routines" | "files" | "data";
+export type ComputerPanelView = "computer" | "browser" | "routines" | "files" | "data" | "replay";
 
 type PanelTabsContext = { power: boolean };
 
 export function computerPanelTabs({ power }: PanelTabsContext): ComputerPanelView[] {
   return power
-    ? ["computer", "routines", "browser", "data"]
-    : ["computer", "browser", "data", "files"];
+    ? ["computer", "routines", "browser", "data", "replay"]
+    : ["computer", "browser", "data", "files", "replay"];
 }
 
 export function resolveComputerPanelView(view: ComputerPanelView, context: PanelTabsContext): ComputerPanelView {
@@ -24,7 +24,7 @@ export function readComputerPanelView(
 ): ComputerPanelView {
   try {
     const value = storage.getItem(storageKey(botId));
-    if (value === "browser" || value === "routines" || value === "files" || value === "data") return value;
+    if (value === "browser" || value === "routines" || value === "files" || value === "data" || value === "replay") return value;
   } catch {
   }
   return "computer";

@@ -1,9 +1,10 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Eye, Plus, Trash2 } from "lucide-react";
 
 import { t } from "@/lib/i18n";
 import { relativeTime } from "@/lib/memory";
 import { useOwnerOrAdmin } from "@/lib/use-owner-or-admin";
+import { WATCH_TEMPLATES, type WatchTemplate } from "@/lib/watch-templates";
 import { api, useStore } from "@/state/store";
 import { Select } from "./Select";
 import { SettingsGroup } from "./SettingsPrimitives";
@@ -45,6 +46,7 @@ export function WatchSection() {
   const [adding, setAdding] = useState(false);
   const [addError, setAddError] = useState(false);
   const [removeError, setRemoveError] = useState(false);
+  const urlRef = useRef<HTMLInputElement>(null);
   const routine = routines.find((candidate) => candidate.id === routineId) ?? routines[0] ?? null;
   const routineNeedsCheck = routine !== null && !(routine.checks ?? []).includes("browser");
 
@@ -75,10 +77,10 @@ export function WatchSection() {
     setRoutineId((current) => (routines.some((candidate) => candidate.id === current) ? current : routines[0]?.id ?? ""));
   }, [routines]);
 
-  const add = async () => {
+  const addNamed = async (nameValue: string, urlValue: string) => {
     if (!bot || !routine || adding) return;
-    const trimmedName = name.trim();
-    const trimmedUrl = url.trim();
+    const trimmedName = nameValue.trim();
+    const trimmedUrl = urlValue.trim();
     if (!trimmedName || !isHttpUrl(trimmedUrl)) {
       setAddError(true);
       return;
@@ -105,6 +107,22 @@ export function WatchSection() {
     } finally {
       setAdding(false);
     }
+  };
+
+  const add = () => void addNamed(name, url);
+
+  /** A template with a fixed address enables in one tap; the others prefill the name and wait
+   * for the page address, with the cursor in that field. */
+  const useTemplate = (template: WatchTemplate) => {
+    if (!bot || !routine || adding) return;
+    if (!template.url) {
+      setName(t(template.nameKey));
+      setUrl("");
+      setAddError(false);
+      requestAnimationFrame(() => urlRef.current?.focus());
+      return;
+    }
+    void addNamed(t(template.nameKey), template.url);
   };
 
   const remove = (watch: BrowserWatch) => {
@@ -165,6 +183,30 @@ export function WatchSection() {
         </ul>
       )}
       {removeError && <div role="alert" className="mt-2 text-[12px] text-danger">{t("clarity.watch.removeFailed")}</div>}
+      {canManage && bot && routines.length > 0 && (
+        <div className="mt-3">
+          <p className="mb-2 text-[12px] font-medium text-ink-tertiary">{t("clarity.watch.templates.title")}</p>
+          <p className="mb-2 text-[13px] leading-[18px] text-ink-secondary">{t("clarity.watch.templates.line")}</p>
+          <ul className="flex flex-col gap-2">
+            {WATCH_TEMPLATES.map((template) => (
+              <li key={template.id} className="flex items-center gap-3 rounded-xl border border-hairline bg-card px-3 py-2.5">
+                <span className="min-w-0 flex-1">
+                  <span className="block truncate text-[14px] font-medium text-ink">{t(template.nameKey)}</span>
+                  <span className="block truncate text-[13px] text-ink-secondary">{t(template.descriptionKey)}</span>
+                </span>
+                <button
+                  type="button"
+                  onClick={() => useTemplate(template)}
+                  disabled={adding}
+                  className="ui-button ui-button-sm shrink-0 disabled:opacity-50"
+                >
+                  {t("clarity.watch.templates.use")}
+                </button>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
       {canManage && bot && (
         <div className="mt-3 flex flex-col gap-2 rounded-xl border border-hairline/40 bg-card px-3 py-2.5">
           {routines.length === 0 ? (
@@ -185,6 +227,7 @@ export function WatchSection() {
                 <label htmlFor="clarity-watch-url" className="text-[12px] font-medium text-ink-secondary">{t("clarity.watch.url")}</label>
                 <input
                   id="clarity-watch-url"
+                  ref={urlRef}
                   value={url}
                   onChange={(event) => setUrl(event.target.value)}
                   placeholder={t("clarity.watch.urlPlaceholder")}

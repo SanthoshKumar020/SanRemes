@@ -77,6 +77,26 @@ describe("Create view", () => {
     expect(text()).not.toContain("What should it be about?");
   });
 
+  it("prefills the pitch preset: slides template, title and deck outline", () => {
+    open();
+    click("Pitch deck");
+    expect(text()).toContain("Template: Slides");
+    expect((host.querySelector("#clarity-title") as HTMLInputElement).value).toBe("Pitch");
+    expect((host.querySelector("#clarity-prompt") as HTMLTextAreaElement).value).toContain("short pitch deck");
+    click("Start in chat");
+    expect(leadComposerDraft).toHaveBeenCalledWith(
+      "bot:b1:t1",
+      'Make a presentation titled "Pitch". A short pitch deck: the problem, the idea, why now, and what happens next.',
+    );
+  });
+
+  it("prefills the social preset as an image with no title field", () => {
+    open();
+    click("Social post");
+    expect((host.querySelector("#clarity-prompt") as HTMLTextAreaElement).value).toContain("square image for a social post");
+    expect(host.querySelector("#clarity-title")).toBeNull();
+  });
+
   it("asks for an open chat instead of starting", () => {
     draftState.state = { activeView: "home", selectedId: "", groups: [], bots: [] };
     open();
@@ -101,6 +121,13 @@ describe("Craft Studio view", () => {
     typeInto("#clarity-prompt", "warmer, less contrast");
     click("Start in chat");
     expect(leadComposerDraft).toHaveBeenCalledWith("bot:b1:t1", "Edit the image in this chat: warmer, less contrast");
+  });
+
+  it("opens on the craft kind the caller asked for", () => {
+    flushSync(() => openCreatePanel({ view: "craft", craftKind: "film" }));
+    typeInto("#clarity-prompt", "clips in order");
+    click("Start in chat");
+    expect(leadComposerDraft).toHaveBeenCalledWith("bot:b1:t1", "Build a video timeline from these clips: clips in order");
   });
 });
 

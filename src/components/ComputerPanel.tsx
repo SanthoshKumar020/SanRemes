@@ -9,6 +9,7 @@ import { CalendarClock, ChevronRight, Columns2, Globe, Hand, Loader2, Maximize2,
 import { api, ApiError, currentTaskBot, useStore, type Bot, type ConfigStatus } from "@/state/store";
 import { setPowerMode, usePowerMode } from "@/lib/interface-mode";
 import { ComputerFilesPane } from "./ComputerFilesPane";
+import { SessionReplay } from "./SessionReplay";
 import { effectivePlace, isComputerPlace, personPin, placeLabelKey, placeOffered } from "@/lib/place";
 import type { CloudBackend } from "../../shared/wire";
 import { KeyRow } from "./keys/KeyRow"; import { openKeySettings } from "./keys/key-focus";
@@ -1289,6 +1290,10 @@ export function ComputerPanel({
       ) : panelView === "files" ? (
         <div {...tabPanelProps("files")} className={cn("flex min-h-0 flex-1 flex-col", TAB_PANEL_FOCUS)}>
           <ComputerFilesPane bot={bot} />
+        </div>
+      ) : panelView === "replay" ? (
+        <div {...tabPanelProps("replay")} className={cn("flex-1 overflow-y-auto px-5 pb-5", TAB_PANEL_FOCUS)}>
+          <SessionReplay bot={bot} />
         </div>
       ) : (
       <div {...tabPanelProps("computer")} className={cn("flex-1 overflow-y-auto px-5 pb-5", TAB_PANEL_FOCUS)}>

@@ -2550,6 +2550,13 @@ describe("activity panel", () => {
     expect(reducer(suggested, { type: "showTeamMap" })).toMatchObject({ activeView: "team-map", filesSuggest: null });
   });
 
+  it("opens Craft Studio as its own page, closing the panels like the team map", () => {
+    const open = { ...initialState, activityOpen: true, computerOpen: true, settingsOpen: true };
+    const page = reducer(open, { type: "showCraft" });
+    expect(page).toMatchObject({ activeView: "craft", activityOpen: false, computerOpen: false, settingsOpen: false });
+    expect(reducer(page, { type: "showChat" }).activeView).toBe("chat");
+  });
+
   it("a pinned web panel replaces the main view like the team map, and chat comes back", () => {
     const open = { ...initialState, activityOpen: true, computerOpen: true, settingsOpen: true };
     const panel = reducer(open, { type: "showWebPanel", id: "panel-1" });

@@ -42,7 +42,7 @@ const CREATE_COMMANDS: ReadonlyArray<{ view: CreatePanelView; createKind?: Creat
   { view: "suite", labelKey: "clarity.palette.suite", icon: HardDrive, keywords: "creative suite offline local" },
 ];
 
-type GoToAction = "home" | "brief" | "team" | "team-map" | "needs-you" | "routines" | "workflows" | "spending" | "settings" | "new-bot";
+type GoToAction = "home" | "brief" | "team" | "team-map" | "needs-you" | "craft" | "routines" | "workflows" | "spending" | "settings" | "new-bot";
 
 /** The main places, including the clarity surfaces that live on Home and in Settings: the daily brief is Home's
  * brief section, saved workflows sit in Settings → Computers → Automation, and spending is Settings → AI models. */
@@ -52,6 +52,7 @@ const GO_TO_COMMANDS: ReadonlyArray<{ action: GoToAction; labelKey: LocaleKey; i
   { action: "team", labelKey: "palette.goTeam", icon: UsersRound, keywords: "team bots" },
   { action: "team-map", labelKey: "palette.goTeamMap", icon: Map, keywords: "team map canvas departments" },
   { action: "needs-you", labelKey: "palette.goNeedsYou", icon: Inbox, keywords: "needs you approvals inbox attention" },
+  { action: "craft", labelKey: "palette.goCraft", icon: Palette, keywords: "craft studio make images film" },
   { action: "routines", labelKey: "palette.goRoutines", icon: CalendarClock, keywords: "routines schedule calendar" },
   { action: "workflows", labelKey: "palette.goWorkflows", icon: Repeat, keywords: "workflows saved steps repeat automation" },
   { action: "spending", labelKey: "palette.goSpending", icon: Wallet, keywords: "spending cost usage tokens money" },
@@ -166,6 +167,7 @@ export const CommandPalette = memo(function CommandPalette({ onOpenChange }: { o
         case "team": dispatch({ type: "showTeam" }); break;
         case "team-map": dispatch({ type: "showTeamMap" }); break;
         case "needs-you": dispatch({ type: "showNeedsYou" }); break;
+        case "craft": dispatch({ type: "showCraft" }); break;
         case "routines": dispatch({ type: "showRoutines", view: "list" }); break;
         case "workflows": dispatch({ type: "toggleAppSettings", open: true, section: "computers" }); break;
         case "spending": dispatch({ type: "toggleAppSettings", open: true, section: "ai-models" }); break;

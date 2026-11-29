@@ -79,6 +79,7 @@ import { cloudFirstRun, cloudWelcomeVisible, useCloudWelcome } from "@/lib/cloud
 import { engineReady } from "@/components/EngineLibrary";
 import { CommandPalette } from "@/components/CommandPalette";
 import { CreatePanel } from "@/components/CreatePanel";
+import { CraftStudioPage } from "@/components/CraftStudioPage";
 import { t } from "@/lib/i18n";
 import { botCycleStep, shouldOpenKeyboardShortcuts } from "@/lib/keyboard-shortcuts";
 import { useThreadCycleKeys } from "@/components/thread-cycle";
@@ -223,12 +224,13 @@ function Shell({ viewer }: { viewer: WelcomeViewer | null }) {
   // Open beside a panel below 1344, the sidebar keeps to 280 so the chat keeps its 440; Simple's bot panel never moves it.
   const sidebarBesidePanel = anySidePanel(panelsMovingSidebar(sidePanels)) && !sidebarAndPanelFit;
   const railActive: PrimaryRailDestination =
-    state.computerOpen ? "computer" : state.appSettingsOpen ? "settings" : state.activeView === "team" ? "team" : state.activeView === "needs-you" ? "needs-you" : state.activeView === "home" ? "home" : "chat";
+    state.computerOpen ? "computer" : state.appSettingsOpen ? "settings" : state.activeView === "team" ? "team" : state.activeView === "needs-you" ? "needs-you" : state.activeView === "home" ? "home" : state.activeView === "craft" ? "craft" : "chat";
   const selectRailDestination = (destination: PrimaryRailDestination) => {
     if (destination === "home") dispatch({ type: "showHome" });
     else if (destination === "team") dispatch({ type: "showTeam" });
     else if (destination === "needs-you") dispatch({ type: "showNeedsYou" });
     else if (destination === "chat") dispatch({ type: "showChat" });
+    else if (destination === "craft") dispatch({ type: "showCraft" });
     else if (destination === "computer") {
       const computerBot = bot ?? state.bots[0];
       if (computerBot) dispatch({ type: "toggleComputer", open: true, botId: computerBot.id });
@@ -501,6 +503,8 @@ function Shell({ viewer }: { viewer: WelcomeViewer | null }) {
         <CloudEngineSignIn />
       ) : chiefStep ? (
         <EmptyChatShell />
+      ) : state.activeView === "craft" ? (
+        <CraftStudioPage />
       ) : state.activeView === "team" ? (
         <TeamPage />
       ) : state.activeView === "needs-you" ? (
