@@ -34,6 +34,11 @@ vi.mock("@/state/inbox", async (original) => {
   const actual = await original<typeof import("@/state/inbox")>();
   return { ...actual, useInboxView: () => inboxView, useInboxSupport: () => inboxSupport, openInbox: (...args: Parameters<typeof actual.openInbox>) => openInboxMock(...args) };
 });
+vi.mock("./lazy-screens", () => ({
+  TeamLibraryPanel: (props: { onClose: () => void }) =>
+    createElement("div", { "data-team-library": "" },
+      createElement("button", { onClick: props.onClose }, "Close templates")),
+}));
 const attachThreadMock = vi.fn(async (..._args: unknown[]) => {});
 let mockSystems: Array<{ id: string; name: string; description: string; builtin: boolean }> = [];
 vi.mock("@/lib/systems", () => ({
@@ -173,6 +178,15 @@ describe("HomeDashboard", () => {
     expect(dispatched).toContainEqual({ type: "toggleComputer", open: true, botId: "bot-1" });
     click(button("Check approvals"));
     expect(openInboxMock).toHaveBeenCalledExactlyOnceWith();
+  });
+
+  it("find a bot opens the templates gallery, and closing it returns focus to Home", () => {
+    render();
+    expect(host.querySelector("[data-team-library]")).toBeNull();
+    click(button("Find a bot"));
+    expect(host.querySelector("[data-team-library]")).not.toBeNull();
+    click([...host.querySelectorAll("button")].find((one) => one.textContent?.trim() === "Close templates") ?? null);
+    expect(host.querySelector("[data-team-library]")).toBeNull();
   });
 
   it("new chat creates a bot when there is none", () => {

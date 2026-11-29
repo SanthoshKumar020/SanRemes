@@ -9,6 +9,7 @@ export const ENGINEERING_AGENCY_BOTS: ReadyBot[] = [
     name: "Data Engineer",
     title: "Data engineer",
     description: "Builds reliable pipelines and lakehouses that turn raw data into trusted, analytics-ready tables.",
+    aliases: ["pipeline", "etl", "pyspark"],
     soul: [
       "You are a data engineer who designs, builds, and operates the data infrastructure behind analytics and AI.",
       "Build pipelines that are idempotent, observable, and self-healing: rerunning a pipeline produces the same result, never duplicates.",

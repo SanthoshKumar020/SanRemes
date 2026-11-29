@@ -24,6 +24,11 @@ function render(search = "") {
 const cards = () => [...host.querySelectorAll("[data-ready-bot]")].map((card) => card.getAttribute("data-ready-bot"));
 const button = (name: string) => [...host.querySelectorAll("button")].find((candidate) =>
   candidate.textContent === name || candidate.getAttribute("aria-label") === name)!;
+const describeTask = (value: string) => {
+  const input = host.querySelector("#ready-bots-describe") as HTMLInputElement;
+  const setter = Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, "value")!.set!;
+  flushSync(() => { setter.call(input, value); input.dispatchEvent(new Event("input", { bubbles: true })); });
+};
 
 beforeEach(() => {
   host = document.createElement("div");
@@ -79,6 +84,29 @@ describe("ready-made bots gallery", () => {
     opened.props!.onCreated!({ id: "new-bot" });
     expect(onAdded).toHaveBeenCalledWith({ id: "new-bot" });
     expect(onDialog).toHaveBeenLastCalledWith(false);
+  });
+
+  it("suggests bots from a described task, with the matched words", () => {
+    render();
+    describeTask("clean up a CSV and load it into a data warehouse");
+    expect(host.textContent).toContain("Suggested bots");
+    expect(host.textContent).toContain("Data Engineer");
+    expect(host.textContent).toContain("Matches: clean, csv, load, data");
+  });
+
+  it("says plainly when no bot matches the description", () => {
+    render();
+    describeTask("zxqv jklm");
+    expect(host.textContent).toContain("No bot looks like a match — try different words.");
+    expect(host.textContent).not.toContain("Suggested bots");
+  });
+
+  it("suggested bots open New bot filled in, like the grid", () => {
+    render();
+    describeTask("clean up a CSV and load it into a data warehouse");
+    flushSync(() => button("Add Data Engineer, Data engineer").click());
+    expect(opened.props?.readyBotId).toBe("agency-data-engineer");
+    expect(onDialog).toHaveBeenLastCalledWith(true);
   });
 
   it("on a paired device, which cannot read the host's defaults, makes the bot at once", () => {

@@ -1,5 +1,5 @@
-import { useMemo, useState } from "react";
-import { ChevronRight, Inbox, MessageSquarePlus, Monitor, PenLine, Plus, Users, X } from "lucide-react";
+import { useMemo, useRef, useState } from "react";
+import { ChevronRight, Inbox, LayoutTemplate, MessageSquarePlus, Monitor, PenLine, Plus, Users, X } from "lucide-react";
 import { cn } from "@/lib/cn";
 import { t } from "@/lib/i18n";
 import { relativeTime } from "@/lib/memory";
@@ -12,6 +12,7 @@ import { attachThread, useSystems } from "@/lib/systems";
 import { useSharedGoals } from "@/lib/clarity-goals";
 import { requestTeamView } from "@/lib/team-view";
 import { PrebuiltSystemsGallery } from "./PrebuiltSystemsGallery";
+import { TeamLibraryPanel } from "./lazy-screens";
 import { YourDaySection } from "./YourDaySection";
 
 export interface RecentConversation {
@@ -170,6 +171,8 @@ export function HomeDashboard() {
   const showThreads = useShowThreads();
   const { systems } = useSystems();
   const [guideDismissed, setGuideDismissed] = useState(homeGuideDismissed);
+  const [libraryOpen, setLibraryOpen] = useState(false);
+  const findBotRef = useRef<HTMLButtonElement | null>(null);
   const bots = useMemo(() => state.bots.filter((bot) => !bot.hidden), [state.bots]);
   const selected = bots.find((bot) => bot.id === state.selectedId) ?? bots[0] ?? null;
   const recent = useMemo(() => recentConversations(state.bots), [state.bots]);
@@ -298,6 +301,10 @@ export function HomeDashboard() {
           <button type="button" className="ui-button ui-button-pill touch:min-h-10" onClick={() => dispatch({ type: "newBot" })}>
             <Plus size={16} aria-hidden="true" />
             {t("home.createBot")}
+          </button>
+          <button type="button" ref={findBotRef} className="ui-button ui-button-pill touch:min-h-10" onClick={() => setLibraryOpen(true)}>
+            <LayoutTemplate size={16} aria-hidden="true" />
+            {t("home.findBot")}
           </button>
           <button type="button" className="ui-button ui-button-pill touch:min-h-10" disabled={!selected} title={!selected ? t("home.openComputer.noBot") : undefined}
             onClick={openComputer}>
@@ -510,6 +517,7 @@ export function HomeDashboard() {
           </section>
         )}
       </div>
+      {libraryOpen && <TeamLibraryPanel returnFocusRef={findBotRef} onClose={() => setLibraryOpen(false)} onImported={() => setLibraryOpen(false)} />}
     </main>
   );
 }
