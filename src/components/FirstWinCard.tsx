@@ -1,7 +1,8 @@
 import { useState } from "react";
-import { Check, X } from "lucide-react";
+import { Check, Hand, Loader2, X, XCircle } from "lucide-react";
 
-import { firstWinState, firstWinTemplate } from "@/lib/first-win";
+import { cn } from "@/lib/cn";
+import { firstWinState, firstWinTemplate, type FirstWinStatus } from "@/lib/first-win";
 import { t } from "@/lib/i18n";
 import type { OnboardingStatus } from "@/lib/onboarding";
 import { outcomeTemplate } from "@/lib/outcome-templates";
@@ -25,6 +26,60 @@ export function dismissFirstWin(): void {
     globalThis.localStorage?.setItem(FIRST_WIN_DISMISSED_KEY, "1");
   } catch {
   }
+}
+
+type StepState = "done" | "current" | "waiting" | "failed" | "todo";
+
+/** Where the first job honestly is: started, working, result — never a result before one exists. */
+export function firstWinSteps(status: FirstWinStatus): StepState[] {
+  if (status === "ready") return ["done", "done", "done"];
+  if (status === "needs-input") return ["done", "waiting", "todo"];
+  if (status === "failed") return ["done", "failed", "todo"];
+  return ["done", "current", "todo"];
+}
+
+const STEP_KEYS = [
+  "clarity.firstWin.steps.started",
+  "clarity.firstWin.steps.working",
+  "clarity.firstWin.steps.result",
+] as const;
+
+function FirstWinSteps({ status }: { status: FirstWinStatus }) {
+  const steps = firstWinSteps(status);
+  return (
+    <ol className="mt-3 flex items-center gap-1" data-first-win-steps="">
+      {steps.map((state, index) => (
+        <li key={STEP_KEYS[index]} aria-current={state === "current" || state === "waiting" ? "step" : undefined}
+          className="flex min-w-0 flex-1 items-center gap-1.5">
+          <span className={cn(
+            "flex size-5 shrink-0 items-center justify-center rounded-full",
+            state === "done" && "bg-success text-success-ink",
+            state === "current" && "bg-accent text-accent-ink",
+            state === "waiting" && "bg-warning/15 text-warning",
+            state === "failed" && "bg-danger text-danger-ink",
+            state === "todo" && "bg-inset text-ink-tertiary",
+          )}>
+            {state === "done" ? <Check size={12} aria-hidden="true" />
+              : state === "current" ? <Loader2 size={12} aria-hidden="true" className="animate-spin" />
+              : state === "waiting" ? <Hand size={12} aria-hidden="true" />
+              : state === "failed" ? <XCircle size={12} aria-hidden="true" />
+              : <span aria-hidden="true" className="size-1.5 rounded-full bg-ink-tertiary" />}
+          </span>
+          <span className={cn(
+            "min-w-0 truncate text-[12px] leading-4",
+            state === "done" && "text-ink-secondary",
+            state === "current" && "font-medium text-ink",
+            state === "waiting" && "font-medium text-warning",
+            state === "failed" && "font-medium text-danger",
+            state === "todo" && "text-ink-tertiary",
+          )}>
+            {t(STEP_KEYS[index]!)}
+          </span>
+          {index < steps.length - 1 && <span aria-hidden="true" className="mx-0.5 h-px min-w-2 flex-1 bg-hairline" />}
+        </li>
+      ))}
+    </ol>
+  );
 }
 
 export function FirstWinCard({ record, onDismiss }: { record: OnboardingStatus; onDismiss: () => void }) {
@@ -77,14 +132,23 @@ export function FirstWinCard({ record, onDismiss }: { record: OnboardingStatus; 
     setTemplateSaved(true);
   };
   return (
-    <section data-home-section="first-win" aria-label={title} className="rounded-xl border border-hairline bg-card p-4">
+    <section data-home-section="first-win" aria-label={title}
+      className={cn("rounded-xl border p-4", win.done ? "border-success/40 bg-success/5" : "border-hairline bg-card")}>
       <div className="flex items-start gap-3">
-        {win.done && <Check size={16} aria-hidden="true" className="mt-1 shrink-0 text-success" />}
+        {win.done && (
+          <span aria-hidden="true" className="flex size-6 shrink-0 items-center justify-center rounded-full bg-success text-success-ink">
+            <Check size={14} />
+          </span>
+        )}
         <div className="min-w-0 flex-1">
           <h2 className="text-[15px] font-semibold leading-[22px] text-ink">{title}</h2>
           {body && <p className="mt-0.5 text-[13px] leading-[18px] text-ink-secondary">{body}</p>}
+          <FirstWinSteps status={win.status} />
           {win.done && (
             <div className="mt-3 flex flex-wrap gap-2">
+              <button type="button" onClick={openChat} className="ui-button ui-button-sm ui-button-primary touch:min-h-10">
+                {t("clarity.firstWin.viewResult")}
+              </button>
               <button type="button" onClick={tryOwnCsv} className="ui-button ui-button-sm touch:min-h-10">
                 {t("clarity.firstWin.tryOwn")}
               </button>

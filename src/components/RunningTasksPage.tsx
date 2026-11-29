@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Activity, Pause, RefreshCw, Square } from "lucide-react";
+import { Activity, Loader2, Pause, RefreshCw, Square } from "lucide-react";
 
 import { useStoreDispatch } from "@/state/store-select";
 import { cn } from "@/lib/cn";
@@ -7,6 +7,23 @@ import { t } from "@/lib/i18n";
 import { formatElapsed } from "@/lib/working-time";
 import { TOOL_PAGE_TITLE, ToolPage, ToolPageActions, ToolPageHeader } from "./ToolPageShell";
 import { fetchRunning, pauseBot, stopBotWork, type RunningTaskRow } from "@/lib/running-tasks";
+
+/** One row's state, readable at a glance: running spins, waiting warns, claimed stays quiet. */
+export function RunningStateChip({ state }: { state: RunningTaskRow["state"] }) {
+  return (
+    <span data-running-state={state} className={cn(
+      "mt-0.5 inline-flex shrink-0 items-center gap-1.5 rounded px-1.5 py-0.5 text-[11px] font-medium",
+      state === "running" && "text-accent",
+      state === "waiting" && "text-warning",
+      state === "claimed" && "text-ink-secondary",
+    )}>
+      {state === "running"
+        ? <Loader2 size={11} aria-hidden="true" className="animate-spin" />
+        : <span aria-hidden="true" className={cn("size-1.5 rounded-full", state === "waiting" ? "bg-warning" : "bg-ink-tertiary")} />}
+      {t(`running.state.${state}`)}
+    </span>
+  );
+}
 
 /** Everything working right now, in one list: what it is, whose it is, since when, and how to stop it. */
 export function RunningTasksPage() {
@@ -19,7 +36,6 @@ export function RunningTasksPage() {
   const loadAbort = useRef<AbortController | null>(null);
 
   const kindLabel = (kind: RunningTaskRow["kind"]) => t(`running.kind.${kind}`);
-  const stateLabel = (state: RunningTaskRow["state"]) => t(`running.state.${state}`);
 
   const load = useCallback(async () => {
     loadAbort.current?.abort();
@@ -120,9 +136,7 @@ export function RunningTasksPage() {
                       {` · ${t("running.runningFor", { elapsed: formatElapsed(now - row.startedAt) })}`}
                     </span>
                   </button>
-                  <span className="mt-0.5 shrink-0 rounded px-1.5 py-0.5 text-[11px] font-medium text-ink-secondary">
-                    {stateLabel(row.state)}
-                  </span>
+                  <RunningStateChip state={row.state} />
                   <span className="flex shrink-0 items-center gap-1">
                     <button
                       type="button"

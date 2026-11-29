@@ -105,6 +105,16 @@ describe("FirstWinCard", () => {
     expect(button("Start another job")).toBeNull();
   });
 
+  it("shows honest steps while the job is running, with working as the current step", () => {
+    render(record());
+    const steps = host.querySelector('[data-first-win-steps=""]');
+    expect(steps).not.toBeNull();
+    expect(steps?.textContent).toContain("Started");
+    expect(steps?.textContent).toContain("Working on it");
+    expect(steps?.textContent).toContain("Result ready");
+    expect(steps?.querySelector('[aria-current="step"]')?.textContent).toContain("Working on it");
+  });
+
   it("shows the win with the reply's first line once the table lands", () => {
     mocks.state = {
       ...mocks.state,
@@ -120,6 +130,45 @@ describe("FirstWinCard", () => {
     expect(text()).toContain("Here's your tidy table.");
     expect(button("Try your own CSV")).not.toBeNull();
     expect(button("Start another job")).not.toBeNull();
+  });
+
+  it("a ready job leads with seeing the result, in the success card", () => {
+    mocks.state = {
+      ...mocks.state,
+      bots: [makeBot({
+        messages: [
+          makeMessage({ id: "m-user", role: "user", text: "Clean it up.", at: 1500 }),
+          makeMessage({ id: "m-done", role: "bot", text: TABLE_REPLY, at: 2000, turnCompletedAt: 2000 }),
+        ],
+      })],
+    };
+    render(record());
+    const card = host.querySelector('[data-home-section="first-win"]');
+    expect(card?.className).toContain("border-success/40");
+    const view = button("See your result");
+    expect(view).not.toBeNull();
+    expect(view?.className).toContain("ui-button-primary");
+    click(view);
+    expect(mocks.openBot).toHaveBeenCalledExactlyOnceWith(
+      expect.any(Function), expect.objectContaining({ id: "bot-1" }), expect.any(Boolean),
+    );
+  });
+
+  it("a failed job marks the working step failed, without claiming a result", () => {
+    mocks.state = {
+      ...mocks.state,
+      bots: [makeBot({
+        messages: [
+          makeMessage({ id: "m-err", role: "bot", kind: "activity", text: "", at: 2000, tool: { name: "error: rate limited" } }),
+        ],
+      })],
+    };
+    render(record());
+    expect(text()).toContain("Your first job ran into a problem.");
+    expect(text()).not.toContain("See your result");
+    const steps = host.querySelector('[data-first-win-steps=""]');
+    expect(steps?.textContent).toContain("Working on it");
+    expect(steps?.textContent).toContain("Result ready");
   });
 
   it("does not claim the win for a plain reply: asking for the file is needs-input", () => {
