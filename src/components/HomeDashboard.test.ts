@@ -279,6 +279,33 @@ describe("HomeDashboard", () => {
     expect(openInboxMock).toHaveBeenCalledExactlyOnceWith({ reading: "row-1" });
   });
 
+  it("needs-you card comes first on Home, ahead of the actions", () => {
+    const item = { kind: "question", id: "n1", at: 1, botId: "bot-1", threadId: "thread-1", text: "Which model?" } as unknown as NeedsYouItem;
+    teamPeople = { people: [], me: null, admin: false, needsYou: [item] } as unknown as TeamPeople;
+    state = { ...state, bots: [makeBot()] };
+    render();
+    const sections = [...host.querySelectorAll("main [data-home-section]")].map((section) => section.getAttribute("data-home-section"));
+    expect(sections.indexOf("attention")).toBeGreaterThanOrEqual(0);
+    expect(sections.indexOf("attention")).toBeLessThan(sections.indexOf("actions"));
+  });
+
+  it("one primary action, the rest smaller and grouped under More actions", () => {
+    state = { ...state, bots: [makeBot()], selectedId: "bot-1" };
+    render();
+    const actions = host.querySelector('[data-home-section="actions"]')!;
+    expect(actions.querySelectorAll(".ui-button-primary")).toHaveLength(1);
+    expect(actions.querySelector(".ui-button-primary")?.textContent).toContain("New chat");
+    const group = actions.querySelector('[role="group"]');
+    expect(group?.getAttribute("aria-label")).toBe("More actions");
+    expect(group?.querySelectorAll(".ui-button-sm")).toHaveLength(5);
+    expect(group?.textContent).toContain("Install a team");
+    expect(group?.textContent).toContain("Check approvals");
+    const primaryRow = actions.children[0]!;
+    expect(primaryRow.textContent).toContain("New chat");
+    expect(primaryRow.textContent).toContain("Find a bot");
+    expect(primaryRow.textContent).not.toContain("Install a team");
+  });
+
   it("explains the product in one line under the greeting", () => {
     render();
     expect(text()).toContain("A team of AI bots that does the work and checks with you first.");

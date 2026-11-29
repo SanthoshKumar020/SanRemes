@@ -292,38 +292,61 @@ export function HomeDashboard() {
           <p className="mt-1 text-[15px] leading-[22px] text-ink-secondary">{t("home.question")}</p>
         </header>
 
-        <div data-home-section="actions" className="flex flex-wrap gap-2">
-          <button type="button" className="ui-button ui-button-primary ui-button-pill touch:min-h-10" onClick={newChat}>
-            <MessageSquarePlus size={16} aria-hidden="true" />
-            {t("home.newChat")}
-          </button>
-          <button type="button" className="ui-button ui-button-pill touch:min-h-10" onClick={seeAllTeams}>
-            <Users size={16} aria-hidden="true" />
-            {t("clarity.home.installTeam")}
-          </button>
-          <button type="button" className="ui-button ui-button-pill touch:min-h-10" onClick={() => startChoice("create")}>
-            <PenLine size={16} aria-hidden="true" />
-            {t("clarity.home.createSomething")}
-          </button>
-          <button type="button" className="ui-button ui-button-pill touch:min-h-10" onClick={() => dispatch({ type: "newBot" })}>
-            <Plus size={16} aria-hidden="true" />
-            {t("home.createBot")}
-          </button>
-          <button type="button" ref={findBotRef} className="ui-button ui-button-pill touch:min-h-10" onClick={() => setLibraryOpen(true)}>
-            <LayoutTemplate size={16} aria-hidden="true" />
-            {t("home.findBot")}
-          </button>
-          <button type="button" className="ui-button ui-button-pill touch:min-h-10" disabled={!selected} title={!selected ? t("home.openComputer.noBot") : undefined}
-            onClick={openComputer}>
-            <Monitor size={16} aria-hidden="true" />
-            {t("home.openComputer")}
-          </button>
-          {inboxSupport !== "no" && (
-            <button type="button" className="ui-button ui-button-pill touch:min-h-10" onClick={() => openInbox()}>
-              <Inbox size={16} aria-hidden="true" />
-              {t("home.checkApprovals")}
+        {(attention || attentionRow) && (
+          <section data-home-section="attention" aria-label={t("home.attention.title")} className="rounded-xl border border-hairline bg-card p-4">
+            <div className="flex flex-col items-start gap-3 sm:flex-row sm:items-start">
+              <span aria-hidden="true" className="mt-1.5 size-2 shrink-0 rounded-full bg-warning" />
+              <div className="min-w-0 flex-1">
+                <h2 className="text-[15px] font-semibold leading-[22px] text-ink">{t("home.attention.title")}</h2>
+                <p className="mt-0.5 truncate text-[13px] leading-[18px] text-ink">{attentionTitle}</p>
+                {attentionText && <p className="mt-0.5 truncate text-[13px] leading-[18px] text-ink-secondary">{attentionText}</p>}
+              </div>
+              <button type="button" className="ui-button shrink-0 touch:min-h-10" onClick={openAttention}>
+                {t(attentionRow || !attention?.threadId ? "home.attention.openInbox" : "home.attention.openConversation")}
+              </button>
+            </div>
+          </section>
+        )}
+
+        <div data-home-section="actions" className="flex flex-col gap-3">
+          <div className="flex flex-wrap gap-2">
+            <button type="button" className="ui-button ui-button-primary ui-button-pill touch:min-h-10" onClick={newChat}>
+              <MessageSquarePlus size={16} aria-hidden="true" />
+              {t("home.newChat")}
             </button>
-          )}
+            <button type="button" ref={findBotRef} className="ui-button ui-button-pill touch:min-h-10" onClick={() => setLibraryOpen(true)}>
+              <LayoutTemplate size={16} aria-hidden="true" />
+              {t("home.findBot")}
+            </button>
+          </div>
+          <div role="group" aria-label={t("home.moreActions")}>
+            <p aria-hidden="true" className="mb-1.5 text-[12px] font-medium leading-4 text-ink-tertiary">{t("home.moreActions")}</p>
+            <div className="flex flex-wrap gap-2">
+              <button type="button" className="ui-button ui-button-sm ui-button-pill touch:min-h-10" onClick={seeAllTeams}>
+                <Users size={16} aria-hidden="true" />
+                {t("clarity.home.installTeam")}
+              </button>
+              <button type="button" className="ui-button ui-button-sm ui-button-pill touch:min-h-10" onClick={() => startChoice("create")}>
+                <PenLine size={16} aria-hidden="true" />
+                {t("clarity.home.createSomething")}
+              </button>
+              <button type="button" className="ui-button ui-button-sm ui-button-pill touch:min-h-10" onClick={() => dispatch({ type: "newBot" })}>
+                <Plus size={16} aria-hidden="true" />
+                {t("home.createBot")}
+              </button>
+              <button type="button" className="ui-button ui-button-sm ui-button-pill touch:min-h-10" disabled={!selected} title={!selected ? t("home.openComputer.noBot") : undefined}
+                onClick={openComputer}>
+                <Monitor size={16} aria-hidden="true" />
+                {t("home.openComputer")}
+              </button>
+              {inboxSupport !== "no" && (
+                <button type="button" className="ui-button ui-button-sm ui-button-pill touch:min-h-10" onClick={() => openInbox()}>
+                  <Inbox size={16} aria-hidden="true" />
+                  {t("home.checkApprovals")}
+                </button>
+              )}
+            </div>
+          </div>
         </div>
 
         <RecommenderSection />
@@ -426,22 +449,6 @@ export function HomeDashboard() {
             </ul>
           )}
         </section>
-
-        {(attention || attentionRow) && (
-          <section data-home-section="attention" aria-label={t("home.attention.title")} className="rounded-xl border border-hairline bg-card p-4">
-            <div className="flex items-start gap-3">
-              <span aria-hidden="true" className="mt-1.5 size-2 shrink-0 rounded-full bg-warning" />
-              <div className="min-w-0 flex-1">
-                <h2 className="text-[15px] font-semibold leading-[22px] text-ink">{t("home.attention.title")}</h2>
-                <p className="mt-0.5 truncate text-[13px] leading-[18px] text-ink">{attentionTitle}</p>
-                {attentionText && <p className="mt-0.5 truncate text-[13px] leading-[18px] text-ink-secondary">{attentionText}</p>}
-              </div>
-              <button type="button" className="ui-button shrink-0 touch:min-h-10" onClick={openAttention}>
-                {t(attentionRow || !attention?.threadId ? "home.attention.openInbox" : "home.attention.openConversation")}
-              </button>
-            </div>
-          </section>
-        )}
 
         <section data-home-section="systems" aria-label={t("clarity.systems.title")}>
           <div className="flex items-center justify-between gap-3">

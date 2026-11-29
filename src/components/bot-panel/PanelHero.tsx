@@ -158,6 +158,7 @@ export function PanelHero({ bot, activeState, patch, editorOpen, onToggleEditor 
           {title}
         </button>
       )}
+      <p data-panel-scope className="mt-1 text-[12px] leading-4 text-ink-tertiary">{t("botPanel.scope.forBot", { name: bot.name })}</p>
     </div>
   );
 }

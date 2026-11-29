@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { createPortal } from "react-dom";
 import { Plus, Search } from "lucide-react";
 import { stoppedAtBotLimit } from "@/lib/bot-limit";
@@ -21,6 +21,8 @@ const CATEGORY_KEYS: Record<ReadyBotCategory, LocaleKey> = {
   design: "readyBots.category.design", sales: "readyBots.category.sales", personal: "readyBots.category.personal",
 };
 
+const PAGE_SIZE = 24;
+
 export function ReadyBotGallery({ search, onDialog, onAdded }: {
   search: string;
   /** The New bot dialog is open over Templates, so Templates must leave its keys alone. */
@@ -29,6 +31,8 @@ export function ReadyBotGallery({ search, onDialog, onAdded }: {
 }) {
   const [category, setCategory] = useState<ReadyBotCategory | null>(null);
   const [describe, setDescribe] = useState("");
+  const [shown, setShown] = useState(PAGE_SIZE);
+  useEffect(() => { setShown(PAGE_SIZE); }, [category, search]);
   const suggestions = useMemo(() => suggestBots(describe), [describe]);
   const described = describe.trim().length > 0;
   const { state, dispatch } = useStore();
@@ -40,6 +44,7 @@ export function ReadyBotGallery({ search, onDialog, onAdded }: {
     setAdding(id); onDialog(id !== null);
   };
   const visible = READY_BOTS.filter((bot) => (!category || bot.category === category) && matchesReadyBot(bot, search));
+  const page = visible.slice(0, shown);
   if (search.trim() && visible.length === 0 && !described) return null;
   return <section className="mb-8" aria-labelledby="ready-bots-title">
     <div className="mb-1 flex flex-wrap items-baseline justify-between gap-2">
@@ -78,7 +83,7 @@ export function ReadyBotGallery({ search, onDialog, onAdded }: {
       </button>)}
     </div>
     <div className="grid grid-cols-1 gap-3 md:grid-cols-2 lg:grid-cols-3">
-      {visible.map((bot) => { const copy = readyBotCopy(bot), partner = bot.partner ? readyBot(bot.partner) : undefined; return <article key={bot.id} data-ready-bot={bot.id} className="flex flex-col rounded-2xl border border-hairline/40 bg-card p-4">
+      {page.map((bot) => { const copy = readyBotCopy(bot), partner = bot.partner ? readyBot(bot.partner) : undefined; return <article key={bot.id} data-ready-bot={bot.id} className="flex flex-col rounded-2xl border border-hairline/40 bg-card p-4">
         <div className="flex items-center gap-3">
           <SanRemesAvatar color={bot.look.color} bodyId={bot.look.mascotBody} size={40} animated={false} label={bot.name} />
           <div className="min-w-0 flex-1">
@@ -96,6 +101,14 @@ export function ReadyBotGallery({ search, onDialog, onAdded }: {
         </p>}
       </article>; })}
     </div>
+    {shown < visible.length && (
+      <div className="mt-3 flex flex-wrap items-center gap-3">
+        <p className="text-[12px] leading-4 text-ink-tertiary">{t("readyBots.showing", { shown: Math.min(shown, visible.length), total: visible.length })}</p>
+        <button type="button" className="ui-button ui-button-sm touch:min-h-10" onClick={() => setShown((count) => count + PAGE_SIZE)}>
+          {t("readyBots.showMore")}
+        </button>
+      </div>
+    )}
     {adding && createPortal(<NewBotDialog readyBotId={adding} onClose={() => open(null)} onCreated={(bot) => { onDialog(false); onAdded(bot); }} />, document.body)}
   </section>;
 }

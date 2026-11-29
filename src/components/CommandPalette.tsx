@@ -5,6 +5,7 @@ import { CalendarClock, Clapperboard, FileText, HardDrive, Home, Image as ImageI
 import { BotAvatar } from "./Avatar";
 import { openCreatePanel, type CreatePanelView } from "./CreatePanel";
 import { api, openBot } from "@/state/store";
+import { useInboxView } from "@/state/inbox";
 import { useBotsApartFromTurns, useGroupsApartFromTurns, type BotApartFromTurns, type GroupApartFromTurns } from "@/state/apart-from-turns";
 import { useStoreRef } from "@/state/store-ref";
 import { useActiveLocale } from "@/lib/use-active-locale";
@@ -69,6 +70,9 @@ export function openCommandPalette() {
 
 export const CommandPalette = memo(function CommandPalette({ onOpenChange }: { onOpenChange?: (open: boolean) => void }) {
   const store = useStoreRef(), dispatch = store.dispatch, allBots = useBotsApartFromTurns(), groups = useGroupsApartFromTurns();
+  const inboxView = useInboxView();
+  const hasAttention = (inboxView?.rows ?? []).some((row) => row.tab === "needs-you" && row.unread);
+  const calmActions: readonly GoToAction[] = hasAttention ? ["needs-you", ...GO_TO_CALM] : GO_TO_CALM;
   useActiveLocale();
   const showThreads = useShowThreads();
   const [open, setOpen] = useState(false);
@@ -141,7 +145,7 @@ export const CommandPalette = memo(function CommandPalette({ onOpenChange }: { o
     : CREATE_COMMANDS.slice(0, 1);
   const goToCommands = q
     ? GO_TO_COMMANDS.filter((command) => t(command.labelKey).toLowerCase().includes(q) || command.keywords.includes(q))
-    : GO_TO_COMMANDS.filter((command) => GO_TO_CALM.includes(command.action));
+    : calmActions.map((action) => GO_TO_COMMANDS.find((command) => command.action === action)!);
   const entries: PaletteEntry[] = [
     ...bots.map((bot): PaletteEntry => ({ kind: "bot", bot })),
     ...rooms.map((group): PaletteEntry => ({ kind: "room", group })),

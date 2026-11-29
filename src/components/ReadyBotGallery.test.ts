@@ -43,17 +43,29 @@ beforeEach(() => {
 afterEach(() => { flushSync(() => root.unmount()); host.remove(); vi.unstubAllGlobals(); });
 
 describe("ready-made bots gallery", () => {
-  it("shows every ready-made bot with its own Add button", () => {
+  it("shows the first page of ready-made bots, with a count and a way to see more", () => {
     render();
-    expect(cards()).toEqual(READY_BOTS.map((bot) => bot.id));
+    expect(cards()).toHaveLength(24);
+    expect(cards()).toEqual(READY_BOTS.slice(0, 24).map((bot) => bot.id));
+    expect(host.textContent).toContain("Showing 24 of 301");
     const labels = [...host.querySelectorAll("button[aria-label^='Add ']")].map((add) => add.getAttribute("aria-label"));
-    expect(new Set(labels).size).toBe(READY_BOTS.length);
+    expect(new Set(labels).size).toBe(24);
+    flushSync(() => button("Show more").click());
+    expect(cards()).toHaveLength(48);
+    expect(host.textContent).toContain("Showing 48 of 301");
+    let more = [...host.querySelectorAll("button")].find((candidate) => candidate.textContent === "Show more") ?? null;
+    while (more) {
+      flushSync(() => more!.click());
+      more = [...host.querySelectorAll("button")].find((candidate) => candidate.textContent === "Show more") ?? null;
+    }
+    expect(cards()).toEqual(READY_BOTS.map((bot) => bot.id));
     expect(host.textContent).toContain("Try: “Add my monstera: living room, bright indirect light”");
     expect(host.textContent).toContain("Includes a paused routine");
   });
 
   it("says on each card of the checked-work pair which bot it works with", () => {
     render();
+    flushSync(() => button("Writing").click());
     const card = (id: string) => host.querySelector(`[data-ready-bot="${id}"]`)!.textContent;
     expect(card("editor")).toContain("Pairs with Vera, Checker");
     expect(card("checker")).toContain("Pairs with Nib, Writer and editor");
@@ -66,7 +78,10 @@ describe("ready-made bots gallery", () => {
     expect(cards()).toEqual(["agency-ui-designer", "agency-ux-architect", "agency-brand-guardian", "agency-visual-storyteller", "agency-short-video-editing-coach", "agency-image-prompt-engineer", "agency-inclusive-visuals-specialist", "agency-persona-walkthrough", "agency-ui-finish-gate-reviewer", "agency-ux-researcher", "agency-whimsy-injector", "agency-godot-shader-developer", "agency-level-designer", "agency-narrative-designer", "agency-roblox-avatar-creator", "agency-roblox-experience-designer", "agency-technical-artist", "agency-unity-shader-graph-artist", "agency-unreal-technical-artist", "agency-unreal-world-builder", "agency-gis-cartography-designer", "agency-xr-cockpit-interaction-specialist", "agency-xr-interface-architect", "design-critic"]);
     expect(button("Design").getAttribute("aria-pressed")).toBe("true");
     flushSync(() => button("All").click());
-    expect(cards()).toHaveLength(READY_BOTS.length);
+    expect(cards()).toHaveLength(24);
+    expect(host.textContent).toContain("Showing 24 of 301");
+    flushSync(() => button("Show more").click());
+    expect(cards()).toHaveLength(48);
   });
 
   it("follows the Templates search and hides itself when nothing matches", () => {
@@ -77,7 +92,7 @@ describe("ready-made bots gallery", () => {
   });
 
   it("opens New bot filled in with the chosen bot, and tells Templates to step aside", () => {
-    render();
+    render("plant");
     flushSync(() => button("Add Fern, Plant care log").click());
     expect(opened.props?.readyBotId).toBe("plant-care");
     expect(onDialog).toHaveBeenLastCalledWith(true);
@@ -111,7 +126,7 @@ describe("ready-made bots gallery", () => {
 
   it("on a paired device, which cannot read the host's defaults, makes the bot at once", () => {
     vi.stubGlobal("ogb", { remoteClient: { active: true } });
-    render();
+    render("plant");
     flushSync(() => button("Add Fern, Plant care log").click());
     expect(opened.props).toBeNull();
     expect(opened.dispatch).toHaveBeenCalledWith({ type: "newBot", onCreated: onAdded });
@@ -119,6 +134,7 @@ describe("ready-made bots gallery", () => {
 
   it("gives Templates its keys back when New bot is closed without creating", () => {
     render();
+    flushSync(() => button("Writing").click());
     flushSync(() => button("Add Echo, Humanizer").click());
     flushSync(() => opened.props!.onClose!());
     expect(onDialog).toHaveBeenLastCalledWith(false);
@@ -128,7 +144,7 @@ describe("ready-made bots gallery", () => {
   it("at Starter's limit opens the upgrade popup instead of a form to fill in", async () => {
     const { botLimitShown, closeBotLimit } = await import("@/lib/bot-limit");
     opened.state = { config: { botLimit: 5 }, bots: Array.from({ length: 5 }, () => ({})) };
-    render();
+    render("plant");
     flushSync(() => button("Add Fern, Plant care log").click());
     expect(opened.props).toBeNull();
     expect(onDialog).not.toHaveBeenCalled();
