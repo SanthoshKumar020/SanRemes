@@ -112,6 +112,31 @@ describe("RecommenderSection", () => {
     }
   });
 
+  it("Start is the one primary action and stays disabled with nothing to match", () => {
+    render();
+    const primary = host.querySelectorAll(".ui-button-primary");
+    expect(primary).toHaveLength(1);
+    const start = primary[0] as HTMLButtonElement;
+    expect(start.textContent).toContain("Start");
+    expect(start.disabled).toBe(true);
+    typeQuery("zxqv jklm");
+    expect((host.querySelector(".ui-button-primary") as HTMLButtonElement).disabled).toBe(true);
+  });
+
+  it("Start begins the top suggestion", async () => {
+    render();
+    typeQuery("review my spending");
+    const start = host.querySelector(".ui-button-primary") as HTMLButtonElement;
+    expect(start.disabled).toBe(false);
+    await act(async () => {
+      click(start);
+      await Promise.resolve();
+      await Promise.resolve();
+    });
+    expect(attachThreadMock).toHaveBeenCalledWith("thread-1", "system-personal-finance");
+    expect(openBotMock).toHaveBeenCalled();
+  });
+
   it("suggests the finance team for a spending review", () => {
     render();
     typeQuery("review my spending");

@@ -23,37 +23,49 @@ export function RecommenderSection() {
   const saved = useSavedTemplates();
   const recommendations = useMemo(() => recommend(query, systems), [query, systems]);
   const described = query.trim().length > 0;
+  const top = recommendations[0] ?? null;
+  const startTop = () => {
+    if (top) startRecommendation(top);
+  };
 
   return (
     <section data-home-section="recommender" aria-label={t("clarity.recommend.title")}>
-      <label htmlFor="recommender-query" className="block text-[17px] font-semibold leading-6 text-ink">
-        {t("clarity.recommend.title")}
-      </label>
-      <div className="mt-2 flex h-9 w-full items-center gap-2.5 rounded-lg bg-inset px-3">
-        <Search size={16} className="shrink-0 text-ink-secondary" aria-hidden="true" />
-        <input id="recommender-query" value={query} onChange={(event) => setQuery(event.target.value)}
-          placeholder={t("clarity.recommend.placeholder")} dir="auto"
-          className="min-w-0 flex-1 bg-transparent text-[13px] text-ink placeholder:text-ink-tertiary focus:outline-none" />
-      </div>
+      <div className="rounded-xl border border-hairline bg-card p-4">
+        <label htmlFor="recommender-query" className="block text-[17px] font-semibold leading-6 text-ink">
+          {t("clarity.recommend.title")}
+        </label>
+        <form className="mt-3 flex items-stretch gap-2" onSubmit={(event) => { event.preventDefault(); startTop(); }}>
+          <div className="flex h-12 min-w-0 flex-1 items-center gap-2.5 rounded-lg bg-inset px-3">
+            <Search size={16} className="shrink-0 text-ink-secondary" aria-hidden="true" />
+            <input id="recommender-query" value={query} onChange={(event) => setQuery(event.target.value)}
+              placeholder={t("clarity.recommend.placeholder")} dir="auto"
+              className="min-w-0 flex-1 bg-transparent text-[15px] text-ink placeholder:text-ink-tertiary focus:outline-none" />
+          </div>
+          <button type="submit" disabled={!top || systemBusyId === top.id}
+            className="ui-button ui-button-primary touch:min-h-12">
+            {t("clarity.recommend.start")}
+          </button>
+        </form>
 
-      {described && recommendations.length > 0 && (
-        <div className="mt-3">
-          <h3 className="mb-2 text-[12px] font-medium text-ink-secondary">{t("clarity.recommend.suggested")}</h3>
-          <ul className="flex flex-col gap-2">
-            {recommendations.map((recommendation) => {
-              const bot = recommendation.kind === "bot" ? readyBot(recommendation.id) : undefined;
-              return (
-                <RecommendationRow key={`${recommendation.kind}:${recommendation.id}`} recommendation={recommendation}
-                  badges={bot ? readyBotBadges(bot, { configuredApps: configuredAppSlugs(state.config), appLabels }) : []}
-                  busy={systemBusyId === recommendation.id} onStart={() => startRecommendation(recommendation)} />
-              );
-            })}
-          </ul>
-        </div>
-      )}
-      {described && recommendations.length === 0 && !systemsLoading && (
-        <p role="status" className="mt-3 text-[13px] leading-[18px] text-ink-secondary">{t("clarity.recommend.noMatch")}</p>
-      )}
+        {described && recommendations.length > 0 && (
+          <div className="mt-3">
+            <h3 className="mb-2 text-[12px] font-medium text-ink-secondary">{t("clarity.recommend.suggested")}</h3>
+            <ul className="flex flex-col gap-2">
+              {recommendations.map((recommendation) => {
+                const bot = recommendation.kind === "bot" ? readyBot(recommendation.id) : undefined;
+                return (
+                  <RecommendationRow key={`${recommendation.kind}:${recommendation.id}`} recommendation={recommendation}
+                    badges={bot ? readyBotBadges(bot, { configuredApps: configuredAppSlugs(state.config), appLabels }) : []}
+                    busy={systemBusyId === recommendation.id} onStart={() => startRecommendation(recommendation)} />
+                );
+              })}
+            </ul>
+          </div>
+        )}
+        {described && recommendations.length === 0 && !systemsLoading && (
+          <p role="status" className="mt-3 text-[13px] leading-[18px] text-ink-secondary">{t("clarity.recommend.noMatch")}</p>
+        )}
+      </div>
 
       <h3 className="mt-5 text-[13px] font-medium leading-[18px] text-ink-secondary">{t("clarity.outcomes.title")}</h3>
       <p className="mt-0.5 text-[12px] leading-4 text-ink-tertiary">{t("clarity.outcomes.subtitle")}</p>
