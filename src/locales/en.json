@@ -3678,7 +3678,7 @@
   "onboarding.meet.placeholder": "Welcome to {app}",
   "onboarding.meet.connected": "Connected to {name}",
   "onboarding.meet.otherWays": "Use another provider",
-  "onboarding.meet.startFreeGroq": "Start free with Groq",
+  "onboarding.meet.startFreeCopilot": "Start free with Copilot",
   "onboarding.meet.setupLater": "Set up later",
   "onboarding.meet.connectAi": "Connect an AI",
   "onboarding.meet.connectNamed": "Connect {name}",

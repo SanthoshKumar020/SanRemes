@@ -217,9 +217,9 @@ export function firstAis<Instance extends FirstAi>(
   });
 }
 
-/** The first screen's one pill: the free Groq key when it is among the first ways, else the first of them. */
+/** The first screen's one pill: Copilot's free plan when it is among the first ways, else the first of them. */
 export function firstShownAi<Entry extends { kind: FirstAiKind }>(first: readonly Entry[]): Entry | undefined {
-  return first.find((entry) => entry.kind === "groq") ?? first[0];
+  return first.find((entry) => entry.kind === "copilot") ?? first[0];
 }
 
 /** OpenCode's free models need no account, so its setup keeps its own words instead of the plain sign-in line. */

@@ -56,7 +56,7 @@ function DemoComposer({ reduced, onTyping }: { reduced: boolean; onTyping: (typi
 }
 
 /** The first run's first screen: the app's name, its mascot and a composer typing one sentence, then one pill: the
- * free Groq key first, with the rest behind Use another provider. With no AI working yet the pills are the sign-ins
+ * Copilot's free plan first, with the rest behind Use another provider. With no AI working yet the pills are the sign-ins
  * (Copilot, Groq's free key, Claude, ChatGPT and OpenCode), and Next comes once the AI has answered its test
  * message. */
 export function MeetScreen({ hosted, onNext }: { hosted: boolean; onNext: () => void }) {
@@ -135,7 +135,7 @@ export function MeetScreen({ hosted, onNext }: { hosted: boolean; onNext: () => 
             {shown.map(({ kind, instance }, index) => (
               <SignInPill key={kind} pill={pills[kind]} instance={instance} quiet={index > 0}
                 name={kind === "chatgpt" ? t("cloudSignIn.codex") : undefined}
-                label={kind === "groq" ? t("onboarding.meet.startFreeGroq") : undefined}
+                label={kind === "copilot" ? t("onboarding.meet.startFreeCopilot") : undefined}
                 setUp={kind === "chatgpt" && instance?.snapshot.state !== "available"}
                 waiting={(testing !== null && instance?.instanceId === waitsFor) || settling(instance)}
                 onDialog={() => setDialog(true)} onPick={instance && (() => setChosen(instance.instanceId))} />

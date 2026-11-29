@@ -202,16 +202,18 @@ describe("with no AI working yet", () => {
     expect(text()).toContain("Introducing your Chief of Staff");
   });
 
-  it("offers Groq's free key first as the one pill, and the rest behind Use another provider", async () => {
+  it("offers Copilot's free plan first as the one pill, and the rest behind Use another provider", async () => {
+    const copilot = { instanceId: "copilot", driverKind: "copilotAgent", displayName: "GitHub Copilot", install: { docsUrl: "https://example.test" },
+      snapshot: { state: "available", authenticated: false }, authentication: { method: "device-code" }, models: { default: "m", options: [] } } as InstanceInfo;
     const groq = { instanceId: "groq", driverKind: "groq", displayName: "Groq", access: "api", install: { docsUrl: "https://example.test" },
       snapshot: { state: "available", authenticated: false }, authentication: { method: "paste-code" }, models: { default: "m", options: [] } } as InstanceInfo;
     const plan = { instanceId: "chatgpt", driverKind: "codex", displayName: "ChatGPT plan", install: { docsUrl: "https://example.test" },
       snapshot: { state: "available", authenticated: false }, authentication: { method: "browser-pkce" }, models: { default: "m", options: [] } } as InstanceInfo;
-    f.state = { ...f.state, instances: [signIn(), groq, plan, notInstalledOpenCode] };
+    f.state = { ...f.state, instances: [signIn(), copilot, groq, plan, notInstalledOpenCode] };
     await show();
     const pills = [...host.querySelectorAll("[data-first-ais] button")].map((node) => node.textContent);
-    expect(pills).toEqual(["Start free with Groq"]);
-    expect([...host.querySelectorAll("[data-primary]")].map((node) => node.textContent), "one primary pill").toEqual(["Start free with Groq"]);
+    expect(pills).toEqual(["Start free with Copilot"]);
+    expect([...host.querySelectorAll("[data-primary]")].map((node) => node.textContent), "one primary pill").toEqual(["Start free with Copilot"]);
     expect(button("Use another provider")).toBeDefined();
     expect(button("Set up later")).toBeDefined();
     await press("Use another provider");
@@ -219,6 +221,20 @@ describe("with no AI working yet", () => {
     expect(dialog).not.toBeNull();
     expect(dialog.querySelector('[data-engine-setup="chatgpt"]'), "ChatGPT's setup is behind Use another provider").not.toBeNull();
     expect(dialog.querySelector('[data-engine-setup="opencodeGo"]'), "OpenCode's setup is behind Use another provider").not.toBeNull();
+  });
+
+  it("signs in with Copilot in the browser: the pill opens github.com/login/device and shows the code to enter", async () => {
+    const openExternal = vi.fn(async () => {});
+    vi.stubGlobal("ogb", { openExternal, remoteClient: { active: false } });
+    const copilot = { instanceId: "copilot", driverKind: "copilotAgent", displayName: "GitHub Copilot", install: { docsUrl: "https://example.test" },
+      snapshot: { state: "available", authenticated: false }, authentication: { method: "device-code" }, models: { default: "m", options: [] } } as InstanceInfo;
+    f.state = { ...f.state, instances: [copilot] };
+    await show();
+    f.api.mockImplementation(async (path: string) => path.includes("/auth/start")
+      ? { auth: { phase: "waiting", flowId: "flow-1", authorizationUrl: "https://github.com/login/device", userCode: "ABCD-1234" } } : {});
+    await press("Start free with Copilot");
+    expect(openExternal).toHaveBeenCalledWith("https://github.com/login/device");
+    expect(text()).toContain("ABCD-1234");
   });
 
   it("says Set up ChatGPT, not Install, while Codex isn't on this computer yet", async () => {

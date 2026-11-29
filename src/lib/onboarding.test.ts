@@ -211,9 +211,9 @@ describe("the welcome's first three ways to connect an AI", () => {
 });
 
 describe("the first screen's one pill", () => {
-  it("is the free Groq key when it is among the first ways, else the first of them", () => {
-    expect(firstShownAi([{ kind: "copilot" }, { kind: "groq" }, { kind: "claude" }])).toEqual({ kind: "groq" });
-    expect(firstShownAi([{ kind: "copilot" }, { kind: "claude" }])).toEqual({ kind: "copilot" });
+  it("is Copilot's free plan when it is among the first ways, else the first of them", () => {
+    expect(firstShownAi([{ kind: "copilot" }, { kind: "groq" }, { kind: "claude" }])).toEqual({ kind: "copilot" });
+    expect(firstShownAi([{ kind: "groq" }, { kind: "claude" }])).toEqual({ kind: "groq" });
     expect(firstShownAi([])).toBeUndefined();
   });
 });
