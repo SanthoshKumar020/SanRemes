@@ -1,0 +1,43 @@
+import { describe, expect, it } from "vitest";
+
+import { PREBUILT_SYSTEM_IDS } from "../../server/systems/prebuilt";
+import { OUTCOME_TEMPLATES, outcomeTemplate } from "./outcome-templates";
+import { readyBot } from "./ready-bots";
+
+describe("OUTCOME_TEMPLATES", () => {
+  it("ships seven finished jobs, each with a team or bot and its first step", () => {
+    expect(OUTCOME_TEMPLATES).toHaveLength(7);
+    const ids = new Set<string>();
+    for (const template of OUTCOME_TEMPLATES) {
+      expect(template.id.length).toBeGreaterThan(0);
+      expect(ids.has(template.id)).toBe(false);
+      ids.add(template.id);
+      expect(template.name.length).toBeGreaterThan(0);
+      expect(template.outcome.length).toBeGreaterThan(0);
+      expect(template.firstTask.length).toBeGreaterThan(0);
+    }
+  });
+
+  it("points every template at a bot or team that exists", () => {
+    for (const template of OUTCOME_TEMPLATES) {
+      if (template.kind === "bot") expect(readyBot(template.targetId)?.id).toBe(template.targetId);
+      else expect((PREBUILT_SYSTEM_IDS as readonly string[]).includes(template.targetId)).toBe(true);
+    }
+  });
+
+  it("covers the jobs the home page promises", () => {
+    expect(outcomeTemplate("ship-feature")?.targetId).toBe("system-engineering-team");
+    expect(outcomeTemplate("weekly-finance-review")?.targetId).toBe("system-personal-finance");
+    expect(outcomeTemplate("launch-campaign")?.targetId).toBe("system-100x-marketing");
+    expect(outcomeTemplate("clean-csv")?.targetId).toBe("agency-data-engineer");
+    expect(outcomeTemplate("weekly-review")?.targetId).toBe("ops");
+    expect(outcomeTemplate("weekly-posts")?.targetId).toBe("social");
+    expect(outcomeTemplate("review-code")?.targetId).toBe("system-code-review");
+    expect(outcomeTemplate("no-such-job")).toBeUndefined();
+  });
+
+  it("carries no personal details of any person", () => {
+    const text = OUTCOME_TEMPLATES.map((template) => `${template.name} ${template.outcome} ${template.firstTask}`).join("\n");
+    expect(text).not.toMatch(/swache|karthikeyan|santhosh|vaniyambadi|2\.3\s*(yrs|years)|3\.6\s*lpa|6\s*lpa/i);
+  });
+});

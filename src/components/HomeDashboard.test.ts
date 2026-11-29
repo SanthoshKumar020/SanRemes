@@ -409,6 +409,15 @@ describe("HomeDashboard", () => {
     expect(openBotMock).toHaveBeenCalled();
   });
 
+  it("recommender asks what to achieve and lists the finished jobs", () => {
+    render();
+    const section = host.querySelector('[data-home-section="recommender"]');
+    expect(section?.textContent).toContain("What do you want to achieve?");
+    expect(section?.textContent).toContain("Start with a finished job");
+    expect(section?.textContent).toContain("Ship a feature");
+    expect(section?.textContent).toContain("Clean up a messy CSV");
+  });
+
   it("goals section lists goals across bots with their status", async () => {
     apiMock.mockImplementation(async (...args: unknown[]) => {
       const path = args[0];

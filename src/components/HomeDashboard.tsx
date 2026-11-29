@@ -12,6 +12,7 @@ import { attachThread, useSystems } from "@/lib/systems";
 import { useSharedGoals } from "@/lib/clarity-goals";
 import { requestTeamView } from "@/lib/team-view";
 import { PrebuiltSystemsGallery } from "./PrebuiltSystemsGallery";
+import { RecommenderSection } from "./RecommenderSection";
 import { TeamLibraryPanel } from "./lazy-screens";
 import { YourDaySection } from "./YourDaySection";
 
@@ -318,6 +319,8 @@ export function HomeDashboard() {
             </button>
           )}
         </div>
+
+        <RecommenderSection />
 
         <section data-home-section="brief" aria-label={t("clarity.brief.title")}>
           <h2 className="text-[17px] font-semibold leading-6 text-ink">{t("clarity.brief.title")}</h2>

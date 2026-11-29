@@ -1,0 +1,76 @@
+export interface OutcomeTemplate {
+  id: string;
+  name: string;
+  /** What the person gets when the job is done. */
+  outcome: string;
+  kind: "bot" | "system";
+  /** A ready bot id, or a prebuilt System id. */
+  targetId: string;
+  /** The first step, already written: sent as the opening message when the job starts. */
+  firstTask: string;
+}
+
+/** Complete jobs, not just bots: each one names its team or bot and its first step, so starting it lands the
+ * person in a working chat instead of an empty one. */
+export const OUTCOME_TEMPLATES: readonly OutcomeTemplate[] = [
+  {
+    id: "ship-feature",
+    name: "Ship a feature",
+    outcome: "A scoped feature, built and reviewed, with a clear call on whether it is ready to release.",
+    kind: "system",
+    targetId: "system-engineering-team",
+    firstTask: "Plan and build the next small feature in this project: scope it first, implement it, then review it and tell me what shipped and what still needs checking.",
+  },
+  {
+    id: "weekly-finance-review",
+    name: "Weekly finance review",
+    outcome: "A review of this week's spending against your budget, with what changed and one thing to fix.",
+    kind: "system",
+    targetId: "system-personal-finance",
+    firstTask: "Review my spending this week against my budget: what changed, what is over budget, and one thing I should fix.",
+  },
+  {
+    id: "launch-campaign",
+    name: "Launch a campaign",
+    outcome: "A campaign plan with sharp positioning, the assets to make, and where to share them.",
+    kind: "system",
+    targetId: "system-100x-marketing",
+    firstTask: "Plan a launch campaign for my product: sharp positioning, the assets I need, where to share them, and when to stop or scale.",
+  },
+  {
+    id: "clean-csv",
+    name: "Clean up a messy CSV",
+    outcome: "A tidy table from your messy file, with a list of what was wrong.",
+    kind: "bot",
+    targetId: "agency-data-engineer",
+    firstTask: "I have a messy CSV to clean. Ask me to attach it, then tell me what is in it and what is messy before you change anything.",
+  },
+  {
+    id: "weekly-review",
+    name: "Weekly review of what your bots did",
+    outcome: "A weekly review: what finished, what needs you, and the decisions you made.",
+    kind: "bot",
+    targetId: "ops",
+    firstTask: "Review what my bots did this week: what finished, what needs me, and the decisions I made.",
+  },
+  {
+    id: "weekly-posts",
+    name: "Plan next week's posts",
+    outcome: "Next week's posts planned and saved as drafts for you to review.",
+    kind: "bot",
+    targetId: "social",
+    firstTask: "Plan next week's posts from my notes and add them to Postiz as drafts for me to review.",
+  },
+  {
+    id: "review-code",
+    name: "Review my code",
+    outcome: "A review with file and line references, and what to fix first.",
+    kind: "system",
+    targetId: "system-code-review",
+    firstTask: "Review the recent changes in this project for correctness, security, and the repo's own rules, with file and line references.",
+  },
+];
+
+export function outcomeTemplate(id: string): OutcomeTemplate | undefined {
+  return OUTCOME_TEMPLATES.find((template) => template.id === id);
+}
