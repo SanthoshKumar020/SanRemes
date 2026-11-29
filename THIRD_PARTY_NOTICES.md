@@ -59,24 +59,22 @@ entry says so.
   in `third_party/craft-anything/README.md`. MCP toolset registration and
   the Study→Build→Check→Ready loop are SanRemes's own TypeScript.
 - **artcraft** — <https://github.com/storytold/artcraft> — MIT OR
-  Apache-2.0 (dual licence, at the licensee's option) — attribution in
-  `third_party/artcraft/README.md`. The local attribution file states the
-  dual licence and source but no copyright-holder line; the upstream
-  `LICENSE-MIT` / `LICENSE-APACHE` and `NOTICE` files govern. Consistency
-  builders are SanRemes's own TypeScript.
+  Apache-2.0 (dual licence, at the licensee's option) — ArtCraft Team and
+  the ArtCraft contributors — attribution in
+  `third_party/artcraft/README.md`. Consistency builders are SanRemes's own TypeScript.
 - **filmcraft** — <https://github.com/storytold/filmcraft> — MIT OR
-  Apache-2.0 (dual licence, at the licensee's option) — attribution in
-  `third_party/filmcraft/README.md`. Same copyright-holder note as
-  artcraft. The timeline/edit-decision model is SanRemes's own TypeScript.
+  Apache-2.0 (dual licence, at the licensee's option) — ArtCraft Team and
+  the FilmCraft contributors — attribution in
+  `third_party/filmcraft/README.md`. The timeline/edit-decision model is SanRemes's own TypeScript.
 - **photocraft** — <https://github.com/storytold/photocraft> — MIT OR
   Apache-2.0 (dual licence, at the licensee's option) — ArtCraft Team and
   the PhotoCraft contributors — attribution in
   `third_party/photocraft/README.md`. The image-edit surface and Pillow
   sidecar are SanRemes's own work.
 - **effectcraft** — <https://github.com/storytold/effectcraft> — MIT OR
-  Apache-2.0 (dual licence, at the licensee's option) — attribution in
-  `third_party/effectcraft/README.md`. Same copyright-holder note as
-  artcraft. Keyframes/easings are SanRemes's own TypeScript.
+  Apache-2.0 (dual licence, at the licensee's option) — ArtCraft Team and
+  the EffectCraft contributors — attribution in
+  `third_party/effectcraft/README.md`. Keyframes/easings are SanRemes's own TypeScript.
 
 ## 4. Code adapted into the product
 
@@ -288,11 +286,7 @@ entry says so.
   License" definitions (axe-core's licence file and the Cua Driver's
   dependency notices), which merely name the GPL; no code from JARVIS,
   duh, ComfyUI or tiptour-macos is present; ffmpeg is not bundled.
-- Remaining minor gaps: the artcraft, effectcraft and filmcraft
-  attribution READMEs state the dual licence and source but no
-  copyright-holder line — the upstream `LICENSE-MIT` / `LICENSE-APACHE`
-  and `NOTICE` files govern. (A human may fill the holders in from
-  upstream if desired.)
+- Copyright-holder lines filled in from upstream 2026-11-29: artcraft, effectcraft and filmcraft now name their holders (see §3).
 - Observation, not a finding: the given-name "Jarvis" appears in test
   fixtures and the bot given-names list (`src/data/given-names/male.json`)
   — a common fictional-assistant name, not the affaan-m/JARVIS product.

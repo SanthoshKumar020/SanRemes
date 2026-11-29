@@ -5,6 +5,8 @@ Source: https://github.com/storytold/filmcraft — MIT OR Apache-2.0
 19,204 stars (GitHub API, 2026-11-29), version 0.21.0. The full license
 text lives upstream; no FilmCraft code is copied into this repo.
 
+Copyright (c) 2026 ArtCraft Team and the FilmCraft contributors (upstream LICENSE-MIT and NOTICE, verified 2026-11-29).
+
 FilmCraft is an open-source, professional non-linear video editor written
 in pure Rust: native on macOS, Windows and Linux, and in the browser via
 WebAssembly. It is in alpha (its README, re-measured 2026-10-10, claims

@@ -6,6 +6,8 @@ v0.26.0, commit `0e0d712` (2026-11-29), 9,335 stars. The full licence
 texts live upstream; no EffectCraft code, asset, or file is copied into
 this repo.
 
+Copyright (c) 2026 ArtCraft Team and the EffectCraft contributors (upstream LICENSE-MIT and NOTICE, verified 2026-11-29).
+
 EffectCraft is a pure-Rust motion graphics and visual effects studio:
 compositions of layers (solids, shapes, text, footage, nested comps,
 nulls, adjustment layers, cameras, lights), keyframed properties with

@@ -8,6 +8,8 @@ the one of the two it picks for display. SanRemes relies on the MIT option
 for the attribution below; no ArtCraft code, asset, or model is copied into
 this repo, so no license text is reproduced here.
 
+Copyright (c) 2026 ArtCraft Team and the ArtCraft contributors (upstream LICENSE-MIT and NOTICE, verified 2026-11-29).
+
 Studied at commit `17ae36b` (2026-11-28), cloned read-only to
 `~/workspace/artcraft-check` (never run, built, or installed). 42,643 stars,
 verified against the GitHub API 2026-11-29.
