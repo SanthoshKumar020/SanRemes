@@ -100,14 +100,14 @@ export function ResultsShelf() {
       <ul className="mt-2 flex flex-col gap-2">
         {entries.map((entry) => (
           <li key={entry.id} className="rounded-xl border border-hairline/40 bg-card px-3 py-2.5">
-            <div className="flex items-center gap-3">
+            <div className="flex flex-wrap items-center gap-3">
               {entryIcon(entry.kind)}
               <div className="min-w-0 flex-1">
                 <p className="truncate text-[13px] font-medium text-ink">{entry.title}</p>
                 <p className="truncate text-[12px] text-ink-tertiary">{entry.detail}</p>
                 {exported[entry.id] && <p className="truncate text-[12px] text-ink-tertiary">{t("results.savedFile", { path: exported[entry.id] })}</p>}
               </div>
-              <div className="flex shrink-0 items-center gap-1">
+              <div className="flex flex-wrap items-center gap-1">
                 <button type="button" onClick={() => openEntry(entry)}
                   className="ui-button ui-button-sm touch:min-h-10">
                   <ExternalLink size={13} aria-hidden="true" /> {t("results.open")}

@@ -99,7 +99,19 @@ describe("WorkflowsSection", () => {
   it("shows one line and one action when nothing is saved yet", async () => {
     await renderWith([]);
     expect(host.textContent).toContain("No saved workflows yet");
+    expect(host.textContent).toContain("A computer task a bot does twice saves itself here.");
+    expect(host.textContent).toContain("First, ask a bot to do a computer task in chat.");
     expect(host.textContent).toContain("Open Ada");
+  });
+
+  it("opens the bot's chat from the empty state's action", async () => {
+    await renderWith([]);
+    const open = [...host.querySelectorAll("button")].find((button) => button.textContent?.includes("Open Ada"));
+    expect(open).toBeDefined();
+    await act(async () => {
+      open!.dispatchEvent(new MouseEvent("click", { bubbles: true }));
+    });
+    expect(dispatched).toContainEqual({ type: "toggleAppSettings", open: false });
   });
 
   it("forgets a workflow from the surface", async () => {

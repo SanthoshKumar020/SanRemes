@@ -90,5 +90,8 @@ describe("MemoryGraphSection", () => {
       await Promise.resolve();
     });
     expect(host.textContent).toContain("No shared memory yet");
+    expect(host.textContent).toContain("Bots save shared notes from their chats.");
+    expect(host.textContent).toContain("First, ask a bot in chat to remember something for the team.");
+    expect(host.textContent).toContain("Open Ada");
   });
 });

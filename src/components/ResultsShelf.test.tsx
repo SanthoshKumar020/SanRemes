@@ -147,6 +147,18 @@ describe("ResultsShelf", () => {
     expect(anchorClicks[1]).toEqual({ href: expect.stringContaining("/api/attachments/report.pdf"), download: "report.pdf" });
   });
 
+  it("lets a result row's actions wrap instead of clipping in a narrow chat", () => {
+    render();
+    for (const title of ["Here is the tidy table:", "Sales by product", "report.pdf"]) {
+      const entry = row(title);
+      expect(entry).not.toBeNull();
+      const rowBox = entry!.querySelector("div");
+      expect(rowBox?.className).toContain("flex-wrap");
+      const open = rowButton(title, "Open");
+      expect(open?.parentElement?.className).toContain("flex-wrap");
+    }
+  });
+
   it("goes to the chat a result came from", () => {
     render();
     click(rowButton("report.pdf", "Go to chat"));

@@ -8,6 +8,7 @@ import { randomUuid } from "@/lib/random-uuid";
 import { useShowThreads } from "@/lib/thread-preferences";
 import { useOwnerOrAdmin } from "@/lib/use-owner-or-admin";
 import { api, openBot, useStore, type Bot } from "@/state/store";
+import { EmptyState } from "./EmptyState";
 import { SettingsGroup } from "./SettingsPrimitives";
 
 export interface SavedWorkflowStep {
@@ -169,15 +170,13 @@ export function WorkflowsSection() {
         </div>
       )}
       {!loading && workflows.length === 0 && !failed && (
-        <div className="flex flex-col items-start gap-3">
-          <p className="text-[13px] leading-[18px] text-ink-secondary">{t("clarity.workflows.empty")}</p>
-          {firstBot && (
-            <button type="button" onClick={openBotChat} className="ui-button ui-button-sm">
-              <Repeat size={14} aria-hidden="true" />
-              {t("clarity.workflows.openBot", { name: firstBot.name })}
-            </button>
-          )}
-        </div>
+        <EmptyState
+          icon={Repeat}
+          title={t("clarity.workflows.emptyTitle")}
+          body={t("clarity.workflows.empty")}
+          firstStep={t("clarity.workflows.emptyFirst")}
+          action={firstBot ? { label: t("clarity.workflows.openBot", { name: firstBot.name }), onClick: openBotChat } : undefined}
+        />
       )}
       {bots.map((bot) => {
         const botWorkflows = (loads[bot.id]?.workflows ?? []).map((workflow) => ({ workflow }));

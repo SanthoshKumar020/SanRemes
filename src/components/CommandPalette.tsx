@@ -10,6 +10,7 @@ import { useBotsApartFromTurns, useGroupsApartFromTurns, type BotApartFromTurns,
 import { useStoreRef } from "@/state/store-ref";
 import { useActiveLocale } from "@/lib/use-active-locale";
 import { rankByName } from "@/lib/palette-rank";
+import { useSettingsContext } from "./settings/settings-context";
 import { useShowThreads } from "@/lib/thread-preferences";
 import { cn } from "@/lib/cn";
 import type { SearchHit } from "@/lib/search-hit";
@@ -22,7 +23,6 @@ import { readyBotBestFor, type ReadyBot } from "@/lib/ready-bots";
 import { openTeamLibrary } from "@/lib/open-team-library";
 import { pageById, searchSettings, type SearchHit as SettingsSearchHit } from "@/components/settings/settings-index";
 import { hitLabel, pageLabel } from "@/components/settings/SettingsNav";
-import { useSettingsContext } from "@/components/settings/settings-context";
 import { shelfEntries, type ShelfEntry } from "@/lib/results-shelf";
 import { openShelfEntry } from "./ResultsShelf";
 
@@ -53,12 +53,13 @@ const CREATE_COMMANDS: ReadonlyArray<{ view: CreatePanelView; createKind?: Creat
   { view: "suite", labelKey: "clarity.palette.suite", icon: HardDrive, keywords: "creative suite offline local" },
 ];
 
-type GoToAction = "home" | "brief" | "team" | "team-map" | "needs-you" | "craft" | "routines" | "workflows" | "spending" | "settings" | "new-bot";
+type GoToAction = "home" | "chats" | "brief" | "team" | "team-map" | "needs-you" | "craft" | "routines" | "workflows" | "spending" | "settings" | "new-bot";
 
 /** The main places, including the clarity surfaces that live on Home and in Settings: the daily brief is Home's
  * brief section, saved workflows sit in Settings → Computers → Automation, and spending is Settings → AI models. */
 const GO_TO_COMMANDS: ReadonlyArray<{ action: GoToAction; labelKey: LocaleKey; icon: typeof Plus; keywords: string }> = [
   { action: "home", labelKey: "palette.goHome", icon: Home, keywords: "home dashboard start" },
+  { action: "chats", labelKey: "palette.goChats", icon: MessageSquare, keywords: "chats conversations threads messages" },
   { action: "brief", labelKey: "palette.goBrief", icon: Newspaper, keywords: "daily brief today did needs" },
   { action: "team", labelKey: "palette.goTeam", icon: UsersRound, keywords: "team bots" },
   { action: "team-map", labelKey: "palette.goTeamMap", icon: Map, keywords: "team map canvas departments" },
@@ -83,6 +84,7 @@ export function openCommandPalette() {
 export const CommandPalette = memo(function CommandPalette({ onOpenChange }: { onOpenChange?: (open: boolean) => void }) {
   const store = useStoreRef(), dispatch = store.dispatch, allBots = useBotsApartFromTurns(), groups = useGroupsApartFromTurns();
   const inboxView = useInboxView();
+  const settingsCtx = useSettingsContext();
   const hasAttention = (inboxView?.rows ?? []).some((row) => row.tab === "needs-you" && row.unread);
   const calmActions: readonly GoToAction[] = hasAttention ? ["needs-you", ...GO_TO_CALM] : GO_TO_CALM;
   useActiveLocale();
@@ -121,7 +123,6 @@ export const CommandPalette = memo(function CommandPalette({ onOpenChange }: { o
   }, [onOpenChange, open]);
 
   const q = query.trim().toLowerCase();
-  const settingsCtx = useSettingsContext();
   const catalogHits = useMemo(() => (q ? suggestBots(q, 5).map((suggestion) => suggestion.bot) : []), [q]);
   const settingsHits = useMemo(
     () => (q ? searchSettings(q, settingsCtx, (entry) => hitLabel({ entry, elsewhere: false, score: 0 }),
@@ -198,6 +199,7 @@ export const CommandPalette = memo(function CommandPalette({ onOpenChange }: { o
       switch (entry.action) {
         case "home":
         case "brief": dispatch({ type: "showHome" }); break;
+        case "chats": dispatch({ type: "showChat" }); break;
         case "team": dispatch({ type: "showTeam" }); break;
         case "team-map": dispatch({ type: "showTeamMap" }); break;
         case "needs-you": dispatch({ type: "showNeedsYou" }); break;
@@ -467,6 +469,11 @@ export const CommandPalette = memo(function CommandPalette({ onOpenChange }: { o
                 true,
               );
             })}
+        </div>
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-1 border-t border-hairline/40 px-4 py-2 text-[12px] text-ink-secondary">
+          <span>{t("palette.hintMove")}</span>
+          <span>{t("palette.hintOpen")}</span>
+          <span>{t("palette.hintClose")}</span>
         </div>
       </div>
     </div>

@@ -5,6 +5,7 @@ import { t } from "@/lib/i18n";
 import { buildTeamMapSections } from "@/lib/team-map";
 import { useShowThreads } from "@/lib/thread-preferences";
 import { api, openBot, useStore, type Bot } from "@/state/store";
+import { EmptyState } from "./EmptyState";
 
 interface TeamMemoryEntry {
   id: string;
@@ -78,6 +79,7 @@ export function MemoryGraphSection() {
   if (bots.length === 0) return null;
   const sharedCount = (memory ?? []).reduce((count, section) => count + section.entries.length + (section.contextText ? 1 : 0), 0);
   const open = (bot: Bot) => openBot(dispatch, bot, showThreads);
+  const firstBot = bots[0] ?? null;
 
   return (
     <section aria-label={t("clarity.memory.title")} className="shrink-0 border-t border-hairline/40 bg-panel px-6 py-4">
@@ -89,7 +91,14 @@ export function MemoryGraphSection() {
       {memory === null && !failed && <p className="mt-3 text-[13px] text-ink-secondary">{t("clarity.memory.checking")}</p>}
       {failed && <div role="alert" className="mt-3 text-[13px] text-danger">{t("clarity.memory.loadFailed")}</div>}
       {memory !== null && sharedCount === 0 && (
-        <p className="mt-3 text-[13px] leading-[18px] text-ink-secondary">{t("clarity.memory.empty")}</p>
+        <EmptyState
+          icon={Brain}
+          title={t("clarity.memory.emptyTitle")}
+          body={t("clarity.memory.empty")}
+          firstStep={t("clarity.memory.emptyFirst")}
+          action={firstBot ? { label: t("clarity.memory.openBot", { name: firstBot.name }), onClick: () => open(firstBot) } : undefined}
+          className="mt-3 flex flex-col items-start gap-2"
+        />
       )}
       {memory !== null && sharedCount > 0 && (
         <div className="mt-3 flex flex-col gap-4">
