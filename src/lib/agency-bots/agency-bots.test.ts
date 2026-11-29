@@ -6,9 +6,9 @@ import { MASCOT_BODY_IDS } from "../../../shared/mascot-bodies.ts";
 import { AGENCY_BOT_MANIFEST, AGENCY_READY_BOTS, agencyBotManifest } from "./index.ts";
 
 describe("agency bot templates", () => {
-  it("has exactly 34 templates", () => {
-    expect(AGENCY_READY_BOTS).toHaveLength(34);
-    expect(AGENCY_BOT_MANIFEST).toHaveLength(34);
+  it("has exactly 283 templates", () => {
+    expect(AGENCY_READY_BOTS).toHaveLength(283);
+    expect(AGENCY_BOT_MANIFEST).toHaveLength(283);
   });
 
   it("every template has non-empty id, name, title, description, and soul", () => {
@@ -32,6 +32,39 @@ describe("agency bot templates", () => {
       expect(bot.tryAsking).toHaveLength(3);
       for (const prompt of bot.tryAsking) expect(prompt.trim()).not.toBe("");
     }
+  });
+
+  it("names are unique across the agency set", () => {
+    const names = AGENCY_READY_BOTS.map((bot) => bot.name);
+    expect(new Set(names).size).toBe(names.length);
+  });
+
+  it("manifest covers every division with the expected counts", () => {
+    const expected: Record<string, number> = {
+      academic: 6,
+      design: 10,
+      engineering: 66,
+      finance: 5,
+      "game-development": 21,
+      gis: 13,
+      healthcare: 3,
+      marketing: 37,
+      "paid-media": 7,
+      product: 6,
+      "project-management": 7,
+      research: 1,
+      sales: 9,
+      security: 12,
+      "spatial-computing": 6,
+      specialized: 59,
+      support: 6,
+      testing: 9,
+    };
+    const counts = new Map<string, number>();
+    for (const entry of AGENCY_BOT_MANIFEST) {
+      counts.set(entry.division, (counts.get(entry.division) ?? 0) + 1);
+    }
+    expect(Object.fromEntries(counts)).toEqual(expected);
   });
 
   it("ids are unique, appear once in READY_BOTS, and lead the gallery in order", () => {
@@ -60,7 +93,7 @@ describe("agency bot templates", () => {
       expect(entry?.division.trim()).not.toBe("");
       expect(entry?.divisionIcon.trim()).not.toBe("");
       expect(entry?.divisionColor).toMatch(/^#[0-9A-F]{6}$/);
-      expect(entry?.source).toMatch(/^[a-z-]+\/[a-z-]+\.md$/);
+      expect(entry?.source).toMatch(/^(?:[a-z0-9-]+\/)+[a-z0-9-]+\.md$/);
     }
   });
 

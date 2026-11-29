@@ -1,7 +1,9 @@
 # Wiring the agency bot templates
 
-These templates are not live yet. They become ready bots with two lines in
-`src/lib/ready-bots.ts`:
+These templates are live: `src/lib/ready-bots.ts` already imports
+`AGENCY_READY_BOTS` and spreads it first in `READY_BOTS`, so every
+template in `src/lib/agency-bots/` appears in the New-Bot gallery with no
+further wiring. The two lines that did it, for reference:
 
 ```ts
 import { AGENCY_READY_BOTS } from "./agency-bots/index.ts";
