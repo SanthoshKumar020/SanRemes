@@ -125,7 +125,7 @@ describe("FirstWinCard", () => {
       })],
     };
     render(record({ firstWin: { threadId: "thread-1", templateId: "ship-feature", startedAt: 1000 } }));
-    expect(text()).toContain("A shipped feature, reviewed and ready to merge.");
+    expect(text()).toContain("A scoped feature, built and reviewed, with a clear call on whether it is ready to release.");
   });
 
   it("trying your own CSV starts the job with the ask, never the sample", () => {

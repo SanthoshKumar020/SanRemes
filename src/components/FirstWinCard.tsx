@@ -62,7 +62,7 @@ export function FirstWinCard({ record, onDismiss }: { record: OnboardingStatus; 
             </div>
           )}
         </div>
-        <button type="button" aria-label={t("clarity.firstWin.dismiss")} title={t("clarity.firstWin.dismiss")} onClick={onDismiss}
+        <button type="button" aria-label={t("clarity.firstWin.dismiss")} title={t("clarity.firstWin.dismiss")} onClick={() => onDismiss()}
           className="flex size-8 shrink-0 touch:size-10 items-center justify-center rounded-full text-ink-secondary hover:bg-ink/[0.06] hover:text-ink focus-visible:outline focus-visible:outline-2 focus-visible:outline-focus">
           <X size={16} aria-hidden="true" />
         </button>
