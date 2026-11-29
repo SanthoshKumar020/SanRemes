@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { setLocale } from "./i18n";
-import { buildTeamMapEdges, buildTeamMapSections, teamMapBotCount, teamMapStatus, type TeamMapSnapshot } from "./team-map";
+import { buildHandoffChains, buildTeamMapEdges, buildTeamMapSections, teamMapBotCount, teamMapStatus, type TeamMapEdge, type TeamMapSnapshot } from "./team-map";
 
 const bots = [
   { id: "chief", name: "Atlas", section: "Work", chiefOfStaff: true, busy: true },
@@ -79,5 +79,31 @@ describe("team map header", () => {
     expect(teamMapBotCount(1)).toBe("1 bot");
     expect(teamMapBotCount(0)).toBe("0 bots");
     expect(teamMapBotCount(2)).toBe("2 bots");
+  });
+});
+
+describe("handoff chains", () => {
+  const edge = (sourceBotId: string, targetBotId: string, state: TeamMapEdge["state"] = "connected"): TeamMapEdge =>
+    ({ sourceBotId, targetBotId, state });
+  it("links a run of handoffs into one trail in the order the work moved", () => {
+    const { chains, singles } = buildHandoffChains([
+      edge("ada", "clive", "running"), edge("clive", "mochi", "queued"), edge("mochi", "juno"),
+    ]);
+    expect(chains).toEqual([
+      { bots: ["ada", "clive", "mochi", "juno"], edges: [edge("ada", "clive", "running"), edge("clive", "mochi", "queued"), edge("mochi", "juno")] },
+    ]);
+    expect(singles).toEqual([]);
+  });
+
+  it("keeps a lone handoff and a branch that goes nowhere as singles", () => {
+    const { chains, singles } = buildHandoffChains([edge("ada", "clive"), edge("ada", "mochi"), edge("juno", "ada")]);
+    expect(chains).toEqual([{ bots: ["juno", "ada", "clive"], edges: [edge("juno", "ada"), edge("ada", "clive")] }]);
+    expect(singles).toEqual([edge("ada", "mochi")]);
+  });
+
+  it("stops a loop instead of following it forever", () => {
+    const { chains, singles } = buildHandoffChains([edge("ada", "clive"), edge("clive", "ada")]);
+    expect(chains).toEqual([]);
+    expect(singles).toEqual([edge("ada", "clive"), edge("clive", "ada")]);
   });
 });

@@ -48,8 +48,8 @@ export function Card({ label, action, anchor, children }: { label?: ReactNode; a
       <div
         data-panel-card-surface=""
         className={cn(
-          "divide-y divide-ink/[0.05] overflow-hidden max-md:rounded-[16px] max-md:border-hairline max-md:bg-card",
-          power ? "rounded-[12px] border border-ink/[0.04] bg-ink/[0.03]" : "rounded-[12px] bg-composer ring-1 ring-inset ring-ink/[0.06] max-md:border max-md:ring-0",
+          "divide-y divide-ink/[0.05] overflow-hidden rounded-[12px] max-md:rounded-[16px]",
+          power ? "border border-hairline" : "bg-composer max-md:bg-card",
         )}
       >
         {children}
@@ -94,7 +94,7 @@ export function SwitchRow({ title, hint, icon, checked, onChange, disabled, colo
   "data-panel-row"?: string;
 }) {
   return (
-    <div {...rest} className={rowCls}>
+    <div {...rest} data-setting-row className={rowCls}>
       {icon && <RowIcon icon={icon} />}
       <RowText title={title} hint={hint} />
       {extra}
@@ -129,6 +129,7 @@ export function NavRow({ title, hint, value, icon, onClick, drill = true, danger
     <button
       type="button"
       {...rest}
+      data-setting-row
       disabled={disabled}
       title={tooltip}
       onClick={onClick}
@@ -155,7 +156,7 @@ export function ItemRow({ title, hint, icon, children, ...rest }: {
   "data-panel-row"?: string;
 }) {
   return (
-    <div {...rest} className={rowCls}>
+    <div {...rest} data-setting-row className={rowCls}>
       {icon && <RowIcon icon={icon} />}
       <RowText title={title} hint={hint} />
       {children}
@@ -164,12 +165,12 @@ export function ItemRow({ title, hint, icon, children, ...rest }: {
 }
 
 export function ColRow({ children, ...rest }: { children: ReactNode; "data-panel-row"?: string }) {
-  return <div {...rest} className={cn(rowCls, "flex-col items-stretch gap-[9px]")}>{children}</div>;
+  return <div {...rest} data-setting-row className={cn(rowCls, "flex-col items-stretch gap-[9px]")}>{children}</div>;
 }
 
 export function NoteRow({ children, tone }: { children: ReactNode; tone?: "warn" }) {
   return (
-    <div className={rowCls}>
+    <div data-setting-row className={rowCls}>
       <div className={cn("text-[13px] leading-[1.35]", tone === "warn" ? "text-warning" : "text-ink-secondary")}>{children}</div>
     </div>
   );
@@ -182,7 +183,7 @@ export function LinkRow({ children, onClick, icon: Icon = ChevronRight, ...rest 
   "data-panel-link"?: string;
 }) {
   return (
-    <button type="button" {...rest} onClick={onClick} className="flex w-full items-center gap-2 px-3.5 py-[11px] text-left text-[13px] text-ink-secondary hover:text-ink">
+    <button type="button" {...rest} data-setting-row onClick={onClick} className="flex w-full items-center gap-2 px-3.5 py-[11px] text-left text-[13px] text-ink-secondary hover:text-ink">
       <span className="min-w-0 flex-1">{children}</span>
       <Icon size={14} className="shrink-0" aria-hidden="true" />
     </button>
@@ -298,6 +299,7 @@ export function TextRow({ value, placeholder, label, action, disabled, onChange,
   return (
     <form
       {...rest}
+      data-setting-row
       className={rowCls}
       onSubmit={(event) => {
         event.preventDefault();

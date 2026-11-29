@@ -28,6 +28,7 @@ export function ItemRow({ item }: { item: SidebarMenuItem }) {
     <button
       type="button"
       data-panel-item={item.key}
+      data-setting-row
       disabled={item.disabled}
       title={item.title}
       aria-pressed={item.active || undefined}

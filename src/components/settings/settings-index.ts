@@ -49,7 +49,9 @@ export interface SettingsPage {
 }
 
 const notClient = (ctx: SettingsContext) => !ctx.client;
-const browserAdmin = (ctx: SettingsContext) => !ctx.desktop && ctx.admin;
+/** The audit log: any admin, on the desktop or in a browser. The log itself is the server's, so a personal
+ * desktop shows its own approval decisions there too. */
+const activityWhen = (ctx: SettingsContext) => !ctx.client && ctx.admin;
 /** What only an admin can use: a team's member isn't offered it at all (the installation's AI, desktops, spending, data). */
 const adminPage = (ctx: SettingsContext) => !ctx.client && !(ctx.team && !ctx.admin);
 /** A page Default leaves out: its everyday rows show elsewhere in Default (Overview, This app, Plan & billing). */
@@ -127,8 +129,8 @@ export const LEGACY_SETTINGS: Record<Exclude<AppSettingsSection, SettingsPageId>
   computer: () => ({ page: "computers" }),
   logins: () => ({ page: "privacy-data" }),
   botAccess: () => ({ page: "team-defaults", anchor: "bot-access" }),
-  // Only an admin in a browser has Activity; anyone else lands at the top of Privacy & data.
-  activity: (ctx) => (browserAdmin(ctx) ? { page: "privacy-data", anchor: "activity" } : { page: "privacy-data" }),
+  // Only an admin has Activity; anyone else lands at the top of Privacy & data.
+  activity: (ctx) => (activityWhen(ctx) ? { page: "privacy-data", anchor: "activity" } : { page: "privacy-data" }),
   backups: () => ({ page: "privacy-data", anchor: "take-out" }),
   workspaces: () => ({ page: "computers" }),
   skills: (ctx) => (ctx.skills ? { page: "team-defaults", anchor: "skills" } : { page: "team-defaults" }),
@@ -247,7 +249,10 @@ export const SETTINGS_INDEX: readonly SettingsIndexEntry[] = [
   { id: "take-out", page: "privacy-data", anchor: "take-out", labelKey: "settings.data.takeOut", when: adminPage, synonyms: ["export", "backup"] },
   { id: "move", page: "privacy-data", anchor: "move", labelKey: "settings.data.move", when: hereOnly, topFor: ["keep here", "move back", "bring back", "move to cloud"] },
   { id: "storage", page: "privacy-data", anchor: "storage", labelKey: "settings.data.storage", power: true, when: adminPage, synonyms: ["attachments", "clear attachments", "event log", "cleanup", "retention"] },
-  { id: "activity", page: "privacy-data", anchor: "activity", labelKey: "settings.section.activity", power: true, when: browserAdmin, topFor: ["activity", "audit", "audit log"], synonyms: ["history", "who did what"] },
+  { id: "activity", page: "privacy-data", anchor: "activity", labelKey: "settings.section.activity", power: true, when: activityWhen, topFor: ["activity", "audit", "audit log"], synonyms: ["history", "who did what"] },
+  { id: "safety", page: "privacy-data", anchor: "safety", labelKey: "clarity.safety.title", topFor: ["safety", "safety center"], synonyms: ["permissions", "allowlist", "audit", "approval mode"] },
+  { id: "safety-approval", page: "privacy-data", anchor: "safety", labelKey: "clarity.safety.approval.title", sectionKey: "clarity.safety.title", synonyms: ["approval mode", "approve", "full access", "ask first"] },
+  { id: "safety-allowlist", page: "privacy-data", anchor: "safety", labelKey: "clarity.safety.allowlist.title", sectionKey: "clarity.safety.title", synonyms: ["allowlist", "commands", "destructive", "run without asking"] },
   { id: "members", page: "team-defaults", anchor: "members", labelKey: "settings.people.members", synonyms: ["invite", "roles", "admins"] },
   { id: "bot-access", page: "team-defaults", anchor: "bot-access", labelKey: "settings.section.botAccess", synonyms: ["who can", "share", "permissions"] },
   { id: "account", page: "general", anchor: "you", labelKey: "settings.page.account", topFor: ["sign in", "log in", "log out", "sign out", "email"], synonyms: ["account", "sanremes cloud"] },

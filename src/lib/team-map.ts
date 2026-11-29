@@ -105,6 +105,52 @@ export function buildTeamMapEdges(bots: TeamMapBot[], snapshot: TeamMapSnapshot)
   });
 }
 
+export interface HandoffChain {
+  bots: string[];
+  edges: TeamMapEdge[];
+}
+
+/** Links edges into the chains the work actually moved along: an edge continues a chain when its source is the
+ * previous edge's target. Edges in no chain longer than one link come back as singles. */
+export function buildHandoffChains(edges: readonly TeamMapEdge[]): { chains: HandoffChain[]; singles: TeamMapEdge[] } {
+  const bySource = new Map<string, TeamMapEdge[]>();
+  const targeted = new Set<string>();
+  for (const edge of edges) {
+    bySource.set(edge.sourceBotId, [...(bySource.get(edge.sourceBotId) ?? []), edge]);
+    targeted.add(edge.targetBotId);
+  }
+  const used = new Set<TeamMapEdge>();
+  const chains: HandoffChain[] = [];
+  const walk = (first: TeamMapEdge): HandoffChain => {
+    const chainEdges = [first];
+    const bots = [first.sourceBotId, first.targetBotId];
+    let edge = first;
+    for (;;) {
+      const next = (bySource.get(edge.targetBotId) ?? []).find((candidate) => !chainEdges.includes(candidate) && !bots.includes(candidate.targetBotId));
+      if (!next) break;
+      chainEdges.push(next);
+      bots.push(next.targetBotId);
+      edge = next;
+    }
+    return { bots, edges: chainEdges };
+  };
+  const keep = (chain: HandoffChain): boolean => {
+    if (chain.edges.length < 2) return false;
+    for (const edge of chain.edges) used.add(edge);
+    chains.push(chain);
+    return true;
+  };
+  for (const edge of edges) {
+    if (used.has(edge) || targeted.has(edge.sourceBotId)) continue;
+    keep(walk(edge));
+  }
+  for (const edge of edges) {
+    if (used.has(edge)) continue;
+    keep(walk(edge));
+  }
+  return { chains, singles: edges.filter((edge) => !used.has(edge)) };
+}
+
 export function teamMapStatus(bot: TeamMapBot): TeamMapStatus {
   if (bot.activity === "waiting-on-you") return { label: t("canvas.status.waiting"), tone: "warning" };
   if (bot.activity === "dead" || bot.activity === "no-signal") return { label: t("canvas.status.noSignal"), tone: "danger" };

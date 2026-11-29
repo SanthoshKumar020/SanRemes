@@ -158,7 +158,7 @@ describe("named links into the bot panel", () => {
     expect(tab()).toBe("chat");
   });
 
-  it("scrolls a permissions link to Before it acts on the Advanced tab", async () => {
+  it("scrolls a permissions link to Before it acts on the More settings tab", async () => {
     const scrolled = vi.mocked(HTMLElement.prototype.scrollIntoView);
     openBotSettings(fixture.dispatch, "permissions");
     render("permissions");
@@ -167,7 +167,7 @@ describe("named links into the bot panel", () => {
     expect(scrolled.mock.contexts).toContain(host.querySelector('[data-panel-card="approval"]'));
   });
 
-  it("lands usage, history and visibility links on the Advanced tab, voice on Voice, overview on Chat", async () => {
+  it("lands usage, history and visibility links on the More settings tab, voice on Voice, overview on Chat", async () => {
     for (const [section, target] of [["usage", "advanced"], ["history", "advanced"], ["voice", "voice"], ["visibility", "advanced"], ["overview", "chat"]] as const) {
       openBotSettings(fixture.dispatch, section);
       render(section);
@@ -182,7 +182,7 @@ describe("the panel's tabs", () => {
     render(null);
     await settle();
     expect([...host.querySelectorAll('[role="tab"]')].map((element) => [element.getAttribute("data-panel-tab"), element.textContent]))
-      .toEqual([["chat", "Chat"], ["instructions", "Instructions"], ["model", "Model & engine"], ["tools", "Tools & apps"], ["computer", "Computer"], ["voice", "Voice"], ["memory", "Memory & knowledge"], ["advanced", "Advanced"]]);
+      .toEqual([["chat", "Chat"], ["instructions", "Instructions"], ["model", "Model"], ["tools", "Tools"], ["computer", "Computer"], ["voice", "Voice"], ["memory", "Memory"], ["advanced", "More settings"]]);
     expect(tab()).toBe("chat");
     const strip = host.querySelector('[role="tablist"]')!.className.split(" ");
     expect(strip).toEqual(expect.arrayContaining(["sticky", "top-0", "bg-app"]));

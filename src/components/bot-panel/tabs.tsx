@@ -32,7 +32,17 @@ import { CallModeCard } from "./CallModeCard";
 import { HeavyBotRow } from "./HeavyBotRow";
 import { AppsPage, SkillsPage } from "./pages";
 import type { SimplePageId } from "./page-registry";
+import { TAB_INTRO, type PanelTab } from "./page-registry";
 import { SoulChanges } from "./SoulChanges";
+
+/** A tab's first line: what the tab is for, in plain words. */
+export function TabIntro({ tab }: { tab: PanelTab }) {
+  return (
+    <p data-panel-tab-intro={tab} className="px-1 pb-1 pt-1 text-[13px] leading-[18px] text-ink-secondary">
+      {t(TAB_INTRO[tab])}
+    </p>
+  );
+}
 
 type Derived = ReturnType<typeof useBotSettingsDerived>;
 
@@ -49,6 +59,7 @@ export function ChatTab({ bot, derived, onOpen }: TabProps) {
   const { overview, overviewError, prompt, promptError } = useBotOverview(bot, { overview: true, prompt: true, followEdits: false });
   return (
     <div data-panel-tabpanel="chat" className="flex flex-col gap-4 pt-2">
+      <TabIntro tab="chat" />
       <div data-panel-card="overview">
         {overview === null && overviewError ? (
           <div className="rounded-xl bg-card p-4 text-[13px] text-ink-secondary">{t("botSettings.overviewFailed")}</div>
@@ -76,6 +87,7 @@ export function ChatTab({ bot, derived, onOpen }: TabProps) {
 export function InstructionsTab({ bot, derived }: Omit<TabProps, "onOpen">) {
   return (
     <div data-panel-tabpanel="instructions" className="flex flex-col gap-4 pt-2">
+      <TabIntro tab="instructions" />
       <SoulSection bot={bot} patch={derived.patch} />
       <SoulChanges bot={bot} />
       <SystemsPanelCard bot={bot} />
@@ -87,6 +99,7 @@ export function InstructionsTab({ bot, derived }: Omit<TabProps, "onOpen">) {
 export function ModelTab({ bot }: Pick<TabProps, "bot">) {
   return (
     <div data-panel-tabpanel="model" data-panel-card="model" className="pt-2">
+      <TabIntro tab="model" />
       <ModelSection bot={bot} />
     </div>
   );
@@ -98,6 +111,7 @@ export function ToolsTab({ bot, derived }: Omit<TabProps, "onOpen">) {
   if (power) {
     return (
       <div data-panel-tabpanel="tools" className="flex flex-col gap-4 pt-2">
+        <TabIntro tab="tools" />
         <AccessSection bot={bot} derived={derived} parts={["apps", "mcp", "tools"]} />
         <SkillsSection bot={bot} />
       </div>
@@ -105,6 +119,7 @@ export function ToolsTab({ bot, derived }: Omit<TabProps, "onOpen">) {
   }
   return (
     <div data-panel-tabpanel="tools" className="flex flex-col gap-3 pt-2">
+      <TabIntro tab="tools" />
       <AppsPage bot={bot} derived={derived} />
       <SkillsPage bot={bot} derived={derived} />
     </div>
@@ -115,6 +130,7 @@ export function ToolsTab({ bot, derived }: Omit<TabProps, "onOpen">) {
 export function ComputerTabPanel({ bot, derived, onOpen }: TabProps) {
   return (
     <div data-panel-tabpanel="computer">
+      <TabIntro tab="computer" />
       <ComputerTab bot={bot} derived={derived} onOpen={onOpen} />
     </div>
   );
@@ -124,6 +140,7 @@ export function ComputerTabPanel({ bot, derived, onOpen }: TabProps) {
 export function VoiceTab({ bot, derived }: Omit<TabProps, "onOpen">) {
   return (
     <div data-panel-tabpanel="voice" className="flex flex-col gap-4 pt-2">
+      <TabIntro tab="voice" />
       <VoiceSection bot={bot} derived={derived} />
       <CallModeCard />
     </div>
@@ -135,6 +152,7 @@ export function MemoryTab({ bot, derived, onOpen }: TabProps) {
   const power = usePowerMode();
   return (
     <div data-panel-tabpanel="memory" className="flex flex-col gap-4 pt-2">
+      <TabIntro tab="memory" />
       {power && <MemorySection bot={bot} active onToggle={(enabled) => derived.patch({ memoryEnabled: enabled })} />}
       <LibraryTab bot={bot} onOpen={onOpen} />
     </div>
@@ -151,6 +169,7 @@ export function AdvancedTab({ bot, derived }: Omit<TabProps, "onOpen">) {
   const tabRef = useRef<HTMLDivElement>(null);
   return (
     <div ref={tabRef} data-panel-tabpanel="power" className="flex flex-col gap-4 pt-2">
+      <TabIntro tab="advanced" />
       {power ? (
         <>
           <div data-panel-card="approval">

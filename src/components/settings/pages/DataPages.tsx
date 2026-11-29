@@ -1,12 +1,19 @@
+import { useState } from "react";
+import { approvalModeFor } from "../../../../shared/approval-mode";
 import { t } from "@/lib/i18n";
+import { approvalModeOptions } from "@/lib/approval-mode-options";
+import { useOwnerOrAdmin } from "@/lib/use-owner-or-admin";
+import { useStoreDispatch, useStoreSelector } from "@/state/store-select";
 import { ActivitySection } from "../../ActivitySection";
 import { AdminOnly } from "../../AdminOnly";
 import { AttachmentStorageSettings } from "../../AttachmentStorageSettings";
 import { AccessOverview } from "../../bot-access/AccessOverview";
+import { openBotSettings } from "../../bot-panel/panel-link";
 import { CompanyBackupSettings } from "../../CompanyBackupSettings";
 import { ImportSettings } from "../../ImportSettings";
+import { CommandAllowlistDialog } from "../../lazy-screens";
 import { PeopleSection } from "../../PeopleSection";
-import { SettingsGroup, SettingsRows } from "../../SettingsPrimitives";
+import { SettingRow, SettingsGroup, SettingsLinkRow, SettingsRows } from "../../SettingsPrimitives";
 import { ThreadCleanupSettings } from "../../ThreadCleanupSettings";
 import { UsageSection } from "../../UsageSection";
 import { VaultSettings } from "../../VaultSettings";
@@ -48,7 +55,42 @@ export function DataPage({ listed }: { listed?: boolean }) {
       <SettingsRows><AttachmentStorageSettings /></SettingsRows>
     </SettingsGroup></PowerPagePart>
     {ctx.power && <ThreadCleanupSettings />}
-    {!ctx.desktop && ctx.admin && <PowerPagePart anchor="activity" listed={listed}><ActivitySection /></PowerPagePart>}
+  </>;
+}
+
+/** One place for permissions, allowlists and the audit log. Approval modes and allowlists are per bot, so the
+ * rows show the selected bot's and open its panel, where they live; the log is this place's own, for admins. */
+export function SafetySection({ listed }: { listed?: boolean }) {
+  const { ctx } = useSettingsShell();
+  const dispatch = useStoreDispatch();
+  const bot = useStoreSelector((state) => state.bots.find((candidate) => candidate.id === state.selectedId));
+  const ownerOrAdmin = useOwnerOrAdmin();
+  const [allowlistBot, setAllowlistBot] = useState<{ id: string; name: string } | null>(null);
+  const mode = bot ? approvalModeFor(bot) : undefined;
+  const modeChip = mode ? approvalModeOptions().find((option) => option.mode === mode)?.chip : undefined;
+  return <>
+    <SettingsGroup label={t("clarity.safety.title")} description={t("clarity.safety.line")} block="safety"
+      footnote={t("clarity.safety.perBot")}>
+      <SettingsRows>
+        {bot ? (
+          <SettingsLinkRow title={t("clarity.safety.approval.title")}
+            subtitle={t("clarity.safety.approval.line", { bot: bot.name })} value={modeChip}
+            onClick={() => openBotSettings(dispatch, "permissions", { botId: bot.id })} />
+        ) : (
+          <SettingRow title={t("clarity.safety.approval.title")} subtitle={t("clarity.safety.noBot.line")}>{null}</SettingRow>
+        )}
+        {bot && ownerOrAdmin === true ? (
+          <SettingsLinkRow title={t("clarity.safety.allowlist.title")}
+            subtitle={t("clarity.safety.allowlist.line", { bot: bot.name })}
+            onClick={() => setAllowlistBot({ id: bot.id, name: bot.name })} />
+        ) : (
+          <SettingRow title={t("clarity.safety.allowlist.title")}
+            subtitle={bot ? t("clarity.safety.allowlist.line", { bot: bot.name }) : t("clarity.safety.noBot.line")}>{null}</SettingRow>
+        )}
+      </SettingsRows>
+    </SettingsGroup>
+    {allowlistBot && <CommandAllowlistDialog botId={allowlistBot.id} botName={allowlistBot.name} onClose={() => setAllowlistBot(null)} />}
+    {ctx.admin && <PowerPagePart anchor="activity" listed={listed}><ActivitySection /></PowerPagePart>}
   </>;
 }
 

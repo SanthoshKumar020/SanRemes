@@ -61,7 +61,7 @@ export function ChatHeadPill({ bot, avatar, privacy, onToggle, switcher = false 
   if (showsTabs(tabs)) {
     const head = <>
       <BotAvatar bot={bot} size={28} {...avatar} />
-      <span dir="auto" className="min-w-0 truncate text-[14px] font-medium leading-5">{bot.name}</span>
+      <span dir="auto" className="min-w-0 truncate text-[14px] font-semibold leading-5">{bot.name}</span>
       {marks}
     </>;
     return <ThreadSwitcherPill bot={bot} tabs={tabs} head={<span className="flex min-w-0 items-center gap-2 pe-1">{head}</span>} label={label} panelOpen={open} onToggle={onToggle} />;
@@ -79,11 +79,11 @@ export function ChatHeadPill({ bot, avatar, privacy, onToggle, switcher = false 
       className={cn("group flex min-w-0 max-w-full items-center gap-2 rounded-full py-[5.5px] pl-[5.5px] pr-[13.5px] text-ink", ELEVATED_FLOAT, ELEVATED_HOVER)}
     >
       <BotAvatar bot={bot} size={28} {...avatar} />
-      <span dir="auto" className="min-w-0 truncate text-[14px] font-medium leading-5">{bot.name}</span>
+      <span dir="auto" className="min-w-0 truncate text-[14px] font-semibold leading-5">{bot.name}</span>
       {conversation && (
         <>
           <ChevronRight size={12} aria-hidden="true" className="shrink-0 text-ink-tertiary" />
-          <span data-chathead-conversation dir="auto" className="min-w-0 max-w-[180px] truncate text-[14px] font-medium leading-5 text-ink-secondary">{conversation}</span>
+          <span data-chathead-conversation dir="auto" className="min-w-0 max-w-[120px] truncate text-[14px] font-medium leading-5 text-ink-secondary md:max-w-[180px]">{conversation}</span>
         </>
       )}
       {marks}

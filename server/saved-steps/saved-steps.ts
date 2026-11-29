@@ -110,7 +110,7 @@ export function createSavedSteps(deps: SavedStepsDeps): SavedSteps {
     journal,
     recipes,
     dispatch,
-    routes: createSavedStepsRoutes({ bot: deps.bot, forget: (botId, id) => recipes.forget(botId, id) }),
+    routes: createSavedStepsRoutes({ bot: deps.bot, forget: (botId, id) => recipes.forget(botId, id), list: (botId) => recipes.list(botId) }),
     gateChecked(capability) {
       const scope = hostScope(capability);
       if (scope) journal.gateChecked(scope);

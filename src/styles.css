@@ -1288,6 +1288,10 @@
     height: 46px;
   }
 }
+/* Compact density tightens a bot panel tab's stack as well as its rows; Comfortable keeps the roomy 16px default. */
+:root[data-density="compact"] [data-panel-tabpanel] {
+  gap: 12px;
+}
 .chat-md :is(strong, b) {
   font-weight: 600;
 }

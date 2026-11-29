@@ -48,7 +48,7 @@ import { DevicesPage } from "./DevicesPage";
 import { FeaturesPage } from "./FeaturesPage";
 import { StoragePage } from "./StoragePage";
 import { AiPage, BotsPage, DesktopsPage } from "./PlacePages";
-import { DataPage, ImportExportPage, InstallationsPage, PeoplePage, SpendingPage, VaultPage } from "./DataPages";
+import { DataPage, ImportExportPage, InstallationsPage, PeoplePage, SafetySection, SpendingPage, VaultPage } from "./DataPages";
 import { PluginsPanel } from "../../PluginsPanel";
 
 const BOTS_ANCHORS = ["awake", "about-you", "new-bots", "remote-teammates", "limits", "parallel", "group-turns", "tool-time", "keep-warm", "skills"];
@@ -106,13 +106,26 @@ export function AiModelsSection() {
 
 export function TeamDefaultsSection() {
   const { ctx, anchor } = useSettingsShell();
+  const dispatch = useStoreDispatch();
   const team = useStoreSelector((state) => state.config?.team);
   const teamOwner = useTeamPeople()?.me?.role === "owner";
+  const bot = useStoreSelector((state) => state.bots.find((candidate) => candidate.id === state.selectedId));
   const showBots = anchor === null || botsListed(ctx) || BOTS_ANCHORS.includes(anchor);
   return <>
     {showBots && <BotsPage listed={botsListed(ctx)} />}
     {peopleListed(ctx) && <PeoplePage />}
     {ctx.desktop && ctx.cloud && team && team.cloudPage && <div data-settings-block="people-and-plan"><TeamPeopleCard team={team} admin={ctx.admin} owner={teamOwner} /></div>}
+    <SettingsGroup block="bot-settings">
+      <SettingsRows>
+        {bot ? (
+          <SettingsLinkRow title={t("clarity.boundary.botSettings.title")} subtitle={t("clarity.boundary.botSettings.line")} value={bot.name}
+            onClick={() => openBotSettings(dispatch, "overview", { botId: bot.id })} />
+        ) : (
+          <SettingRow title={t("clarity.boundary.botSettings.title")} subtitle={t("clarity.boundary.botSettings.line")}>{null}</SettingRow>
+        )}
+        <SettingRow title={t("clarity.boundary.teamSettings.title")} subtitle={t("clarity.boundary.teamSettings.line")}>{null}</SettingRow>
+      </SettingsRows>
+    </SettingsGroup>
   </>;
 }
 
@@ -217,6 +230,7 @@ export function PrivacyDataSection() {
     {showData && <DataPage listed={dataListed(ctx)} />}
     {showTransfer && <ImportExportPage />}
     {storageListed(ctx) && <StoragePage />}
+    <SafetySection listed={dataListed(ctx)} />
   </>;
 }
 

@@ -19,13 +19,15 @@ const ACTION_LOOK: Record<QuickAction, { Icon: LucideIcon; label: LocaleKey }> =
 
 const ROW_ACTION = "flex size-7 shrink-0 items-center justify-center rounded-full text-ink-secondary transition-colors hover:bg-ink/[0.07] hover:text-ink active:bg-ink/[0.11] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus pointer-coarse:size-9";
 
-export function InboxRowItem({ row, now, onOpen, onAction, inCard = false }: {
+export function InboxRowItem({ row, now, onOpen, onAction, inCard = false, actionsVisible = false }: {
   row: InboxRow;
   now: number;
   onOpen(row: InboxRow): void;
   onAction(row: InboxRow, action: QuickAction): void;
   /** On the inbox's card in the chat, which is wider than the panel and draws its own dividers. */
   inCard?: boolean;
+  /** Keep the row's answers on show instead of revealing them on hover, for the one decision that matters most. */
+  actionsVisible?: boolean;
 }) {
   const subject = subjectOf(row);
   const actions = quickActions(row);
@@ -71,7 +73,8 @@ export function InboxRowItem({ row, now, onOpen, onAction, inCard = false }: {
           </span>
         )}
       </button>
-      <span className={cn("absolute right-1.5 hidden items-center gap-0.5 rounded-md bg-raised group-focus-within:flex group-hover:flex", inCard ? "top-1/2 -translate-y-1/2" : "top-1.5")}>
+      <span className={cn("absolute right-1.5 items-center gap-0.5 rounded-md bg-raised",
+        actionsVisible ? "flex" : "hidden group-focus-within:flex group-hover:flex", inCard ? "top-1/2 -translate-y-1/2" : "top-1.5")}>
         {actions.map((action) => {
           const { Icon, label } = ACTION_LOOK[action];
           return (

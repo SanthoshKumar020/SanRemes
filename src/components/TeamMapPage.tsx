@@ -5,9 +5,11 @@ import { ArrowRight, BookOpen, Box, Loader2, Monitor, Plus, Save, Users, UsersRo
 import { api, formatTime, openBot, openThread, useStore, type Bot } from "@/state/store";
 import {
   EMPTY_TEAM_MAP_SNAPSHOT,
+  buildHandoffChains,
   buildTeamMapEdges,
   buildTeamMapSections,
   teamMapBotCount,
+  type HandoffChain,
   type TeamMapEdge,
   type TeamMapSnapshot,
 } from "@/lib/team-map";
@@ -23,6 +25,7 @@ import { intlLocale, t } from "@/lib/i18n";
 import { CanvasComputers } from "./CanvasComputers";
 import { useMapComputers, useShowComputers } from "@/lib/map-computers";
 import { MapComposer } from "./MapComposer";
+import { MemoryGraphSection } from "./MemoryGraphSection";
 import { useOwnerOrAdmin } from "@/lib/use-owner-or-admin";
 import { openBotSettings } from "./bot-panel/panel-link";
 import type { TeamComputer } from "../../shared/team-computer";
@@ -62,6 +65,32 @@ export function EdgeRow({ edge, bots }: { edge: TeamMapEdge; bots: Bot[] }) {
       {edge.state === "running" ? t("canvas.edge.running") : edge.state === "queued" ? t("canvas.edge.queued") : edge.lastAt ? formatTime(edge.lastAt) : t("canvas.edge.connected")}
       </span>
     </button>
+  );
+}
+
+export function HandoffChainRow({ chain, bots }: { chain: HandoffChain; bots: Bot[] }) {
+  const names = chain.bots.map((botId) => bots.find((bot) => bot.id === botId)?.name).filter((name): name is string => Boolean(name));
+  if (names.length < 2) return null;
+  const live = chain.edges.find((edge) => edge.state === "running") ?? chain.edges.find((edge) => edge.state === "queued") ?? chain.edges.at(-1);
+  return (
+    <div data-handoff-chain className="flex w-full items-center gap-2 rounded-xl border border-hairline/40 bg-card px-3 py-2.5">
+      <div className="flex min-w-0 flex-1 flex-wrap items-center gap-x-1.5 gap-y-1">
+        {names.map((name, index) => (
+          <span key={`${chain.bots[index]}:${name}`} className="flex min-w-0 items-center gap-1.5">
+            {index > 0 && <ArrowRight size={13} className="shrink-0 text-accent rtl:-scale-x-100" aria-hidden="true" />}
+            <span className="truncate text-[13px] font-medium text-ink">{name}</span>
+          </span>
+        ))}
+      </div>
+      {live && (
+        <span className={cn(
+          "shrink-0 rounded-full px-2 py-0.5 text-[11px] font-medium",
+          live.state === "running" ? "bg-success/15 text-success" : live.state === "queued" ? "bg-warning/15 text-warning" : "bg-control text-ink-secondary",
+        )}>
+          {live.state === "running" ? t("canvas.edge.running") : live.state === "queued" ? t("canvas.edge.queued") : live.lastAt ? formatTime(live.lastAt) : t("canvas.edge.connected")}
+        </span>
+      )}
+    </div>
   );
 }
 
@@ -294,6 +323,7 @@ export function TeamMapPage() {
     return buildTeamMapSections(bots, names).sort((a, b) => order(a.key) - order(b.key));
   }, [bots, state.sections, state.groups]);
   const edges = useMemo(() => buildTeamMapEdges(bots, snapshot), [bots, snapshot]);
+  const { chains } = useMemo(() => buildHandoffChains(edges), [edges]);
   const anyComputer = bots.some((bot) => bot.computer === "cloud" && bot.cloudBackend !== "vps") || computers.some((computer) => computer.section !== null);
   const { show: showComputers, loaded: computersChoiceLoaded, choose: setShowComputers } = useShowComputers(anyComputer);
   const mapComputers = useMapComputers(!remoteClient && computersChoiceLoaded && showComputers);
@@ -410,8 +440,16 @@ export function TeamMapPage() {
       </div>
       {edges.length > 0 && <details className="shrink-0 border-t border-hairline/40 bg-panel px-6 py-3">
         <summary className="cursor-pointer text-[12px] text-ink-secondary">{t("canvas.whoHandsOn")} · {edges.length}</summary>
+        {chains.length > 0 && (
+          <div className="mt-3">
+            <h2 className="text-[12px] font-medium text-ink">{t("clarity.team.handoffTrail")}</h2>
+            <p className="mt-0.5 text-[12px] text-ink-secondary">{t("clarity.team.handoffTrailHint")}</p>
+            <div className="mt-2 space-y-2">{chains.map((chain) => <HandoffChainRow key={chain.bots.join(">")} chain={chain} bots={bots} />)}</div>
+          </div>
+        )}
         <div className="mt-3 max-h-48 space-y-2 overflow-y-auto">{edges.slice(0, 12).map((edge) => <EdgeRow key={`${edge.sourceBotId}:${edge.targetBotId}`} edge={edge} bots={bots} />)}</div>
       </details>}
+      <MemoryGraphSection />
       {contextEditor && (
         <SectionContextDialog
           section={contextEditor.section}

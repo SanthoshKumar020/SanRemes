@@ -15,6 +15,18 @@ export const TAB_LABEL: Record<PanelTab, LocaleKey> = {
   advanced: "botPanel.tab.advanced",
 };
 
+/** One plain line at the top of each tab, saying what the tab is for. */
+export const TAB_INTRO: Record<PanelTab, LocaleKey> = {
+  chat: "clarity.panel.tab.chat.intro",
+  instructions: "clarity.panel.tab.instructions.intro",
+  model: "clarity.panel.tab.model.intro",
+  tools: "clarity.panel.tab.tools.intro",
+  computer: "clarity.panel.tab.computer.intro",
+  voice: "clarity.panel.tab.voice.intro",
+  memory: "clarity.panel.tab.memory.intro",
+  advanced: "clarity.panel.tab.advanced.intro",
+};
+
 export type PageId =
   | "where"
   | "setup" | "model" | "instructions" | "approvals" | "always" | "routines" | "apps"

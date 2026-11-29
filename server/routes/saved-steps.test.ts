@@ -4,6 +4,7 @@ import { afterEach, describe, expect, it } from "vitest";
 
 import { json, readBody } from "../harness/http.ts";
 import { requiredScope, type RequestAuth } from "../request-auth.ts";
+import type { Recipe } from "../saved-steps/rules.ts";
 import { createSavedStepsRoutes } from "./saved-steps.ts";
 import { dispatchRoutes } from "./table.ts";
 
@@ -15,9 +16,22 @@ afterEach(async () => {
 async function fixture() {
   const forgets: Array<[string, string]> = [];
   const held = new Set(["b1/r1"]);
+  const recipes: Recipe[] = [{
+    id: "r1",
+    key: "open notes",
+    request: "open Notes",
+    steps: [
+      { tool: "launch_app", args: { name: "Notes" } },
+      { tool: "click", args: {}, app: { name: "Notes" }, element: { role: "button", label: "Save", path: [] } },
+      { tool: "set_value", args: { value: "words the person typed" }, app: { name: "Notes" }, element: { role: "text field", label: "Title", path: [] } },
+    ],
+    createdAt: 1000,
+    lastUsedAt: 2000,
+  }];
   const routes = [createSavedStepsRoutes({
     bot: (id) => (id === "b1" ? { id } : undefined),
     forget: (botId, recipeId) => { forgets.push([botId, recipeId]); return held.delete(`${botId}/${recipeId}`); },
+    list: (botId) => (botId === "b1" ? recipes : []),
   })];
   const server = createServer(async (req, res) => {
     const url = new URL(req.url ?? "/", "http://localhost");
@@ -73,5 +87,36 @@ describe("DELETE /api/bots/:botId/saved-steps/:recipeId", () => {
     expect(await call("/api/bots/b1/saved-steps/r1", "GET")).toEqual([404, { from: "no route" }]);
     expect(await call("/api/bots/b1/saved-steps", "DELETE")).toEqual([404, { from: "no route" }]);
     expect(forgets).toEqual([]);
+  });
+});
+
+describe("GET /api/bots/:botId/saved-steps", () => {
+  it("lists a bot's saved workflows with plain step labels", async () => {
+    const { call } = await fixture();
+    expect(await call("/api/bots/b1/saved-steps", "GET")).toEqual([200, {
+      workflows: [{
+        id: "r1",
+        request: "open Notes",
+        createdAt: 1000,
+        lastUsedAt: 2000,
+        steps: [
+          { tool: "launch_app", label: "Notes" },
+          { tool: "click", label: "\"Save\" in Notes" },
+          { tool: "set_value", label: "\"Title\" in Notes" },
+        ],
+      }],
+    }]);
+  });
+
+  it("never returns step arguments", async () => {
+    const { call } = await fixture();
+    const [, body] = await call("/api/bots/b1/saved-steps", "GET");
+    expect(JSON.stringify(body)).not.toContain("words the person typed");
+    expect(JSON.stringify(body)).not.toContain("args");
+  });
+
+  it("answers 404 for an unknown bot", async () => {
+    const { call } = await fixture();
+    expect((await call("/api/bots/zz/saved-steps", "GET"))[0]).toBe(404);
   });
 });

@@ -5,6 +5,8 @@ import { t } from "@/lib/i18n";
 import { listenLiveFrames } from "@/lib/live-events";
 import { fetchTrace } from "@/lib/usage-trace";
 import type { TraceDetail } from "../../../shared/usage-trace";
+import { Segmented } from "../SettingsPrimitives";
+import { RunTimeline } from "./RunTimeline";
 import { TraceWaterfall } from "./TraceWaterfall";
 
 /** Refetches at most this often while the run is live; the now-line ticks in between. */
@@ -51,9 +53,30 @@ export function useTrace(id: string, at?: number): { detail: TraceDetail | null;
   return { detail, error, now };
 }
 
+type TraceViewMode = "waterfall" | "timeline";
+
 export function TraceView({ id, at, actions }: { id: string; at?: number; actions?: ReactNode }) {
   const { detail, error, now } = useTrace(id, at);
-  if (detail) return <TraceWaterfall detail={detail} now={now} actions={actions} />;
+  const [view, setView] = useState<TraceViewMode>("waterfall");
+  if (detail) {
+    return (
+      <div className="flex flex-col gap-3">
+        <div className="flex items-center justify-between gap-3">
+          <Segmented<TraceViewMode>
+            value={view}
+            onChange={setView}
+            label={t("clarity.timeline.view")}
+            options={[
+              { value: "waterfall", label: t("clarity.timeline.waterfall") },
+              { value: "timeline", label: t("clarity.timeline.timeline") },
+            ]}
+          />
+          {actions}
+        </div>
+        {view === "waterfall" ? <TraceWaterfall detail={detail} now={now} /> : <RunTimeline detail={detail} />}
+      </div>
+    );
+  }
   const missing = error !== null && /no such trace|404/i.test(error);
   return (
     <div className="flex items-center gap-2 rounded-2xl border border-hairline/50 bg-card px-5 py-4 text-[13px] text-ink-secondary">

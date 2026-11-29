@@ -13,8 +13,12 @@ import { Segmented, type SegmentOption } from "./bot-panel/rows";
 import { RegistryLibrary } from "./RegistryLibrary";
 import { Select } from "./Select";
 import { SystemsLibrary } from "./SystemsLibrary";
+import { PrebuiltSystemsGallery } from "./PrebuiltSystemsGallery";
+import { consumeRequestedTeamView, type TeamView } from "@/lib/team-view";
 
 export type TeamStatusFilter = "active" | "all";
+
+export { requestTeamView } from "@/lib/team-view";
 
 export interface TeamFilters {
   status: TeamStatusFilter;
@@ -55,7 +59,7 @@ export function filterTeamBots(bots: readonly Bot[], filters: TeamFilters): Bot[
 
 export function TeamPage() {
   const { state, dispatch } = useStore();
-  const [view, setView] = useState<"bots" | "systems" | "registry">("bots");
+  const [view, setView] = useState<TeamView>(() => consumeRequestedTeamView() ?? "bots");
   const [status, setStatus] = useState<TeamStatusFilter>("active");
   const [workspace, setWorkspace] = useState("");
   const bots = useMemo(() => state.bots.filter((bot) => !bot.hidden), [state.bots]);
@@ -79,6 +83,16 @@ export function TeamPage() {
           )}
         </header>
 
+        <section data-team-hero aria-label={t("clarity.systems.heroTitle")} className="rounded-xl border border-hairline bg-card p-4">
+          <h2 className="text-[17px] font-semibold leading-6 text-ink">{t("clarity.systems.heroTitle")}</h2>
+          <p className="mt-1 text-[13px] leading-[18px] text-ink-secondary">{t("clarity.systems.heroBody")}</p>
+          {view !== "systems" && (
+            <button type="button" className="ui-button mt-3 touch:min-h-10" onClick={() => setView("systems")}>
+              {t("clarity.systems.browse")}
+            </button>
+          )}
+        </section>
+
         <Segmented
           attr="team-view"
           label={t("team.title")}
@@ -86,13 +100,21 @@ export function TeamPage() {
           onChange={(next) => setView(next)}
           options={[
             { value: "bots", label: t("team.title") },
-            { value: "systems", label: "Systems" },
-            { value: "registry", label: "Registry" },
-          ] satisfies SegmentOption<"bots" | "systems" | "registry">[]}
+            { value: "systems", label: t("clarity.team.systemsTab") },
+            { value: "registry", label: t("clarity.team.registryTab") },
+          ] satisfies SegmentOption<TeamView>[]}
         />
 
         {view === "systems" ? (
-          <SystemsLibrary />
+          <>
+            <section aria-label={t("clarity.systems.title")}>
+              <h2 className="text-[17px] font-semibold leading-6 text-ink">{t("clarity.systems.title")}</h2>
+              <div className="mt-3">
+                <PrebuiltSystemsGallery />
+              </div>
+            </section>
+            <SystemsLibrary />
+          </>
         ) : view === "registry" ? (
           <RegistryLibrary />
         ) : (

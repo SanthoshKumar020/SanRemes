@@ -2,6 +2,7 @@ import { AppWindow, Brain, ChevronDown, FileText, Folder, Globe, Zap } from "luc
 import { useMemo, useState, type ReactNode } from "react";
 
 import { t } from "@/lib/i18n";
+import { focusComposer } from "@/lib/focus-composer";
 import { useFeature } from "@/lib/use-feature";
 import { isBurgerSource } from "../../../shared/skill-burger/saved";
 import { usePageOpener } from "@/lib/page-open";
@@ -82,9 +83,21 @@ export function LibraryTab({ bot, onOpen }: { bot: Bot; onOpen: (page: SimplePag
   if (pages.length + apps.length + shared.length + unshared.length === 0) {
     return (
       <div>
-        <p data-panel-empty="library" className="px-3 py-7 text-center text-[13px] leading-[18px] text-ink-tertiary">
+        <p data-panel-empty="library" className="px-3 pt-7 text-center text-[13px] leading-[18px] text-ink-tertiary">
           {t("botPanel.library.empty")}
         </p>
+        <div className="flex justify-center px-3 pb-7 pt-3">
+          <button
+            type="button"
+            onClick={() => {
+              dispatch({ type: "toggleSettings", open: false });
+              requestAnimationFrame(() => focusComposer());
+            }}
+            className="ui-button ui-button-primary ui-button-pill"
+          >
+            {t("clarity.panel.library.emptyAction", { name: bot.name })}
+          </button>
+        </div>
         {keeps}
       </div>
     );

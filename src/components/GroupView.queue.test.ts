@@ -60,7 +60,7 @@ describe("the room's queue", () => {
       { botId: "second", threadId: "room-thread", state: "queued", position: 1, of: 1, busyIn: { groupId: "other-room", threadId: "launch-thread" } },
     ] } })));
     const rows = [...host.querySelectorAll('[data-testid="room-queue"] li')].map((li) => li.textContent);
-    expect(rows).toEqual(["Second: Busy in Launch · queued (1 of 1), starts when it finishes"]);
+    expect(rows).toEqual(["Second: Working in Launch · queued (1 of 1), starts when it finishes"]);
   });
 
   it("shows nothing when nobody waits in the open thread", () => {
