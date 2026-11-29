@@ -10,9 +10,10 @@ export type AdminCapability =
   | "audit.export"
   | "retention.change"
   | "compliance.change"
-  | "motion.change";
+  | "motion.change"
+  | "image.change";
 
-const OWNER: readonly AdminCapability[] = ["audit.read", "audit.export", "retention.change", "compliance.change", "motion.change"];
+const OWNER: readonly AdminCapability[] = ["audit.read", "audit.export", "retention.change", "compliance.change", "motion.change", "image.change"];
 const ADMIN: readonly AdminCapability[] = ["audit.read", "audit.export"];
 
 /** What each team role may do on the admin surface. Retention and compliance settings change what evidence is kept,

@@ -17,7 +17,7 @@ const session = (teamRole: "owner" | "admin" | "member" | undefined, adminScope:
 
 describe("team capabilities", () => {
   it("gives the owner everything, the admin read and export only, the member nothing", () => {
-    expect(teamCapabilities("owner")).toEqual(["audit.read", "audit.export", "retention.change", "compliance.change", "motion.change"]);
+    expect(teamCapabilities("owner")).toEqual(["audit.read", "audit.export", "retention.change", "compliance.change", "motion.change", "image.change"]);
     expect(teamCapabilities("admin")).toEqual(["audit.read", "audit.export"]);
     expect(teamCapabilities("member")).toEqual([]);
   });

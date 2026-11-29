@@ -3,8 +3,10 @@
 // and the compliance data (retention state, admin-action counts, Motion and allowlist state). Settings changes are
 // owner-only; reading the audit posture is owner or admin. Retention changes are saved to config.json like every
 // other setting; the decision-log and memory-journal prunes read the live config, so those two apply at the next
-// restart, while usage retention is read fresh on each daily sweep.
+// restart, while usage retention is read fresh on each daily sweep. Image generation lives here too: its status,
+// engine override and model downloads, under the image.change capability.
 import { z } from "zod";
+import { existsSync } from "node:fs";
 import { join } from "node:path";
 
 import { appendAdminAction, countAdminActions, type AdminActionRow } from "../admin-activity.ts";
@@ -12,6 +14,10 @@ import { createAdminSettingsStore, type AdminSettingsStore } from "../admin-sett
 import { parseAllowlist } from "../bot-api-allowlist.ts";
 import { DATA_DIR, loadConfig, saveConfig, threadEventLogRetentionDays, type AppConfig } from "../config.ts";
 import { resolveRetentionDays, type DecisionActor } from "../decision-log.ts";
+import { detectHardware, type HardwareInfo } from "../image/hardware.ts";
+import { createImageSettingsStore } from "../image/config.ts";
+import { createImageBackends, generateImage, imageStatus, normalizeImageOptions, resolveImageModelDir, type ImageBackend, type ImageEngineId } from "../image/image.ts";
+import { DEFAULT_IMAGE_MODELS, downloadImageModel, findImageModel, modelDownloadUrl, resolveModelPath } from "../image/models.ts";
 import { resolveMemoryJournalRetention } from "../memory-journal.ts";
 import { generateMotion, createStubMotionProvider, motionStatus } from "../motion.ts";
 import { createHyperframesMotionProvider, hyperframesStatus } from "../motion-hyperframes.ts";
@@ -27,6 +33,8 @@ export interface AdminEnterpriseRouteDeps {
   save(patch: Parameters<typeof saveConfig>[0]): void;
   settings: AdminSettingsStore;
   env?: NodeJS.ProcessEnv;
+  imageBackends?: Record<ImageEngineId, ImageBackend>;
+  imageHardware?: HardwareInfo;
 }
 
 const defaults = (): AdminEnterpriseRouteDeps => ({
@@ -46,6 +54,24 @@ const complianceBody = z.object({ auditStrict: z.boolean() }).strict();
 const allowlistBody = z.object({ allowlist: z.array(z.string()).max(1000) }).strict();
 const motionBody = z.object({ paidEnabled: z.boolean() }).strict();
 const generateBody = z.object({ prompt: z.string().min(1).max(20_000), provider: z.enum(["local", "hyperframes"]).optional() }).strict();
+const imageSettingsBody = z.object({
+  engine: z.enum(["auto", "sdcpp", "fastsd-cpu", "diffusers"]).optional(),
+  modelDir: z.string().max(1000).optional(),
+  sdcppPath: z.string().max(1000).optional(),
+  pythonPath: z.string().max(1000).optional(),
+}).strict();
+const imageGenerateBody = z.object({
+  prompt: z.string().min(1).max(2000),
+  modelId: z.string().max(100).optional(),
+  engine: z.enum(["auto", "sdcpp", "fastsd-cpu", "diffusers"]).optional(),
+  width: z.number().int().min(256).max(1024).optional(),
+  height: z.number().int().min(256).max(1024).optional(),
+  steps: z.number().int().min(1).max(50).optional(),
+  seed: z.number().int().optional(),
+  cfgScale: z.number().min(0).max(20).optional(),
+  negativePrompt: z.string().max(2000).optional(),
+  download: z.boolean().optional(),
+}).strict();
 
 const isJson = (req: { headers: Record<string, string | string[] | undefined> }): boolean =>
   String(req.headers["content-type"] ?? "").split(";", 1)[0]!.trim().toLowerCase() === "application/json";
@@ -76,6 +102,17 @@ export function createAdminEnterpriseRoutes(deps: AdminEnterpriseRouteDeps = def
       : createStubMotionProvider()),
     hyperframes: hyperframesStatus(),
   });
+  const imageSettingsStore = createImageSettingsStore(deps.dataDir);
+  const imageState = () => {
+    const settings = imageSettingsStore.read();
+    const hardware = deps.imageHardware ?? detectHardware();
+    const backends = deps.imageBackends ?? createImageBackends({ dataDir: deps.dataDir, settings, hardware });
+    return {
+      ...imageStatus(backends, hardware, resolveImageModelDir(deps.dataDir, settings), settings.engine),
+      engine: settings.engine,
+      models: DEFAULT_IMAGE_MODELS,
+    };
+  };
   return async ({ req, res, path, method, auth, json, readBody }) => {
     if (path === "/api/admin/capabilities") {
       if (method !== "GET") return json(res, 405, { error: "Use GET." });
@@ -173,6 +210,7 @@ export function createAdminEnterpriseRoutes(deps: AdminEnterpriseRouteDeps = def
         retention: retentionState(),
         auditStrict: settings.auditStrict,
         motion: motionState(settings),
+        image: imageState(),
         botApiAllowlist: settings.botApiAllowlist,
       });
     }
@@ -222,6 +260,68 @@ export function createAdminEnterpriseRoutes(deps: AdminEnterpriseRouteDeps = def
       const result = await generateMotion(settings, parsed.data.prompt);
       if (!settings.motionPaid) return json(res, 409, { error: result.reason });
       return json(res, 501, { error: result.reason });
+    }
+    if (path === "/api/admin/image") {
+      if (method === "GET") {
+        if (!may(auth, "audit.read")) return json(res, 403, { error: capabilityRefusal(auth, "audit.read") });
+        return json(res, 200, imageState());
+      }
+      if (method !== "PUT") return json(res, 405, { error: "Use GET or PUT." });
+      if (!may(auth, "image.change")) return json(res, 403, { error: capabilityRefusal(auth, "image.change") });
+      if (!isJson(req)) return json(res, 415, { error: "content-type must be application/json" });
+      const parsed = imageSettingsBody.safeParse(await readBody(req, 64_000));
+      if (!parsed.success) return json(res, 400, { error: "Send {\"engine\": \"auto\" | \"sdcpp\" | \"fastsd-cpu\" | \"diffusers\"} and optional paths." });
+      const body = parsed.data;
+      if (body.engine === undefined && body.modelDir === undefined && body.sdcppPath === undefined && body.pythonPath === undefined) {
+        return json(res, 400, { error: "Nothing to change." });
+      }
+      const changed: string[] = [];
+      const patch: Partial<{ engine: "auto" | ImageEngineId; modelDir: string; sdcppPath: string; pythonPath: string }> = {};
+      for (const key of ["engine", "modelDir", "sdcppPath", "pythonPath"] as const) {
+        if (body[key] !== undefined) {
+          patch[key] = body[key] as never;
+          changed.push(key);
+        }
+      }
+      imageSettingsStore.save(patch);
+      record(auth, { category: "config", action: "image.update", changed });
+      return json(res, 200, imageState());
+    }
+    if (path === "/api/admin/image/generate") {
+      if (method !== "POST") return json(res, 405, { error: "Use POST." });
+      if (!may(auth, "image.change")) return json(res, 403, { error: capabilityRefusal(auth, "image.change") });
+      if (!isJson(req)) return json(res, 415, { error: "content-type must be application/json" });
+      const parsed = imageGenerateBody.safeParse(await readBody(req, 64_000));
+      if (!parsed.success) return json(res, 400, { error: "Send {\"prompt\": \"…\"}." });
+      const body = parsed.data;
+      const settings = imageSettingsStore.read();
+      const hardware = deps.imageHardware ?? detectHardware();
+      const backends = deps.imageBackends ?? createImageBackends({ dataDir: deps.dataDir, settings, hardware });
+      const normalized = normalizeImageOptions(body, hardware);
+      if (!normalized.ok) return json(res, 400, { error: normalized.reason });
+      const options = normalized.options;
+      const model = findImageModel(options.modelId)!;
+      const modelDir = resolveImageModelDir(deps.dataDir, settings);
+      const modelPath = resolveModelPath(modelDir, model);
+      if (!existsSync(modelPath)) {
+        if (!body.download) {
+          return json(res, 409, {
+            error: `${model.label} is not downloaded yet. Send the same request with "download": true to download it first — models never download without asking.`,
+            model: { id: model.id, label: model.label, repo: model.repo, file: model.file, licence: model.licence },
+            downloadUrl: modelDownloadUrl(model),
+            needsDownload: true,
+          });
+        }
+        const downloaded = await downloadImageModel(model, modelDir);
+        if (!downloaded.ok) return json(res, 502, { error: downloaded.reason });
+      }
+      const state = imageStatus(backends, hardware, modelDir, settings.engine);
+      if (state.selected === null && (!options.engine || options.engine === "auto")) {
+        return json(res, 409, { error: "No image engine is available on this machine. Install stable-diffusion.cpp first — see GET /api/admin/image for what is missing." });
+      }
+      const result = await generateImage(options, backends, hardware);
+      if (!result.ok) return json(res, 500, { error: result.reason });
+      return json(res, 200, { file: result.file, engine: result.engine, model: result.model, ms: result.ms, width: result.width, height: result.height, steps: result.steps, seed: result.seed });
     }
     return PASS;
   };

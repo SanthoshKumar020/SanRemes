@@ -31,7 +31,7 @@ const authFor = (teamRole: "owner" | "admin" | "member" | undefined, adminScope 
   scopes: adminScope ? ["admin", "client"] : ["client"],
 } as unknown as RequestAuth);
 
-async function serve(role: "owner" | "admin" | "member" | undefined, initial: Partial<AppConfig> = {}) {
+async function serve(role: "owner" | "admin" | "member" | undefined, initial: Partial<AppConfig> = {}, imageBackends?: Record<string, unknown>) {
   const dataDir = mkdtempSync(join(tmpdir(), "sanremes-admin-routes-"));
   scratch.push(dataDir);
   let cfg: AppConfig = { ...initial } as AppConfig;
@@ -45,6 +45,7 @@ async function serve(role: "owner" | "admin" | "member" | undefined, initial: Pa
     },
     settings: createAdminSettingsStore(dataDir),
     env: {},
+    ...(imageBackends ? { imageBackends: imageBackends as never } : {}),
   })];
   const server = createServer(async (req, res) => {
     const url = new URL(req.url ?? "/", "http://localhost");
@@ -164,5 +165,56 @@ describe("admin enterprise routes", () => {
     const member = await serve("member");
     expect((await member.call("/api/admin/bot-api-allowlist", put({ allowlist: [] })))).toMatchObject({ status: 403 });
     expect((await member.call("/api/admin/settings")).status).toBe(403);
+  });
+
+  it("reports image status with engines and models, and refuses generation without a downloaded model", async () => {
+    const { call } = await serve("owner");
+    const state = await call("/api/admin/image");
+    expect(state.status).toBe(200);
+    expect(state.body).toMatchObject({ engine: "auto", selected: null });
+    expect((state.body as { models: unknown[] }).models.length).toBe(6);
+    expect((state.body as { engines: Record<string, { available: boolean }> }).engines.sdcpp.available).toBe(false);
+    const gen = await call("/api/admin/image/generate", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ prompt: "a red bicycle" }) });
+    expect(gen.status).toBe(409);
+    expect((gen.body as { needsDownload: boolean }).needsDownload).toBe(true);
+    expect((gen.body as { model: { id: string } }).model.id).toBe("sdxs-512-gguf");
+    expect((gen.body as { downloadUrl: string }).downloadUrl).toContain("huggingface.co");
+    const member = await serve("member");
+    expect((await member.call("/api/admin/image")).status).toBe(403);
+    expect((await member.call("/api/admin/image/generate", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ prompt: "x" }) })).status).toBe(403);
+  });
+
+  it("saves the image engine override and generates through an injected backend", async () => {
+    const { writeFileSync, mkdirSync } = await import("node:fs");
+    const fakeDir = mkdtempSync(join(tmpdir(), "sanremes-image-fake-"));
+    scratch.push(fakeDir);
+    const fakeFile = join(fakeDir, "fake.png");
+    const fakeBackends = {
+      sdcpp: {
+        id: "sdcpp",
+        label: "fake sdcpp",
+        status: () => ({ available: true, reason: "" }),
+        generate: async (options: { width: number; height: number; steps: number; seed: number; modelId: string }) => {
+          writeFileSync(fakeFile, "fake-png");
+          return { ok: true as const, file: fakeFile, engine: "sdcpp" as const, model: options.modelId, ms: 5, width: options.width, height: options.height, steps: options.steps, seed: options.seed };
+        },
+      },
+      "fastsd-cpu": { id: "fastsd-cpu", label: "fake fastsd", status: () => ({ available: false, reason: "off" }), generate: async () => ({ ok: false as const, reason: "off", engine: "fastsd-cpu" as const }) },
+      diffusers: { id: "diffusers", label: "fake diffusers", status: () => ({ available: false, reason: "off" }), generate: async () => ({ ok: false as const, reason: "off", engine: "diffusers" as const }) },
+    };
+    const { call, dataDir } = await serve("owner", {}, fakeBackends);
+    mkdirSync(join(dataDir, "image", "models"), { recursive: true });
+    writeFileSync(join(dataDir, "image", "models", "sdxs-512-tinySDdistilled_Q8_0.gguf"), "fake-model");
+    const saved = await call("/api/admin/image", put({ engine: "sdcpp" }));
+    expect(saved.status).toBe(200);
+    expect((saved.body as { engine: string }).engine).toBe("sdcpp");
+    const gen = await call("/api/admin/image/generate", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ prompt: "a red bicycle" }) });
+    expect(gen.status).toBe(200);
+    expect(gen.body).toMatchObject({ engine: "sdcpp", model: "sdxs-512-gguf", width: 512, height: 512, steps: 1, seed: 42 });
+    expect(existsSync((gen.body as { file: string }).file)).toBe(true);
+    const empty = await call("/api/admin/image", put({}));
+    expect(empty.status).toBe(400);
+    const settings = await call("/api/admin/settings");
+    expect(settings.body).toHaveProperty("image");
   });
 });
