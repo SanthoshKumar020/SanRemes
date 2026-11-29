@@ -103,7 +103,7 @@ export function installPackageElevated({
       child = run(
         pkexec,
         [SHELL, "-c", ELEVATED_INSTALL_SCRIPT, "sh", file, expected],
-        { timeout, killSignal: "SIGTERM" },
+        { timeout, killSignal: "SIGTERM", windowsHide: true },
         (error, _stdout, stderr) => {
           if (!error) return resolve({ ok: true });
           if (error.code === "ENOENT") {
