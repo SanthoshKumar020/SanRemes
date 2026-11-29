@@ -112,7 +112,7 @@ export function SearchHitPreviewDialog({ hit, onClose, onLanded }: {
           </button>
           <button type="button" onClick={() => void land()} disabled={landing || !preview}
             className="ui-button ui-button-sm ui-button-primary touch:min-h-10 disabled:opacity-50">
-            {hit.onActivePath ? t("search.openInChat") : t("search.continueFromVersion")}
+            {landing ? t("search.landing") : hit.onActivePath ? t("search.openInChat") : t("search.continueFromVersion")}
           </button>
         </div>
       </div>

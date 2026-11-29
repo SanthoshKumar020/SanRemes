@@ -1,0 +1,87 @@
+import { describe, expect, it } from "vitest";
+
+import type { Bot, Group, Message } from "@/state/store";
+import { shelfDownload, shelfEntries, tableToCsv } from "./results-shelf";
+
+const message = (over: Partial<Message> & { id: string }): Message => ({
+  role: "bot", kind: "text", at: 1, ...over,
+} as unknown as Message);
+const bot = (messages: Message[]): Bot => ({ id: "bot-1", threadId: "t1", name: "Ada", messages } as unknown as Bot);
+const group = (messages: Message[]): Group => ({ id: "g-1", threadId: "tg", name: "Room", messages } as unknown as Group);
+
+const TABLE_TEXT = "Here is the tidy table:\n\n| order_id | product |\n| --- | --- |\n| 1001 | Wireless Mouse |\n| 1002 | Keyboard, \"pro\" |";
+
+describe("tableToCsv", () => {
+  it("turns a markdown table into CSV, quoting cells that need it", () => {
+    expect(tableToCsv(TABLE_TEXT)).toBe("order_id,product\n1001,Wireless Mouse\n1002,\"Keyboard, \"\"pro\"\"\"");
+  });
+
+  it("returns nothing without a table", () => {
+    expect(tableToCsv("Just a reply, no table here.")).toBe("");
+  });
+});
+
+describe("shelfEntries", () => {
+  it("keeps only bot replies that carry a result, newest first", () => {
+    const entries = shelfEntries([
+      bot([
+        message({ id: "m1", at: 1, text: "A plain reply with no result." }),
+        message({ id: "m2", at: 3, text: TABLE_TEXT }),
+        message({ id: "m3", at: 2, dataResult: { botId: "bot-1", cardId: "c1", title: "Sales by product", kind: "table" } }),
+        message({ id: "m4", at: 4, attachments: [{ kind: "file", path: "/files/report.pdf", mime: "application/pdf", name: "report.pdf" }] }),
+        message({ id: "m5", at: 5, role: "user", text: TABLE_TEXT }),
+      ]),
+    ], []);
+    expect(entries.map((entry) => [entry.kind, entry.title])).toEqual([
+      ["file", "report.pdf"],
+      ["table", "Here is the tidy table:"],
+      ["data", "Sales by product"],
+    ]);
+  });
+
+  it("prefers the data card when a message carries both a card and a table", () => {
+    const entries = shelfEntries([
+      bot([message({ id: "m1", at: 1, text: TABLE_TEXT, dataResult: { botId: "bot-1", cardId: "c1", title: "Sales", kind: "table" } })]),
+    ], []);
+    expect(entries).toHaveLength(1);
+    expect(entries[0]?.kind).toBe("data");
+  });
+
+  it("lists each file attachment separately, and reads rooms too", () => {
+    const entries = shelfEntries([], [
+      group([message({
+        id: "m1", at: 1,
+        attachments: [
+          { kind: "file", path: "/files/a.pdf", mime: "application/pdf", name: "a.pdf" },
+          { kind: "image", path: "/files/b.png", mime: "image/png", name: "b.png" },
+        ],
+      })]),
+    ]);
+    expect(entries.map((entry) => entry.title)).toEqual(["a.pdf", "b.png"]);
+    expect(entries[0]?.detail).toBe("Room");
+  });
+
+  it("marks the first-win result with its template", () => {
+    const entries = shelfEntries(
+      [bot([message({ id: "m2", at: 3, text: TABLE_TEXT })])],
+      [],
+      { templateId: "clean-csv", resultMessageId: "m2" },
+    );
+    expect(entries[0]?.templateId).toBe("clean-csv");
+  });
+});
+
+describe("shelfDownload", () => {
+  it("builds a CSV download for a table entry and an attachment URL for a file entry", () => {
+    const table = shelfEntries([bot([message({ id: "m2", at: 3, text: TABLE_TEXT })])], [])[0]!;
+    const download = shelfDownload(table);
+    expect(download?.name).toBe("Here is the tidy table:.csv");
+    expect(download?.url.startsWith("blob:")).toBe(true);
+    const file = shelfEntries([], [group([message({
+      id: "m1", at: 1, attachments: [{ kind: "file", path: "/files/a b.pdf", mime: "application/pdf", name: "a b.pdf" }],
+    })])])[0]!;
+    expect(shelfDownload(file)).toEqual({ url: "/api/attachments/a%20b.pdf", name: "a b.pdf" });
+    const data = shelfEntries([bot([message({ id: "m1", at: 1, dataResult: { botId: "bot-1", cardId: "c1", title: "Sales", kind: "table" } })])], [])[0]!;
+    expect(shelfDownload(data)).toBeNull();
+  });
+});

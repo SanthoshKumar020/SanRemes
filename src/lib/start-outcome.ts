@@ -25,6 +25,21 @@ export interface StartedOutcome {
 interface PendingFirstTask {
   template: OutcomeTemplate;
   useSample: boolean;
+  /** Files the person attached for the job, uploaded through the composer's normal path. */
+  attachments?: FileAttachment[];
+  /** A folder the person picked for the job: its name and the file names inside it, names only — the bot
+   * reads the files themselves only when they are attached. `path` is set only when the desktop picker
+   * returned one, so the bot on that machine can open it. */
+  folder?: { name: string; path?: string; files: string[] };
+  /** Required inputs the person skipped: named in the opening message so the bot knows what is missing. */
+  missingInputs?: string[];
+}
+
+export interface StartTemplateOptions {
+  sample?: boolean;
+  attachments?: FileAttachment[];
+  folder?: { name: string; path?: string; files: string[] };
+  missingInputs?: string[];
 }
 
 export function templateBlocked(
@@ -50,8 +65,16 @@ export async function fetchSampleFile(sample: { name: string; url: string }): Pr
   }
 }
 
+/** The folder's file names as one line for the opening message: the first twelve, then how many more. */
+function folderFileList(files: string[]): string {
+  const shown = files.slice(0, 12);
+  return files.length > shown.length
+    ? `${shown.join(", ")} and ${files.length - shown.length} more`
+    : shown.join(", ");
+}
+
 export interface StartOutcome {
-  startTemplate: (template: OutcomeTemplate, options?: { sample?: boolean }) => void;
+  startTemplate: (template: OutcomeTemplate, options?: StartTemplateOptions) => void;
   startRecommendation: (recommendation: Recommendation) => void;
   systemBusyId: string | null;
   useError: string;
@@ -81,34 +104,50 @@ export function useStartOutcome(options?: {
     return ready;
   };
 
-  const sendFirst = async (bot: StoreBot, template: OutcomeTemplate, useSample: boolean) => {
-    const expectsSample = useSample && Boolean(template.sampleFile);
+  const sendFirst = async (bot: StoreBot, template: OutcomeTemplate, first: PendingFirstTask) => {
+    const expectsSample = first.useSample && Boolean(template.sampleFile);
     let text: string | null = template.firstTask;
     let attached = false;
+    const attachments = [...(first.attachments ?? [])];
     if (expectsSample) {
       const attachment = await prepareSample(template).catch(() => null);
       if (attachment) {
-        text = composeMessage(template.firstTask, [attachment]);
+        attachments.push(attachment);
         attached = true;
       } else {
         // The bundled sample could not load: send nothing, so the job does not start on a prompt that pretends
         // the file is there. Home shows it as needing the file instead.
         text = null;
       }
-    } else if (!useSample && template.firstTaskWithoutSample) {
+    } else if (!first.useSample && template.firstTaskWithoutSample) {
       text = template.firstTaskWithoutSample;
     }
-    if (text !== null) dispatch({ type: "send", botId: bot.id, text, threadId: bot.threadId });
+    if (text !== null) {
+      const folderLines = first.folder
+        ? [
+          first.folder.path
+            ? t("outcomes.folderContextPath", { name: first.folder.name, path: first.folder.path })
+            : t("outcomes.folderContext", { name: first.folder.name }),
+          ...(first.folder.files.length ? [t("outcomes.folderFiles", { files: folderFileList(first.folder.files) })] : []),
+        ]
+        : [];
+      const notes = [
+        ...folderLines,
+        ...(first.missingInputs?.length ? [t("outcomes.missingInputs", { inputs: first.missingInputs.join(", ") })] : []),
+      ];
+      const body = notes.length ? `${text}\n\n${notes.join("\n\n")}` : text;
+      dispatch({ type: "send", botId: bot.id, text: composeMessage(body, attachments), threadId: bot.threadId });
+    }
     openBot(dispatch, bot, showThreads);
     options?.onStarted?.({ bot, threadId: bot.threadId, template, sampleExpected: expectsSample, sampleAttached: attached });
   };
 
-  const startSystemOn = async (bot: StoreBot, systemId: string, template: OutcomeTemplate | null, useSample: boolean) => {
+  const startSystemOn = async (bot: StoreBot, systemId: string, template: OutcomeTemplate | null, first: PendingFirstTask | null) => {
     setSystemBusyId(systemId);
     setUseError("");
     try {
       await attachThread(bot.threadId, systemId);
-      if (template) await sendFirst(bot, template, useSample);
+      if (template && first) await sendFirst(bot, template, first);
       else openBot(dispatch, bot, showThreads);
     } catch {
       setUseError(t("clarity.systems.useFailed"));
@@ -117,36 +156,42 @@ export function useStartOutcome(options?: {
     }
   };
 
-  const startSystem = (systemId: string, template: OutcomeTemplate | null, useSample = true) => {
+  const startSystem = (systemId: string, template: OutcomeTemplate | null, first: PendingFirstTask | null) => {
     if (options?.freshBot || !selected) {
-      dispatch({ type: "newBot", onCreated: (bot) => void startSystemOn(bot, systemId, template, useSample) });
+      dispatch({ type: "newBot", onCreated: (bot) => void startSystemOn(bot, systemId, template, first) });
       return;
     }
-    void startSystemOn(selected, systemId, template, useSample);
+    void startSystemOn(selected, systemId, template, first);
   };
 
-  const startBot = (botId: string, template: OutcomeTemplate | null, useSample = true) => {
+  const startBot = (botId: string, first: PendingFirstTask | null) => {
     if (stoppedAtBotLimit(state)) return;
-    setPendingFirstTask(template ? { template, useSample } : null);
+    setPendingFirstTask(first);
     setAddingBotId(botId);
   };
 
   const startRecommendation = (recommendation: Recommendation) => {
     if (recommendation.kind === "bot") startBot(recommendation.id, null);
-    else startSystem(recommendation.id, null);
+    else startSystem(recommendation.id, null, null);
   };
 
-  const startTemplate = (template: OutcomeTemplate, startOptions?: { sample?: boolean }) => {
-    const useSample = startOptions?.sample ?? true;
-    if (template.sampleFile && useSample) void prepareSample(template);
-    if (template.kind === "bot") startBot(template.targetId, template, useSample);
-    else startSystem(template.targetId, template, useSample);
+  const startTemplate = (template: OutcomeTemplate, startOptions?: StartTemplateOptions) => {
+    const first: PendingFirstTask = {
+      template,
+      useSample: startOptions?.sample ?? true,
+      attachments: startOptions?.attachments,
+      folder: startOptions?.folder,
+      missingInputs: startOptions?.missingInputs,
+    };
+    if (template.sampleFile && first.useSample) void prepareSample(template);
+    if (template.kind === "bot") startBot(template.targetId, first);
+    else startSystem(template.targetId, template, first);
   };
 
   const onBotCreated = (bot: StoreBot) => {
     const pending = pendingFirstTask;
     setPendingFirstTask(null);
-    if (pending) void sendFirst(bot, pending.template, pending.useSample);
+    if (pending) void sendFirst(bot, pending.template, pending);
   };
 
   const closeDialog = () => {

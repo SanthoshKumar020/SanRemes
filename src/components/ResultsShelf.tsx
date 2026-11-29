@@ -1,0 +1,132 @@
+import { useMemo, useState } from "react";
+import { Download, ExternalLink, FileText, MessageSquare, Table2 } from "lucide-react";
+
+import { DATA_ROUTES } from "../../shared/data-surface";
+import { firstWinState } from "@/lib/first-win";
+import { t } from "@/lib/i18n";
+import { outcomeTemplate } from "@/lib/outcome-templates";
+import { shelfDownload, shelfEntries, type ShelfEntry } from "@/lib/results-shelf";
+import { saveTemplateFromOutcome } from "@/lib/saved-templates";
+import { useShowThreads } from "@/lib/thread-preferences";
+import { api, openBot, useStore } from "@/state/store";
+
+function entryIcon(kind: ShelfEntry["kind"]) {
+  if (kind === "data") return <Table2 size={14} aria-hidden="true" className="shrink-0 text-ink-secondary" />;
+  if (kind === "file") return <FileText size={14} aria-hidden="true" className="shrink-0 text-ink-secondary" />;
+  return <MessageSquare size={14} aria-hidden="true" className="shrink-0 text-ink-secondary" />;
+}
+
+/** The completed tables, reports, and draft files in one place: open the result, download it, or go to
+ * the chat it came from. The shelf stays hidden until a first result lands. */
+export function ResultsShelf() {
+  const { state, dispatch } = useStore();
+  const showThreads = useShowThreads();
+  const firstWin = firstWinState(state.bots, state.config?.onboarding);
+  const entries = useMemo(
+    () => shelfEntries(
+      state.bots,
+      state.groups,
+      firstWin.status === "ready" ? { templateId: firstWin.templateId, resultMessageId: firstWin.resultMessageId } : undefined,
+    ),
+    [state.bots, state.groups, firstWin],
+  );
+  const [saved, setSaved] = useState<ReadonlySet<string>>(new Set());
+  const [exported, setExported] = useState<Record<string, string>>({});
+  const [exportError, setExportError] = useState<string | null>(null);
+  const [busyExport, setBusyExport] = useState<string | null>(null);
+  if (entries.length === 0) return null;
+
+  const goToChat = (entry: ShelfEntry) => {
+    const bot = state.bots.find((candidate) => candidate.id === entry.botId);
+    if (bot) openBot(dispatch, bot, showThreads);
+    else dispatch({ type: "select", id: entry.botId });
+  };
+
+  const openEntry = (entry: ShelfEntry) => {
+    if (entry.kind === "data" && entry.cardId) {
+      dispatch({ type: "openDataResult", botId: entry.botId, cardId: entry.cardId });
+      return;
+    }
+    if (entry.kind === "file") {
+      const download = shelfDownload(entry);
+      if (download) window.open(download.url, "_blank", "noopener");
+      return;
+    }
+    goToChat(entry);
+    dispatch({ type: "focusMessage", threadId: entry.threadId, messageId: entry.messageId });
+  };
+
+  const downloadEntry = async (entry: ShelfEntry) => {
+    if (entry.kind === "data" && entry.cardId) {
+      setBusyExport(entry.id);
+      setExportError(null);
+      try {
+        const result = await api<{ path?: string }>(DATA_ROUTES.export(entry.botId), {
+          method: "POST",
+          body: JSON.stringify({ cardId: entry.cardId, format: "csv" }),
+        });
+        if (result?.path) setExported((prev) => ({ ...prev, [entry.id]: result.path! }));
+      } catch (cause) {
+        setExportError(cause instanceof Error ? cause.message : String(cause));
+      } finally {
+        setBusyExport(null);
+      }
+      return;
+    }
+    const download = shelfDownload(entry);
+    if (!download) return;
+    const anchor = document.createElement("a");
+    anchor.href = download.url;
+    anchor.download = download.name;
+    anchor.click();
+    if (download.url.startsWith("blob:")) setTimeout(() => URL.revokeObjectURL(download.url), 1000);
+  };
+
+  const saveAsTemplate = (entry: ShelfEntry) => {
+    const template = entry.templateId ? outcomeTemplate(entry.templateId) : undefined;
+    if (!template) return;
+    saveTemplateFromOutcome(template);
+    setSaved((prev) => new Set([...prev, entry.id]));
+  };
+
+  return (
+    <section data-home-section="results" aria-label={t("results.title")}>
+      <h2 className="text-[17px] font-semibold leading-6 text-ink">{t("results.title")}</h2>
+      <ul className="mt-2 flex flex-col gap-2">
+        {entries.map((entry) => (
+          <li key={entry.id} className="rounded-xl border border-hairline/40 bg-card px-3 py-2.5">
+            <div className="flex items-center gap-3">
+              {entryIcon(entry.kind)}
+              <div className="min-w-0 flex-1">
+                <p className="truncate text-[13px] font-medium text-ink">{entry.title}</p>
+                <p className="truncate text-[12px] text-ink-tertiary">{entry.detail}</p>
+                {exported[entry.id] && <p className="truncate text-[12px] text-ink-tertiary">{t("results.savedFile", { path: exported[entry.id] })}</p>}
+              </div>
+              <div className="flex shrink-0 items-center gap-1">
+                <button type="button" onClick={() => openEntry(entry)}
+                  className="ui-button ui-button-sm touch:min-h-10">
+                  <ExternalLink size={13} aria-hidden="true" /> {t("results.open")}
+                </button>
+                <button type="button" disabled={busyExport === entry.id} onClick={() => void downloadEntry(entry)}
+                  className="ui-button ui-button-sm touch:min-h-10">
+                  <Download size={13} aria-hidden="true" /> {t("results.download")}
+                </button>
+                <button type="button" onClick={() => goToChat(entry)}
+                  className="ui-button ui-button-sm touch:min-h-10">
+                  {t("results.goToChat")}
+                </button>
+                {entry.templateId && (
+                  <button type="button" disabled={saved.has(entry.id)} onClick={() => saveAsTemplate(entry)}
+                    className="ui-button ui-button-sm touch:min-h-10">
+                    {saved.has(entry.id) ? t("results.savedAsTemplate") : t("results.saveAsTemplate")}
+                  </button>
+                )}
+              </div>
+            </div>
+          </li>
+        ))}
+      </ul>
+      {exportError && <p role="alert" className="mt-2 text-[13px] leading-[18px] text-danger">{exportError}</p>}
+    </section>
+  );
+}

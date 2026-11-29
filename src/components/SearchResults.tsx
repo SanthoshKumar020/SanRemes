@@ -4,6 +4,7 @@ import { api, useStore, formatTime } from "@/state/store";
 import { BotAvatar } from "./Avatar";
 import { cn } from "@/lib/cn";
 import type { SearchHit } from "@/lib/search-hit";
+import { DEFAULT_SEARCH_FILTERS, filterSearchHits, searchHitChats, type SearchFilters } from "@/lib/search-filters";
 import { t } from "@/lib/i18n";
 import { SearchHitPreviewDialog } from "./SearchHitPreview";
 
@@ -15,7 +16,12 @@ export function SearchResults({ query, onLanded }: { query: string; onLanded: ()
   const [hits, setHits] = useState<SearchHit[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [preview, setPreview] = useState<SearchHit | null>(null);
+  const [filters, setFilters] = useState<SearchFilters>(DEFAULT_SEARCH_FILTERS);
   const q = query.trim();
+  const selected = state.bots.find((bot) => bot.id === state.selectedId)
+    ?? state.groups.find((group) => group.id === state.selectedId)
+    ?? state.bots[0];
+  const currentThreadId = selected?.threadId;
 
   useEffect(() => {
     if (q.length < MIN_QUERY) {
@@ -26,27 +32,71 @@ export function SearchResults({ query, onLanded }: { query: string; onLanded: ()
     setHits(null);
     setError(null);
     let alive = true;
-    const t = setTimeout(() => {
-      api(`/api/search?q=${encodeURIComponent(q)}&limit=40`)
+    const timer = setTimeout(() => {
+      const scope = filters.scope === "this" && currentThreadId
+        ? `&threadId=${encodeURIComponent(currentThreadId)}`
+        : "";
+      api(`/api/search?q=${encodeURIComponent(q)}&limit=40${scope}`)
         .then((r: { hits: SearchHit[] }) => alive && (setHits(r.hits), setError(null)))
         .catch((e: unknown) => alive && setError(e instanceof Error ? e.message : String(e)));
     }, DEBOUNCE_MS);
     return () => {
       alive = false;
-      clearTimeout(t);
+      clearTimeout(timer);
     };
-  }, [q]);
+  }, [q, filters.scope, currentThreadId]);
 
   if (q.length < MIN_QUERY) return null;
+
+  const chatOptions = searchHitChats(hits ?? []);
+  const chatId = filters.chatId && chatOptions.some((chat) => chat.id === filters.chatId) ? filters.chatId : null;
+  const shown = hits ? filterSearchHits(hits, { ...filters, chatId }) : null;
+  const setScope = (scope: SearchFilters["scope"]) => setFilters((prev) => ({ ...prev, scope, chatId: null }));
 
   return (
     <div className="mt-2 border-t border-hairline/40 pt-2">
       <div className="px-3 pb-1 text-[11px] font-medium uppercase tracking-wide text-ink-secondary">
-        {hits ? t("search.messagesCount", { count: `${hits.length}${hits.length === 40 ? "+" : ""}` }) : t("search.messages")}
+        {shown ? t("search.messagesCount", { count: `${shown.length}${(hits?.length ?? 0) === 40 ? "+" : ""}` }) : t("search.messages")}
+      </div>
+      <div className="flex flex-wrap items-center gap-1.5 px-3 pb-2">
+        <div role="group" aria-label={t("search.filterScope")} className="flex rounded-lg bg-inset p-0.5">
+          {(["this", "all"] as const).map((scope) => (
+            <button key={scope} type="button" aria-pressed={filters.scope === scope}
+              onClick={() => setScope(scope)}
+              className={cn("rounded-md px-2 py-1 text-[12px] leading-4",
+                filters.scope === scope ? "bg-raised font-medium text-ink" : "text-ink-secondary hover:text-ink")}>
+              {scope === "this" ? t("search.scopeThisChat") : t("search.scopeAllChats")}
+            </button>
+          ))}
+        </div>
+        {filters.scope === "all" && (
+          <select aria-label={t("search.filterBot")} value={chatId ?? ""}
+            onChange={(event) => setFilters((prev) => ({ ...prev, chatId: event.target.value || null }))}
+            className="min-w-0 max-w-[140px] truncate rounded-lg bg-inset px-2 py-1 text-[12px] leading-4 text-ink focus:outline-none">
+            <option value="">{t("search.filterAllBots")}</option>
+            {chatOptions.map((chat) => <option key={chat.id} value={chat.id}>{chat.name}</option>)}
+          </select>
+        )}
+        <select aria-label={t("search.filterDate")} value={filters.date}
+          onChange={(event) => setFilters((prev) => ({ ...prev, date: event.target.value as SearchFilters["date"] }))}
+          className="rounded-lg bg-inset px-2 py-1 text-[12px] leading-4 text-ink focus:outline-none">
+          <option value="any">{t("search.filterAnyTime")}</option>
+          <option value="today">{t("search.filterToday")}</option>
+          <option value="week">{t("search.filterPastWeek")}</option>
+          <option value="month">{t("search.filterPastMonth")}</option>
+        </select>
+        <select aria-label={t("search.filterType")} value={filters.type}
+          onChange={(event) => setFilters((prev) => ({ ...prev, type: event.target.value as SearchFilters["type"] }))}
+          className="rounded-lg bg-inset px-2 py-1 text-[12px] leading-4 text-ink focus:outline-none">
+          <option value="all">{t("search.filterAllTypes")}</option>
+          <option value="yours">{t("search.filterYours")}</option>
+          <option value="replies">{t("search.filterBotReplies")}</option>
+          <option value="activity">{t("search.filterActivity")}</option>
+        </select>
       </div>
       {error && <div className="px-3 py-2 text-[13px] text-danger">{t("search.failed", { error })}</div>}
-      {hits && hits.length === 0 && !error && <div className="px-3 py-3 text-[13px] text-ink-secondary">{t("search.noMatch", { query: q })}</div>}
-      {hits?.map((hit) => {
+      {shown && shown.length === 0 && !error && <div className="px-3 py-3 text-[13px] text-ink-secondary">{t("search.noMatch", { query: q })}</div>}
+      {shown?.map((hit) => {
         const bot = hit.botId ? state.bots.find((b) => b.id === hit.botId) : undefined;
         const before = hit.snippet.slice(0, hit.matchStart);
         const match = hit.snippet.slice(hit.matchStart, hit.matchStart + hit.matchLength);

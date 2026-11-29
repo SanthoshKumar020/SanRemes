@@ -1,0 +1,229 @@
+import { useRef, useState } from "react";
+import { Check, Circle, FileUp, FolderUp, Link2, Minus, Users, X } from "lucide-react";
+
+import { SanRemesAvatar } from "@/components/Avatar";
+import { fileAttachmentFromFile, type FileAttachment } from "@/lib/composer-attachments";
+import { t } from "@/lib/i18n";
+import type { OutcomeTemplate, TemplateInput } from "@/lib/outcome-templates";
+import { readyBot } from "@/lib/ready-bots";
+import { templateBlocked, useStartOutcome, type StartedOutcome } from "@/lib/start-outcome";
+import { configuredAppSlugs, templateBadges, useAppLabels } from "@/lib/bot-capabilities";
+import { useStore } from "@/state/store";
+import { CapabilityBadges } from "./CapabilityBadges";
+
+type InputStatus = "ready" | "skipped" | "pending";
+
+function statusIcon(status: InputStatus) {
+  if (status === "ready") return <Check size={13} aria-hidden="true" className="shrink-0 text-accent" />;
+  if (status === "skipped") return <Minus size={13} aria-hidden="true" className="shrink-0 text-ink-tertiary" />;
+  return <Circle size={13} aria-hidden="true" className="shrink-0 text-ink-tertiary" />;
+}
+
+/** One complete job: its checklist (what it needs, what it does, what you get), the action that collects
+ * each input right on the card, and a Start button that stays shut until the required inputs are in — or
+ * the person explicitly starts without them, with the gap named in the opening message. */
+export function TemplateJobCard({ template, freshBot, onStarted, onDelete, primary }: {
+  template: OutcomeTemplate;
+  freshBot?: boolean;
+  onStarted?: (started: StartedOutcome) => void;
+  /** A saved template's remove action: only saved templates carry one. */
+  onDelete?: () => void;
+  primary?: boolean;
+}) {
+  const { state, dispatch } = useStore();
+  const starter = useStartOutcome({ freshBot, onStarted });
+  const appLabels = useAppLabels();
+  const [filesByInput, setFilesByInput] = useState<Partial<Record<string, FileAttachment>>>({});
+  const [folder, setFolder] = useState<{ name: string; path?: string; files: string[] } | null>(null);
+  const [skipped, setSkipped] = useState<ReadonlySet<string>>(new Set());
+  const [useSample, setUseSample] = useState(true);
+  const [attachError, setAttachError] = useState<string | null>(null);
+  const [activeFileInput, setActiveFileInput] = useState<string | null>(null);
+  const [activeFolderInput, setActiveFolderInput] = useState<string | null>(null);
+  const fileRef = useRef<HTMLInputElement | null>(null);
+  const folderRef = useRef<HTMLInputElement | null>(null);
+
+  const blocked = templateBlocked(template, state.config);
+  const configuredApps = configuredAppSlugs(state.config);
+  const selected = state.bots.find((bot) => bot.id === state.selectedId) ?? state.bots.find((bot) => !bot.hidden) ?? null;
+  const badges = templateBadges(template, {
+    configuredApps,
+    appLabels,
+    bot: !freshBot && template.kind === "system" ? selected ?? undefined : undefined,
+  });
+  const bot = template.kind === "bot" ? readyBot(template.targetId) : undefined;
+  const busy = starter.systemBusyId === template.targetId;
+
+  const status = (input: TemplateInput): InputStatus => {
+    if (skipped.has(input.id)) return "skipped";
+    if (input.kind === "file") {
+      if (filesByInput[input.id]) return "ready";
+      if (template.sampleFile && useSample) return "ready";
+      return "pending";
+    }
+    if (input.kind === "folder") return folder ? "ready" : "pending";
+    if (input.kind === "app") return configuredApps.has(input.app ?? "") ? "ready" : "pending";
+    return "pending";
+  };
+
+  const missing = (template.inputs ?? []).filter((input) => input.required !== false && status(input) === "pending");
+  const canStart = !blocked && missing.length === 0;
+
+  const attachFile = async (inputId: string, file: File) => {
+    setAttachError(null);
+    try {
+      const attachment = await fileAttachmentFromFile(file);
+      if (!attachment) {
+        setAttachError(t("outcomes.attachFailed", { error: file.name }));
+        return;
+      }
+      setFilesByInput((prev) => ({ ...prev, [inputId]: attachment }));
+      setSkipped((prev) => new Set([...prev].filter((id) => id !== inputId)));
+      if (template.sampleFile) setUseSample(false);
+    } catch (cause) {
+      setAttachError(t("outcomes.attachFailed", { error: cause instanceof Error ? cause.message : file.name }));
+    }
+  };
+
+  const chooseFolder = async (inputId: string) => {
+    const picked = await window.ogb?.pickFolder?.();
+    if (picked) {
+      const name = picked.split(/[\\/]/).filter(Boolean).at(-1) ?? picked;
+      setFolder({ name, path: picked, files: [] });
+      setSkipped((prev) => new Set([...prev].filter((id) => id !== inputId)));
+      return;
+    }
+    setActiveFolderInput(inputId);
+    folderRef.current?.click();
+  };
+
+  const onFolderFiles = (files: FileList | null) => {
+    const list = [...(files ?? [])];
+    if (list.length === 0 || !activeFolderInput) return;
+    const relative = (list[0] as File & { webkitRelativePath?: string }).webkitRelativePath ?? list[0]!.name;
+    const name = relative.split("/")[0] ?? list[0]!.name;
+    setFolder({
+      name,
+      files: list.map((file) => (file as File & { webkitRelativePath?: string }).webkitRelativePath || file.name),
+    });
+    setSkipped((prev) => new Set([...prev].filter((id) => id !== activeFolderInput)));
+  };
+
+  const start = () => {
+    if (!canStart) return;
+    starter.startTemplate(template, {
+      sample: useSample,
+      attachments: Object.values(filesByInput).filter((attachment): attachment is FileAttachment => attachment !== undefined),
+      folder: folder ?? undefined,
+      missingInputs: [...skipped].map((id) => template.inputs?.find((input) => input.id === id)?.label ?? id),
+    });
+  };
+
+  const skipMissing = () => {
+    setSkipped(new Set([...skipped, ...missing.filter((input) => input.kind !== "app").map((input) => input.id)]));
+  };
+
+  const inputAction = (input: TemplateInput) => {
+    const current = status(input);
+    if (input.kind === "file") {
+      const attached = filesByInput[input.id];
+      return (
+        <>
+          {current === "ready" && attached && <span className="text-ink-secondary">{t("outcomes.attached", { name: attached.name })}</span>}
+          {current === "ready" && !attached && template.sampleFile && (
+            <span className="text-ink-secondary">{t("outcomes.sampleFile", { name: template.sampleFile.name })}</span>
+          )}
+          {current === "skipped" && <span className="text-ink-tertiary">{t("outcomes.skipped")}</span>}
+          <button type="button" className="shrink-0 rounded text-[12px] font-medium text-accent hover:underline"
+            onClick={() => { setActiveFileInput(input.id); fileRef.current?.click(); }}>
+            <span className="inline-flex items-center gap-1"><FileUp size={12} aria-hidden="true" /> {t("outcomes.attachFile")}</span>
+          </button>
+        </>
+      );
+    }
+    if (input.kind === "folder") {
+      return (
+        <>
+          {current === "ready" && folder && (
+            <span className="text-ink-secondary">{t("outcomes.folderPicked", { name: folder.name, count: folder.files.length })}</span>
+          )}
+          {current === "skipped" && <span className="text-ink-tertiary">{t("outcomes.skipped")}</span>}
+          <button type="button" className="shrink-0 rounded text-[12px] font-medium text-accent hover:underline"
+            onClick={() => void chooseFolder(input.id)}>
+            <span className="inline-flex items-center gap-1"><FolderUp size={12} aria-hidden="true" /> {t("outcomes.chooseFolder")}</span>
+          </button>
+        </>
+      );
+    }
+    return (
+      <button type="button" className="shrink-0 rounded text-[12px] font-medium text-accent hover:underline"
+        onClick={() => dispatch({ type: "togglePlugins", open: true, surface: "apps" })}>
+        <span className="inline-flex items-center gap-1"><Link2 size={12} aria-hidden="true" /> {t("outcomes.connectApp", { app: appLabels.get(input.app ?? "") ?? input.label })}</span>
+      </button>
+    );
+  };
+
+  return (
+    <li className="rounded-xl border border-hairline/40 bg-card px-3 py-2.5">
+      <div className="flex items-center gap-3">
+        {bot
+          ? <SanRemesAvatar color={bot.look.color} bodyId={bot.look.mascotBody} size={32} animated={false} label={bot.name} />
+          : <Users size={16} aria-hidden="true" className="shrink-0 text-ink-secondary" />}
+        <div className="min-w-0 flex-1">
+          <p className="truncate text-[13px] font-medium text-ink">{template.name}</p>
+          <CapabilityBadges badges={badges} />
+        </div>
+        <button type="button" disabled={!canStart || busy} data-primary={primary || undefined}
+          onClick={start} title={blocked ? t(blocked) : missing.length ? t("outcomes.startNeedsInputs") : undefined}
+          className="ui-button ui-button-sm shrink-0 touch:min-h-10">
+          {busy ? t("clarity.systems.using") : t("outcomes.start")}
+        </button>
+        {onDelete && (
+          <button type="button" onClick={onDelete} aria-label={t("savedTemplates.delete")} title={t("savedTemplates.delete")}
+            className="flex size-7 shrink-0 items-center justify-center rounded-full text-ink-secondary transition-colors hover:bg-ink/[0.06] hover:text-ink">
+            <X size={14} aria-hidden="true" />
+          </button>
+        )}
+      </div>
+      <div className="mt-2 border-t border-hairline/40 pt-2 text-[12px] leading-5 text-ink-secondary">
+        <p className="font-medium text-ink">{t("outcomes.needs")}</p>
+        {(template.inputs ?? []).length === 0 && <p>{t("outcomes.needsNothing")}</p>}
+        {(template.inputs ?? []).map((input) => (
+          <p key={input.id} className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-0.5">
+            {statusIcon(status(input))}
+            <span>{input.label}</span>
+            {inputAction(input)}
+          </p>
+        ))}
+        {template.does && (
+          <p className="mt-1">
+            <span className="font-medium text-ink">{t("outcomes.does")}: </span>
+            {template.does}
+          </p>
+        )}
+        <p className="mt-1">
+          <span className="font-medium text-ink">{t("outcomes.gets")}: </span>
+          {template.outcome}
+        </p>
+      </div>
+      {blocked && <p className="mt-1.5 text-[12px] leading-4 text-ink-tertiary">{t(blocked)}</p>}
+      {missing.length > 0 && !blocked && (
+        <button type="button" onClick={skipMissing}
+          className="mt-1.5 rounded text-[12px] leading-4 text-ink-secondary underline-offset-2 hover:text-ink hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-focus">
+          {t("outcomes.startWithout")}
+        </button>
+      )}
+      {attachError && <p role="alert" className="mt-1.5 text-[12px] leading-4 text-danger">{attachError}</p>}
+      {starter.useError && <p role="alert" className="mt-1.5 text-[12px] leading-4 text-danger">{starter.useError}</p>}
+      <input ref={fileRef} type="file" hidden
+        onChange={(event) => {
+          const file = event.target.files?.[0];
+          if (file && activeFileInput) void attachFile(activeFileInput, file);
+          event.target.value = "";
+        }} />
+      <input ref={folderRef} type="file" hidden multiple {...{ webkitdirectory: "" }}
+        onChange={(event) => { onFolderFiles(event.target.files); event.target.value = ""; }} />
+      {starter.dialog}
+    </li>
+  );
+}

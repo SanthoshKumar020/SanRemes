@@ -1,0 +1,166 @@
+// @vitest-environment happy-dom
+import { act, createElement } from "react";
+import { flushSync } from "react-dom";
+import { createRoot, type Root } from "react-dom/client";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
+import { setLocale } from "@/lib/i18n";
+import { OUTCOME_TEMPLATES } from "@/lib/outcome-templates";
+import type { ConfigStatus } from "@/state/store";
+
+const mocks = vi.hoisted(() => ({
+  state: {} as import("@/state/store").AppState,
+  dispatch: vi.fn(),
+  startTemplate: vi.fn(),
+  startOutcome: {
+    startTemplate: (...args: unknown[]) => mocks.startTemplate(...args),
+    startRecommendation: vi.fn(),
+    systemBusyId: null as string | null,
+    useError: "",
+    dialog: null,
+  },
+}));
+
+vi.mock("@/state/store", async (original) => {
+  const actual = await original<typeof import("@/state/store")>();
+  return {
+    ...actual,
+    useStore: () => ({ state: mocks.state, dispatch: mocks.dispatch }),
+  };
+});
+vi.mock("@/lib/start-outcome", async (original) => {
+  const actual = await original<typeof import("@/lib/start-outcome")>();
+  return { ...actual, useStartOutcome: () => mocks.startOutcome };
+});
+vi.mock("@/lib/app-catalog-cache", async (original) => {
+  const actual = await original<typeof import("@/lib/app-catalog-cache")>();
+  return {
+    ...actual,
+    loadAppCards: async () => new Map([["postiz", { slug: "postiz", label: "Postiz", blurb: "", logo: null, domain: null }]]),
+  };
+});
+vi.mock("@/lib/composer-attachments", async (original) => {
+  const actual = await original<typeof import("@/lib/composer-attachments")>();
+  return {
+    ...actual,
+    fileAttachmentFromFile: async (file: File) => ({ kind: "file" as const, id: "att-1", path: `/files/${file.name}`, name: file.name, size: file.size }),
+  };
+});
+
+const { TemplateJobCard } = await import("./TemplateJobCard");
+const { initialState } = await import("@/state/store");
+
+(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+
+const finance = OUTCOME_TEMPLATES.find((template) => template.id === "weekly-finance-review")!;
+const posts = OUTCOME_TEMPLATES.find((template) => template.id === "weekly-posts")!;
+const csv = OUTCOME_TEMPLATES.find((template) => template.id === "clean-csv")!;
+const review = OUTCOME_TEMPLATES.find((template) => template.id === "review-code")!;
+
+let host: HTMLDivElement;
+let root: Root;
+const text = () => host.textContent ?? "";
+const button = (label: string) => [...host.querySelectorAll("button")].find((node) => node.textContent?.trim() === label) ?? null;
+const click = (el: Element | null) => {
+  if (!el) throw new Error("missing element");
+  flushSync(() => (el as HTMLElement).click());
+};
+const ticks = async (n = 10) => { for (let i = 0; i < n; i++) await Promise.resolve(); };
+
+function render(template: (typeof OUTCOME_TEMPLATES)[number]) {
+  flushSync(() => root.render(createElement(TemplateJobCard, { template })));
+}
+
+beforeEach(() => {
+  setLocale("en");
+  localStorage.clear();
+  mocks.startTemplate.mockClear();
+  mocks.dispatch.mockClear();
+  mocks.state = { ...initialState, config: { postiz: { configured: false } } as unknown as ConfigStatus, bots: [], selectedId: "" };
+  host = document.createElement("div");
+  document.body.append(host);
+  root = createRoot(host);
+});
+afterEach(() => {
+  flushSync(() => root.unmount());
+  host.remove();
+});
+
+describe("TemplateJobCard", () => {
+  it("shows the checklist: what it needs, what it does, what you get", () => {
+    render(finance);
+    expect(text()).toContain("Needs");
+    expect(text()).toContain("A budget file");
+    expect(text()).toContain("Reads your budget file");
+    expect(text()).toContain("A review of this week's spending");
+    expect(text()).toContain("Can read files");
+  });
+
+  it("keeps Start shut until the budget file is attached, then starts with it", async () => {
+    render(finance);
+    expect(button("Start")?.disabled).toBe(true);
+    expect(button("Attach file")).not.toBeNull();
+    const input = host.querySelector('input[type="file"]') as HTMLInputElement;
+    const file = new File(["a,b\n1,2\n"], "budget.csv", { type: "text/csv" });
+    Object.defineProperty(input, "files", { value: [file] });
+    await act(async () => {
+      click(button("Attach file"));
+      input.dispatchEvent(new Event("change", { bubbles: true }));
+      await ticks();
+    });
+    expect(text()).toContain("Attached: budget.csv");
+    expect(button("Start")?.disabled).toBe(false);
+    click(button("Start"));
+    expect(mocks.startTemplate).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({ id: "weekly-finance-review" }),
+      expect.objectContaining({ attachments: [expect.objectContaining({ name: "budget.csv" })], missingInputs: [] }),
+    );
+  });
+
+  it("starts without the file when the person explicitly skips it, and names the gap", () => {
+    render(finance);
+    expect(button("Start without it")).not.toBeNull();
+    click(button("Start without it"));
+    expect(text()).toContain("Skipped");
+    expect(button("Start")?.disabled).toBe(false);
+    click(button("Start"));
+    expect(mocks.startTemplate).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({ id: "weekly-finance-review" }),
+      expect.objectContaining({ attachments: [], missingInputs: ["A budget file"] }),
+    );
+  });
+
+  it("keeps the posts job shut while Postiz is disconnected, and offers the setup action", () => {
+    render(posts);
+    expect(button("Start")?.disabled).toBe(true);
+    expect(text()).toContain("Needs Postiz");
+    expect(text()).toContain("Needs Postiz connected first");
+    click(button("Connect Postiz"));
+    expect(mocks.dispatch).toHaveBeenCalledWith({ type: "togglePlugins", open: true, surface: "apps" });
+  });
+
+  it("offers the posts job once Postiz is connected", () => {
+    mocks.state = { ...mocks.state, config: { postiz: { configured: true } } as unknown as ConfigStatus };
+    render(posts);
+    expect(button("Start")?.disabled).toBe(false);
+    expect(text()).not.toContain("Needs Postiz connected first");
+  });
+
+  it("starts the messy-file job at once on its sample, and says so", () => {
+    render(csv);
+    expect(text()).toContain("Sample: messy-sales.csv");
+    expect(button("Start")?.disabled).toBe(false);
+    click(button("Start"));
+    expect(mocks.startTemplate).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({ id: "clean-csv" }),
+      expect.objectContaining({ sample: true, missingInputs: [] }),
+    );
+  });
+
+  it("asks for the project folder before the code review starts", () => {
+    render(review);
+    expect(button("Start")?.disabled).toBe(true);
+    expect(text()).toContain("A project folder");
+    expect(button("Choose folder")).not.toBeNull();
+  });
+});

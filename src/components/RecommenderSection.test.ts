@@ -160,7 +160,7 @@ describe("RecommenderSection", () => {
     expect(document.querySelector("[data-new-bot-dialog]")).toBeNull();
   });
 
-  it("starting a bot job asks for a file when the sample cannot load", async () => {
+  it("starting a bot job sends nothing when the sample cannot load, and still opens the chat", async () => {
     fetchMock.mockResolvedValue({ ok: false, headers: { get: () => "text/csv" }, text: async () => "" });
     render();
     click(rowButton("Clean up a messy CSV"));
@@ -168,11 +168,8 @@ describe("RecommenderSection", () => {
       click([...document.querySelectorAll("button")].find((one) => one.textContent?.trim() === "Create") ?? null);
       for (let i = 0; i < 10; i++) await Promise.resolve();
     });
-    expect(dispatched).toContainEqual({
-      type: "send", botId: "bot-new",
-      text: "I have a messy CSV to clean. Ask me to attach it, then tell me what is in it and what is messy before you change anything.",
-      threadId: "thread-new",
-    });
+    expect(dispatched.filter((action) => action.type === "send")).toEqual([]);
+    expect(openBotMock).toHaveBeenCalled();
   });
 
   it("a suggested bot opens the review without sending anything on create", () => {

@@ -1,0 +1,167 @@
+// @vitest-environment happy-dom
+import { act, createElement } from "react";
+import { flushSync } from "react-dom";
+import { createRoot, type Root } from "react-dom/client";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
+import { setLocale } from "@/lib/i18n";
+import type { AppState, Bot, Message } from "@/state/store";
+import { listSavedTemplates } from "@/lib/saved-templates";
+
+const fixture = vi.hoisted(() => ({
+  api: vi.fn(),
+  dispatch: vi.fn(),
+  openBot: vi.fn(),
+  openWindow: vi.fn(),
+  state: {} as AppState,
+}));
+vi.mock("@/state/store", async (original) => {
+  const actual = await original<typeof import("@/state/store")>();
+  return {
+    ...actual,
+    api: (...args: unknown[]) => fixture.api(...args),
+    useStore: () => ({ state: fixture.state, dispatch: fixture.dispatch }),
+    openBot: (...args: unknown[]) => fixture.openBot(...args),
+  };
+});
+
+const { ResultsShelf } = await import("./ResultsShelf");
+const { initialState } = await import("@/state/store");
+
+(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+
+const TABLE_TEXT = "Here is the tidy table:\n\n| order_id | product |\n| --- | --- |\n| 1001 | Wireless Mouse |";
+const message = (over: Partial<Message> & { id: string }): Message => ({
+  role: "bot", kind: "text", at: 1, ...over,
+} as unknown as Message);
+const bot = (over: Partial<Bot> & { id: string; threadId: string }): Bot => ({
+  name: "Ada", messages: [], tasks: [], hidden: false, ...over,
+} as unknown as Bot);
+
+let host: HTMLDivElement;
+let root: Root;
+const text = () => host.textContent ?? "";
+const row = (title: string) => [...host.querySelectorAll("li")].find((li) => li.textContent?.includes(title)) ?? null;
+const rowButton = (title: string, label: string) =>
+  [...(row(title)?.querySelectorAll("button") ?? [])].find((node) => node.textContent?.trim() === label) ?? null;
+const click = (el: Element | null) => {
+  if (!el) throw new Error("missing element");
+  flushSync(() => (el as HTMLElement).click());
+};
+const ticks = async (n = 10) => { for (let i = 0; i < n; i++) await Promise.resolve(); };
+
+const anchorClicks: Array<{ href: string; download: string }> = [];
+let anchorClickSpy: ReturnType<typeof vi.spyOn>;
+
+beforeEach(() => {
+  setLocale("en");
+  localStorage.clear();
+  anchorClicks.length = 0;
+  fixture.api.mockReset();
+  fixture.dispatch.mockReset();
+  fixture.openBot.mockReset();
+  fixture.openWindow.mockReset();
+  fixture.api.mockResolvedValue({ path: "/home/user/Downloads/sales.csv" });
+  anchorClickSpy = vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(function (this: HTMLAnchorElement) {
+    anchorClicks.push({ href: this.href, download: this.download });
+  });
+  vi.stubGlobal("URL", { ...URL, createObjectURL: () => "blob:fake", revokeObjectURL: () => {} });
+  window.open = fixture.openWindow as unknown as typeof window.open;
+  fixture.state = {
+    ...initialState,
+    config: {
+      ...initialState.config,
+      onboarding: {
+        completedAt: "2026-11-30", version: 1, reelSeen: false, hintsSeen: [],
+        firstWin: { threadId: "t1", templateId: "clean-csv", startedAt: 100 },
+      },
+    },
+    bots: [
+      bot({ id: "bot-1", threadId: "t1", name: "Ada", messages: [message({ id: "m2", at: 200, turnCompletedAt: 200, text: TABLE_TEXT })] }),
+      bot({ id: "bot-2", threadId: "t2", name: "Bo", messages: [message({ id: "m3", at: 300, dataResult: { botId: "bot-2", cardId: "c1", title: "Sales by product", kind: "table" } })] }),
+      bot({ id: "bot-3", threadId: "t3", name: "Cy", messages: [message({ id: "m4", at: 400, attachments: [{ kind: "file", path: "/files/report.pdf", mime: "application/pdf", name: "report.pdf" }] })] }),
+      bot({ id: "bot-4", threadId: "t4", name: "Di", messages: [message({ id: "m5", at: 500, text: "A plain reply with no result." })] }),
+    ],
+    groups: [],
+  } as unknown as AppState;
+  host = document.createElement("div");
+  document.body.append(host);
+  root = createRoot(host);
+});
+afterEach(async () => {
+  await act(async () => root.unmount());
+  host.remove();
+  anchorClickSpy.mockRestore();
+  vi.unstubAllGlobals();
+});
+
+function render() {
+  flushSync(() => root.render(createElement(ResultsShelf)));
+}
+
+describe("ResultsShelf", () => {
+  it("lists the completed results with Open, Download, and Go to chat — and nothing else", () => {
+    render();
+    expect(text()).toContain("Results");
+    expect(text()).toContain("Here is the tidy table:");
+    expect(text()).toContain("Sales by product");
+    expect(text()).toContain("report.pdf");
+    expect(text()).not.toContain("A plain reply with no result.");
+    for (const title of ["Here is the tidy table:", "Sales by product", "report.pdf"]) {
+      expect(rowButton(title, "Open")).not.toBeNull();
+      expect(rowButton(title, "Download")).not.toBeNull();
+      expect(rowButton(title, "Go to chat")).not.toBeNull();
+    }
+  });
+
+  it("stays hidden until a first result lands", () => {
+    fixture.state = { ...fixture.state, bots: [bot({ id: "bot-4", threadId: "t4", name: "Di", messages: [message({ id: "m5", at: 500, text: "A plain reply." })] })] } as unknown as AppState;
+    render();
+    expect(text()).not.toContain("Results");
+  });
+
+  it("opens a table result in its chat and focuses the message", () => {
+    render();
+    click(rowButton("Here is the tidy table:", "Open"));
+    expect(fixture.openBot).toHaveBeenCalled();
+    expect(fixture.dispatch).toHaveBeenCalledWith({ type: "focusMessage", threadId: "t1", messageId: "m2" });
+  });
+
+  it("opens a data result on its card, and downloads it as CSV to a saved path", async () => {
+    render();
+    click(rowButton("Sales by product", "Open"));
+    expect(fixture.dispatch).toHaveBeenCalledWith({ type: "openDataResult", botId: "bot-2", cardId: "c1" });
+    await act(async () => {
+      click(rowButton("Sales by product", "Download"));
+      await ticks();
+    });
+    expect(fixture.api).toHaveBeenCalledWith("/api/bots/bot-2/data/export", expect.objectContaining({ method: "POST" }));
+    expect(text()).toContain("Saved to /home/user/Downloads/sales.csv");
+  });
+
+  it("downloads a table as CSV and a file from its attachment URL", () => {
+    render();
+    click(rowButton("Here is the tidy table:", "Download"));
+    expect(anchorClicks[0]).toEqual({ href: "blob:fake", download: "Here is the tidy table:.csv" });
+    click(rowButton("report.pdf", "Download"));
+    expect(anchorClicks[1]).toEqual({ href: expect.stringContaining("/api/attachments/report.pdf"), download: "report.pdf" });
+  });
+
+  it("goes to the chat a result came from", () => {
+    render();
+    click(rowButton("report.pdf", "Go to chat"));
+    expect(fixture.openBot).toHaveBeenCalled();
+  });
+
+  it("saves the first-win result as a reusable template, without its file", () => {
+    render();
+    const save = rowButton("Here is the tidy table:", "Save as template");
+    expect(save).not.toBeNull();
+    click(save);
+    expect(listSavedTemplates()).toHaveLength(1);
+    expect(listSavedTemplates()[0]?.sourceTemplateId).toBe("clean-csv");
+    expect(listSavedTemplates()[0]?.firstTask).toContain("Ask me to attach it");
+    expect(text()).toContain("Saved as a template");
+    expect(rowButton("Sales by product", "Save as template")).toBeNull();
+  });
+});
