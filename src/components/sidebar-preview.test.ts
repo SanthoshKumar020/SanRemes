@@ -16,7 +16,7 @@ describe("sidebar previews", () => {
     expect(botPreview(waiting, [step("Sign in to GitHub."), step("Approve the payment.")], [], false)).toBe("Waiting for you: Approve the payment.");
     expect(botPreview(waiting, [step("Sign in to GitHub."), step("Approve the payment.", { done: true })], [], false)).toBe("Waiting for you: Sign in to GitHub.");
     expect(waitingHandoffPreview([step("Sign in to GitHub.", { expired: true })])).toBeNull();
-    expect(botPreview(waiting, [message({ text: "Which one?" })], [], false)).toBe("Waiting for you…");
+    expect(botPreview(waiting, [message({ text: "Which one?" })], [], false)).toBe("Needs you");
   });
 
   it("shows a bot's reply, not the screen frame its computer turn ended with", () => {

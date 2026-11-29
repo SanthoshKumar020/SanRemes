@@ -23,7 +23,7 @@ describe("hand-off status chip", () => {
     expect(handoffStatusText(line({ state: "claimed" }))).toBe("Claimed");
     expect(handoffStatusText(line({ state: "working" }))).toBe("Working");
     expect(handoffStatusText(line({ state: "waiting", waitingOn: { kind: "bot", name: "Writer" } }))).toBe("Waiting on Writer");
-    expect(handoffStatusText(line({ state: "waiting", waitingOn: { kind: "person" } }))).toBe("Waiting on you");
+    expect(handoffStatusText(line({ state: "waiting", waitingOn: { kind: "person" } }))).toBe("Needs you");
     expect(handoffStatusText(line({ state: "done" }))).toBe("Done");
     expect(handoffStatusText(line({ state: "failed", why: "The engine stalled" }))).toBe("Failed: The engine stalled");
     expect(handoffStatusText(line({ state: "failed" }))).toBe("Failed");
@@ -57,7 +57,7 @@ describe("hand-off status chip", () => {
     const { handoff: _none, ...plain } = task;
     expect(attentionRowStatus(task).label).toBe("Working · for Mira");
     expect(attentionRowStatus({ ...task, busy: false, waitingForTeammates: true, handoff: line({ state: "waiting", waitingOn: { kind: "bot", name: "Writer" } }) }).label).toBe("Waiting on Writer");
-    expect(attentionRowStatus({ ...task, busy: false, activity: "waiting-on-you", handoff: line({ state: "waiting", waitingOn: { kind: "person" } }) }).label).toBe("Waiting on you");
-    expect(attentionRowStatus({ ...plain, busy: false, activity: "waiting-on-you" }).label).toBe("Waiting");
+    expect(attentionRowStatus({ ...task, busy: false, activity: "waiting-on-you", handoff: line({ state: "waiting", waitingOn: { kind: "person" } }) }).label).toBe("Needs you");
+    expect(attentionRowStatus({ ...plain, busy: false, activity: "waiting-on-you" }).label).toBe("Needs you");
   });
 });

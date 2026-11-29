@@ -1,15 +1,20 @@
+import { useRef } from "react";
+
 import { api, useStore, type Bot } from "@/state/store";
 import { usePowerMode } from "@/lib/interface-mode";
+import { focusComposer } from "@/lib/focus-composer";
 import { t } from "@/lib/i18n";
 import { BotAvatar } from "./Avatar";
 import { RenameTitle } from "./RenameTitle";
 
-/** A chat with no messages yet: the bot, its name (renamable in Power) and what it is for. */
+/** A chat with no messages yet: the bot, its name (renamable in Power) and what it is for, with one action that
+ * puts the keyboard in the message field. */
 export function EmptyChat({ bot }: { bot: Bot }) {
   const { dispatch } = useStore();
   const power = usePowerMode();
+  const rootRef = useRef<HTMLDivElement>(null);
   return (
-    <div className="flex flex-1 flex-col items-center justify-center gap-3 py-24 text-center">
+    <div ref={rootRef} className="flex flex-1 flex-col items-center justify-center gap-3 py-24 text-center">
       <BotAvatar bot={bot} state="idle" size={64} motion="none" motionKey={0} />
       {!power ? <div className="text-[17px] font-semibold text-ink">{bot.name}</div> : <RenameTitle
         value={bot.name}
@@ -28,6 +33,13 @@ export function EmptyChat({ bot }: { bot: Bot }) {
       <div className="max-w-[360px] text-[13px] leading-[18px] text-ink-secondary">
         {bot.description || t("chat.emptyPrompt")}
       </div>
+      <button
+        type="button"
+        onClick={() => focusComposer(rootRef.current)}
+        className="ui-button ui-button-primary ui-button-pill mt-1"
+      >
+        {t("clarity.chat.emptyAction")}
+      </button>
     </div>
   );
 }

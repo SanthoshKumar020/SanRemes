@@ -197,7 +197,7 @@ describe("bot-first sidebar", () => {
     fixture.showThreads = false;
     const quiet = { ...bot, tasks: [], projects: [], unread: false };
     const waiting = renderToStaticMarkup(createElement(BotListItem, rowProps("comfortable", { ...quiet, activity: "waiting-on-you" })));
-    expect(waiting).toContain('data-testid="waiting-dot" title="Waiting for you…" class="size-2 shrink-0 rounded-full bg-warning"');
+    expect(waiting).toContain('data-testid="waiting-dot" title="Needs you" class="size-2 shrink-0 rounded-full bg-warning"');
     expect(waiting).not.toContain(">!<");
     expect(waiting).not.toContain("font-semibold text-warning");
     expect(waiting).not.toContain('role="status"');
@@ -410,7 +410,7 @@ describe("bot-first sidebar", () => {
     expect(markup).not.toContain("Expand Atlas threads");
     expect(markup).toContain('data-testid="waiting-dot"');
     for (const id of ["approval", "working", "queued", "unread"]) expect(markup).toContain(`data-sidebar-activity-row="${id}"`);
-    expect(markup).toContain('aria-label="Atlas: Review permission · Waiting for you…"');
+    expect(markup).toContain('aria-label="Atlas: Review permission · Needs you"');
     expect(markup).toContain('aria-label="Atlas: Next job · Queued"');
     expect(markup).toContain('aria-label="Atlas: Finished reply · Unread"');
   });

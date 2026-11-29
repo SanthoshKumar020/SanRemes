@@ -21,6 +21,9 @@ import { ProfileFields } from "../../ProfileSettings";
 import { RemoteTeammatesSettings } from "../../RemoteTeammatesSettings";
 import { RoomTurnTimeoutSettings } from "../../RoomTurnTimeoutSettings";
 import { SavedStepsRow } from "../../SavedStepsRow";
+import { WorkflowsSection } from "../../WorkflowsSection";
+import { WatchSection } from "../../WatchSection";
+import { ComputerSessionsSection } from "../../ComputerSessionsSection";
 import { Card, SettingRow, SettingsDisclosureRow, SettingsFoldRow, SettingsGroup, SettingsRows } from "../../SettingsPrimitives";
 import { KEY_SECTIONS } from "../../keys/key-catalog";
 import { DesktopKinds } from "../DesktopKinds";
@@ -113,7 +116,7 @@ export function DesktopsPage({ listed }: { listed?: boolean }) {
         </SettingsDisclosureRow>
       </AdminOnly>
     )}
-    {ctx.savedSteps && <PowerSection anchor="automation"><SettingsGroup label={t("settings.desktops.automation")} block="automation"><SettingsRows><SavedStepsRow /></SettingsRows></SettingsGroup></PowerSection>}
+    {ctx.savedSteps && <PowerSection anchor="automation"><SettingsGroup label={t("settings.desktops.automation")} block="automation"><SettingsRows><SavedStepsRow /></SettingsRows></SettingsGroup><WorkflowsSection /><WatchSection /><ComputerSessionsSection /></PowerSection>}
   </>;
 }
 

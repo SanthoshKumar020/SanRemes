@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-import { createElement } from "react";
+import { act, createElement } from "react";
 import { flushSync } from "react-dom";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -34,9 +34,23 @@ vi.mock("@/state/inbox", async (original) => {
   const actual = await original<typeof import("@/state/inbox")>();
   return { ...actual, useInboxView: () => inboxView, useInboxSupport: () => inboxSupport, openInbox: (...args: Parameters<typeof actual.openInbox>) => openInboxMock(...args) };
 });
+const attachThreadMock = vi.fn(async (..._args: unknown[]) => {});
+let mockSystems: Array<{ id: string; name: string; description: string; builtin: boolean }> = [];
+vi.mock("@/lib/systems", () => ({
+  attachThread: (...args: unknown[]) => attachThreadMock(...args),
+  useSystems: () => ({
+    systems: mockSystems, botDefaults: {}, threadAttachments: {}, loading: false, error: false,
+    refresh: async () => ({ systems: mockSystems, botDefaults: {}, threadAttachments: {} }),
+  }),
+}));
 
-const { HomeDashboard, recentConversations, guideSteps, homeGuideDismissed, homeGuideComputerOpened, markHomeGuideComputerOpened } = await import("./HomeDashboard");
+const { HomeDashboard, recentConversations, guideSteps, briefCompletedToday, homeGuideDismissed, homeGuideComputerOpened } = await import("./HomeDashboard");
 const { initialState } = await import("@/state/store");
+const { consumeRequestedTeamView } = await import("@/lib/team-view");
+
+(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+
+const SYSTEM = (id: string, name: string, description: string) => ({ id, name, description, builtin: true });
 
 const makeMessage = (over: Record<string, unknown> = {}): Message => ({
   id: "m1", role: "user", kind: "text", text: "Hello", at: 1000, ...over,
@@ -70,6 +84,14 @@ beforeEach(() => {
   openThreadMock.mockClear();
   openInboxMock.mockClear();
   apiMock.mockClear();
+  apiMock.mockImplementation(async (..._args: unknown[]) => ({}));
+  attachThreadMock.mockClear();
+  mockSystems = [
+    SYSTEM("system-game-dev-team", "Game Dev Team", "Game dev crew: one vertical slice at a time."),
+    SYSTEM("system-tamil-reel-script", "Tamil Reel Script", "Simple, emotional Tamil stories."),
+    SYSTEM("system-100x-marketing", "100x Marketing", "Four-agent growth crew."),
+    SYSTEM("system-code-review", "Code Review", "Review for correctness, security and the repo's own rules."),
+  ];
   teamPeople = null;
   inboxView = null;
   inboxSupport = "unknown";
@@ -199,7 +221,7 @@ describe("HomeDashboard", () => {
     render();
     expect(text()).toContain("Active bots");
     expect(text()).toContain("Working");
-    expect(text()).toContain("Waiting on you");
+    expect(text()).toContain("Needs you");
     expect(text()).not.toMatch(/\d+ waiting/);
   });
 
@@ -242,10 +264,48 @@ describe("HomeDashboard", () => {
     expect(openInboxMock).toHaveBeenCalledExactlyOnceWith({ reading: "row-1" });
   });
 
-  it("getting-started list dismisses and stays gone", () => {
+  it("explains the product in one line under the greeting", () => {
     render();
-    expect(host.querySelector('[data-home-section="guide"]')).not.toBeNull();
-    expect(text()).toContain("Create your first bot");
+    expect(text()).toContain("A team of AI bots that does the work and checks with you first.");
+  });
+
+  it("install a team lands on the Team page's ready-teams gallery", () => {
+    render();
+    click(button("Install a team"));
+    expect(dispatched).toContainEqual({ type: "showTeam" });
+    expect(consumeRequestedTeamView()).toBe("systems");
+  });
+
+  it("create something sends a first message to the main bot and opens its chat", () => {
+    state = { ...state, bots: [makeBot()], selectedId: "bot-1" };
+    render();
+    click(button("Create something"));
+    expect(dispatched).toContainEqual({ type: "send", botId: "bot-1", text: "I want to create something. Help me start.", threadId: "thread-1" });
+    expect(openBotMock).toHaveBeenCalled();
+  });
+
+  it("open computer opens the first bot's computer when none is selected", () => {
+    state = {
+      ...state,
+      bots: [makeBot({ messages: [makeMessage()] })],
+      instances: [makeInstance("available")],
+    };
+    render();
+    expect(button("Open computer")?.disabled).toBe(false);
+    click(button("Open computer"));
+    expect(dispatched).toContainEqual({ type: "toggleComputer", open: true, botId: "bot-1" });
+    expect(homeGuideComputerOpened()).toBe(true);
+  });
+
+  it("getting-started asks one question and dismisses forever", () => {
+    render();
+    const guide = host.querySelector('[data-home-section="guide"]');
+    expect(guide).not.toBeNull();
+    expect(guide?.textContent).toContain("What do you want to achieve today?");
+    for (const choice of ["Get help with code", "Organize my work", "Create something", "Set up a team"]) {
+      expect(guide?.textContent).toContain(choice);
+    }
+    expect(guide?.textContent).not.toContain("Create your first bot");
     click(host.querySelector('[data-home-section="guide"] button[aria-label="Dismiss"]'));
     expect(host.querySelector('[data-home-section="guide"]')).toBeNull();
     expect(homeGuideDismissed()).toBe(true);
@@ -253,8 +313,7 @@ describe("HomeDashboard", () => {
     expect(host.querySelector('[data-home-section="guide"]')).toBeNull();
   });
 
-  it("getting-started list stays gone once every step is done", () => {
-    markHomeGuideComputerOpened();
+  it("getting-started stays gone once a first message exists, and the ready card shows", () => {
     state = {
       ...state,
       bots: [makeBot({ messages: [makeMessage()] })],
@@ -265,47 +324,39 @@ describe("HomeDashboard", () => {
     expect(host.querySelector('[data-home-section="guide-ready"]')).not.toBeNull();
   });
 
-  it("getting-started shows only the next step, with how many are done", () => {
+  it("get help with code attaches the code review team and sends a first message", async () => {
+    state = { ...state, bots: [makeBot()], selectedId: "bot-1" };
     render();
-    const guide = host.querySelector('[data-home-section="guide"]');
-    expect(guide?.textContent).toContain("Create your first bot");
-    expect(guide?.textContent).toContain("0 of 4 done");
-    expect(guide?.textContent).not.toContain("Connect a model");
-    expect(guide?.textContent).not.toContain("Send your first message");
-    expect(guide?.textContent).not.toContain("Open your computer");
+    click(button("Get help with code"));
+    await Promise.resolve();
+    await Promise.resolve();
+    expect(attachThreadMock).toHaveBeenCalledWith("thread-1", "system-code-review");
+    expect(dispatched).toContainEqual({ type: "send", botId: "bot-1", text: "I need help with some code. Here is what I am working on:", threadId: "thread-1" });
+    expect(openBotMock).toHaveBeenCalled();
   });
 
-  it("computer step opens the computer and checks itself off", () => {
-    state = {
-      ...state,
-      bots: [makeBot({ messages: [makeMessage()] })],
-      instances: [makeInstance("available")],
-      selectedId: "bot-1",
-    };
+  it("organize my work sends its first message without attaching a team", () => {
+    state = { ...state, bots: [makeBot()], selectedId: "bot-1" };
     render();
-    expect(host.querySelector('[data-home-section="guide"]')?.textContent).toContain("Open your computer");
-    expect(host.querySelector('[data-home-section="guide"]')?.textContent).toContain("3 of 4 done");
-    click(button("Open your computer"));
-    expect(dispatched).toContainEqual({ type: "toggleComputer", open: true, botId: "bot-1" });
-    expect(homeGuideComputerOpened()).toBe(true);
-    expect(button("Open your computer")).toBeNull();
+    click(button("Organize my work"));
+    expect(attachThreadMock).not.toHaveBeenCalled();
+    expect(dispatched).toContainEqual({ type: "send", botId: "bot-1", text: "Help me organize my work today.", threadId: "thread-1" });
   });
 
-  it("computer step opens the first bot's computer when none is selected", () => {
-    state = {
-      ...state,
-      bots: [makeBot({ messages: [makeMessage()] })],
-      instances: [makeInstance("available")],
-    };
+  it("set up a team lands on the Team page's ready-teams gallery", () => {
     render();
-    expect(button("Open your computer")?.disabled).toBe(false);
-    click(button("Open your computer"));
-    expect(dispatched).toContainEqual({ type: "toggleComputer", open: true, botId: "bot-1" });
-    expect(homeGuideComputerOpened()).toBe(true);
+    click(button("Set up a team"));
+    expect(dispatched).toContainEqual({ type: "showTeam" });
+    expect(consumeRequestedTeamView()).toBe("systems");
+  });
+
+  it("a guide choice creates a bot when there is none", () => {
+    render();
+    click(button("Get help with code"));
+    expect(dispatched).toContainEqual({ type: "newBot" });
   });
 
   it("ready card dismisses and stays gone", () => {
-    markHomeGuideComputerOpened();
     state = {
       ...state,
       bots: [makeBot({ messages: [makeMessage()] })],
@@ -323,12 +374,107 @@ describe("HomeDashboard", () => {
     expect(host.querySelector('[data-home-section="guide"]')).toBeNull();
   });
 
-  it("a done step counts in the total and the next step is shown", () => {
-    state = { ...state, bots: [makeBot()] };
+  it("ready teams strip shows the flagship teams first", () => {
     render();
-    const guide = host.querySelector('[data-home-section="guide"]');
-    expect(guide?.textContent).toContain("1 of 4 done");
-    expect(guide?.textContent).toContain("Connect a model");
-    expect(guide?.textContent).not.toContain("Create your first bot");
+    const strip = host.querySelector('[data-home-section="systems"]');
+    expect(strip?.textContent).toContain("Ready teams");
+    expect(strip?.textContent).toContain("Game Dev Team");
+    expect(strip?.textContent).toContain("Game dev crew: one vertical slice at a time.");
+    expect((strip?.textContent ?? "").indexOf("Game Dev Team")).toBeLessThan((strip?.textContent ?? "").indexOf("Tamil Reel Script"));
+  });
+
+  it("ready teams strip opens a chat with the team attached", async () => {
+    state = { ...state, bots: [makeBot()], selectedId: "bot-1" };
+    render();
+    const strip = host.querySelector('[data-home-section="systems"]');
+    const use = [...(strip?.querySelectorAll("button") ?? [])].find((one) => one.textContent?.trim() === "Use in chat");
+    click(use ?? null);
+    await Promise.resolve();
+    await Promise.resolve();
+    expect(attachThreadMock).toHaveBeenCalledWith("thread-1", "system-game-dev-team");
+    expect(openBotMock).toHaveBeenCalled();
+  });
+
+  it("goals section lists goals across bots with their status", async () => {
+    apiMock.mockImplementation(async (...args: unknown[]) => {
+      const path = args[0];
+      if (typeof path === "string" && path.endsWith("/goals")) {
+        return { goals: [{ id: "g1", title: "Ship the game", status: "active", createdAt: 1, updatedAt: 2 }] };
+      }
+      return {};
+    });
+    state = { ...state, bots: [makeBot()], selectedId: "bot-1" };
+    await act(async () => {
+      root.render(createElement(HomeDashboard));
+      await Promise.resolve();
+      await Promise.resolve();
+    });
+    const goals = host.querySelector('[data-home-section="goals"]');
+    expect(goals?.textContent).toContain("Ship the game");
+    expect(goals?.textContent).toContain("Ada");
+    expect(goals?.textContent).toContain("Active");
+    expect(goals?.textContent).toContain("0 of 1 done");
+  });
+
+  it("goals section stays empty, with one fetch per bot, when the server cannot be reached", async () => {
+    apiMock.mockRejectedValue(new Error("down"));
+    state = { ...state, bots: [makeBot()], selectedId: "bot-1" };
+    await act(async () => {
+      root.render(createElement(HomeDashboard));
+      await Promise.resolve();
+      await Promise.resolve();
+    });
+    const goals = host.querySelector('[data-home-section="goals"]');
+    expect(goals?.textContent).toContain("No goals yet. Ask a bot in chat to set one.");
+    expect(apiMock.mock.calls.filter(([path]) => typeof path === "string" && path.endsWith("/goals"))).toHaveLength(1);
+  });
+
+  it("goals section is one line and one action with no goals", () => {
+    render();
+    const goals = host.querySelector('[data-home-section="goals"]');
+    expect(goals?.textContent).toContain("No goals yet. Ask a bot in chat to set one.");
+    click(button("New chat"));
+    expect(dispatched).toContainEqual({ type: "newBot" });
+  });
+});
+
+describe("briefCompletedToday", () => {
+  it("takes each bot's latest finished turn today", () => {
+    const now = Date.now();
+    const bots = [makeBot({
+      messages: [
+        makeMessage({ role: "bot", kind: "text", text: "Old", at: now - 90000, turnCompletedAt: now - 90000 }),
+        makeMessage({ role: "bot", kind: "text", text: "Done today", at: now - 1000, turnCompletedAt: now - 1000 }),
+      ],
+    })];
+    const rows = briefCompletedToday(bots, now);
+    expect(rows).toHaveLength(1);
+    expect(rows[0]?.detail).toBe("Done today");
+  });
+
+  it("ignores unfinished turns, user messages and yesterday's work", () => {
+    const now = Date.now();
+    const start = new Date(now);
+    start.setHours(0, 0, 0, 0);
+    const bots = [
+      makeBot({ messages: [makeMessage({ role: "bot", kind: "text", text: "Working", at: now })] }),
+      makeBot({ id: "bot-2", threadId: "thread-2", name: "Bo", messages: [makeMessage({ role: "bot", kind: "text", text: "Yesterday", at: start.getTime() - 1000, turnCompletedAt: start.getTime() - 1000 })] }),
+      makeBot({ id: "bot-3", threadId: "thread-3", name: "Cy", hidden: true, messages: [makeMessage({ role: "bot", kind: "text", text: "Hidden", at: now, turnCompletedAt: now })] }),
+    ];
+    expect(briefCompletedToday(bots, now)).toEqual([]);
+  });
+
+  it("shows the brief's finished work and its empty line", () => {
+    const now = Date.now();
+    state = {
+      ...state,
+      bots: [makeBot({ messages: [makeMessage({ role: "bot", kind: "text", text: "Finished the draft", at: now, turnCompletedAt: now })] })],
+    };
+    render();
+    const brief = host.querySelector('[data-home-section="brief"]');
+    expect(brief?.textContent).toContain("Today");
+    expect(brief?.textContent).toContain("What your bots finished");
+    expect(brief?.textContent).toContain("Finished the draft");
+    expect(brief?.textContent).toContain("Nothing needs you right now.");
   });
 });

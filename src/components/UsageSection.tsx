@@ -16,6 +16,7 @@ import { Select } from "./Select";
 import { UsageBudgetCards, type BudgetState } from "./UsageBudget";
 import { UsageCapsCard, type UsageCapView } from "./UsageCaps";
 import { TraceView } from "./usage/TraceView";
+import { CostDashboard } from "./usage/CostDashboard";
 import { LiveBadge, modelName } from "./usage/TraceWaterfall";
 import { UsageInsightsPanel, type InsightMetric } from "./usage/UsageInsights";
 
@@ -348,6 +349,7 @@ export function UsageSection() {
           {error && <p role="alert" className="px-1 text-[12px] text-danger">{error}</p>}
           {insights}
           <CostCaveats summary={summary} />
+          <CostDashboard range={range} version={version} />
           <SettingsGroup label={t("usage.page.runs")} block="runs" footnote={untimed ? t("usage.page.untimedNote") : undefined}>
             <SettingsRows>
               {list && !list.roots.length && <SettingsEmptyRow>{t("usage.page.runsEmpty")}</SettingsEmptyRow>}
@@ -383,6 +385,7 @@ export function UsageSection() {
         <>
           {insights}
           <CostCaveats summary={summary} />
+          <CostDashboard range={range} version={version} />
           <WhereItWent range={range} version={version} />
           <section className="rounded-2xl border border-hairline/50 bg-card p-2" aria-label={t("usage.page.runs")}>
             <div className="px-3 pb-1 pt-3">

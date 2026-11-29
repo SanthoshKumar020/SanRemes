@@ -1,5 +1,5 @@
 import { useMemo, useState } from "react";
-import { ChevronRight, Inbox, MessageSquarePlus, Monitor, Plus, X } from "lucide-react";
+import { ChevronRight, Inbox, MessageSquarePlus, Monitor, PenLine, Plus, Users, X } from "lucide-react";
 import { cn } from "@/lib/cn";
 import { t } from "@/lib/i18n";
 import { relativeTime } from "@/lib/memory";
@@ -8,6 +8,11 @@ import { api, openBot, openThread, useStore, type Bot as StoreBot } from "@/stat
 import { openInbox, useInboxSupport, useInboxView } from "@/state/inbox";
 import { refreshNeedsYou, useTeamPeople } from "@/state/team-people";
 import type { LocaleKey } from "@/locales";
+import { attachThread, useSystems } from "@/lib/systems";
+import { useSharedGoals } from "@/lib/clarity-goals";
+import { requestTeamView } from "@/lib/team-view";
+import { PrebuiltSystemsGallery } from "./PrebuiltSystemsGallery";
+import { YourDaySection } from "./YourDaySection";
 
 export interface RecentConversation {
   botId: string;
@@ -109,22 +114,71 @@ const BOT_STATUS: Record<NonNullable<StoreBot["activity"]> | "idle", { key: Loca
   "parked.computer": { key: "home.bots.parked", dot: "bg-ink-tertiary" },
 };
 
+export interface BriefDoneItem {
+  botId: string;
+  threadId: string;
+  botName: string;
+  detail: string;
+  at: number;
+}
+
+/** What bots finished today: each bot's latest finished turn, from its messages' completed-turn stamps. */
+export function briefCompletedToday(bots: readonly StoreBot[], now = Date.now()): BriefDoneItem[] {
+  const start = new Date(now);
+  start.setHours(0, 0, 0, 0);
+  const dayStart = start.getTime();
+  const rows: BriefDoneItem[] = [];
+  for (const bot of bots) {
+    if (bot.hidden) continue;
+    const done = bot.messages.filter(
+      (message) => message.role === "bot" && message.kind === "text" && (message.turnCompletedAt ?? 0) >= dayStart && (message.text ?? "").trim(),
+    );
+    const last = done[done.length - 1];
+    if (last) {
+      rows.push({
+        botId: bot.id,
+        threadId: bot.threadId,
+        botName: bot.name,
+        detail: (last.text ?? "").split("\n")[0] ?? "",
+        at: last.turnCompletedAt ?? last.at,
+      });
+    }
+  }
+  return rows.sort((a, b) => b.at - a.at).slice(0, 3);
+}
+
+const GOAL_STATUS_KEY: Record<string, LocaleKey> = {
+  active: "clarity.goals.active",
+  done: "clarity.goals.done",
+  paused: "clarity.goals.paused",
+};
+
+type GuideChoice = "code" | "organise" | "create" | "team";
+
+const GUIDE_CHOICES: Array<{ id: GuideChoice; key: LocaleKey }> = [
+  { id: "code", key: "clarity.guide.code" },
+  { id: "organise", key: "clarity.guide.organize" },
+  { id: "create", key: "clarity.guide.create" },
+  { id: "team", key: "clarity.guide.team" },
+];
+
 export function HomeDashboard() {
   const { state, dispatch } = useStore();
   const team = useTeamPeople();
   const inbox = useInboxView();
   const inboxSupport = useInboxSupport();
   const showThreads = useShowThreads();
+  const { systems } = useSystems();
   const [guideDismissed, setGuideDismissed] = useState(homeGuideDismissed);
-  const [computerOpened, setComputerOpened] = useState(homeGuideComputerOpened);
   const bots = useMemo(() => state.bots.filter((bot) => !bot.hidden), [state.bots]);
   const selected = bots.find((bot) => bot.id === state.selectedId) ?? bots[0] ?? null;
   const recent = useMemo(() => recentConversations(state.bots), [state.bots]);
-  const steps = useMemo(() => guideSteps(state.bots, state.instances, computerOpened), [state.bots, state.instances, computerOpened]);
-  const guideDone = steps.bot && steps.model && steps.message && steps.computer;
+  const doneToday = useMemo(() => briefCompletedToday(state.bots), [state.bots]);
+  const { goals, loading: goalsLoading } = useSharedGoals(bots);
   const needs = team?.needsYou ?? [];
   const attention = needs[0] ?? null;
   const attentionRow = !attention ? (inbox?.rows.find((row) => row.tab === "needs-you") ?? null) : null;
+  const hasUserMessage = state.bots.some((bot) => bot.messages.some((message) => message.role === "user"));
 
   const newChat = () => {
     if (selected && selected.yourAccess !== "view") dispatch({ type: "newTask", botId: selected.id });
@@ -133,65 +187,98 @@ export function HomeDashboard() {
   const openComputer = () => {
     if (!selected) return;
     markHomeGuideComputerOpened();
-    setComputerOpened(true);
     dispatch({ type: "toggleComputer", open: true, botId: selected.id });
   };
   const dismissGuide = () => {
     dismissHomeGuide();
     setGuideDismissed(true);
   };
-  const openRecent = (row: RecentConversation) => {
+  const openRecent = (row: Pick<RecentConversation, "botId" | "threadId">) => {
     const bot = state.bots.find((candidate) => candidate.id === row.botId);
     if (!bot) return;
     if (row.threadId === bot.threadId) openBot(dispatch, bot, showThreads);
     else openThread(dispatch, { botId: bot.id, threadId: row.threadId }, state, showThreads);
+  };
+  const needsTitle = (item: NonNullable<typeof needs>[number]): string => {
+    const botName = state.bots.find((bot) => bot.id === ("botId" in item ? item.botId : item.botIds[0]!))?.name ?? t("needsYou.aBot");
+    return item.kind === "message"
+      ? t("needsYou.message", { name: item.from })
+      : item.kind === "question"
+        ? t("needsYou.asking", { bot: botName })
+        : t("needsYou.fix", { bot: botName });
+  };
+  const openNeedsItem = (item: NonNullable<typeof needs>[number]) => {
+    if (!item.threadId) {
+      openInbox();
+      return;
+    }
+    const botId = "botId" in item ? item.botId : item.botIds[0]!;
+    openThread(dispatch, { botId, threadId: item.threadId }, state, showThreads);
+    if (item.kind === "message") {
+      const group = state.groups.find((one) => one.threadId === item.threadId || one.tasks?.some((task) => task.threadId === item.threadId));
+      void (group
+        ? api(`/api/groups/${group.id}/read`, { method: "POST", body: JSON.stringify({ threadId: item.threadId }) })
+        : api(`/api/bots/${botId}/read`, { method: "POST", body: JSON.stringify({ threadId: item.threadId }) }))
+        .then(() => refreshNeedsYou())
+        .catch(() => {});
+    }
   };
   const openAttention = () => {
     if (attentionRow) {
       openInbox({ reading: attentionRow.id });
       return;
     }
-    if (!attention?.threadId) {
+    if (!attention) {
       openInbox();
       return;
     }
-    const botId = "botId" in attention ? attention.botId : attention.botIds[0]!;
-    openThread(dispatch, { botId, threadId: attention.threadId }, state, showThreads);
-    if (attention.kind === "message") {
-      const group = state.groups.find((one) => one.threadId === attention.threadId || one.tasks?.some((task) => task.threadId === attention.threadId));
-      void (group
-        ? api(`/api/groups/${group.id}/read`, { method: "POST", body: JSON.stringify({ threadId: attention.threadId }) })
-        : api(`/api/bots/${botId}/read`, { method: "POST", body: JSON.stringify({ threadId: attention.threadId }) }))
-        .then(() => refreshNeedsYou())
-        .catch(() => {});
+    openNeedsItem(attention);
+  };
+  const briefNeeds = [
+    ...needs.slice(0, 3).map((item) => ({ key: item.id, title: needsTitle(item), text: "text" in item ? item.text : "", open: () => openNeedsItem(item) })),
+    ...(inbox?.rows.filter((row) => row.tab === "needs-you").slice(0, 3).map((row) => ({ key: row.id, title: row.text, text: "", open: () => openInbox({ reading: row.id }) })) ?? []),
+  ].slice(0, 3);
+
+  const sendFirst = (bot: StoreBot, promptKey: LocaleKey) => {
+    dispatch({ type: "send", botId: bot.id, text: t(promptKey), threadId: bot.threadId });
+    openBot(dispatch, bot, showThreads);
+  };
+  const startChoice = (choice: GuideChoice) => {
+    if (choice === "team") {
+      requestTeamView("systems");
+      dispatch({ type: "showTeam" });
+      return;
     }
+    const bot = selected;
+    if (!bot) {
+      dispatch({ type: "newBot" });
+      return;
+    }
+    const promptKey: LocaleKey = choice === "code" ? "clarity.guide.codePrompt" : choice === "organise" ? "clarity.guide.organizePrompt" : "clarity.home.createPrompt";
+    if (choice === "code") {
+      const system = systems.find((candidate) => candidate.id === "system-code-review");
+      if (system) {
+        void attachThread(bot.threadId, system.id).catch(() => {}).then(() => sendFirst(bot, promptKey));
+        return;
+      }
+    }
+    sendFirst(bot, promptKey);
+  };
+  const seeAllTeams = () => {
+    requestTeamView("systems");
+    dispatch({ type: "showTeam" });
   };
 
-  const attentionBotName = attention
-    ? state.bots.find((bot) => bot.id === ("botId" in attention ? attention.botId : attention.botIds[0]!))?.name ?? t("needsYou.aBot")
-    : "";
-  const attentionTitle = attention
-    ? attention.kind === "message"
-      ? t("needsYou.message", { name: attention.from })
-      : attention.kind === "question"
-        ? t("needsYou.asking", { bot: attentionBotName })
-        : t("needsYou.fix", { bot: attentionBotName })
-    : attentionRow?.text ?? "";
+  const attentionTitle = attention ? needsTitle(attention) : attentionRow?.text ?? "";
   const attentionText = attention && "text" in attention ? attention.text : "";
-  const guideItems: Array<{ key: LocaleKey; done: boolean }> = [
-    { key: "home.guide.createBot", done: steps.bot },
-    { key: "home.guide.connectModel", done: steps.model },
-    { key: "home.guide.sendMessage", done: steps.message },
-    { key: "home.guide.openComputer", done: steps.computer },
-  ];
-  const guideDoneCount = guideItems.filter((item) => item.done).length;
-  const nextGuideItem = guideItems.find((item) => !item.done);
+  const goalsDone = goals.filter((entry) => entry.goal.status === "done").length;
 
   return (
     <main className="min-w-0 flex-1 overflow-y-auto bg-app">
       <div className="mx-auto flex w-full max-w-2xl flex-col gap-6 px-6 py-8">
         <header>
           <h1 className="text-[20px] font-semibold leading-7 tracking-[-0.01em] text-ink">{t(greetingKey(new Date().getHours()))}</h1>
+          <p className="mt-1 text-[15px] leading-[22px] text-ink-secondary">{t("clarity.home.tagline")}</p>
           <p className="mt-1 text-[15px] leading-[22px] text-ink-secondary">{t("home.question")}</p>
         </header>
 
@@ -199,6 +286,14 @@ export function HomeDashboard() {
           <button type="button" className="ui-button ui-button-primary ui-button-pill touch:min-h-10" onClick={newChat}>
             <MessageSquarePlus size={16} aria-hidden="true" />
             {t("home.newChat")}
+          </button>
+          <button type="button" className="ui-button ui-button-pill touch:min-h-10" onClick={seeAllTeams}>
+            <Users size={16} aria-hidden="true" />
+            {t("clarity.home.installTeam")}
+          </button>
+          <button type="button" className="ui-button ui-button-pill touch:min-h-10" onClick={() => startChoice("create")}>
+            <PenLine size={16} aria-hidden="true" />
+            {t("clarity.home.createSomething")}
           </button>
           <button type="button" className="ui-button ui-button-pill touch:min-h-10" onClick={() => dispatch({ type: "newBot" })}>
             <Plus size={16} aria-hidden="true" />
@@ -216,6 +311,52 @@ export function HomeDashboard() {
             </button>
           )}
         </div>
+
+        <section data-home-section="brief" aria-label={t("clarity.brief.title")}>
+          <h2 className="text-[17px] font-semibold leading-6 text-ink">{t("clarity.brief.title")}</h2>
+          <h3 className="mt-3 text-[13px] font-medium leading-[18px] text-ink-secondary">{t("clarity.brief.didTitle")}</h3>
+          {doneToday.length === 0 ? (
+            <p className="mt-1 text-[13px] leading-[18px] text-ink-secondary">{t("clarity.brief.didEmpty")}</p>
+          ) : (
+            <ul className="mt-1 flex flex-col">
+              {doneToday.map((row) => (
+                <li key={`${row.botId}:${row.at}`}>
+                  <button type="button" onClick={() => openRecent(row)}
+                    className="flex w-full min-w-0 items-center gap-3 rounded-xl px-3 py-2 text-left hover:bg-ink/[0.06] focus-visible:outline focus-visible:outline-2 focus-visible:outline-focus">
+                    <span className="min-w-0 flex-1">
+                      <span className="block truncate text-[13px] font-medium leading-[18px] text-ink">{row.botName}</span>
+                      <span className="block truncate text-[12px] leading-4 text-ink-secondary">
+                        {row.detail}{` · ${relativeTime(row.at)}`}
+                      </span>
+                    </span>
+                    <ChevronRight size={14} aria-hidden="true" className="shrink-0 text-ink-tertiary rtl:-scale-x-100" />
+                  </button>
+                </li>
+              ))}
+            </ul>
+          )}
+          <h3 className="mt-4 text-[13px] font-medium leading-[18px] text-ink-secondary">{t("clarity.brief.needsTitle")}</h3>
+          {briefNeeds.length === 0 ? (
+            <p className="mt-1 text-[13px] leading-[18px] text-ink-secondary">{t("clarity.brief.needsEmpty")}</p>
+          ) : (
+            <ul className="mt-1 flex flex-col">
+              {briefNeeds.map((row) => (
+                <li key={row.key}>
+                  <button type="button" onClick={row.open}
+                    className="flex w-full min-w-0 items-center gap-3 rounded-xl px-3 py-2 text-left hover:bg-ink/[0.06] focus-visible:outline focus-visible:outline-2 focus-visible:outline-focus">
+                    <span className="min-w-0 flex-1">
+                      <span className="block truncate text-[13px] font-medium leading-[18px] text-ink">{row.title}</span>
+                      {row.text && <span className="block truncate text-[12px] leading-4 text-ink-secondary">{row.text}</span>}
+                    </span>
+                    <ChevronRight size={14} aria-hidden="true" className="shrink-0 text-ink-tertiary rtl:-scale-x-100" />
+                  </button>
+                </li>
+              ))}
+            </ul>
+          )}
+        </section>
+
+        <YourDaySection />
 
         <section data-home-section="recent" aria-label={t("home.recent.title")}>
           <h2 className="text-[17px] font-semibold leading-6 text-ink">{t("home.recent.title")}</h2>
@@ -286,35 +427,76 @@ export function HomeDashboard() {
           </section>
         )}
 
-        {!guideDone && !guideDismissed && nextGuideItem && (
-          <section data-home-section="guide" aria-label={t("home.guide.title")} className="rounded-xl border border-hairline bg-card p-4">
+        <section data-home-section="systems" aria-label={t("clarity.systems.title")}>
+          <div className="flex items-center justify-between gap-3">
+            <h2 className="text-[17px] font-semibold leading-6 text-ink">{t("clarity.systems.title")}</h2>
+            <button type="button" className="ui-button ui-button-sm touch:min-h-10" onClick={seeAllTeams}>
+              {t("clarity.home.seeAllTeams")}
+            </button>
+          </div>
+          <div className="mt-3">
+            <PrebuiltSystemsGallery limit={3} />
+          </div>
+        </section>
+
+        <section data-home-section="goals" aria-label={t("clarity.goals.title")}>
+          <h2 className="text-[17px] font-semibold leading-6 text-ink">{t("clarity.goals.title")}</h2>
+          {goalsLoading && goals.length === 0 ? (
+            <p className="mt-3 text-[13px] leading-[18px] text-ink-secondary">{t("history.loading")}</p>
+          ) : goals.length === 0 ? (
+            <div className="mt-3 flex flex-col items-start gap-3">
+              <p className="text-[13px] leading-[18px] text-ink-secondary">{t("clarity.goals.empty")}</p>
+              <button type="button" className="ui-button touch:min-h-10" onClick={newChat}>{t("home.newChat")}</button>
+            </div>
+          ) : (
+            <>
+              <p className="mt-1 text-[12px] leading-4 text-ink-tertiary">{t("clarity.goals.progress", { done: goalsDone, total: goals.length })}</p>
+              <ul className="mt-2 flex flex-col">
+                {goals.map((entry) => {
+                  const bot = state.bots.find((candidate) => candidate.id === entry.botId);
+                  return (
+                    <li key={entry.goal.id}>
+                      <button type="button" onClick={() => bot && openBot(dispatch, bot, showThreads)}
+                        className="flex w-full min-w-0 items-center gap-3 rounded-xl px-3 py-2 text-left hover:bg-ink/[0.06] focus-visible:outline focus-visible:outline-2 focus-visible:outline-focus">
+                        <span className="min-w-0 flex-1">
+                          <span dir="auto" className="block truncate text-[13px] font-medium leading-[18px] text-ink">{entry.goal.title}</span>
+                          <span className="block truncate text-[12px] leading-4 text-ink-secondary">{entry.botName}</span>
+                        </span>
+                        <span className="shrink-0 text-[12px] leading-4 text-ink-secondary">{t(GOAL_STATUS_KEY[entry.goal.status]!)}</span>
+                      </button>
+                    </li>
+                  );
+                })}
+              </ul>
+            </>
+          )}
+        </section>
+
+        {!guideDismissed && !hasUserMessage && (
+          <section data-home-section="guide" aria-label={t("clarity.guide.title")} className="rounded-xl border border-hairline bg-card p-4">
             <div className="flex items-center justify-between gap-2">
-              <h2 className="text-[17px] font-semibold leading-6 text-ink">{t("home.guide.title")}</h2>
+              <h2 className="text-[17px] font-semibold leading-6 text-ink">{t("clarity.guide.title")}</h2>
               <button type="button" aria-label={t("home.guide.dismiss")} title={t("home.guide.dismiss")}
                 onClick={dismissGuide}
                 className="flex size-8 shrink-0 touch:size-10 items-center justify-center rounded-full text-ink-secondary hover:bg-ink/[0.06] hover:text-ink focus-visible:outline focus-visible:outline-2 focus-visible:outline-focus">
                 <X size={16} aria-hidden="true" />
               </button>
             </div>
-            <p className="mt-1 text-[12px] leading-[16px] text-ink-tertiary">{t("home.guide.progress", { done: guideDoneCount, total: guideItems.length })}</p>
             <ul className="mt-3 flex flex-col gap-2">
-              <li className="flex items-center gap-2.5">
-                <span aria-hidden="true" className="size-4 shrink-0 rounded-full border border-ink-tertiary" />
-                {nextGuideItem.key === "home.guide.openComputer" ? (
-                  <button type="button" disabled={!selected} title={!selected ? t("home.openComputer.noBot") : undefined} onClick={openComputer}
-                    className="flex items-center gap-1 rounded text-left focus-visible:outline focus-visible:outline-2 focus-visible:outline-focus disabled:opacity-50">
-                    <span className="text-[13px] leading-[18px] text-ink">{t("home.guide.openComputer")}</span>
+              {GUIDE_CHOICES.map((choice) => (
+                <li key={choice.id}>
+                  <button type="button" onClick={() => startChoice(choice.id)}
+                    className="flex w-full items-center gap-1 rounded text-left focus-visible:outline focus-visible:outline-2 focus-visible:outline-focus">
+                    <span className="text-[13px] leading-[18px] text-ink">{t(choice.key)}</span>
                     <ChevronRight size={14} aria-hidden="true" className="shrink-0 text-ink-tertiary rtl:-scale-x-100" />
                   </button>
-                ) : (
-                  <span className="text-[13px] leading-[18px] text-ink">{t(nextGuideItem.key)}</span>
-                )}
-              </li>
+                </li>
+              ))}
             </ul>
           </section>
         )}
 
-        {guideDone && !guideDismissed && (
+        {hasUserMessage && !guideDismissed && (
           <section data-home-section="guide-ready" aria-label={t("home.guide.ready")} className="rounded-xl border border-hairline bg-card p-4">
             <div className="flex items-center justify-between gap-2">
               <h2 className="text-[17px] font-semibold leading-6 text-ink">{t("home.guide.ready")}</h2>

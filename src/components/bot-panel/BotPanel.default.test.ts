@@ -321,10 +321,11 @@ describe("the bot panel in Default", () => {
     expect(hero.props.patch).toBe(patch);
     const tabs = [...rendered.html.matchAll(/data-panel-tab="(\w+)"[^>]*>([^<]+)<\/button>/g)].map((match) => [match[1], match[2]]);
     expect(tabs).toEqual([
-      ["chat", "Chat"], ["instructions", "Instructions"], ["model", "Model &amp; engine"], ["tools", "Tools &amp; apps"],
-      ["computer", "Computer"], ["voice", "Voice"], ["memory", "Memory &amp; knowledge"], ["advanced", "Advanced"],
+      ["chat", "Chat"], ["instructions", "Instructions"], ["model", "Model"], ["tools", "Tools"],
+      ["computer", "Computer"], ["voice", "Voice"], ["memory", "Memory"], ["advanced", "More settings"],
     ]);
     expect(shown(rendered)).toEqual({ tab: "chat", page: undefined });
+    expect(rendered.html).toContain("This conversation, and what this bot is for.");
     expect(ofType(rendered, ChatTab)!.props.bot).toBe(bot);
     expect(rendered.html).toContain('id="bot-settings-title"');
   });
@@ -342,12 +343,12 @@ describe("the bot panel in Default", () => {
     }
   });
 
-  it("opens the apps page from an Access link, with Back to Tools & apps, and back lands on that tab", () => {
+  it("opens the apps page from an Access link, with Back to Tools, and back lands on that tab", () => {
     const bot = makeBot();
     openBotSettings(fixture.dispatch, "access", { page: "apps" });
     const apps = panel(bot, "access");
     expect(shown(apps)).toEqual({ tab: undefined, page: "apps" });
-    expect(ofType(apps, PageHeader)!.props).toMatchObject({ back: "Tools & apps", title: "Apps it can use", intro: "Switch on the apps Scout may use. Everything else stays off." });
+    expect(ofType(apps, PageHeader)!.props).toMatchObject({ back: "Tools", title: "Apps it can use", intro: "Switch on the apps Scout may use. Everything else stays off." });
     (ofType(apps, PageHeader)!.props.onBack as () => void)();
     expect(shown(panel(bot))).toEqual({ tab: "tools", page: undefined });
     openBotSettings(vi.fn(), "access");
@@ -976,7 +977,7 @@ describe("the Memory tab", () => {
   });
 });
 
-describe("the Advanced tab in Default", () => {
+describe("the More settings tab in Default", () => {
   it("holds the approval card and the Bot API card, and no Permissions section", () => {
     const rendered = advancedTab(makeBot());
     expect(ofType(rendered, ApprovalCard)).toBeDefined();
@@ -1547,7 +1548,7 @@ describe("the unified bot panel", () => {
     expect(ofType(host(bot), BotPanel)!.props.linkedSection).toBe("model");
   });
 
-  it("shows the same eight tabs in Power mode, with the Advanced tab holding the former dialog's sections", () => {
+  it("shows the same eight tabs in Power mode, with the More settings tab holding the former dialog's sections", () => {
     fixture.power = true;
     const rendered = host(makeBot());
     expect(rendered.html).toContain('id="bot-panel"');

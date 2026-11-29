@@ -53,8 +53,8 @@ describe("BotListItem", () => {
     const waiting = renderRow(bot({ activity: "waiting-on-you" }));
     const badge = opening(waiting, "waiting-dot");
     expect(badge).toContain('role="status"');
-    expect(badge).toContain('aria-label="Waiting for you…"');
-    expect(badge).toContain('title="Waiting for you…"');
+    expect(badge).toContain('aria-label="Needs you"');
+    expect(badge).toContain('title="Needs you"');
     expect(badge).toContain("size-4");
     expect(badge).toContain("bg-warning");
     expect(badge).toContain("border-2");
@@ -63,7 +63,7 @@ describe("BotListItem", () => {
     expect(badge).not.toContain("size-3");
     expect(waiting).toContain('aria-hidden="true">!</span>');
     expect(waiting).toContain('class="flex min-w-0 items-center gap-1.5 truncate text-[13px] leading-[18px] font-semibold text-warning"');
-    expect(waiting).toContain('class="min-w-0 overflow-hidden whitespace-nowrap">Waiting for you…</span>');
+    expect(waiting).toContain('class="min-w-0 overflow-hidden whitespace-nowrap">Needs you</span>');
 
     const icons = opening(renderRow(bot({ activity: "waiting-on-you" }), "icons"), "waiting-dot");
     expect(icons).toContain("size-5");
@@ -75,7 +75,7 @@ describe("BotListItem", () => {
     const teammateDot = opening(teammate, "teammate-wait-dot");
     expect(teammateDot).toContain("size-2.5");
     expect(teammateDot).not.toContain("size-4");
-    expect(teammate).toContain('class="min-w-0 overflow-hidden whitespace-nowrap">Waiting on a teammate…</span>');
+    expect(teammate).toContain('class="min-w-0 overflow-hidden whitespace-nowrap">Idle</span>');
     expect(teammate).toContain("truncate text-[13px] leading-[18px] text-ink-secondary");
     expect(teammate).not.toContain("font-semibold text-warning");
 
@@ -348,7 +348,7 @@ describe("BotListItem", () => {
     expect(markup).toContain('data-testid="teammate-wait-dot"');
     expect(markup).not.toContain('data-testid="working-dot"');
     expect(markup).not.toContain("animate-status-pulse");
-    expect(markup).toContain("Waiting on a teammate…");
+    expect(markup).toContain("Idle");
   });
 
   it("marks a bot whose last turn failed with a red dot, kept apart from the orange waiting badge", () => {

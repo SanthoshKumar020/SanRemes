@@ -9,16 +9,36 @@ import type { Action, AppState, Bot, InstanceInfo, Message } from "@/state/store
 
 let state: AppState;
 let dispatched: Action[] = [];
+const openBotMock = vi.fn();
+const attachThreadMock = vi.fn(async (..._args: unknown[]) => {});
+let mockSystems: Array<{ id: string; name: string; description: string; builtin: boolean; version: number }> = [];
 
 vi.mock("@/state/store", async (original) => {
   const actual = await original<typeof import("@/state/store")>();
   return {
     ...actual,
     useStore: () => ({ state, dispatch: (action: Action) => { dispatched.push(action); } }),
+    openBot: (...args: Parameters<typeof actual.openBot>) => openBotMock(...args),
   };
 });
+vi.mock("@/lib/thread-preferences", () => ({ useShowThreads: () => true }));
+vi.mock("@/lib/systems", () => ({
+  attachThread: (...args: unknown[]) => attachThreadMock(...args),
+  useSystems: () => ({
+    systems: mockSystems, botDefaults: {}, threadAttachments: {}, loading: false, error: false,
+    refresh: async () => ({ systems: mockSystems, botDefaults: {}, threadAttachments: {} }),
+  }),
+  createSystem: vi.fn(),
+  updateSystem: vi.fn(),
+  deleteSystem: vi.fn(),
+  duplicateSystem: vi.fn(),
+  setBotDefault: vi.fn(),
+  systemUsage: () => ({ botIds: [], threadIds: [] }),
+  isValidToolSelector: () => true,
+}));
 
 const { TeamPage, botLastActiveAt, filterTeamBots, isBotActive } = await import("./TeamPage");
+const { requestTeamView } = await import("@/lib/team-view");
 const { initialState } = await import("@/state/store");
 
 const TEAM_KEYS: Record<string, string> = {
@@ -87,6 +107,13 @@ beforeEach(() => {
   seedTeamKeys();
   localStorage.clear();
   dispatched = [];
+  openBotMock.mockClear();
+  attachThreadMock.mockClear();
+  mockSystems = [
+    { id: "system-game-dev-team", name: "Game Dev Team", description: "Game dev crew: one vertical slice at a time.", builtin: true, version: 1 },
+    { id: "system-tamil-reel-script", name: "Tamil Reel Script", description: "Simple, emotional Tamil stories.", builtin: true, version: 1 },
+    { id: "system-job-application", name: "Job Application", description: "Data Engineer hunt.", builtin: true, version: 1 },
+  ];
   state = { ...initialState, connected: true, hydrated: true, instances: [makeInstance()] };
   host = document.createElement("div");
   document.body.append(host);
@@ -228,5 +255,37 @@ describe("TeamPage", () => {
     expect(text()).toContain("No bots match these filters.");
     choose(selectByLabel("Status"), "all");
     expect(text()).toContain("Ada");
+  });
+
+  it("hero offers installing a team and opens the ready-teams gallery", () => {
+    state = { ...state, bots: [makeBot()] };
+    render();
+    expect(text()).toContain("Install a team");
+    expect(text()).toContain("Ready-made teams of bots, each with a job to do. Pick one and start chatting.");
+    click(button("Browse ready teams"));
+    expect(text()).toContain("Ready teams");
+    expect(text()).toContain("Game Dev Team");
+    expect(text()).toContain("Game dev crew: one vertical slice at a time.");
+  });
+
+  it("requested systems view lands on the gallery", () => {
+    requestTeamView("systems");
+    render();
+    expect(host.querySelector("[data-prebuilt-gallery]")).not.toBeNull();
+    expect(button("Browse ready teams")).toBeNull();
+  });
+
+  it("gallery use in chat attaches the team and opens the bot", async () => {
+    state = { ...state, bots: [makeBot()] };
+    render();
+    click(button("Browse ready teams"));
+    const use = [...host.querySelectorAll("button")].find(
+      (one) => one.textContent?.trim() === "Use in chat" && one.closest("article")?.textContent?.includes("Game Dev Team"),
+    );
+    click(use ?? null);
+    await Promise.resolve();
+    await Promise.resolve();
+    expect(attachThreadMock).toHaveBeenCalledWith("thread-1", "system-game-dev-team");
+    expect(openBotMock).toHaveBeenCalled();
   });
 });

@@ -1,7 +1,9 @@
 import { t } from "@/lib/i18n";
+import type { LocaleKey } from "@/locales";
 import { memo, useEffect, useRef, useState } from "react";
-import { MessageSquare, Search, SunMoon, Users } from "lucide-react";
+import { CalendarClock, Clapperboard, FileText, HardDrive, Home, Image as ImageIcon, Inbox, LayoutTemplate, Map, MessageSquare, Newspaper, Palette, PenTool, Plus, Repeat, Search, Settings, SunMoon, Table2, Users, UsersRound, Wallet } from "lucide-react";
 import { BotAvatar } from "./Avatar";
+import { openCreatePanel, type CreatePanelView } from "./CreatePanel";
 import { api, openBot } from "@/state/store";
 import { useBotsApartFromTurns, useGroupsApartFromTurns, type BotApartFromTurns, type GroupApartFromTurns } from "@/state/apart-from-turns";
 import { useStoreRef } from "@/state/store-ref";
@@ -19,7 +21,45 @@ type PaletteEntry =
   | { kind: "bot"; bot: BotApartFromTurns }
   | { kind: "room"; group: GroupApartFromTurns }
   | { kind: "theme" }
+  | { kind: "create"; view: CreatePanelView; createKind?: CreateKind; labelKey: string; icon: typeof Plus }
+  | { kind: "go"; action: GoToAction }
   | { kind: "message"; hit: SearchHit };
+
+type CreateKind = "image" | "video" | "document" | "spreadsheet" | "whiteboard";
+
+/** The Create panel's entries: the panel itself, its five creation types, Craft Studio,
+ * the template library and the Creative Suite. */
+const CREATE_COMMANDS: ReadonlyArray<{ view: CreatePanelView; createKind?: CreateKind; labelKey: LocaleKey; icon: typeof Plus; keywords: string }> = [
+  { view: "create", labelKey: "clarity.palette.create", icon: Plus, keywords: "create make new" },
+  { view: "create", createKind: "image", labelKey: "clarity.create.image", icon: ImageIcon, keywords: "create image picture photo generate" },
+  { view: "create", createKind: "video", labelKey: "clarity.create.video", icon: Clapperboard, keywords: "create video film clip motion" },
+  { view: "create", createKind: "document", labelKey: "clarity.create.document", icon: FileText, keywords: "create document doc write" },
+  { view: "create", createKind: "spreadsheet", labelKey: "clarity.create.spreadsheet", icon: Table2, keywords: "create spreadsheet sheet table" },
+  { view: "create", createKind: "whiteboard", labelKey: "clarity.create.whiteboard", icon: PenTool, keywords: "create whiteboard board notes" },
+  { view: "craft", labelKey: "clarity.palette.craft", icon: Palette, keywords: "craft studio consistency timeline edit keyframes" },
+  { view: "templates", labelKey: "clarity.palette.templates", icon: LayoutTemplate, keywords: "template templates presentation deck design report" },
+  { view: "suite", labelKey: "clarity.palette.suite", icon: HardDrive, keywords: "creative suite offline local" },
+];
+
+type GoToAction = "home" | "brief" | "team" | "team-map" | "needs-you" | "routines" | "workflows" | "spending" | "settings" | "new-bot";
+
+/** The main places, including the clarity surfaces that live on Home and in Settings: the daily brief is Home's
+ * brief section, saved workflows sit in Settings → Computers → Automation, and spending is Settings → AI models. */
+const GO_TO_COMMANDS: ReadonlyArray<{ action: GoToAction; labelKey: LocaleKey; icon: typeof Plus; keywords: string }> = [
+  { action: "home", labelKey: "palette.goHome", icon: Home, keywords: "home dashboard start" },
+  { action: "brief", labelKey: "palette.goBrief", icon: Newspaper, keywords: "daily brief today did needs" },
+  { action: "team", labelKey: "palette.goTeam", icon: UsersRound, keywords: "team bots" },
+  { action: "team-map", labelKey: "palette.goTeamMap", icon: Map, keywords: "team map canvas departments" },
+  { action: "needs-you", labelKey: "palette.goNeedsYou", icon: Inbox, keywords: "needs you approvals inbox attention" },
+  { action: "routines", labelKey: "palette.goRoutines", icon: CalendarClock, keywords: "routines schedule calendar" },
+  { action: "workflows", labelKey: "palette.goWorkflows", icon: Repeat, keywords: "workflows saved steps repeat automation" },
+  { action: "spending", labelKey: "palette.goSpending", icon: Wallet, keywords: "spending cost usage tokens money" },
+  { action: "settings", labelKey: "palette.goSettings", icon: Settings, keywords: "settings preferences" },
+  { action: "new-bot", labelKey: "palette.createBot", icon: Plus, keywords: "create bot new bot" },
+];
+
+/** No query: the everyday four, so the palette stays calm. A query shows the entries it matches. */
+const GO_TO_CALM: readonly GoToAction[] = ["home", "brief", "routines", "workflows"];
 
 const OPEN_EVENT = "sanremes:open-command-palette";
 
@@ -95,16 +135,40 @@ export const CommandPalette = memo(function CommandPalette({ onOpenChange }: { o
   const bots = rankByName(allBots.filter((b) => !b.hidden), q);
   const rooms = rankByName(groups, q);
   const themeCommand = t("palette.toggleTheme").toLowerCase().includes(q);
+  // No query: only the panel itself, so the palette stays calm. A query shows the entries it matches.
+  const createCommands = q
+    ? CREATE_COMMANDS.filter((command) => t(command.labelKey).toLowerCase().includes(q) || command.keywords.includes(q))
+    : CREATE_COMMANDS.slice(0, 1);
+  const goToCommands = q
+    ? GO_TO_COMMANDS.filter((command) => t(command.labelKey).toLowerCase().includes(q) || command.keywords.includes(q))
+    : GO_TO_COMMANDS.filter((command) => GO_TO_CALM.includes(command.action));
   const entries: PaletteEntry[] = [
     ...bots.map((bot): PaletteEntry => ({ kind: "bot", bot })),
     ...rooms.map((group): PaletteEntry => ({ kind: "room", group })),
+    ...createCommands.map((command): PaletteEntry => ({ kind: "create", view: command.view, createKind: command.createKind, labelKey: command.labelKey, icon: command.icon })),
+    ...goToCommands.map((command): PaletteEntry => ({ kind: "go", action: command.action })),
     ...(themeCommand ? [{ kind: "theme" } as const] : []),
     ...(q ? messageHits.map((hit): PaletteEntry => ({ kind: "message", hit })) : []),
   ];
   const selected = entries.length ? Math.min(cursor, entries.length - 1) : 0;
 
   const activate = async (entry: PaletteEntry) => {
-    if (entry.kind === "message") {
+    if (entry.kind === "create") {
+      openCreatePanel({ view: entry.view, kind: entry.createKind });
+    } else if (entry.kind === "go") {
+      switch (entry.action) {
+        case "home":
+        case "brief": dispatch({ type: "showHome" }); break;
+        case "team": dispatch({ type: "showTeam" }); break;
+        case "team-map": dispatch({ type: "showTeamMap" }); break;
+        case "needs-you": dispatch({ type: "showNeedsYou" }); break;
+        case "routines": dispatch({ type: "showRoutines", view: "list" }); break;
+        case "workflows": dispatch({ type: "toggleAppSettings", open: true, section: "computers" }); break;
+        case "spending": dispatch({ type: "toggleAppSettings", open: true, section: "ai-models" }); break;
+        case "settings": dispatch({ type: "toggleAppSettings", open: true, section: "general" }); break;
+        case "new-bot": dispatch({ type: "newBot" }); break;
+      }
+    } else if (entry.kind === "message") {
       const hit = entry.hit;
       try {
         await landOnSearchHit(hit, store.state(), dispatch, showThreads);
@@ -142,7 +206,9 @@ export const CommandPalette = memo(function CommandPalette({ onOpenChange }: { o
   };
 
   const roomOffset = bots.length;
-  const themeOffset = bots.length + rooms.length;
+  const createOffset = bots.length + rooms.length;
+  const goToOffset = createOffset + createCommands.length;
+  const themeOffset = goToOffset + goToCommands.length;
   const messageOffset = themeOffset + (themeCommand ? 1 : 0);
 
   const row = (key: string, index: number, onPick: () => void, children: React.ReactNode, twoLine = false) => (
@@ -229,6 +295,40 @@ export const CommandPalette = memo(function CommandPalette({ onOpenChange }: { o
               </>,
             ),
           )}
+          {createCommands.length > 0 && (
+            <div className="px-3 pb-1 pt-2 text-[12px] font-medium text-ink-tertiary">
+              {t("clarity.palette.section")}
+            </div>
+          )}
+          {createCommands.map((command, i) => {
+            const Icon = command.icon;
+            return row(
+              `create:${command.view}:${command.createKind ?? ""}`,
+              createOffset + i,
+              () => void activate({ kind: "create", view: command.view, createKind: command.createKind, labelKey: command.labelKey, icon: command.icon }),
+              <>
+                <Icon size={16} className="mx-[3px] shrink-0 text-ink-secondary" />
+                <span className="truncate text-[14px] text-ink">{t(command.labelKey)}</span>
+              </>,
+            );
+          })}
+          {goToCommands.length > 0 && (
+            <div className="px-3 pb-1 pt-2 text-[12px] font-medium text-ink-tertiary">
+              {t("palette.goTo")}
+            </div>
+          )}
+          {goToCommands.map((command, i) => {
+            const Icon = command.icon;
+            return row(
+              `go:${command.action}`,
+              goToOffset + i,
+              () => void activate({ kind: "go", action: command.action }),
+              <>
+                <Icon size={16} className="mx-[3px] shrink-0 text-ink-secondary" />
+                <span className="truncate text-[14px] text-ink">{t(command.labelKey)}</span>
+              </>,
+            );
+          })}
           {themeCommand && (
             <div className="px-3 pb-1 pt-2 text-[12px] font-medium text-ink-tertiary">
               {t("palette.commands")}

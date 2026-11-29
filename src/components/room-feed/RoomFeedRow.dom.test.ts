@@ -60,7 +60,7 @@ describe("a room feed row", () => {
   it("marks a thread waiting on the person over unread, and says a bot is answering", () => {
     render(row({ mark: "waiting" }));
     expect(item().querySelector("[data-feed-mark]")?.getAttribute("data-feed-mark")).toBe("waiting");
-    expect(item().querySelector("button")!.getAttribute("aria-label")).toContain("Waiting for you…");
+    expect(item().querySelector("button")!.getAttribute("aria-label")).toContain("Needs you");
     act(() => root!.unmount());
     render(row({ mark: "unread", working: true, workingBotId: "kiwi", replies: 2 }));
     expect(item().querySelector("[data-feed-mark]")?.getAttribute("data-feed-mark")).toBe("unread");

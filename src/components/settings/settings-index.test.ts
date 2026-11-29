@@ -161,7 +161,7 @@ describe("old links", () => {
     expect(where("desktopWorkspaces")).toEqual({ page: "computers", anchor: "your-computers" });
     expect(where("backups")).toEqual({ page: "privacy-data", anchor: "take-out" });
     expect(where("import")).toEqual({ page: "privacy-data", anchor: "bring-in" });
-    expect(where("activity")).toEqual({ page: "privacy-data" });
+    expect(where("activity")).toEqual({ page: "privacy-data", anchor: "activity" });
     expect(resolveSettingsTarget("activity", fullContext({ desktop: false }))).toEqual({ page: "privacy-data", anchor: "activity" });
     expect(where("experimental")).toEqual({ page: "features", anchor: "early" });
     expect(where("skills")).toEqual({ page: "team-defaults" });
@@ -199,9 +199,9 @@ describe("search", () => {
   it("puts All bots on Team Defaults", () => expect(first("all bots")?.page).toBe("team-defaults"));
   it.each(["kimi", "hidden providers", "unhide"])("puts AI & models › Providers first for “%s”", (query) => expect(first(query)?.id).toBe("providers"));
   it("finds AI & models › Providers for “cursor” beside importing from Cursor", () => expect(find("cursor").map((hit) => hit.entry.id)).toEqual(expect.arrayContaining(["providers", "ai-apps"])));
-  it("opens an old link to Activity at the top of Privacy & data", () => {
-    expect(resolveSettingsTarget("activity", fullContext({ power: false }))).toEqual({ page: "privacy-data" });
-    expect(resolveSettingsTarget("activity", fullContext())).toEqual({ page: "privacy-data" });
+  it("opens an old link to Activity", () => {
+    expect(resolveSettingsTarget("activity", fullContext({ power: false }))).toEqual({ page: "privacy-data", anchor: "activity", power: true });
+    expect(resolveSettingsTarget("activity", fullContext())).toEqual({ page: "privacy-data", anchor: "activity" });
     expect(resolveSettingsTarget("activity", fullContext({ desktop: false, admin: false, power: false }))).toEqual({ page: "privacy-data" });
   });
 
@@ -214,9 +214,10 @@ describe("search", () => {
     }
   });
 
-  it("finds Activity in Privacy & data where it exists: a browser, for an admin", () => {
+  it("finds Activity in Privacy & data for an admin, on the desktop or in a browser", () => {
     expect(first("activity", PEOPLE["a team admin"])?.anchor).toBe("activity");
-    expect(find("activity", fullContext()).some((hit) => hit.entry.anchor === "activity")).toBe(false);
+    expect(find("activity", fullContext()).some((hit) => hit.entry.anchor === "activity")).toBe(true);
+    expect(find("activity", PEOPLE["a team member"]).some((hit) => hit.entry.anchor === "activity")).toBe(false);
   });
 
   describe.each([["Default", false], ["Power", true]] as const)("Import & export in %s", (_mode, power) => {
@@ -249,7 +250,7 @@ describe("search", () => {
 
   it("lists the Privacy & data rows", () => {
     const data = SETTINGS_INDEX.filter((entry) => entry.page === "privacy-data").map((entry) => entry.id);
-    expect(data).toEqual(["vault", "grok-move", "ai-apps", "backup-import", "bring-in", "backup-export", "take-out", "move", "storage", "activity"]);
+    expect(data).toEqual(["vault", "grok-move", "ai-apps", "backup-import", "bring-in", "backup-export", "take-out", "move", "storage", "activity", "safety", "safety-approval", "safety-allowlist"]);
   });
 
   it("finds Power rows from Default too, so they can be used in place", () => {
