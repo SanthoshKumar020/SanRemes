@@ -1,5 +1,3 @@
-import type { DesktopPrefs } from "./desktop-prefs.mjs";
-
 export type TalkKeyId = "ctrl-opt-space" | "ctrl-shift-space" | "opt-shift-space";
 export interface TalkShortcutState {
   /** False hides the setting and lets the key go: not macOS with Apple speech, this desktop is a remote client, or this
@@ -18,14 +16,36 @@ export interface TalkShortcutBridge {
   state(): Promise<TalkShortcutState>;
   set(change: TalkShortcutChange): Promise<TalkShortcutState>;
 }
-export declare function createTalkShortcut(options: {
+/** One shortcut's key table: the talk table unless a caller passes its own (the dictate shortcut passes its own). */
+export interface ShortcutKey {
+  accelerator: string;
+  release: readonly string[];
+  label: string;
+}
+/** The four desktop-prefs methods a shortcut reads and writes; the dictate shortcut passes an adapter over its own. */
+export interface ShortcutPrefs<K extends string = string> {
+  talkShortcut(): boolean;
+  setTalkShortcut(enabled: boolean): void;
+  talkKey(): K;
+  setTalkKey(id: unknown): boolean;
+}
+export interface ShortcutState<K extends string> {
+  available: boolean;
+  enabled: boolean;
+  key: K;
+  keys: { id: K; label: string }[];
+  taken: boolean;
+}
+export declare function createTalkShortcut<K extends string = TalkKeyId>(options: {
   globalShortcut: { register(accelerator: string, handler: () => void): boolean; unregister(accelerator: string): void };
-  prefs: Pick<DesktopPrefs, "talkShortcut" | "setTalkShortcut" | "talkKey" | "setTalkKey">;
+  prefs: ShortcutPrefs<K>;
   available(): boolean;
   onPress(): void;
+  keys?: Readonly<Record<K, ShortcutKey>>;
+  defaultKey?: K;
 }): {
-  state(): TalkShortcutState;
-  set(change: { enabled?: unknown; key?: unknown }): TalkShortcutState;
+  state(): ShortcutState<K>;
+  set(change: { enabled?: unknown; key?: unknown }): ShortcutState<K>;
   /** Takes or lets go of the key when `available()` changed since the key was last set up. */
   refresh(): void;
   releaseModifiers(): string[];

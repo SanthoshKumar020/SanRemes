@@ -26,6 +26,7 @@ import { DiagnosticsRow } from "../../DiagnosticsRow";
 import { LendComputerSwitch } from "../../LendComputerSwitch";
 import { ServerUpdateRow } from "../../ServerUpdateRow";
 import { TalkShortcutRow } from "../../TalkShortcutRow";
+import { DictationShortcutRow } from "../../DictationShortcutRow";
 import { AnalyticsRow } from "../../AnalyticsRow";
 import { OpenAtLoginRow } from "../../OpenAtLoginRow";
 import { DeviceNotificationsRow, NotificationFeedRow, NotificationSoundsRow } from "../../NotificationSettingsRows";
@@ -205,6 +206,7 @@ export function VoiceSoundSection() {
     <SettingsGroup label={t("settings.voiceSound.dictation")} block="talk">
       <SettingsRows>
         {window.ogb?.talkShortcut ? <TalkShortcutRow /> : <InertRow title={t("settings.search.talk")} control={<span className="text-[13px] leading-5 text-ink-secondary">{t("settings.general.talkOff")}</span>} />}
+        {window.ogb?.dictationShortcut ? <DictationShortcutRow /> : <InertRow title={t("settings.search.dictation")} control={<span className="text-[13px] leading-5 text-ink-secondary">{t("settings.general.talkOff")}</span>} />}
       </SettingsRows>
     </SettingsGroup>
     <SettingsGroup label={t("settings.voiceSound.sounds")} block="sounds">

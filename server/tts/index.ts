@@ -115,6 +115,13 @@ export function describeVoice(cfg: AppConfig) {
     ...(included ? { included: true as const } : {}),
     ...(cfg.tts?.everyReply ? { everyReply: true as const } : {}),
     ...(cfg.tts?.hearWith === "elevenlabs" ? { hearWith: "elevenlabs" as const } : {}),
+    ...(cfg.tts?.hearWith === "voicestudio"
+      ? {
+          hearWith: "voicestudio" as const,
+          ...(cfg.tts?.voiceStudioBaseUrl ? { voiceStudioBaseUrl: cfg.tts.voiceStudioBaseUrl } : {}),
+          ...(cfg.tts?.voiceStudioModel ? { voiceStudioModel: cfg.tts.voiceStudioModel } : {}),
+        }
+      : {}),
     ...(cfg.tts?.hearLanguage ? { hearLanguage: cfg.tts.hearLanguage } : {}),
   };
 }

@@ -9,6 +9,8 @@ import { BoatOfferPanel } from "../BoatOffer";
 import { LiveProviderSettings } from "../LiveProviderSettings";
 import { VoiceEveryReplySetting } from "../VoiceEveryReplySetting";
 import { VoiceHearingSetting } from "../VoiceHearingSetting";
+import { VoiceStudioSetting } from "../VoiceStudioSetting";
+import { DictationDictionarySetting } from "../DictationDictionarySetting";
 import { BuiltInReplyWait, LmStudioServer, OtherOpenAiCompatServers } from "../OpenAiCompatServers";
 import { OllamaServer } from "../OllamaServer";
 import { KEY_CATALOG, KEY_SECTIONS, keyHidden, keyMatches, savedState, type KeyEntry, type KeyId, type KeySectionId } from "./key-catalog";
@@ -111,6 +113,8 @@ function KeySection({ id, rows, open, onToggle }: { id: KeySectionId; rows: KeyE
         {rows.map((entry) => <KeyCatalogRow key={entry.id} entry={entry} visible={open} />)}
         {id === "voice" && <VoiceEveryReplySetting />}
         {id === "voice" && <VoiceHearingSetting />}
+        {id === "voice" && <VoiceStudioSetting />}
+        {id === "voice" && <DictationDictionarySetting />}
       </div>
     </section>
   );
@@ -185,6 +189,8 @@ export function KeysPage({ bare = false, exclude = [] }: { bare?: boolean; exclu
                   {sectionRows.map((entry) => <KeyCatalogRow key={entry.id} entry={entry} visible={open.has(id)} />)}
                   {id === "voice" && <VoiceEveryReplySetting />}
                   {id === "voice" && <VoiceHearingSetting />}
+        {id === "voice" && <VoiceStudioSetting />}
+        {id === "voice" && <DictationDictionarySetting />}
                 </div>
               </SettingsFoldRow>
             );

@@ -51,6 +51,12 @@ export interface DesktopPrefs {
   talkKey(): import("./talk-shortcut.mjs").TalkKeyId;
   /** False, and nothing saved, for anything but a key id in talk-keys.mjs. */
   setTalkKey(id: unknown): boolean;
+  /** True until switched off: the dictate-into-composer key. */
+  dictationShortcut(): boolean;
+  setDictationShortcut(enabled: boolean): void;
+  dictationKey(): import("./dictate-keys.mjs").DictateKeyId;
+  /** False, and nothing saved, for anything but a key id in dictate-keys.mjs. */
+  setDictationKey(id: unknown): boolean;
   /** The Quick asks chat made on this server (keyed by its data folder), null until one is saved. */
   quickAsksChat(server: string): { botId: string; threadId: string } | null;
   setQuickAsksChat(server: string, chat: { botId: string; threadId: string }): void;
