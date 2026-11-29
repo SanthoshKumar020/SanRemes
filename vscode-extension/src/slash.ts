@@ -17,6 +17,13 @@ export const SLASH_COMMANDS: SlashCommand[] = [
   { name: "mode", description: "Pick the permission mode: Ask, Always allow, or Full control" },
   { name: "doc", description: "Make a PDF or Word document from this chat" },
   { name: "usage", description: "Show the connection, the thread, and the call limit" },
+  { name: "compact", description: "Compact this chat's history: drop the oldest turns, keep the system prompt and the latest turns" },
+  { name: "index", description: "Search the workspace code index: /index <name>" },
+  { name: "sql", description: "Data-engineer SQL pack: /sql generate|explain|dry-run <request>" },
+  { name: "schema", description: "Re-read the dbt schema.yml files in this workspace" },
+  { name: "dbt", description: "Scaffold a dbt model: /dbt <name>" },
+  { name: "dag", description: "Scaffold an Airflow DAG: /dag <name>" },
+  { name: "handoff", description: "Save this chat as a hand-off another bot can pick up" },
   { name: "retry", description: "Retry the connection to SanRemes" },
   { name: "help", description: "List these commands" },
 ];

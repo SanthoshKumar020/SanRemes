@@ -155,6 +155,76 @@ export function chatHtml(icons: Record<string, string>, nonce: string, cspSource
   #sendBtn svg { width: 15px; height: 15px; }
   .spin { animation: spin 1s linear infinite; }
   @keyframes spin { to { transform: rotate(360deg); } }
+  #strip {
+    display: none; padding: 4px 10px; font-size: 11px; line-height: 1.4;
+    color: var(--vscode-descriptionForeground);
+    border-bottom: 1px solid var(--vscode-sideBar-border);
+  }
+  #strip.on { display: block; }
+  #strip .airgap { color: var(--vscode-testing-iconPassed); font-weight: 600; }
+  #tabs {
+    display: none; flex-direction: row; gap: 2px; padding: 4px 6px 0;
+    border-bottom: 1px solid var(--vscode-sideBar-border); overflow-x: auto;
+  }
+  #tabs.on { display: flex; }
+  .tab {
+    display: inline-flex; align-items: center; gap: 4px; flex: none;
+    max-width: 140px; padding: 3px 6px; border: 1px solid transparent;
+    border-bottom: none; border-radius: 4px 4px 0 0;
+    background: transparent; color: var(--vscode-descriptionForeground);
+    font-family: inherit; font-size: 11px; cursor: pointer; white-space: nowrap;
+  }
+  .tab span { overflow: hidden; text-overflow: ellipsis; }
+  .tab.active { background: var(--vscode-input-background); color: var(--vscode-sideBar-foreground); border-color: var(--vscode-sideBar-border); }
+  .tab .x { border: none; background: none; color: inherit; font: inherit; padding: 0 2px; cursor: pointer; border-radius: 3px; }
+  .tab .x:hover { background: var(--vscode-toolbar-hoverBackground); }
+  #planDoc {
+    display: none; padding: 6px 10px; font-size: 12px; line-height: 1.5;
+    border-bottom: 1px solid var(--vscode-sideBar-border);
+    background: var(--vscode-input-background);
+  }
+  #planDoc.on { display: block; }
+  #planDoc h3 { font-size: 12px; margin: 0 0 4px; }
+  #planDoc label { display: flex; gap: 6px; align-items: baseline; cursor: pointer; }
+  #planDoc label.done { color: var(--vscode-descriptionForeground); text-decoration: line-through; }
+  #planDoc .progress { color: var(--vscode-descriptionForeground); font-size: 11px; margin-top: 4px; }
+  #meter {
+    display: none; font-size: 11px; color: var(--vscode-descriptionForeground);
+    padding: 2px 10px 0;
+  }
+  #meter.on { display: block; }
+  #meter .bar { height: 3px; background: var(--vscode-input-background); border-radius: 2px; margin-top: 2px; overflow: hidden; }
+  #meter .bar i { display: block; height: 100%; background: var(--vscode-charts-blue); }
+  #imageChips { display: none; gap: 6px; padding: 0 10px 4px; flex-wrap: wrap; }
+  #imageChips.on { display: flex; }
+  .chip {
+    display: inline-flex; align-items: center; gap: 4px; font-size: 11px;
+    border: 1px solid var(--vscode-sideBar-border); border-radius: 4px; padding: 2px 6px;
+    background: var(--vscode-input-background);
+  }
+  .chip button { border: none; background: none; color: inherit; font: inherit; cursor: pointer; padding: 0; }
+  #mentionPopup {
+    display: none; position: absolute; left: 10px; right: 10px; bottom: 100%;
+    max-height: 160px; overflow-y: auto; z-index: 5;
+    background: var(--vscode-input-background); color: var(--vscode-input-foreground);
+    border: 1px solid var(--vscode-input-border, transparent); border-radius: 4px;
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.3);
+  }
+  #mentionPopup.on { display: block; }
+  .mention-item { display: block; width: 100%; text-align: left; padding: 6px 10px; border: none; background: none; color: inherit; font: inherit; font-size: 12px; cursor: pointer; }
+  .mention-item:hover, .mention-item.sel { background: var(--vscode-list-hoverBackground); }
+  .mention-item small { display: block; color: var(--vscode-descriptionForeground); }
+  .onboard-cards { display: flex; flex-direction: column; gap: 8px; text-align: left; }
+  .onboard-card {
+    border: 1px solid var(--vscode-sideBar-border); border-radius: 6px; padding: 10px 12px;
+    background: var(--vscode-input-background); text-align: left;
+  }
+  .onboard-card.primary { border-color: var(--vscode-button-background); }
+  .onboard-card h3 { font-size: 12px; margin: 0 0 4px; }
+  .onboard-card p { font-size: 12px; margin: 0 0 8px; }
+  .onboard-card .reason { font-size: 11px; color: var(--vscode-descriptionForeground); margin: 0 0 8px; }
+  .onboard-card .state { font-size: 11px; font-weight: 600; margin-left: 6px; }
+  .pending .text { color: var(--vscode-descriptionForeground); }
   ${SHARED_CSS}
 </style>
 </head>
@@ -175,6 +245,9 @@ export function chatHtml(icons: Record<string, string>, nonce: string, cspSource
   <button class="icon-btn" id="keyBtn" title="Set Bot API key">${icon("key-round")}</button>
 </header>
 <div id="warnStrip" class="warn-strip">Full control is on — edits and commands run without asking. Dangerous commands still ask. <button id="warnModeBtn">Back to Ask</button></div>
+<div id="strip"></div>
+<div id="tabs"></div>
+<div id="planDoc"></div>
 <div id="status"></div>
 <div id="messages"></div>
 <div id="providerSetup" hidden>
@@ -197,6 +270,8 @@ export function chatHtml(icons: Record<string, string>, nonce: string, cspSource
   </div>
 </div>
 <div id="composer">
+  <div id="meter"><span id="meterLabel"></span><div class="bar"><i id="meterBar"></i></div></div>
+  <div id="imageChips"></div>
   <div id="composerBar">
     <select id="workModeSelect" title="Chat answers only · Plan plans first, changes nothing · Build builds behind the permission mode" aria-label="Work mode">
       <option value="chat">Chat</option>
@@ -207,7 +282,10 @@ export function chatHtml(icons: Record<string, string>, nonce: string, cspSource
     <span id="botModeLabel" hidden>Bot API — the model is the bot's setting in the desktop app</span>
   </div>
   <div id="composerRow">
-    <textarea id="input" rows="1" placeholder="Message your bot… (@file, /help)" aria-label="Message your bot"></textarea>
+    <div style="flex: 1; position: relative; display: flex;">
+      <div id="mentionPopup"></div>
+      <textarea id="input" rows="1" placeholder="Message your bot… (@file, /help)" aria-label="Message your bot"></textarea>
+    </div>
     <button id="sendBtn" title="Send">${icon("send")}</button>
   </div>
 </div>
@@ -233,6 +311,18 @@ export function chatHtml(icons: Record<string, string>, nonce: string, cspSource
   const keyInput = document.getElementById('keyInput');
   const copilotSetupEl = document.getElementById('copilotSetup');
   const copilotSetupText = document.getElementById('copilotSetupText');
+  const stripEl = document.getElementById('strip');
+  const tabsEl = document.getElementById('tabs');
+  const planDocEl = document.getElementById('planDoc');
+  const meterEl = document.getElementById('meter');
+  const meterLabel = document.getElementById('meterLabel');
+  const meterBar = document.getElementById('meterBar');
+  const imageChipsEl = document.getElementById('imageChips');
+  const mentionPopup = document.getElementById('mentionPopup');
+  let pendingBubble = null;
+  let mentionItems = [];
+  let mentionSel = 0;
+  let mentionStart = -1;
   let chatMode = 'bot';
   let workMode = 'build';
   let keyProvider = null;
@@ -459,6 +549,208 @@ export function chatHtml(icons: Record<string, string>, nonce: string, cspSource
     messagesEl.scrollTop = messagesEl.scrollHeight;
   }
 
+  function setStatusStrip(m) {
+    stripEl.textContent = '';
+    if (!m.text) { stripEl.classList.remove('on'); return; }
+    stripEl.appendChild(document.createTextNode(m.text));
+    if (m.airgap) {
+      const flag = document.createElement('span');
+      flag.className = 'airgap';
+      flag.textContent = ' · Local only — nothing leaves this machine';
+      stripEl.appendChild(flag);
+    }
+    stripEl.classList.add('on');
+  }
+
+  function setSessionTabs(tabs, currentId) {
+    tabsEl.textContent = '';
+    if (!tabs || tabs.length === 0) { tabsEl.classList.remove('on'); return; }
+    tabsEl.classList.add('on');
+    for (const tab of tabs) {
+      const btn = document.createElement('button');
+      btn.className = 'tab' + (tab.id === currentId ? ' active' : '');
+      btn.title = tab.title + (tab.modeTag ? ' — ' + tab.modeTag : '');
+      const label = document.createElement('span');
+      label.textContent = tab.title;
+      btn.appendChild(label);
+      const x = document.createElement('button');
+      x.className = 'x';
+      x.textContent = '×';
+      x.title = 'Close this chat';
+      x.addEventListener('click', (e) => { e.stopPropagation(); vscode.postMessage({ type: 'closeSession', threadId: tab.id }); });
+      btn.appendChild(x);
+      btn.addEventListener('click', () => vscode.postMessage({ type: 'switchSession', threadId: tab.id }));
+      btn.addEventListener('dblclick', () => vscode.postMessage({ type: 'renameSession', threadId: tab.id }));
+      tabsEl.appendChild(btn);
+    }
+  }
+
+  function setTokenMeter(meter) {
+    if (!meter || !meter.label) { meterEl.classList.remove('on'); return; }
+    meterLabel.textContent = meter.label;
+    meterBar.style.width = Math.min(100, meter.percentOfBudget || 0) + '%';
+    meterEl.classList.add('on');
+  }
+
+  function setPlanDoc(doc, text) {
+    planDocEl.textContent = '';
+    if (!doc || !doc.steps || doc.steps.length === 0) { planDocEl.classList.remove('on'); return; }
+    const h = document.createElement('h3');
+    h.textContent = 'Plan: ' + (doc.title || 'Untitled');
+    planDocEl.appendChild(h);
+    for (const step of doc.steps) {
+      const label = document.createElement('label');
+      if (step.done) label.className = 'done';
+      const box = document.createElement('input');
+      box.type = 'checkbox';
+      box.checked = !!step.done;
+      box.addEventListener('change', () => vscode.postMessage({ type: 'togglePlanStep', stepId: step.id }));
+      label.appendChild(box);
+      const span = document.createElement('span');
+      span.textContent = step.title + (step.files && step.files.length ? ' — ' + step.files.join(', ') : '');
+      label.appendChild(span);
+      planDocEl.appendChild(label);
+    }
+    const progress = document.createElement('div');
+    progress.className = 'progress';
+    const lines = String(text || '').split('\\n');
+    progress.textContent = lines[lines.length - 1] || '';
+    planDocEl.appendChild(progress);
+    planDocEl.classList.add('on');
+  }
+
+  function showOnboarding(cards) {
+    messagesEl.textContent = '';
+    const panel = document.createElement('div');
+    panel.className = 'panel';
+    const h = document.createElement('h2');
+    h.textContent = 'Set up SanRemes chat';
+    panel.appendChild(h);
+    const p = document.createElement('p');
+    p.textContent = 'Pick how you want to chat. Copilot is the quickest — sign in with GitHub, no key to paste.';
+    panel.appendChild(p);
+    const list = document.createElement('div');
+    list.className = 'onboard-cards';
+    for (const card of cards || []) {
+      const box = document.createElement('div');
+      box.className = 'onboard-card' + (card.primary ? ' primary' : '');
+      const title = document.createElement('h3');
+      title.textContent = card.title;
+      const state = document.createElement('span');
+      state.className = 'state';
+      state.textContent = card.state === 'ready' ? 'Ready' : card.state === 'unavailable' ? 'Not available' : 'Needs setup';
+      title.appendChild(state);
+      box.appendChild(title);
+      const desc = document.createElement('p');
+      desc.textContent = card.description;
+      box.appendChild(desc);
+      if (card.reason) {
+        const reason = document.createElement('p');
+        reason.className = 'reason';
+        reason.textContent = card.reason;
+        box.appendChild(reason);
+      }
+      const btn = document.createElement('button');
+      btn.className = 'btn' + (card.primary ? '' : ' secondary');
+      btn.textContent = card.state === 'ready' ? 'Start chatting' : card.id === 'copilot' ? 'Sign in with GitHub' : card.id === 'groq' ? 'Add a Groq key' : 'Set Bot API key';
+      btn.addEventListener('click', () => postCommand(card.command, card.arg));
+      box.appendChild(btn);
+      list.appendChild(box);
+    }
+    panel.appendChild(list);
+    const fallback = document.createElement('p');
+    fallback.textContent = 'All three work side by side — switching providers never mixes chats.';
+    panel.appendChild(fallback);
+    messagesEl.appendChild(panel);
+    setComposerEnabled(false);
+  }
+
+  const MENTION_ITEMS = [
+    { text: '@terminal', hint: 'Last terminal output' },
+    { text: '@git-changes', hint: 'Files you changed' },
+    { text: '@url:', hint: 'Fetch a page — @url:https://…' },
+    { text: '@folder/', hint: 'A whole folder — @folder/src/' },
+    { text: '@symbol:', hint: 'A symbol — @symbol:sendMessage' },
+    { text: '@path', hint: 'A file or line range' },
+  ];
+
+  function hideMention() {
+    mentionPopup.classList.remove('on');
+    mentionPopup.textContent = '';
+    mentionItems = [];
+    mentionStart = -1;
+  }
+
+  function renderMention(items) {
+    mentionItems = items;
+    mentionSel = 0;
+    mentionPopup.textContent = '';
+    if (!items.length) { hideMention(); return; }
+    items.forEach((item, i) => {
+      const btn = document.createElement('button');
+      btn.className = 'mention-item' + (i === mentionSel ? ' sel' : '');
+      btn.textContent = item.text;
+      if (item.hint) {
+        const small = document.createElement('small');
+        small.textContent = item.hint;
+        btn.appendChild(small);
+      }
+      btn.addEventListener('click', () => applyMention(item.text));
+      mentionPopup.appendChild(btn);
+    });
+    mentionPopup.classList.add('on');
+  }
+
+  function applyMention(text) {
+    if (mentionStart < 0) return;
+    const before = inputEl.value.slice(0, mentionStart);
+    const after = inputEl.value.slice(inputEl.selectionStart);
+    inputEl.value = before + text + ' ' + after;
+    const pos = before.length + text.length + 1;
+    inputEl.setSelectionRange(pos, pos);
+    hideMention();
+    inputEl.focus();
+  }
+
+  function checkMention() {
+    const pos = inputEl.selectionStart;
+    const before = inputEl.value.slice(0, pos);
+    const at = before.lastIndexOf('@');
+    if (at < 0 || (at > 0 && /\\S/.test(before[at - 1]))) { hideMention(); return; }
+    const word = before.slice(at + 1);
+    if (/\\s/.test(word)) { hideMention(); return; }
+    mentionStart = at;
+    if (word.startsWith('symbol:')) {
+      vscode.postMessage({ type: 'requestSymbols', query: word.slice('symbol:'.length) });
+      return;
+    }
+    const needle = '@' + word.toLowerCase();
+    renderMention(MENTION_ITEMS.filter((item) => item.text.toLowerCase().startsWith(needle)));
+  }
+
+  function clearPendingBubble() {
+    if (pendingBubble) { pendingBubble.remove(); pendingBubble = null; }
+  }
+
+  function streamDelta(text) {
+    if (!pendingBubble) {
+      pendingBubble = document.createElement('div');
+      pendingBubble.className = 'msg bot pending';
+      const who = document.createElement('div');
+      who.className = 'who';
+      who.innerHTML = ICONS.bot;
+      who.appendChild(document.createTextNode('SanRemes'));
+      pendingBubble.appendChild(who);
+      const body = document.createElement('div');
+      body.className = 'text';
+      pendingBubble.appendChild(body);
+      messagesEl.appendChild(pendingBubble);
+    }
+    const body = pendingBubble.querySelector('.text');
+    body.appendChild(document.createTextNode(text || ''));
+    messagesEl.scrollTop = messagesEl.scrollHeight;
+  }
+
   function send() {
     const text = inputEl.value.trim();
     if (!text) return;
@@ -467,8 +759,39 @@ export function chatHtml(icons: Record<string, string>, nonce: string, cspSource
   }
 
   sendBtn.addEventListener('click', send);
+  inputEl.addEventListener('input', checkMention);
   inputEl.addEventListener('keydown', (e) => {
-    if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); send(); }
+    if (mentionPopup.classList.contains('on')) {
+      if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+        e.preventDefault();
+        mentionSel = e.key === 'ArrowDown'
+          ? Math.min(mentionItems.length - 1, mentionSel + 1)
+          : Math.max(0, mentionSel - 1);
+        mentionPopup.querySelectorAll('.mention-item').forEach((el, i) => el.classList.toggle('sel', i === mentionSel));
+        return;
+      }
+      if ((e.key === 'Enter' || e.key === 'Tab') && mentionItems[mentionSel]) {
+        e.preventDefault();
+        applyMention(mentionItems[mentionSel].text);
+        return;
+      }
+      if (e.key === 'Escape') { e.preventDefault(); hideMention(); return; }
+    }
+    if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); hideMention(); send(); }
+  });
+  inputEl.addEventListener('paste', (e) => {
+    const items = (e.clipboardData && e.clipboardData.items) || [];
+    for (const item of items) {
+      if (item.type && item.type.startsWith('image/')) {
+        const file = item.getAsFile();
+        if (!file) continue;
+        e.preventDefault();
+        const reader = new FileReader();
+        reader.onload = () => vscode.postMessage({ type: 'pasteImage', dataUrl: String(reader.result || '') });
+        reader.readAsDataURL(file);
+        return;
+      }
+    }
   });
   workModeSelect.addEventListener('change', () => vscode.postMessage({ type: 'setWorkMode', mode: workModeSelect.value }));
   modelSelect.addEventListener('change', () => vscode.postMessage({ type: 'pickModel', value: modelSelect.value }));
@@ -502,11 +825,45 @@ export function chatHtml(icons: Record<string, string>, nonce: string, cspSource
   window.addEventListener('message', (event) => {
     const m = event.data || {};
     if (m.type === 'restore') {
+      clearPendingBubble();
       messagesEl.textContent = '';
       (m.entries || []).forEach((e) => addMessage(e.role, e.text, e.actions));
       setComposerEnabled(!!m.composerEnabled);
     } else if (m.type === 'append') {
+      clearPendingBubble();
       addMessage(m.role, m.text, m.actions);
+    } else if (m.type === 'setStatusStrip') {
+      setStatusStrip(m);
+    } else if (m.type === 'setSessionTabs') {
+      setSessionTabs(m.tabs, m.currentId);
+    } else if (m.type === 'setTokenMeter') {
+      setTokenMeter(m.meter);
+    } else if (m.type === 'setPlanDoc') {
+      setPlanDoc(m.doc, m.text);
+    } else if (m.type === 'setOnboarding') {
+      showOnboarding(m.cards);
+    } else if (m.type === 'setSymbolMatches') {
+      renderMention((m.matches || []).map((s) => ({ text: '@symbol:' + s.name, hint: s.kind + ' — ' + s.file + ':' + s.line })));
+    } else if (m.type === 'imageAttached') {
+      const chip = document.createElement('span');
+      chip.className = 'chip';
+      chip.dataset.id = m.id;
+      chip.textContent = 'Image (' + (m.mimeType || 'image') + ') ';
+      const x = document.createElement('button');
+      x.textContent = '×';
+      x.title = 'Remove this image';
+      x.addEventListener('click', () => {
+        chip.remove();
+        if (!imageChipsEl.children.length) imageChipsEl.classList.remove('on');
+        vscode.postMessage({ type: 'removeImage', id: m.id });
+      });
+      chip.appendChild(x);
+      imageChipsEl.appendChild(chip);
+      imageChipsEl.classList.add('on');
+    } else if (m.type === 'streamDelta') {
+      streamDelta(m.text);
+    } else if (m.type === 'streamDone') {
+      clearPendingBubble();
     } else if (m.type === 'setStatus') {
       statusEl.textContent = m.text || '';
       dotEl.className = 'dot' + (m.kind ? ' ' + m.kind : '');

@@ -642,3 +642,105 @@ export async function listComputers(config: BotApiConfig): Promise<ComputerFrame
   const body = await desktopGet<{ computers?: unknown }>(config, "/hooks/api/computers/frames");
   return Array.isArray(body.computers) ? (body.computers as ComputerFrame[]) : [];
 }
+
+// 13. MCP servers
+//
+// What the desktop actually exposes, read from server/routes/mcp-servers.ts:
+//   GET    /api/mcp/servers                     list (name, enabled; commands,
+//           arguments and addresses are withheld — the settings list can hold
+//           secrets, so the list carries none of them)
+//   GET    /api/bots/:botId/mcp-servers         the servers for one bot
+//           ({name, enabled, on, offFor?})
+//   PATCH  /api/mcp/servers/:name               {enabled: boolean} turns a
+//           server on or off ({apps: boolean} is the only other single-key
+//           change); answers the full list. PUT replaces a server, DELETE
+//           removes it, POST /api/mcp/servers/:name/test probes it.
+//   All of those need the admin scope (a session or loopback caller) on the
+//   app port (:8799). The extension talks to the webhook receiver (:8800)
+//   with the owner key, so it can only reach them through a replay in
+//   server/routes/bot-api-extended.ts — and that door has no MCP replay yet.
+//   These methods therefore call the door paths below, following the Hub
+//   convention, and surface needs_newer_server until the server adds the
+//   replay. There is no GET for one server: detail is the list entry for
+//   its name. server/routes/internal-mcp.ts is not an alternative: its
+//   POST /api/internal/mcp-servers answers only a bot's own capability-gated
+//   call and is never registered on the global route table.
+
+export interface McpServer {
+  name: string;
+  enabled: boolean;
+  /** "person" when the server is the person's own, else "team". */
+  scope?: string;
+  /** Whether the server has apps attached. */
+  hasApps?: boolean;
+  [key: string]: unknown;
+}
+
+export interface BotMcpServer {
+  name: string;
+  enabled: boolean;
+  /** Whether the server is on for this bot. */
+  on: boolean;
+  offFor?: boolean;
+}
+
+export async function listMcpServers(config: BotApiConfig): Promise<McpServer[]> {
+  const body = await desktopGet<{ servers?: unknown }>(config, "/hooks/api/mcp/servers");
+  return Array.isArray(body.servers) ? (body.servers as McpServer[]) : [];
+}
+
+export async function listBotMcpServers(config: BotApiConfig): Promise<BotMcpServer[]> {
+  const body = await desktopGet<{ servers?: unknown }>(config, botPath(config, "/mcp-servers"));
+  return Array.isArray(body.servers) ? (body.servers as BotMcpServer[]) : [];
+}
+
+/** The list entry for one server, or null when the desktop has no server
+ * by that name. */
+export async function getMcpServer(config: BotApiConfig, name: string): Promise<McpServer | null> {
+  const servers = await listMcpServers(config);
+  return servers.find((server) => server.name === name) ?? null;
+}
+
+/** Turns a server on or off (PATCH {enabled} on the desktop route) and
+ * returns the server's updated list entry, or null when it is gone. */
+export async function setMcpServerEnabled(config: BotApiConfig, name: string, enabled: boolean): Promise<McpServer | null> {
+  const body = await desktopPatch<{ servers?: unknown }>(
+    config,
+    `/hooks/api/mcp/servers/${encodeURIComponent(name)}`,
+    { enabled },
+  );
+  const servers = Array.isArray(body.servers) ? (body.servers as McpServer[]) : [];
+  return servers.find((server) => server.name === name) ?? null;
+}
+
+// 14. Admin activity (audit log)
+//
+// GET /api/admin-activity on the app port (:8799) lists the desktop's
+// activity rows, with ?from&to&what&who&limit and a .csv form. Like the MCP
+// routes above, the extension can only reach it through a replay in
+// server/routes/bot-api-extended.ts — the door path below surfaces
+// needs_newer_server until the server adds the replay. The panel's own
+// local audit log (auto-applied edits, shell runs, checkpoint restores)
+// lives in the Hub's Audit section and never needs the server.
+
+export interface AdminActivityRow {
+  at?: string;
+  who?: string;
+  what?: string;
+  target?: string;
+  detail?: string;
+  [key: string]: unknown;
+}
+
+export async function listAdminActivity(config: BotApiConfig, params?: { from?: string; to?: string; what?: string; who?: string; limit?: number }): Promise<AdminActivityRow[]> {
+  const query = new URLSearchParams();
+  if (params?.from) query.set("from", params.from);
+  if (params?.to) query.set("to", params.to);
+  if (params?.what) query.set("what", params.what);
+  if (params?.who) query.set("who", params.who);
+  if (params?.limit) query.set("limit", String(params.limit));
+  const suffix = query.size > 0 ? `?${query.toString()}` : "";
+  const body = await desktopGet<{ rows?: unknown; activity?: unknown }>(config, `/hooks/api/activity${suffix}`);
+  const rows = Array.isArray(body.rows) ? body.rows : Array.isArray(body.activity) ? body.activity : [];
+  return rows as AdminActivityRow[];
+}

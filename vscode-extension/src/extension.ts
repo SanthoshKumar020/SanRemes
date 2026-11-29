@@ -5,6 +5,18 @@ import * as os from "node:os";
 import * as path from "node:path";
 import * as vscode from "vscode";
 import {
+  AIRGAP_SETTING,
+  airgapAllowsProvider,
+  airgapBlockReason,
+  airgapFlag,
+  isLocalProvider,
+  localEndpointError,
+  parseAirgapProfile,
+  type AirgapProfile,
+} from "./airgap";
+import { AuditLog, auditLogRows, createAuditEntry, type AuditRow } from "./auditLog";
+import { createDirectCompletionProvider, InlineCompletionEngine } from "./autocomplete";
+import {
   BotApiError,
   DEFAULT_WAIT_SECONDS,
   MAX_MESSAGE_CHARS,
@@ -23,14 +35,29 @@ import {
   type Snapshot,
 } from "./changes";
 import {
+  buildIndex,
+  indexStats,
+  queryIndex,
+  updateFile,
+  type CodeIndex,
+} from "./codeIndex";
+import {
   composeDirectMessages,
   composeMessage,
+  matchSymbols,
   parseMentions,
   parseWorkMode,
+  resolveFolderListing,
+  resolveGitChanges,
   resolveMentions,
+  resolveSymbolMatches,
+  resolveTerminalOutput,
+  resolveUrlContent,
+  WORKSPACE_SYMBOL_COMMAND,
   workModeInfo,
   type ContextParts,
   type DiagnosticsEntry,
+  type SymbolEntry,
   type WorkMode,
 } from "./context";
 import {
@@ -43,20 +70,35 @@ import {
   type CopilotModelInfo,
 } from "./copilotChat";
 import {
+  airflowDagTemplate,
+  dbtModelTemplate,
+  JUPYTER_EXTENSION_ID,
+  notebookAction,
+  parseSchemaYml,
+  schemaSummaryText,
+  sqlPromptPack,
+  type SqlTask,
+} from "./dataEngineer";
+import {
+  BEDROCK_NOT_WIRED,
   DIRECT_PROVIDERS,
   DirectApiError,
   DirectKeyStore,
   directProviderInfo,
+  directSystemPrompt,
+  directTextContent,
   isRetiredDirectModel,
   maskKey,
   parseChatMode,
   parseDirectProvider,
   probeDirect,
-  sendDirectMessage,
+  sendDirectMessageStream,
+  VERTEX_NOT_WIRED,
   type ChatMode,
   type DirectChatMessage,
   type DirectConfig,
   type DirectProvider,
+  type KeyProvider,
 } from "./directApi";
 import {
   docKindFor,
@@ -72,6 +114,19 @@ import {
 } from "./documents";
 import { isSafeRelativePath, parseEditBlocks, parseShellBlocks } from "./edits";
 import {
+  createFeedbackState,
+  feedbackStopNote,
+  planFeedbackRound,
+  type FeedbackLoopState,
+} from "./feedbackLoop";
+import { AGENT_TEMPLATES, templateById } from "./templates";
+import {
+  attachImagesToTurn,
+  parsePastedImage,
+  type PastedImage,
+} from "./imagePaste";
+import { needsOnboarding, onboardingCards } from "./onboarding";
+import {
   PERMISSION_MODES,
   isDestructiveShell,
   modeAllowsEdit,
@@ -81,8 +136,21 @@ import {
   permissionModeLine,
   type PermissionMode,
 } from "./permissions";
+import {
+  advancePlan,
+  createPlanDoc,
+  markStepDone,
+  parsePlanSteps,
+  PlanDocStore,
+  planDocToText,
+  setActiveStep,
+} from "./planDocs";
+import { loadRules } from "./rules";
 import { SessionStore, sessionTitle, type ChatEntry } from "./sessions";
+import { HandoffStore, createHandoff, handoffToBotPrompt, type HandoffNote } from "./sharedMemory";
 import { parseSlash, slashHelp } from "./slash";
+import { statusStripModel, type ConnectionState } from "./statusStrip";
+import { compactMessages, measureMessages, usageMeter } from "./tokenMeter";
 import {
   DIRECT_VIDEO_LIMIT_NOTE,
   VIDEO_LIMIT_NOTE,
@@ -127,6 +195,21 @@ const MAX_COMMAND_OUTPUT_CHARS = 4_000;
 const VIDEO_DIR = "sanremes-videos";
 /** Keyframes sampled from one video. */
 const VIDEO_FRAME_COUNT = 4;
+/** Token budget the token meter measures against: ~30,000 characters of
+ * history, at the meter's four-characters-per-token estimate. */
+const TOKEN_BUDGET = 7_500;
+/** Small, fast model per provider for inline autocomplete. Providers
+ * without an entry use the provider's current Direct model; Copilot and
+ * Claude have no small listed model and are unavailable instead. */
+const AUTOCOMPLETE_SMALL_MODELS: Partial<Record<DirectProvider, string>> = {
+  groq: "openai/gpt-oss-20b",
+  gemini: "gemini-3.5-flash-lite",
+  openai: "gpt-4o-mini",
+  deepseek: "deepseek-chat",
+  xai: "grok-4.3",
+  mistral: "mistral-small-latest",
+  anthropic: "claude-sonnet-5",
+};
 
 interface Action {
   id: string;
@@ -172,12 +255,15 @@ function directErrorText(error: unknown): string {
 }
 
 /** The Language Model API has no system role, so the system prompt is folded
- * into the first user message. History turns are user/assistant already. */
+ * into the first user message. History turns are user/assistant already.
+ * Copilot takes text only: pasted images are held back with a note at send
+ * time, never passed here. */
 function toCopilotMessages(messages: DirectChatMessage[]): vscode.LanguageModelChatMessage[] {
-  const system = messages.find((entry) => entry.role === "system")?.content;
+  const system = directSystemPrompt(messages);
   const turns = messages.filter((entry) => entry.role !== "system");
   return turns.map((entry, index) => {
-    const content = index === 0 && entry.role === "user" && system ? `${system}\n\n${entry.content}` : entry.content;
+    const text = directTextContent(entry);
+    const content = index === 0 && entry.role === "user" && system ? `${system}\n\n${text}` : text;
     return entry.role === "assistant"
       ? vscode.LanguageModelChatMessage.Assistant(content)
       : vscode.LanguageModelChatMessage.User(content);
@@ -214,10 +300,36 @@ class ChatProvider implements vscode.WebviewViewProvider {
   private copilotToken?: vscode.CancellationTokenSource;
   private turnIndex = 0;
   private sessions: SessionStore;
+  private planDocs: PlanDocStore;
+  private handoffs: HandoffStore;
+  private auditLog: AuditLog;
   private checkpoints: StoredCheckpoint[] = [];
   private pendingDiagnostics: DiagnosticsEntry[] = [];
   private pendingDocEdit: { documentUri: string; kind: Exclude<DocKind, null>; format: "docx" | "pdf" } | null = null;
   private actionHandlers = new Map<string, () => void | Promise<void>>();
+  /** Images pasted into the composer, waiting for the next turn. */
+  private pastedImages: PastedImage[] = [];
+  /** Last rate limit seen, for the status strip's retry countdown. */
+  private lastRateLimit: { at: number; retryAfterSeconds: number | null } | null = null;
+  private lastStatusText = "";
+  private lastStatusKind: ConnectionState = "ok";
+  /** Output of the last shell command this turn, kept for the feedback
+   * loop. Cleared at the start of each user turn so a stale output is
+   * never fed back. */
+  private lastTerminalOutput = "";
+  private lastTerminalExitCode: number | null = null;
+  private feedback: FeedbackLoopState = createFeedbackState();
+  /** Workspace rules + skills block, appended to the system prompt. */
+  private rulesBlock = "";
+  private airgap: AirgapProfile = { enabled: false };
+  private codeIndex: CodeIndex | null = null;
+  /** Data-engineer schema summary from the last /schema, reused by /sql. */
+  private deSchemaSummary: string | null = null;
+  /** System-prompt addition from a picked bot template, for this session. */
+  private templateAddition: string | null = null;
+  private inlineCompletion: vscode.Disposable | null = null;
+  private inlineCompletionEnabled = false;
+  private inlineCompletionWarned = false;
 
   constructor(private readonly context: vscode.ExtensionContext) {
     this.icons = {};
@@ -252,6 +364,11 @@ class ChatProvider implements vscode.WebviewViewProvider {
       }
     }
     this.sessions = new SessionStore(context.globalState);
+    this.planDocs = new PlanDocStore(context.globalState);
+    this.handoffs = new HandoffStore(context.globalState);
+    this.auditLog = new AuditLog(context.globalState);
+    this.airgap = parseAirgapProfile(vscode.workspace.getConfiguration("sanremes").get<unknown>(AIRGAP_SETTING));
+    this.inlineCompletionEnabled = vscode.workspace.getConfiguration("sanremes").get<boolean>("inlineAutocomplete") ?? false;
     this.permissionMode = parsePermissionMode(context.workspaceState.get<unknown>(PERMISSION_MODE_KEY));
     this.workMode = parseWorkMode(context.workspaceState.get<unknown>(WORK_MODE_KEY));
     this.directKeys = new DirectKeyStore(context.secrets);
@@ -312,7 +429,9 @@ class ChatProvider implements vscode.WebviewViewProvider {
    * option, each group labelled with whether its key is set — or, for
    * Copilot, whether a model is signed in. A stored model outside the
    * provider's fixed list is shown as its own option so the picker never
-   * lies about what is selected. */
+   * lies about what is selected. Local providers show "local — no key";
+   * Bedrock and Vertex AI are not wired yet and say so; providers with no
+   * fixed model list offer a custom-model entry. */
   private async postModelPicker(): Promise<void> {
     const groups: Array<{ id: DirectProvider; label: string; status: string; models: Array<{ id: string; label: string }> }> = [];
     for (const info of DIRECT_PROVIDERS) {
@@ -326,15 +445,20 @@ class ChatProvider implements vscode.WebviewViewProvider {
         });
         continue;
       }
-      const saved = await this.directKeys.get(info.id);
+      if (info.client === "bedrock" || info.client === "vertex") {
+        groups.push({ id: info.id, label: info.label, status: "not wired yet", models: [] });
+        continue;
+      }
+      const saved = info.needsKey ? await this.directKeys.get(info.id) : undefined;
       const current = this.directModelFor(info.id);
       const models = [...info.models];
       if (current && !models.includes(current)) models.push(current);
+      if (models.length === 0) models.push("__custom__");
       groups.push({
         id: info.id,
         label: info.label,
-        status: saved ? `key set ${maskKey(saved)}` : "needs key",
-        models: models.map((model) => ({ id: model, label: model })),
+        status: !info.needsKey ? "local — no key" : saved ? `key set ${maskKey(saved)}` : "needs key",
+        models: models.map((model) => ({ id: model, label: model === "__custom__" ? "Type a model ID…" : model })),
       });
     }
     this.post({ type: "setModelPicker", groups, selected: `${this.directProvider}:${this.directModel()}` });
@@ -380,7 +504,8 @@ class ChatProvider implements vscode.WebviewViewProvider {
 
   /** From the composer bar: "provider:modelId". Switching provider or
    * model starts a fresh session under the new tag. A provider without a
-   * key shows its key field inline in the panel instead of an error. */
+   * key shows its key field inline in the panel instead of an error.
+   * "__custom__" opens a prompt for a free-form model ID. */
   private async onPickModelMessage(value: unknown): Promise<void> {
     if (typeof value !== "string") return;
     const separator = value.indexOf(":");
@@ -389,6 +514,11 @@ class ChatProvider implements vscode.WebviewViewProvider {
     const model = value.slice(separator + 1);
     if (!model) return;
     if (provider !== this.directProvider) await this.setDirectProvider(provider);
+    if (model === "__custom__") {
+      await this.pickDirectModel();
+      await this.postModelPicker();
+      return;
+    }
     await this.setDirectModel(provider, model);
     await this.postModelPicker();
     if (provider === "copilot") {
@@ -396,10 +526,20 @@ class ChatProvider implements vscode.WebviewViewProvider {
       if (models.length === 0) this.post({ type: "showCopilotSetup", text: `No Copilot model is available. ${COPILOT_INSTALL_HINT}` });
       return;
     }
-    const key = await this.directKeys.get(provider);
-    if (!key) {
-      const info = directProviderInfo(provider);
-      this.post({ type: "showKeyForm", provider, label: info.label, keyUrl: info.keyUrl });
+    if (directProviderInfo(provider).client === "bedrock") {
+      this.append("notice", BEDROCK_NOT_WIRED);
+      return;
+    }
+    if (directProviderInfo(provider).client === "vertex") {
+      this.append("notice", VERTEX_NOT_WIRED);
+      return;
+    }
+    const info = directProviderInfo(provider);
+    if (info.needsKey) {
+      const key = await this.directKeys.get(provider);
+      if (!key) {
+        this.post({ type: "showKeyForm", provider, label: info.label, keyUrl: info.keyUrl });
+      }
     }
   }
 
@@ -496,7 +636,7 @@ class ChatProvider implements vscode.WebviewViewProvider {
       DIRECT_PROVIDERS.map((entry) => ({
         label: entry.label,
         description: entry.id === this.directProvider ? "current" : "",
-        detail: entry.needsKey ? `Needs an API key — get one at ${entry.keyUrl}` : "No key — sign in with GitHub in the Copilot Chat extension.",
+        detail: entry.detail,
         provider: entry.id,
       })),
       { placeHolder: "Direct provider" },
@@ -522,7 +662,9 @@ class ChatProvider implements vscode.WebviewViewProvider {
 
   /** From the setup screen: pick a Direct provider, switch the panel to
    * Direct mode with it, then set its key — or, for Copilot, check the
-   * Language Model API and show the sign-in guidance. */
+   * Language Model API and show the sign-in guidance. Bedrock and Vertex
+   * AI are not wired into the panel yet and say so; custom and Azure ask
+   * for their endpoint first; local providers need no key at all. */
   async startDirectSetup(provider: DirectProvider): Promise<void> {
     if (this.chatMode === "direct") {
       await this.setDirectProvider(provider);
@@ -534,6 +676,35 @@ class ChatProvider implements vscode.WebviewViewProvider {
       await this.setChatMode("direct", false);
     }
     if (provider === "copilot") return;
+    const info = directProviderInfo(provider);
+    if (info.client === "bedrock") {
+      this.append("notice", BEDROCK_NOT_WIRED);
+      return;
+    }
+    if (info.client === "vertex") {
+      this.append("notice", VERTEX_NOT_WIRED);
+      return;
+    }
+    if (!info.needsKey) {
+      this.append("notice", `${info.label} needs no key — it runs on this machine. ${info.detail}`);
+      await this.checkConnection();
+      return;
+    }
+    if (provider === "custom" || provider === "azure") {
+      const setting = provider === "custom" ? "sanremes.customEndpointUrl" : "sanremes.azureEndpointUrl";
+      const current = vscode.workspace.getConfiguration("sanremes").get<string>(setting) ?? "";
+      const endpoint = await vscode.window.showInputBox({
+        title: `${info.label} endpoint`,
+        prompt:
+          provider === "custom"
+            ? "The base URL of your OpenAI-compatible endpoint, e.g. https://your-server/v1."
+            : "Your Azure OpenAI resource endpoint, e.g. https://<resource>.openai.azure.com/.",
+        value: current,
+        ignoreFocusOut: true,
+      });
+      if (endpoint === undefined) return;
+      await vscode.workspace.getConfiguration("sanremes").update(setting, endpoint.trim(), vscode.ConfigurationTarget.Global);
+    }
     await this.setDirectKey();
   }
 
@@ -544,6 +715,18 @@ class ChatProvider implements vscode.WebviewViewProvider {
       return;
     }
     const info = directProviderInfo(provider);
+    if (!info.needsKey) {
+      this.append("notice", `${info.label} needs no API key — it runs on this machine.`);
+      return;
+    }
+    if (info.client === "bedrock") {
+      this.append("notice", BEDROCK_NOT_WIRED);
+      return;
+    }
+    if (info.client === "vertex") {
+      this.append("notice", VERTEX_NOT_WIRED);
+      return;
+    }
     const key = await vscode.window.showInputBox({
       title: `SanRemes ${info.label} API key`,
       prompt: `Paste your ${info.label} API key (get one at ${info.keyUrl}). It is stored in VS Code's SecretStorage, never in a file.`,
@@ -560,6 +743,11 @@ class ChatProvider implements vscode.WebviewViewProvider {
     const provider = this.directProvider;
     if (provider === "copilot") {
       this.append("notice", "GitHub Copilot stores no key — there is nothing to clear.");
+      return;
+    }
+    const info = directProviderInfo(provider);
+    if (!info.needsKey) {
+      this.append("notice", `${info.label} stores no key — there is nothing to clear.`);
       return;
     }
     await this.directKeys.delete(provider);
@@ -603,6 +791,14 @@ class ChatProvider implements vscode.WebviewViewProvider {
       return;
     }
     const info = directProviderInfo(provider);
+    if (info.client === "bedrock") {
+      this.append("notice", BEDROCK_NOT_WIRED);
+      return;
+    }
+    if (info.client === "vertex") {
+      this.append("notice", VERTEX_NOT_WIRED);
+      return;
+    }
     const picked = await vscode.window.showQuickPick(
       [...info.models.map((model) => ({ label: model, description: model === this.directModel() ? "current" : "" })), { label: "Custom model…", description: "" }],
       { placeHolder: `${info.label} model` },
@@ -642,13 +838,21 @@ class ChatProvider implements vscode.WebviewViewProvider {
       else this.append("error", `Copilot did not answer: ${result.message} ${COPILOT_INSTALL_HINT}`);
       return;
     }
-    const key = await this.directKeys.get(provider);
-    if (!key) {
+    this.setStatus("Testing connection…", "working");
+    let config: DirectConfig | null;
+    try {
+      config = await this.directConfig(provider);
+    } catch (error) {
+      this.setStatus(this.connectedStatus(), "ok");
+      this.append("error", error instanceof Error ? error.message : "That provider is not wired yet.");
+      return;
+    }
+    if (!config) {
+      this.setStatus(this.connectedStatus(), "ok");
       this.append("error", `No ${info.label} key saved yet. Set it first (key icon above), or pick another provider.`);
       return;
     }
-    this.setStatus("Testing connection…", "working");
-    const result = await probeDirect({ provider, model: this.directModel(), key });
+    const result = await probeDirect(config);
     this.setStatus(this.connectedStatus(), "ok");
     if (result.ok) this.append("notice", `${info.label} answered — Direct mode is ready.`);
     else this.append("error", `${info.label} did not answer: ${result.message}`);
@@ -673,13 +877,20 @@ class ChatProvider implements vscode.WebviewViewProvider {
     };
     const nonce = [...crypto.getRandomValues(new Uint8Array(16))].map((b) => b.toString(16).padStart(2, "0")).join("");
     view.webview.html = chatHtml(this.icons, nonce, view.webview.cspSource);
-    view.webview.onDidReceiveMessage((message: { type: string; text?: string; command?: string; arg?: string; id?: string; mode?: string; value?: string; provider?: string; key?: string }) => {
+    view.webview.onDidReceiveMessage((message: { type: string; text?: string; command?: string; arg?: string; id?: string; mode?: string; value?: string; provider?: string; key?: string; threadId?: string; query?: string; dataUrl?: string; stepId?: string }) => {
       if (message.type === "ready") void this.onReady();
       else if (message.type === "send" && message.text) void this.send(message.text);
       else if (message.type === "setWorkMode") void this.onWorkModeMessage(message.mode);
       else if (message.type === "pickModel") void this.onPickModelMessage(message.value);
       else if (message.type === "saveKey") void this.saveDirectKeyInline(message.provider, message.key);
       else if (message.type === "cancelKey") this.post({ type: "hideProviderSetup" });
+      else if (message.type === "switchSession" && message.threadId) void this.switchSession(message.threadId);
+      else if (message.type === "renameSession" && message.threadId) void this.renameSession(message.threadId);
+      else if (message.type === "closeSession" && message.threadId) void this.closeSession(message.threadId);
+      else if (message.type === "requestSymbols") void this.requestSymbols(message.query ?? "");
+      else if (message.type === "pasteImage" && message.dataUrl) this.onPasteImage(message.dataUrl);
+      else if (message.type === "removeImage" && message.id) this.removePastedImage(message.id);
+      else if (message.type === "togglePlanStep" && message.stepId) void this.togglePlanStep(message.stepId);
       else if (message.type === "command" && message.command) void vscode.commands.executeCommand(message.command, message.arg);
       else if (message.type === "action" && message.id) void this.runAction(message.id);
     });
@@ -693,7 +904,85 @@ class ChatProvider implements vscode.WebviewViewProvider {
   }
 
   private setStatus(text: string, kind: "" | "ok" | "working" | "error" = ""): void {
+    this.lastStatusText = text;
+    this.lastStatusKind = kind === "" ? "ok" : kind;
     this.post({ type: "setStatus", text, kind });
+    this.postStatusStrip();
+  }
+
+  /** The one-line strip under the header: model, mode, connection and any
+   * rate limit, plus the air-gap flag when local-only is on. */
+  private postStatusStrip(): void {
+    const flag = airgapFlag(this.airgap);
+    const strip = statusStripModel({
+      chatMode: this.chatMode,
+      providerLabel: this.chatMode === "direct" ? directProviderInfo(this.directProvider).label : undefined,
+      model: this.chatMode === "direct" ? this.directModel() : undefined,
+      workMode: this.workMode,
+      permissionModeLabel: permissionModeInfo(this.permissionMode).label,
+      connection: this.lastStatusKind,
+      statusText: this.lastStatusText || undefined,
+      lastRateLimitAt: this.lastRateLimit?.at ?? null,
+      retryAfterSeconds: this.lastRateLimit?.retryAfterSeconds ?? null,
+    });
+    this.post({ type: "setStatusStrip", text: flag ? `${strip.text} · ${flag}` : strip.text, kind: strip.connection });
+  }
+
+  private postSessionTabs(): void {
+    this.post({ type: "setSessionTabs", tabs: this.sessions.listTabs(), activeId: this.threadId ?? null });
+  }
+
+  /** The token meter in the composer bar, over the current history. */
+  private postTokenMeter(): void {
+    const history = this.entries
+      .filter((entry) => entry.role === "user" || entry.role === "bot")
+      .map((entry) => ({ role: entry.role === "user" ? ("user" as const) : ("assistant" as const), content: entry.text }));
+    this.post({ type: "setTokenMeter", label: usageMeter(measureMessages(history), TOKEN_BUDGET).label });
+  }
+
+  /** The three first-run cards: Copilot primary, free Groq, existing bot.
+   * Shown when nothing is ready yet; the old two-path panel stays as the
+   * fallback when no card data arrives. */
+  private async postOnboarding(): Promise<void> {
+    const { config } = await this.config();
+    const cards = onboardingCards({
+      vscodeVersion: vscode.version || null,
+      copilotModelsAvailable: (await this.refreshCopilotModels()).length > 0,
+      groqKeySet: !!(await this.directKeys.get("groq")),
+      botConfigured: !!config,
+    });
+    if (needsOnboarding(cards)) this.post({ type: "setOnboarding", cards });
+  }
+
+  /** Workspace rules, AGENTS.md and Claude-compatible skills, merged into
+   * one block for the system prompt. Cached; reloaded on ready and when a
+   * rules file is saved. */
+  loadRulesBlock(): void {
+    const folders = this.workspaceFolders().map((folder) => folder.uri.fsPath);
+    const bundle = loadRules(folders, {
+      readFile: (absolutePath) => {
+        try {
+          return fs.readFileSync(absolutePath, "utf8");
+        } catch {
+          return null;
+        }
+      },
+      listDir: (absolutePath) => {
+        try {
+          return fs.readdirSync(absolutePath);
+        } catch {
+          return [];
+        }
+      },
+      isDir: (absolutePath) => {
+        try {
+          return fs.statSync(absolutePath).isDirectory();
+        } catch {
+          return false;
+        }
+      },
+    });
+    this.rulesBlock = bundle.block;
   }
 
   private setBusy(busy: boolean): void {
@@ -707,6 +996,7 @@ class ChatProvider implements vscode.WebviewViewProvider {
     this.entries.push(entry);
     this.registerActionHandlers(entry);
     this.post({ type: "append", role, text, actions: entry.actions });
+    this.postTokenMeter();
   }
 
   private registerActionHandlers(entry: Entry): void {
@@ -789,9 +1079,13 @@ class ChatProvider implements vscode.WebviewViewProvider {
         mode: this.chatMode,
         providerLabel: this.chatMode === "direct" ? directProviderInfo(this.directProvider).label : undefined,
       });
+      this.postSessionTabs();
+      this.postTokenMeter();
       return;
     }
     this.post({ type: "restore", entries: this.entries, composerEnabled: !this.busy });
+    this.postSessionTabs();
+    this.postTokenMeter();
   }
 
   private async onReady(): Promise<void> {
@@ -799,6 +1093,7 @@ class ChatProvider implements vscode.WebviewViewProvider {
     this.post({ type: "setChatMode", mode: this.chatMode, label: this.chatModeLabel() });
     this.post({ type: "setWorkMode", mode: this.workMode });
     await this.postModelPicker();
+    this.loadRulesBlock();
     const latest = this.findSession();
     if (latest && latest.entries.length > 0) {
       this.threadId = latest.threadId;
@@ -807,7 +1102,16 @@ class ChatProvider implements vscode.WebviewViewProvider {
       this.loadCheckpoints();
       this.refresh();
     }
-    await this.checkConnection();
+    const connected = await this.checkConnection();
+    if (!connected && this.entries.length === 0) await this.postOnboarding();
+    this.postSessionTabs();
+    this.postTokenMeter();
+    const botId = this.chatMode === "bot" ? (vscode.workspace.getConfiguration("sanremes").get<string>("botId") ?? "") : `direct:${this.directProvider}`;
+    const notes = this.handoffs.listForBot(botId);
+    if (notes.length > 0) {
+      const newest = notes[0];
+      this.append("notice", `A hand-off is waiting from ${newest.fromBotName ?? newest.fromBotId}: “${newest.title}”. Open the Hub → Hand-offs to copy it into this chat.`);
+    }
   }
 
   async checkConnection(): Promise<boolean> {
@@ -844,7 +1148,9 @@ class ChatProvider implements vscode.WebviewViewProvider {
   }
 
   /** Direct mode has no desktop app to probe: readiness is a saved key for
-   * API-key providers, or an available Copilot model for Copilot. */
+   * API-key providers, a running local server for Ollama and LM Studio, or
+   * an available Copilot model for Copilot. Bedrock and Vertex AI are not
+   * wired yet and say so instead of asking for a key. */
   private async checkDirectConnection(): Promise<boolean> {
     const provider = this.directProvider;
     const info = directProviderInfo(provider);
@@ -876,6 +1182,54 @@ class ChatProvider implements vscode.WebviewViewProvider {
       this.setStatus(this.connectedStatus(), "ok");
       this.refresh();
       return true;
+    }
+    if (info.client === "bedrock") {
+      this.setStatus(BEDROCK_NOT_WIRED, "error");
+      this.append("notice", BEDROCK_NOT_WIRED);
+      return false;
+    }
+    if (info.client === "vertex") {
+      this.setStatus(VERTEX_NOT_WIRED, "error");
+      this.append("notice", VERTEX_NOT_WIRED);
+      return false;
+    }
+    if (!info.needsKey) {
+      // The local server is probed once, when the chat is empty; later
+      // turns trust it and surface a plain error if it went away, instead
+      // of spending a model call on a probe before every message.
+      if (this.entries.length > 0) {
+        this.setStatus(this.connectedStatus(), "ok");
+        return true;
+      }
+      this.setStatus("Checking the local server…", "working");
+      let config: DirectConfig | null;
+      try {
+        config = await this.directConfig(provider);
+      } catch (error) {
+        this.setStatus(this.connectedStatus(), "ok");
+        this.append("error", error instanceof Error ? error.message : "That provider is not ready.");
+        return false;
+      }
+      if (!config) return false;
+      const result = await probeDirect(config);
+      if (!result.ok) {
+        this.setStatus(`${info.label} is not answering.`, "error");
+        this.append("error", `${info.label} did not answer: ${result.message} Check the server is running${provider === "ollama" ? " (ollama serve, and ollama pull qwen3:8b first)" : provider === "lmstudio" ? " (start it in LM Studio's Developer tab)" : ""}.`);
+        return false;
+      }
+      this.setStatus(this.connectedStatus(), "ok");
+      this.refresh();
+      return true;
+    }
+    if (provider === "custom" && !this.directBaseUrl(provider)) {
+      this.setStatus("Set up needed: custom endpoint URL.", "error");
+      this.append("error", "Set the custom endpoint URL first (SanRemes: Set Up Direct Chat, or the sanremes.customEndpointUrl setting).");
+      return false;
+    }
+    if (provider === "azure" && !this.directBaseUrl(provider)) {
+      this.setStatus("Set up needed: Azure endpoint URL.", "error");
+      this.append("error", "Set the Azure OpenAI endpoint first (SanRemes: Set Up Direct Chat, or the sanremes.azureEndpointUrl setting).");
+      return false;
     }
     const key = await this.directKeys.get(provider);
     if (!key) {
@@ -915,6 +1269,68 @@ class ChatProvider implements vscode.WebviewViewProvider {
       parts.mentions = resolved.resolved;
       parts.truncatedFiles = resolved.truncated;
       missingMentions = resolved.missing;
+      const extras: ContextParts["extras"] = [];
+      for (const mention of mentions) {
+        if (!mention.kind) continue;
+        if (mention.kind === "terminal") {
+          extras.push(resolveTerminalOutput(this.lastTerminalOutput || null));
+        } else if (mention.kind === "git-changes" && folders.length > 0) {
+          const cwd = folders[0].uri.fsPath;
+          const nameOnly = spawnSync("git", ["diff", "--name-only"], { cwd, encoding: "utf8" });
+          const stat = spawnSync("git", ["diff", "--stat"], { cwd, encoding: "utf8" });
+          extras.push(resolveGitChanges(nameOnly.status === 0 ? (nameOnly.stdout ?? "") : "", stat.status === 0 ? (stat.stdout ?? "") : ""));
+        } else if (mention.kind === "url" && mention.arg) {
+          extras.push(
+            await resolveUrlContent(mention.arg, async (url) => {
+              try {
+                const response = await fetch(url, { signal: AbortSignal.timeout(10_000) });
+                if (!response.ok) return null;
+                return await response.text();
+              } catch {
+                return null;
+              }
+            }),
+          );
+        } else if (mention.kind === "folder" && mention.arg) {
+          const files: string[] = [];
+          const walk = (dir: string, prefix: string): void => {
+            if (files.length >= 100) return;
+            let entries: fs.Dirent[];
+            try {
+              entries = fs.readdirSync(dir, { withFileTypes: true });
+            } catch {
+              return;
+            }
+            for (const entry of entries) {
+              if (files.length >= 100) return;
+              if (entry.name.startsWith(".")) continue;
+              const rel = prefix ? `${prefix}/${entry.name}` : entry.name;
+              if (entry.isDirectory()) walk(path.join(dir, entry.name), rel);
+              else files.push(rel);
+            }
+          };
+          for (const folder of folders) {
+            const target = path.join(folder.uri.fsPath, mention.arg);
+            if (fs.existsSync(target)) walk(target, mention.arg);
+          }
+          extras.push(resolveFolderListing(mention.arg, files));
+        } else if (mention.kind === "symbol" && mention.arg) {
+          const raw = (await vscode.commands.executeCommand(WORKSPACE_SYMBOL_COMMAND, mention.arg).then(
+            (result) => result,
+            () => [],
+          )) as Array<{ name?: unknown; kind?: unknown; location?: { uri?: { fsPath?: string }; range?: { start?: { line?: number } } } }>;
+          const symbols: SymbolEntry[] = (Array.isArray(raw) ? raw : [])
+            .filter((item) => typeof item.name === "string")
+            .map((item) => ({
+              name: item.name as string,
+              kind: typeof item.kind === "number" ? (vscode.SymbolKind[item.kind] ?? "unknown") : "unknown",
+              file: item.location?.uri?.fsPath ? vscode.workspace.asRelativePath(item.location.uri.fsPath, false) : "",
+              line: (item.location?.range?.start?.line ?? 0) + 1,
+            }));
+          extras.push(resolveSymbolMatches(mention.arg, matchSymbols(mention.arg, symbols)));
+        }
+      }
+      if (extras.length > 0) parts.extras = extras;
     }
     const editor = vscode.window.activeTextEditor;
     if (settings.get<boolean>("attachOpenFile", true) && editor?.document.uri.scheme === "file") {
@@ -968,6 +1384,402 @@ class ChatProvider implements vscode.WebviewViewProvider {
       updatedAt: Date.now(),
       entries: this.entries.map((entry) => ({ role: entry.role, text: entry.text, ...(entry.actions ? { actions: entry.actions } : {}) })),
     });
+    this.postSessionTabs();
+  }
+
+  /** Switch to another session tab, saving the current one first. */
+  private async switchSession(threadId: string): Promise<void> {
+    const record = this.sessions.switchTo(threadId);
+    if (!record) return;
+    await this.saveSession();
+    this.abort?.abort();
+    this.threadId = record.threadId;
+    this.entries = record.entries.map((entry) => ({ ...entry }));
+    for (const entry of this.entries) this.registerActionHandlers(entry);
+    this.loadCheckpoints();
+    const doc = this.threadId ? this.planDocs.get(this.threadId) : undefined;
+    this.post({ type: "setPlanDoc", doc: doc ?? null, text: doc ? planDocToText(doc) : "" });
+    this.setStatus(this.connectedStatus(), "ok");
+    this.refresh();
+  }
+
+  async renameSession(threadId?: string): Promise<void> {
+    const target = threadId ?? this.threadId;
+    if (!target) return;
+    const title = await vscode.window.showInputBox({
+      title: "Rename this chat",
+      prompt: "A name for this chat tab.",
+      ignoreFocusOut: true,
+    });
+    if (!title?.trim()) return;
+    await this.sessions.rename(target, title.trim());
+    this.postSessionTabs();
+  }
+
+  async closeSession(threadId?: string): Promise<void> {
+    const target = threadId ?? this.threadId;
+    if (!target) return;
+    await this.sessions.close(target);
+    if (target === this.threadId) this.newChat();
+    else this.postSessionTabs();
+  }
+
+  /** @symbol: completions from the workspace symbol provider. */
+  private async requestSymbols(query: string): Promise<void> {
+    if (!query.trim()) {
+      this.post({ type: "setSymbolMatches", matches: [] });
+      return;
+    }
+    const raw = (await vscode.commands.executeCommand(WORKSPACE_SYMBOL_COMMAND, query).then(
+      (result) => result,
+      () => [],
+    )) as Array<{ name?: unknown; kind?: unknown; location?: { uri?: { fsPath?: string }; range?: { start?: { line?: number } } } }>;
+    const symbols: SymbolEntry[] = (Array.isArray(raw) ? raw : [])
+      .filter((item) => typeof item.name === "string")
+      .map((item) => ({
+        name: item.name as string,
+        kind: typeof item.kind === "number" ? (vscode.SymbolKind[item.kind] ?? "unknown") : "unknown",
+        file: item.location?.uri?.fsPath ? vscode.workspace.asRelativePath(item.location.uri.fsPath, false) : "",
+        line: (item.location?.range?.start?.line ?? 0) + 1,
+      }));
+    this.post({ type: "setSymbolMatches", matches: matchSymbols(query, symbols) });
+  }
+
+  /** An image pasted into the composer: kept for the next turn, or refused
+   * plainly when it is too large or not an image. */
+  private onPasteImage(dataUrl: string): void {
+    const { image, error } = parsePastedImage(dataUrl);
+    if (error || !image) {
+      this.append("error", error ?? "That paste was not an image.");
+      return;
+    }
+    this.pastedImages.push(image);
+    this.post({ type: "imageAttached", id: image.id, mimeType: image.mimeType });
+  }
+
+  private removePastedImage(id: string): void {
+    this.pastedImages = this.pastedImages.filter((image) => image.id !== id);
+  }
+
+  /** Toggle one step of the plan document from its checklist. */
+  private async togglePlanStep(stepId: string): Promise<void> {
+    if (!this.threadId) return;
+    const doc = this.planDocs.get(this.threadId);
+    if (!doc) return;
+    const step = doc.steps.find((item) => item.id === stepId);
+    if (!step) return;
+    const updated = step.done
+      ? { ...doc, steps: doc.steps.map((item) => (item.id === stepId ? { ...item, done: false } : item)), updatedAt: Date.now() }
+      : markStepDone(doc, stepId);
+    await this.planDocs.save(updated);
+    this.post({ type: "setPlanDoc", doc: updated, text: planDocToText(updated) });
+  }
+
+  /** /compact: shrink the visible history to the last 4 turns plus a
+   * one-line marker, so the model keeps the most recent context. In Bot
+   * API mode the server keeps its own thread history; compaction there is
+   * local only and the bot may still see the earlier turns. */
+  async compactChat(): Promise<void> {
+    const { messages, summary } = compactMessages(
+      this.entries.map((entry) => ({ role: entry.role === "user" ? ("user" as const) : ("assistant" as const), content: entry.text })),
+      { keepLastTurns: 4 },
+    );
+    this.entries = messages
+      .filter((entry) => entry.role !== "system")
+      .map((entry) => ({ role: entry.role === "user" ? "user" : ("bot" as const), text: entry.content }));
+    this.append(
+      "notice",
+      (summary ?? "Context compacted to the last 4 turns.") +
+        (this.chatMode === "bot" ? " The desktop bot keeps its own thread history, so this only trims what this panel sends next." : ""),
+    );
+    this.refresh();
+    await this.saveSession();
+  }
+
+  /** /index <query>: rank the workspace's indexed symbols for a query. */
+  async searchCodeIndex(query: string): Promise<void> {
+    await this.ensureCodeIndex();
+    if (!this.codeIndex) {
+      this.append("notice", "No workspace folder is open, so there is nothing to index.");
+      return;
+    }
+    const results = queryIndex(this.codeIndex, query);
+    if (results.length === 0) {
+      this.append("notice", query.trim() ? `Nothing in the index matched “${query.trim()}”.` : "The code index is built — type /index <name> to search it.");
+      return;
+    }
+    this.append(
+      "notice",
+      ["Top matches:", ...results.slice(0, 8).map((result) => `${result.kind} ${result.symbol} — ${result.path}:${result.line}`)].join("\n"),
+    );
+  }
+
+  /** /sql <task> <request>: the data-engineer SQL prompt pack. */
+  private async sendSqlPack(args: string): Promise<void> {
+    if (!this.deSchemaSummary) await this.loadDeSchema();
+    const [task, ...rest] = args.trim().split(/\s+/);
+    const validTask: SqlTask | undefined =
+      task === "generate" || task === "explain" || task === "dry-run" ? task : undefined;
+    if (!validTask || rest.length === 0) {
+      this.append("notice", "Usage: /sql generate <what you want> | /sql explain <query> | /sql dry-run <query>. /schema re-reads the dbt schema.yml files in this workspace.");
+      return;
+    }
+    await this.send(sqlPromptPack({ task: validTask, question: rest.join(" "), schemaSummary: this.deSchemaSummary ?? undefined }));
+  }
+
+  /** Read every dbt schema.yml in the workspace into a summary the SQL
+   * pack and the bot can use. */
+  private async loadDeSchema(): Promise<string | null> {
+    const files = await vscode.workspace.findFiles("**/schema.yml", "**/node_modules/**", 10);
+    const summaries: string[] = [];
+    for (const uri of files) {
+      const text = await vscode.workspace.fs.readFile(uri).then(
+        (bytes) => Buffer.from(bytes).toString("utf8"),
+        () => "",
+      );
+      if (!text) continue;
+      summaries.push(schemaSummaryText(parseSchemaYml(text)));
+    }
+    this.deSchemaSummary = summaries.join("\n\n") || null;
+    return this.deSchemaSummary;
+  }
+
+  /** /schema: re-read the dbt schema files and report the summary. */
+  private async showSchema(): Promise<void> {
+    const summary = await this.loadDeSchema();
+    this.append("notice", summary ?? "No dbt schema.yml found in this workspace.");
+  }
+
+  /** /dbt <name>: scaffold a dbt model + schema.yml in models/. */
+  private async scaffoldDbt(name: string): Promise<void> {
+    const model = name.trim() || "my_model";
+    const folder = this.workspaceFolders()[0];
+    if (!folder) {
+      this.append("notice", "Open a workspace folder first — the model needs a home.");
+      return;
+    }
+    const modelUri = vscode.Uri.joinPath(folder.uri, "models", `${model}.sql`);
+    const schemaUri = vscode.Uri.joinPath(folder.uri, "models", "schema.yml");
+    const existing = await vscode.workspace.fs.stat(modelUri).then(
+      () => true,
+      () => false,
+    );
+    if (existing) {
+      this.append("notice", `models/${model}.sql already exists — pick another name.`);
+      return;
+    }
+    const files = dbtModelTemplate({ name: model });
+    await vscode.workspace.fs.createDirectory(vscode.Uri.joinPath(folder.uri, "models"));
+    await vscode.workspace.fs.writeFile(modelUri, Buffer.from(files.sql, "utf8"));
+    await vscode.workspace.fs.writeFile(schemaUri, Buffer.from(files.yml, "utf8"));
+    this.append("notice", `Scaffolded models/${model}.sql and models/schema.yml.`);
+    const doc = await vscode.workspace.openTextDocument(modelUri);
+    await vscode.window.showTextDocument(doc);
+  }
+
+  /** /dag <name>: scaffold an Airflow DAG file in dags/. */
+  private async scaffoldDag(name: string): Promise<void> {
+    const dag = name.trim() || "my_dag";
+    const folder = this.workspaceFolders()[0];
+    if (!folder) {
+      this.append("notice", "Open a workspace folder first — the DAG needs a home.");
+      return;
+    }
+    const dagUri = vscode.Uri.joinPath(folder.uri, "dags", `${dag}.py`);
+    const existing = await vscode.workspace.fs.stat(dagUri).then(
+      () => true,
+      () => false,
+    );
+    if (existing) {
+      this.append("notice", `dags/${dag}.py already exists — pick another name.`);
+      return;
+    }
+    await vscode.workspace.fs.createDirectory(vscode.Uri.joinPath(folder.uri, "dags"));
+    await vscode.workspace.fs.writeFile(dagUri, Buffer.from(airflowDagTemplate({ dagId: dag }), "utf8"));
+    this.append("notice", `Scaffolded dags/${dag}.py.`);
+    const doc = await vscode.workspace.openTextDocument(dagUri);
+    await vscode.window.showTextDocument(doc);
+  }
+
+  /** /handoff: save this thread as a hand-off the next bot can pick up. */
+  async newHandoff(): Promise<void> {
+    const botId = this.chatMode === "bot" ? (vscode.workspace.getConfiguration("sanremes").get<string>("botId") ?? "") : `direct:${this.directProvider}`;
+    const title = await vscode.window.showInputBox({
+      title: "Hand this chat off",
+      prompt: "A short title for the hand-off.",
+      value: sessionTitle(this.entries),
+      ignoreFocusOut: true,
+    });
+    if (title === undefined) return;
+    const target = await vscode.window.showInputBox({
+      title: "Hand this chat off",
+      prompt: "Which bot should pick it up? Leave empty for any bot.",
+      ignoreFocusOut: true,
+    });
+    if (target === undefined) return;
+    const note = createHandoff({
+      fromBotId: botId,
+      fromBotName: this.sessionTag(),
+      toBotId: target.trim() || undefined,
+      title: title.trim() || sessionTitle(this.entries),
+      summary: this.entries
+        .slice(-6)
+        .map((entry) => `${entry.role}: ${entry.text}`)
+        .join("\n"),
+      threadId: this.threadId,
+    });
+    await this.handoffs.save(note);
+    this.append("notice", `Hand-off “${note.title}” saved. ${handoffToBotPrompt(note)}`);
+  }
+
+  /** Use one of the Debug / Test / Docs / Data / Review templates. */
+  async useTemplate(templateId?: string): Promise<void> {
+    const picked =
+      (templateId ? templateById(templateId) : undefined) ??
+      (await vscode.window
+        .showQuickPick(
+          AGENT_TEMPLATES.map((template) => ({ label: template.name, description: template.blurb, id: template.id })),
+          {
+            title: "Start with a template",
+            placeHolder: "Debug, Test, Docs, Data or Review — each sets a work mode and a starter prompt.",
+            matchOnDescription: true,
+            ignoreFocusOut: true,
+          },
+        )
+        .then((item) => (item ? templateById(item.id) : undefined)));
+    if (!picked) return;
+    await this.setWorkMode(picked.workMode, false);
+    this.templateAddition = picked.systemPromptAddition;
+    this.append("notice", `${picked.name} template ready — ${picked.blurb} Describe the task and send it; the template's instructions ride along with your first message.`);
+  }
+
+  /** Toggle inline autocomplete. Needs a Direct provider key; Copilot
+   * has its own completion in VS Code already. */
+  async toggleInlineAutocomplete(): Promise<void> {
+    this.inlineCompletionEnabled = !this.inlineCompletionEnabled;
+    await vscode.workspace.getConfiguration("sanremes").update("inlineAutocomplete", this.inlineCompletionEnabled, vscode.ConfigurationTarget.Workspace);
+    await this.maybeRegisterInlineCompletion();
+    this.setStatus(`Inline autocomplete ${this.inlineCompletionEnabled ? "on" : "off"}.`, "ok");
+  }
+
+  /** Activation-time: register inline completion when the setting is on. */
+  async registerInlineCompletionIfEnabled(): Promise<void> {
+    if (this.inlineCompletionEnabled) await this.maybeRegisterInlineCompletion();
+  }
+
+  private async maybeRegisterInlineCompletion(): Promise<void> {
+    this.inlineCompletion?.dispose();
+    this.inlineCompletion = null;
+    if (!this.inlineCompletionEnabled) return;
+    const provider = this.directProvider;
+    if (provider === "copilot") {
+      this.setStatus("Inline autocomplete uses a Direct provider — Copilot has its own completion in VS Code already.", "error");
+      return;
+    }
+    const keyless = provider === "ollama" || provider === "lmstudio";
+    const key = keyless ? "" : ((await this.directKeys.get(provider as KeyProvider)) ?? "");
+    if (!keyless && !key) {
+      this.setStatus("Inline autocomplete needs a Direct provider key — set one up in Direct chat first, then turn it on.", "error");
+      return;
+    }
+    const model = AUTOCOMPLETE_SMALL_MODELS[provider] ?? this.directModel();
+    const config: DirectConfig = { provider: provider as KeyProvider, model, key, baseUrl: this.directBaseUrl(provider) };
+    const engine = new InlineCompletionEngine(createDirectCompletionProvider(config), { debounceMs: 350 });
+    this.inlineCompletion = vscode.languages.registerInlineCompletionItemProvider(
+      { scheme: "file" },
+      {
+        provideInlineCompletionItems: async (document, position) => {
+          const text = document.getText();
+          const offset = document.offsetAt(position);
+          const result = await engine.requestCompletion({
+            prefix: text.slice(0, offset),
+            suffix: text.slice(offset),
+            filePath: document.fileName,
+            languageId: document.languageId,
+          });
+          if (result.status !== "ok" || !result.text) return undefined;
+          return [new vscode.InlineCompletionItem(result.text, new vscode.Range(position, position))];
+        },
+      },
+    );
+  }
+
+  /** Toggle the air-gapped profile: local-only providers, nothing leaves
+   * the machine, and the status strip says so. */
+  async toggleAirgap(): Promise<void> {
+    this.airgap.enabled = !this.airgap.enabled;
+    await vscode.workspace.getConfiguration("sanremes").update("airgap", this.airgap.enabled, vscode.ConfigurationTarget.Workspace);
+    this.postStatusStrip();
+    this.setStatus(this.airgap.enabled ? (airgapFlag(this.airgap) ?? "Air-gapped profile on.") : "Air-gapped profile off.", "ok");
+  }
+
+  /** Open the audit log of auto-applied actions in the Hub. */
+  async showAuditLog(): Promise<void> {
+    await vscode.commands.executeCommand("sanremes.openHub", "audit");
+  }
+
+  /** Hand-offs for the current bot, for the Hub. */
+  listHandoffs(): HandoffNote[] {
+    const botId = this.chatMode === "bot" ? (vscode.workspace.getConfiguration("sanremes").get<string>("botId") ?? "") : `direct:${this.directProvider}`;
+    return this.handoffs.listForBot(botId);
+  }
+
+  async removeHandoff(id: string): Promise<void> {
+    await this.handoffs.remove(id);
+  }
+
+  /** Audit rows for the Hub: the panel's own auto-applied actions. */
+  listAuditRows(): AuditRow[] {
+    return auditLogRows(this.auditLog.list());
+  }
+
+  async clearAuditLog(): Promise<void> {
+    await this.auditLog.clear();
+  }
+
+  /** /sql with no args, or the SQL help button: the prompt-pack guide. */
+  async sqlHelp(): Promise<void> {
+    const notebook = notebookAction(!!vscode.extensions.getExtension(JUPYTER_EXTENSION_ID));
+    this.append("notice", [
+      "SQL prompt pack — /sql generate <what you want> writes a query, /sql explain <query> explains one, /sql dry-run <query> runs the five checks without a database.",
+      "No live database connection is built in: dry-run checks structure, not results. /schema re-reads the dbt schema.yml files in this workspace; /dbt <name> and /dag <name> scaffold a model and an Airflow DAG.",
+      `Notebooks: ${notebook.guidance}`,
+    ].join("\n"));
+  }
+
+  /** Run the current notebook cell through the Jupyter extension, or say
+   * plainly that Jupyter is not installed. */
+  async runNotebookCell(): Promise<void> {
+    const notebook = notebookAction(!!vscode.extensions.getExtension(JUPYTER_EXTENSION_ID));
+    if (!notebook.command) {
+      this.append("notice", notebook.guidance);
+      return;
+    }
+    await vscode.commands.executeCommand(notebook.command);
+  }
+
+  /** Build the code index for this workspace, once, lazily. */
+  private async ensureCodeIndex(): Promise<void> {
+    if (this.codeIndex && indexStats(this.codeIndex).files > 0) return;
+    const files = await vscode.workspace.findFiles("**/*.{ts,js,py}", "**/node_modules/**", 5000);
+    const indexed: Array<{ path: string; content: string }> = [];
+    for (const uri of files) {
+      const text = await vscode.workspace.fs.readFile(uri).then(
+        (bytes) => Buffer.from(bytes).toString("utf8"),
+        () => "",
+      );
+      if (!text) continue;
+      indexed.push({ path: vscode.workspace.asRelativePath(uri, false), content: text });
+    }
+    this.codeIndex = buildIndex(indexed);
+  }
+
+  /** Keep the index current when a workspace file is saved. */
+  async updateCodeIndexFile(uri: vscode.Uri, text: string): Promise<void> {
+    if (!this.codeIndex) return;
+    const relative = vscode.workspace.asRelativePath(uri, false);
+    if (relative.startsWith("..")) return;
+    this.codeIndex = updateFile(this.codeIndex, relative, text);
   }
 
   async send(text: string): Promise<void> {
@@ -976,40 +1788,33 @@ class ChatProvider implements vscode.WebviewViewProvider {
     if (!trimmed) return;
     const slash = parseSlash(trimmed);
     if (slash) {
-      await this.handleSlash(slash.name);
+      await this.handleSlash(slash.name, slash.args);
       return;
     }
     if (this.chatMode === "direct") {
       await this.sendDirect(trimmed);
       return;
     }
-    const { config } = await this.config();
-    if (!config) {
-      this.post({ type: "showSetup" });
+    const blocked = airgapBlockReason(this.airgap, "bot");
+    if (blocked) {
+      this.append("notice", blocked);
       return;
     }
-    const { parts, missingMentions } = await this.collectContext(trimmed);
-    if (missingMentions.length > 0) {
-      this.append("notice", `Could not find in this workspace: ${missingMentions.join(", ")}.`);
-    }
-    const isFirstMessage = !this.threadId;
-    const { message } = composeMessage(trimmed, parts, {
-      workMode: this.workMode,
-      includeFormatNote: isFirstMessage,
-      permissionModeLine: isFirstMessage ? permissionModeLine(this.permissionMode) : undefined,
-    });
-    const beforeSnapshots = await this.snapshotWorkspace();
-    this.append("user", trimmed);
+    this.feedback = createFeedbackState();
+    this.lastTerminalOutput = "";
+    this.lastTerminalExitCode = null;
     this.setBusy(true);
     this.abort = new AbortController();
-    this.turnIndex += 1;
-    const turnId = `turn-${this.turnIndex}`;
     try {
-      const first = await sendMessage(config, message, { thread: this.threadId, waitSeconds: DEFAULT_WAIT_SECONDS });
-      await this.handleResult(config, first, beforeSnapshots, turnId, isFirstMessage);
+      const changed = await this.runBotTurn(trimmed);
+      await this.driveFeedback(changed, (followUp) => this.runBotTurn(followUp));
     } catch (error) {
       this.append("error", errorText(error));
       if (error instanceof BotApiError && error.code === "unreachable") this.setStatus("SanRemes isn't running.", "error");
+      if (error instanceof BotApiError && error.code === "rate_limited") {
+        this.lastRateLimit = { at: Date.now(), retryAfterSeconds: null };
+        this.postStatusStrip();
+      }
     } finally {
       this.setBusy(false);
       this.abort = undefined;
@@ -1017,14 +1822,95 @@ class ChatProvider implements vscode.WebviewViewProvider {
     }
   }
 
-  private async sendDirect(text: string): Promise<void> {
-    const provider = this.directProvider;
-    const ready = await this.checkDirectConnection();
-    if (!ready) return;
+  /** One Bot API turn: compose, send, apply the reply. Returns the
+   * workspace-relative files the turn changed, for the feedback loop. */
+  private async runBotTurn(text: string): Promise<string[]> {
+    const { config } = await this.config();
+    if (!config) {
+      this.post({ type: "showSetup" });
+      return [];
+    }
     const { parts, missingMentions } = await this.collectContext(text);
     if (missingMentions.length > 0) {
       this.append("notice", `Could not find in this workspace: ${missingMentions.join(", ")}.`);
     }
+    const isFirstMessage = !this.threadId;
+    let { message } = composeMessage(text, parts, {
+      workMode: this.workMode,
+      includeFormatNote: isFirstMessage,
+      permissionModeLine: isFirstMessage ? permissionModeLine(this.permissionMode) : undefined,
+    });
+    if (isFirstMessage && this.rulesBlock) message += `\n\n${this.rulesBlock}`;
+    if (isFirstMessage && this.templateAddition) message += `\n\n${this.templateAddition}`;
+    const beforeSnapshots = await this.snapshotWorkspace();
+    this.append("user", text);
+    this.turnIndex += 1;
+    const turnId = `turn-${this.turnIndex}`;
+    const first = await sendMessage(config, message, { thread: this.threadId, waitSeconds: DEFAULT_WAIT_SECONDS });
+    return this.handleResult(config, first, beforeSnapshots, turnId, isFirstMessage);
+  }
+
+  /** After a turn that changed files: feed the Problems diagnostics for
+   * those files and the tail of a failed command back to the bot, at most
+   * two rounds, never the same error twice. A clean turn stays silent. */
+  private async driveFeedback(changedFiles: string[], runTurn: (text: string) => Promise<string[]>): Promise<void> {
+    if (changedFiles.length === 0 || this.workMode === "chat") return;
+    let files = changedFiles;
+    for (;;) {
+      const diagnostics: DiagnosticsEntry[] = [];
+      for (const [uri, list] of vscode.languages.getDiagnostics()) {
+        const file = vscode.workspace.asRelativePath(uri, false);
+        if (!files.includes(file)) continue;
+        for (const diagnostic of list) {
+          diagnostics.push({
+            file,
+            line: diagnostic.range.start.line + 1,
+            column: diagnostic.range.start.character + 1,
+            severity: diagnostic.severity === 0 ? "error" : diagnostic.severity === 1 ? "warning" : "info",
+            message: diagnostic.message.split("\n")[0],
+          });
+        }
+      }
+      const terminalOutput = this.lastTerminalExitCode !== null && this.lastTerminalExitCode !== 0 ? this.lastTerminalOutput : "";
+      const plan = planFeedbackRound(this.feedback, { changedFiles: files, diagnostics, terminalOutput });
+      if (plan.followUp === null) {
+        if (plan.stopped !== "no-errors") this.append("notice", feedbackStopNote(plan.stopped));
+        return;
+      }
+      this.feedback = plan.state;
+      files = await runTurn(plan.followUp);
+      if (files.length === 0) return;
+    }
+  }
+
+  private async sendDirect(text: string): Promise<void> {
+    const ready = await this.checkDirectConnection();
+    if (!ready) return;
+    this.feedback = createFeedbackState();
+    this.lastTerminalOutput = "";
+    this.lastTerminalExitCode = null;
+    this.setBusy(true);
+    try {
+      const changed = await this.runDirectTurn(text);
+      await this.driveFeedback(changed, (followUp) => this.runDirectTurn(followUp));
+    } catch (error) {
+      this.append("error", directErrorText(error));
+    } finally {
+      this.setBusy(false);
+      await this.saveSession();
+    }
+  }
+
+  /** One Direct turn: compose, stream, apply the reply. Returns the
+   * workspace-relative files the turn changed, for the feedback loop. */
+  private async runDirectTurn(text: string): Promise<string[]> {
+    const provider = this.directProvider;
+    const { parts, missingMentions } = await this.collectContext(text);
+    if (missingMentions.length > 0) {
+      this.append("notice", `Could not find in this workspace: ${missingMentions.join(", ")}.`);
+    }
+    const turnImages = this.takeTurnImages(provider);
+    if (turnImages.note) this.append("notice", turnImages.note);
     const isFirstMessage = !this.threadId;
     const history = this.entries
       .filter((entry) => entry.role === "user" || entry.role === "bot")
@@ -1034,31 +1920,114 @@ class ChatProvider implements vscode.WebviewViewProvider {
       includeFormatNote: isFirstMessage,
       permissionModeLine: isFirstMessage ? permissionModeLine(this.permissionMode) : undefined,
     });
+    const system = messages.find((entry) => entry.role === "system");
+    if (system && typeof system.content === "string") {
+      if (this.rulesBlock) system.content += `\n\n${this.rulesBlock}`;
+      if (this.templateAddition) system.content += `\n\n${this.templateAddition}`;
+    }
+    if (turnImages.attached.length > 0) {
+      const last = messages[messages.length - 1];
+      if (last && last.role === "user") {
+        last.content = [
+          { type: "text", text: directTextContent(last) },
+          ...turnImages.attached.map((image) => ({ type: "image_url" as const, image_url: { url: image.dataUrl } })),
+        ];
+      }
+    }
     const beforeSnapshots = await this.snapshotWorkspace();
     this.append("user", text);
-    this.setBusy(true);
     this.turnIndex += 1;
     const turnId = `turn-${this.turnIndex}`;
-    try {
-      if (!this.threadId) this.threadId = `direct-${provider}-${Date.now().toString(36)}`;
-      const reply = await this.callDirect(provider, messages);
-      this.setStatus(this.connectedStatus(), "ok");
-      await this.appendBotReply(reply || "Done.", beforeSnapshots, turnId, isFirstMessage);
-    } catch (error) {
-      this.append("error", directErrorText(error));
-    } finally {
-      this.setBusy(false);
-      await this.saveSession();
-    }
+    if (!this.threadId) this.threadId = `direct-${provider}-${Date.now().toString(36)}`;
+    const reply = await this.callDirect(provider, messages);
+    this.setStatus(this.connectedStatus(), "ok");
+    return this.appendBotReply(reply || "Done.", beforeSnapshots, turnId, isFirstMessage);
   }
 
+  /** Pasted images for this turn: held back in Bot API mode and for
+   * Copilot, whose Language Model API takes text only in this VS Code;
+   * the eight providers in the image table follow their per-model
+   * capability; OpenAI-compatible and local providers pass image parts
+   * through and the model answers or errors plainly. */
+  private takeTurnImages(provider: DirectProvider): { attached: PastedImage[]; note: string | null } {
+    const images = this.pastedImages;
+    this.pastedImages = [];
+    if (images.length === 0) return { attached: [], note: null };
+    if (provider === "copilot") {
+      return { attached: [], note: "That image was not sent — Copilot takes text only in this VS Code. Describe the image in words instead." };
+    }
+    const known = ["groq", "gemini", "openai", "anthropic", "deepseek", "xai", "mistral"].includes(provider);
+    if (!known) {
+      const attached = images.slice(0, 4);
+      const held = images.slice(4);
+      return {
+        attached,
+        note: held.length > 0 ? `Only 4 images can go in one turn — ${held.length} were held back.` : null,
+      };
+    }
+    const decided = attachImagesToTurn(images, {
+      chatMode: "direct",
+      provider: provider as "groq" | "gemini" | "openai" | "anthropic" | "deepseek" | "xai" | "mistral",
+      model: this.directModel(),
+    });
+    return { attached: decided.attached, note: decided.note };
+  }
+
+  /** The base URL a Direct provider calls. Local and custom endpoints come
+   * from settings; every other provider uses its fixed base. */
+  private directBaseUrl(provider: DirectProvider): string | undefined {
+    const settings = vscode.workspace.getConfiguration("sanremes");
+    if (provider === "ollama") return (settings.get<string>("sanremes.ollamaBaseUrl") ?? "").trim() || directProviderInfo(provider).baseUrl;
+    if (provider === "lmstudio") return (settings.get<string>("sanremes.lmStudioBaseUrl") ?? "").trim() || directProviderInfo(provider).baseUrl;
+    if (provider === "custom") return (settings.get<string>("sanremes.customEndpointUrl") ?? "").trim() || undefined;
+    if (provider === "azure") return (settings.get<string>("sanremes.azureEndpointUrl") ?? "").trim() || undefined;
+    return undefined;
+  }
+
+  /** The config for a Direct send: keyless providers pass an empty key,
+   * Bedrock and Vertex AI fail plainly (not wired into the panel), and a
+   * provider with no model yet asks for one first. */
+  private async directConfig(provider: DirectProvider): Promise<DirectConfig | null> {
+    const info = directProviderInfo(provider);
+    if (info.client === "bedrock") throw new Error(BEDROCK_NOT_WIRED);
+    if (info.client === "vertex") throw new Error(VERTEX_NOT_WIRED);
+    const model = this.directModel();
+    if (!model) {
+      const custom = await vscode.window.showInputBox({
+        title: `${info.label} model`,
+        prompt: info.client === "azure" ? "The deployment name — it is the model for this provider." : "The exact model ID to use.",
+        ignoreFocusOut: true,
+      });
+      if (!custom?.trim()) return null;
+      await this.setDirectModel(provider, custom.trim());
+    }
+    const key = info.needsKey ? (await this.directKeys.get(provider as KeyProvider)) ?? "" : "";
+    if (info.needsKey && !key) return null;
+    const baseUrl = this.directBaseUrl(provider);
+    if (this.airgap.enabled && isLocalProvider(provider) && baseUrl) {
+      const problem = localEndpointError(baseUrl);
+      if (problem) throw new Error(problem);
+    }
+    return { provider: provider as KeyProvider, model: this.directModel(), key, ...(baseUrl ? { baseUrl } : {}) };
+  }
+
+  /** Streams a Direct reply into the panel as tokens arrive, then returns
+   * the whole reply. Copilot keeps collecting into one reply but shows a
+   * live "… Ns · N chars" status line while it works. */
   private async callDirect(provider: DirectProvider, messages: DirectChatMessage[]): Promise<string> {
+    if (!airgapAllowsProvider(this.airgap, provider)) {
+      throw new Error(airgapBlockReason(this.airgap, provider) ?? "That provider is blocked while air-gap mode is on.");
+    }
     if (provider === "copilot") {
       if (!lmAvailable(vscode.lm)) throw new Error("Copilot mode needs VS Code 1.90 or newer.");
       this.copilotToken?.cancel();
       this.copilotToken = new vscode.CancellationTokenSource();
       try {
-        return await sendCopilotMessage(vscode.lm, this.directModel(), toCopilotMessages(messages), this.copilotToken.token);
+        return await sendCopilotMessage(vscode.lm, this.directModel(), toCopilotMessages(messages), this.copilotToken.token, {
+          onProgress: (progress) => {
+            this.setStatus(`Copilot working… ${Math.round(progress.elapsedMs / 1000)}s · ${progress.chars} chars`, "working");
+          },
+        });
       } catch (error) {
         if (error instanceof CopilotError && error.code === "no_models") {
           throw new Error(`No Copilot model is available. ${COPILOT_INSTALL_HINT}`);
@@ -1066,10 +2035,22 @@ class ChatProvider implements vscode.WebviewViewProvider {
         throw error;
       }
     }
-    const key = await this.directKeys.get(provider);
-    if (!key) throw new Error(`No ${directProviderInfo(provider).label} key saved yet. Set it first (key icon above).`);
-    const config: DirectConfig = { provider, model: this.directModel(), key };
-    return sendDirectMessage(config, messages);
+    const config = await this.directConfig(provider);
+    if (!config) throw new Error(`No ${directProviderInfo(provider).label} key saved yet. Set it first (key icon above).`);
+    try {
+      const reply = await sendDirectMessageStream(config, messages, (token) => {
+        this.post({ type: "streamDelta", text: token });
+      });
+      this.post({ type: "streamDone" });
+      return reply;
+    } catch (error) {
+      this.post({ type: "streamDone" });
+      if (error instanceof DirectApiError && error.code === "rate_limited") {
+        this.lastRateLimit = { at: Date.now(), retryAfterSeconds: null };
+        this.postStatusStrip();
+      }
+      throw error;
+    }
   }
 
   private async handleResult(
@@ -1078,23 +2059,22 @@ class ChatProvider implements vscode.WebviewViewProvider {
     beforeSnapshots: Map<string, Snapshot>,
     turnId: string,
     isFirstMessage: boolean,
-  ): Promise<void> {
+  ): Promise<string[]> {
     this.threadId = result.thread || this.threadId;
     if (result.kind === "reply") {
       this.setStatus(this.connectedStatus(), "ok");
-      await this.appendBotReply(result.reply || "Done.", beforeSnapshots, turnId, isFirstMessage);
-      return;
+      return this.appendBotReply(result.reply || "Done.", beforeSnapshots, turnId, isFirstMessage);
     }
     if (result.kind === "needs_approval") {
       this.setStatus("Needs approval — answer in the desktop app.", "working");
       this.append("notice", APPROVAL_NOTE);
-      return;
+      return [];
     }
     this.setStatus("Working…", "working");
     const followed = await waitForReply(config, result.thread, { signal: this.abort?.signal });
     if (followed.kind === "reply") {
       this.setStatus(this.connectedStatus(), "ok");
-      await this.appendBotReply(followed.reply || "Done.", beforeSnapshots, turnId, isFirstMessage);
+      return this.appendBotReply(followed.reply || "Done.", beforeSnapshots, turnId, isFirstMessage);
     } else if (followed.kind === "needs_approval") {
       this.setStatus("Needs approval — answer in the desktop app.", "working");
       this.append("notice", APPROVAL_NOTE);
@@ -1102,6 +2082,7 @@ class ChatProvider implements vscode.WebviewViewProvider {
       this.setStatus(this.connectedStatus(), "ok");
       this.append("notice", STILL_WORKING_NOTE);
     }
+    return [];
   }
 
   private async appendBotReply(
@@ -1109,7 +2090,7 @@ class ChatProvider implements vscode.WebviewViewProvider {
     beforeSnapshots: Map<string, Snapshot>,
     turnId: string,
     isFirstMessage: boolean,
-  ): Promise<void> {
+  ): Promise<string[]> {
     const actions: Action[] = [];
     const autoNotes: string[] = [];
     const editBlocks = parseEditBlocks(reply);
@@ -1121,6 +2102,9 @@ class ChatProvider implements vscode.WebviewViewProvider {
       if (this.workMode === "build" && modeAllowsEdit(this.permissionMode)) {
         await this.applyEdit(JSON.stringify(block), false);
         autoNotes.push(`Applied ${block.path} automatically (${permissionModeInfo(this.permissionMode).label}).`);
+        void this.auditLog.append(
+          createAuditEntry({ action: "edit-applied", file: block.path, permissionMode: this.permissionMode, threadId: this.threadId, botId: this.sessionTag() }),
+        );
       } else if (this.workMode !== "chat") {
         actions.push({ id: `apply:${turnId}-${index}`, label: `Apply ${block.path}`, data: JSON.stringify(block) });
       }
@@ -1132,6 +2116,9 @@ class ChatProvider implements vscode.WebviewViewProvider {
       if (this.workMode === "build" && modeAllowsShell(this.permissionMode) && !isDestructiveShell(block.command)) {
         await this.runShellCommand(block.command);
         autoNotes.push(`Ran automatically (${permissionModeInfo(this.permissionMode).label}): ${firstLine}`);
+        void this.auditLog.append(
+          createAuditEntry({ action: "shell-run", command: block.command, permissionMode: this.permissionMode, threadId: this.threadId, botId: this.sessionTag() }),
+        );
       } else if (this.workMode !== "chat") {
         if (this.workMode === "build" && modeAllowsShell(this.permissionMode)) autoNotes.push(`Still asking, even in Full control — this command deletes or reformats: ${firstLine}`);
         actions.push({ id: `run:${turnId}-${index}`, label, data: block.command });
@@ -1157,14 +2144,33 @@ class ChatProvider implements vscode.WebviewViewProvider {
           : "No workspace folder is open, so the bot cannot see your files. Open the folder the bot works in to get diffs and checkpoints.",
       );
     }
-    await this.detectChanges(beforeSnapshots, turnId);
+    const changed = await this.detectChanges(beforeSnapshots, turnId);
+    if (this.workMode === "plan" && this.threadId) {
+      const steps = parsePlanSteps(reply);
+      if (steps.length > 0) {
+        const doc = createPlanDoc(this.threadId, sessionTitle(this.entries), steps);
+        await this.planDocs.save(doc);
+        this.post({ type: "setPlanDoc", doc, text: planDocToText(doc) });
+      }
+    } else if (this.workMode === "build" && this.threadId && changed.length > 0) {
+      const doc = this.planDocs.get(this.threadId);
+      if (doc) {
+        const advanced = advancePlan(doc);
+        if (advanced !== doc) {
+          await this.planDocs.save(advanced);
+          this.post({ type: "setPlanDoc", doc: advanced, text: planDocToText(advanced) });
+        }
+      }
+    }
+    return changed;
   }
 
-  private async detectChanges(beforeSnapshots: Map<string, Snapshot>, turnId: string): Promise<void> {
+  private async detectChanges(beforeSnapshots: Map<string, Snapshot>, turnId: string): Promise<string[]> {
     const folders = this.workspaceFolders();
     const multiRoot = folders.length > 1;
     const changedLines: string[] = [];
     const actions: Action[] = [];
+    const changedFiles: string[] = [];
     let totalChanged = 0;
     for (const folder of folders) {
       const before = beforeSnapshots.get(folder.uri.fsPath);
@@ -1180,6 +2186,9 @@ class ChatProvider implements vscode.WebviewViewProvider {
         else beforeContents.set(beforeKey(checkpointId, file.path), "");
       }
       totalChanged += changes.length;
+      for (const change of changes) {
+        changedFiles.push(vscode.workspace.asRelativePath(path.join(folder.uri.fsPath, change.path), false));
+      }
       for (const change of changes.slice(0, 10)) {
         const display = relativeDisplay(folder.uri.fsPath, change.path, multiRoot);
         const mark = change.kind === "added" ? "+" : change.kind === "deleted" ? "-" : "~";
@@ -1189,7 +2198,7 @@ class ChatProvider implements vscode.WebviewViewProvider {
       }
       if (changes.length > 10) changedLines.push(`…and ${changes.length - 10} more in this folder`);
     }
-    if (totalChanged === 0) return;
+    if (totalChanged === 0) return [];
     actions.push({ id: `rewind:${turnId}`, label: "Rewind this turn" });
     this.append(
       "notice",
@@ -1197,6 +2206,7 @@ class ChatProvider implements vscode.WebviewViewProvider {
       actions,
     );
     await this.persistCheckpoints();
+    return changedFiles;
   }
 
   private findCheckpoint(checkpointId: string): StoredCheckpoint | undefined {
@@ -1226,8 +2236,12 @@ class ChatProvider implements vscode.WebviewViewProvider {
     if (!file) return;
     const single: Checkpoint = { id: checkpointId, at: stored.checkpoint.at, label: stored.checkpoint.label, files: [file] };
     const result = await restoreCheckpoint(stored.folder, single);
-    if (result.restored.length > 0) this.append("notice", `Undid ${relativePath}.`);
-    else this.append("error", `Could not undo ${relativePath} — its before-state was not kept (binary or oversize file).`);
+    if (result.restored.length > 0) {
+      this.append("notice", `Undid ${relativePath}.`);
+      void this.auditLog.append(
+        createAuditEntry({ action: "checkpoint-restored", file: relativePath, permissionMode: this.permissionMode, threadId: this.threadId, botId: this.sessionTag() }),
+      );
+    } else this.append("error", `Could not undo ${relativePath} — its before-state was not kept (binary or oversize file).`);
   }
 
   private async rewindTurn(turnId: string): Promise<void> {
@@ -1242,6 +2256,11 @@ class ChatProvider implements vscode.WebviewViewProvider {
       const result = await restoreCheckpoint(stored.folder, stored.checkpoint);
       restored.push(...result.restored);
       skipped.push(...result.skipped);
+    }
+    for (const file of restored) {
+      void this.auditLog.append(
+        createAuditEntry({ action: "checkpoint-restored", file, permissionMode: this.permissionMode, threadId: this.threadId, botId: this.sessionTag() }),
+      );
     }
     this.append(
       "notice",
@@ -1342,6 +2361,8 @@ class ChatProvider implements vscode.WebviewViewProvider {
           .replace(/\r\n/g, "\n")
           .trim()
           .slice(-MAX_COMMAND_OUTPUT_CHARS);
+        this.lastTerminalOutput = output;
+        this.lastTerminalExitCode = exitCode;
         const lines = [`Command finished (exit ${exitCode}):`, output || "(no output)"].join("\n");
         this.append("notice", lines, [
           { id: `send-output:${id}`, label: "Send output to bot", data: `Command output (exit ${exitCode}):\n${output}` },
@@ -1605,12 +2626,21 @@ class ChatProvider implements vscode.WebviewViewProvider {
   }
 
   private async implementPlan(): Promise<void> {
+    if (this.threadId) {
+      const doc = this.planDocs.get(this.threadId);
+      const next = doc?.steps.find((step) => !step.done);
+      if (doc && next) {
+        const active = setActiveStep(doc, next.id);
+        await this.planDocs.save(active);
+        this.post({ type: "setPlanDoc", doc: active, text: planDocToText(active) });
+      }
+    }
     await this.setWorkMode("build", false);
     this.setStatus(this.connectedStatus(), "ok");
     await this.send("Implement the plan above.");
   }
 
-  private async handleSlash(name: string): Promise<void> {
+  private async handleSlash(name: string, args = ""): Promise<void> {
     switch (name) {
       case "new":
         this.newChat();
@@ -1636,6 +2666,27 @@ class ChatProvider implements vscode.WebviewViewProvider {
         return;
       case "doc":
         await this.makeDocumentFromChat();
+        return;
+      case "compact":
+        await this.compactChat();
+        return;
+      case "index":
+        await this.searchCodeIndex(args);
+        return;
+      case "sql":
+        await this.sendSqlPack(args);
+        return;
+      case "schema":
+        await this.showSchema();
+        return;
+      case "dbt":
+        await this.scaffoldDbt(args);
+        return;
+      case "dag":
+        await this.scaffoldDag(args);
+        return;
+      case "handoff":
+        await this.newHandoff();
         return;
       case "model": {
         if (this.chatMode === "direct") {
@@ -1675,7 +2726,7 @@ class ChatProvider implements vscode.WebviewViewProvider {
               `Direct mode — ${directProviderInfo(provider).label}, model ${this.directModel()}.`,
               `Thread: ${this.threadId ?? "(none yet)"}.`,
               provider === "copilot" ? "Copilot usage follows your GitHub Copilot plan." : "Calls are billed by the provider on your own API key — the Bot API's 10-calls-a-minute limit does not apply here.",
-              "Answers arrive whole, not streamed, except Copilot, which streams and is collected into one reply.",
+              "Answers stream in as they arrive. Copilot streams too, collected into one reply with a progress line while it works.",
             ].join("\n"),
           );
           return;
@@ -1845,7 +2896,10 @@ class ChatProvider implements vscode.WebviewViewProvider {
     this.entries = [];
     this.checkpoints = [];
     this.pendingDiagnostics = [];
+    this.pastedImages = [];
+    this.templateAddition = null;
     this.setStatus(this.connectedStatus(), "ok");
+    this.post({ type: "setPlanDoc", doc: null, text: "" });
     this.post({ type: "showEmpty" });
     if (this.view) this.refresh();
   }
@@ -1871,6 +2925,9 @@ export function activate(context: vscode.ExtensionContext): void {
     "download",
     "check-circle",
     "external-link",
+    "message-square",
+    "activity",
+    "terminal",
   ]) {
     try {
       hubIcons[name] = fs.readFileSync(path.join(context.extensionPath, "media", "icons", `${name}.svg`), "utf8");
@@ -1878,7 +2935,12 @@ export function activate(context: vscode.ExtensionContext): void {
       hubIcons[name] = "";
     }
   }
-  const hub = new HubProvider(context, () => provider.botConfig(), hubIcons);
+  const hub = new HubProvider(context, () => provider.botConfig(), hubIcons, {
+    listHandoffs: () => provider.listHandoffs(),
+    removeHandoff: (id) => provider.removeHandoff(id),
+    listAuditRows: () => provider.listAuditRows(),
+    clearAudit: () => provider.clearAuditLog(),
+  });
   context.subscriptions.push(
     vscode.workspace.registerTextDocumentContentProvider(BEFORE_SCHEME, {
       provideTextDocumentContent(uri: vscode.Uri): string {
@@ -1891,8 +2953,30 @@ export function activate(context: vscode.ExtensionContext): void {
     }),
     vscode.window.registerWebviewViewProvider("sanremes.chat", provider, { webviewOptions: { retainContextWhenHidden: true } }),
     vscode.window.registerWebviewViewProvider("sanremes.hub", hub, { webviewOptions: { retainContextWhenHidden: true } }),
-    vscode.commands.registerCommand("sanremes.openHub", () => vscode.commands.executeCommand("sanremes.hub.focus")),
+    vscode.commands.registerCommand("sanremes.openHub", (section?: unknown) => {
+      if (typeof section === "string") hub.showSection(section);
+      return vscode.commands.executeCommand("sanremes.hub.focus");
+    }),
     vscode.commands.registerCommand("sanremes.refreshHub", () => hub.refresh()),
+    vscode.commands.registerCommand("sanremes.compactChat", () => provider.compactChat()),
+    vscode.commands.registerCommand("sanremes.renameSession", () => provider.renameSession()),
+    vscode.commands.registerCommand("sanremes.closeSession", () => provider.closeSession()),
+    vscode.commands.registerCommand("sanremes.useTemplate", () => provider.useTemplate()),
+    vscode.commands.registerCommand("sanremes.toggleInlineAutocomplete", () => provider.toggleInlineAutocomplete()),
+    vscode.commands.registerCommand("sanremes.toggleAirgap", () => provider.toggleAirgap()),
+    vscode.commands.registerCommand("sanremes.newHandoff", () => provider.newHandoff()),
+    vscode.commands.registerCommand("sanremes.searchCode", () => provider.searchCodeIndex("")),
+    vscode.commands.registerCommand("sanremes.showAuditLog", () => provider.showAuditLog()),
+    vscode.commands.registerCommand("sanremes.sqlHelp", () => provider.sqlHelp()),
+    vscode.commands.registerCommand("sanremes.runNotebookCell", () => provider.runNotebookCell()),
+    vscode.workspace.onDidSaveTextDocument((document) => {
+      if (document.languageId === "typescript" || document.languageId === "javascript" || document.languageId === "python") {
+        void provider.updateCodeIndexFile(document.uri, document.getText());
+      }
+      const name = document.fileName.replace(/\\/g, "/");
+      if (name.includes("/.sanremes/rules") || name.endsWith("/AGENTS.md") || name.includes("/.claude/skills/")) provider.loadRulesBlock();
+    }),
+    vscode.workspace.onDidChangeWorkspaceFolders(() => provider.loadRulesBlock()),
     vscode.commands.registerCommand("sanremes.setApiKey", async () => {
       const key = await vscode.window.showInputBox({
         title: "SanRemes Bot API key",
@@ -1938,6 +3022,7 @@ export function activate(context: vscode.ExtensionContext): void {
     vscode.commands.registerCommand("sanremes.saveDocument", () => provider.saveDocEdit()),
     vscode.commands.registerCommand("sanremes.analyseVideo", () => provider.analyseVideo()),
   );
+  void provider.registerInlineCompletionIfEnabled();
 }
 
 export function deactivate(): void {}

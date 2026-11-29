@@ -7,6 +7,7 @@
 // its saved allowances, as the owner's work, and is not outside; the never-list, the safety floor and the level's own
 // holds still apply. That holds only while the key still acts as the owner and the server still allows it: otherwise the
 // thread is fenced like any other API thread, and the key can't go on in it.
+import type { ServerResponse } from "node:http";
 import { z } from "zod";
 
 import { redactSecretsInText } from "../shared/redact.ts";
@@ -36,8 +37,42 @@ const callSchema = z.object({
   thread: z.string().regex(/^[\w-]{1,128}$/).optional(),
   /** Seconds to wait for the reply, for a caller that knows nothing in its path drops a quiet connection. */
   wait: z.number().min(0).max(BOT_API_MAX_WAIT_MS / 1000).optional(),
+  /** Ask for server-sent events instead of one whole answer: `started`, then
+   * `working` while the bot works, then one terminal event. */
+  stream: z.boolean().optional(),
 });
 const switchSchema = z.object({ enabled: z.boolean() });
+
+/** One server-sent event on a streamed call. The engine answers whole — a
+ * turn has no token callback — so there is no token event: `working` is
+ * progress while the turn runs, and `reply` carries the whole answer when it
+ * settles. A caller that disconnects stops the events, not the turn. */
+export type BotApiStreamEvent =
+  | { type: "started"; thread: string }
+  | { type: "working"; thread: string; elapsedMs: number }
+  | { type: "needs_approval"; thread: string }
+  | { type: "reply"; thread: string; reply: string }
+  | { type: "still_working"; thread: string }
+  | { type: "error"; thread?: string; error: string };
+
+/** How long a streamed GET follows a thread that is still working. */
+export const BOT_API_STREAM_FOLLOW_MS = 5 * 60_000;
+/** How often a stream says `working` while nothing else changed. */
+const STREAM_WORKING_MS = 2_000;
+
+/** Headers for a server-sent event stream; the same set the browser-live viewer uses. */
+function openSse(res: ServerResponse): void {
+  res.writeHead(200, {
+    "content-type": "text/event-stream",
+    "cache-control": "no-cache, no-transform",
+    connection: "keep-alive",
+    "X-Accel-Buffering": "no",
+  });
+}
+
+function writeSse(res: ServerResponse, event: BotApiStreamEvent): void {
+  res.write(`event: ${event.type}\ndata: ${JSON.stringify(event)}\n\n`);
+}
 
 type TurnOutcome = { ok: boolean; text: string; cards?: unknown };
 
@@ -163,7 +198,7 @@ export function createBotApiHost(deps: BotApiHostDeps) {
     return { reply: replyText(after), thread: threadId };
   }
 
-  async function runCall(botId: string, call: z.output<typeof callSchema>, turnStarted: () => void, keyAsOwner: boolean): Promise<{ status: number; body: BotApiReply }> {
+  async function runCall(botId: string, call: z.output<typeof callSchema>, turnStarted: () => void, keyAsOwner: boolean, onProgress?: (event: BotApiStreamEvent) => void): Promise<{ status: number; body: BotApiReply }> {
     const store = deps.store;
     let threadId = call.thread;
     // A thread keeps what it was opened as: a fenced one stays fenced whatever the key does now.
@@ -209,12 +244,18 @@ export function createBotApiHost(deps: BotApiHostDeps) {
       fail(busy ? 409 : 502, busy ? BUSY : COULD_NOT_ANSWER, error instanceof Error ? error.message : String(error));
     }
     turnStarted();
+    onProgress?.({ type: "started", thread: threadId });
     const deadline = Date.now() + (call.wait === undefined ? waitMs : call.wait * 1000);
+    let lastWorkingAt = 0;
     for (;;) {
       if (dispatchError !== undefined) fail(502, COULD_NOT_ANSWER, dispatchError);
       if (settled) break;
       if (pendingCard(after())) return { status: 202, body: { thread: threadId, status: "needs_approval" } };
       if (Date.now() >= deadline) return { status: 202, body: { thread: threadId, status: "working" } };
+      if (onProgress && Date.now() - lastWorkingAt >= STREAM_WORKING_MS) {
+        lastWorkingAt = Date.now();
+        onProgress({ type: "working", thread: threadId, elapsedMs: Date.now() - receivedAt });
+      }
       await new Promise((resolve) => setTimeout(resolve, POLL_MS));
     }
     if (pendingCard(after())) return { status: 202, body: { thread: threadId, status: "needs_approval" } };
@@ -330,6 +371,29 @@ export function createBotApiHost(deps: BotApiHostDeps) {
         const threadId = url.searchParams.get("thread") ?? "";
         const task = /^[\w-]{1,128}$/.test(threadId) ? deps.store.taskByThread(botId, threadId) : undefined;
         if (!task || task.botApi !== true) { json(res, 404, { error: "no such thread" }); return true; }
+        if (url.searchParams.get("stream") === "1") {
+          // Follows a thread the caller already opened: the same states as a
+          // status read, as events, until the turn settles or the caller goes.
+          openSse(res);
+          let closed = false;
+          res.on("close", () => { closed = true; });
+          const startedAt = Date.now();
+          let lastWorkingAt = 0;
+          for (;;) {
+            if (closed || res.writableEnded) break;
+            const state = threadState(botId, threadId);
+            if ("reply" in state) { writeSse(res, { type: "reply", thread: threadId, reply: state.reply }); break; }
+            if (state.status === "needs_approval") { writeSse(res, { type: "needs_approval", thread: threadId }); break; }
+            if (Date.now() - startedAt >= BOT_API_STREAM_FOLLOW_MS) { writeSse(res, { type: "still_working", thread: threadId }); break; }
+            if (Date.now() - lastWorkingAt >= STREAM_WORKING_MS) {
+              lastWorkingAt = Date.now();
+              writeSse(res, { type: "working", thread: threadId, elapsedMs: Date.now() - startedAt });
+            }
+            await new Promise((resolve) => setTimeout(resolve, POLL_MS));
+          }
+          res.end();
+          return true;
+        }
         const state = threadState(botId, threadId);
         json(res, "reply" in state ? 200 : 202, state);
         return true;
@@ -357,6 +421,33 @@ export function createBotApiHost(deps: BotApiHostDeps) {
       if (pendingFor(botId) >= BOT_API_MAX_PENDING) {
         manager.record(botId, { outcome: "rejected", statusCode: 409, reason: "The bot is busy", preview: call.message });
         json(res, 409, { error: `The bot is busy: ${BOT_API_MAX_PENDING} calls are still being answered` });
+        return true;
+      }
+      if (call.stream === true) {
+        // The headers go out before the turn settles, so a failure after this
+        // point is an `error` event, not an HTTP error: auth, rate limit and
+        // validation above still answer in plain JSON.
+        openSse(res);
+        let closed = false;
+        res.on("close", () => { closed = true; });
+        const emit = (event: BotApiStreamEvent): void => {
+          if (!closed && !res.writableEnded) writeSse(res, event);
+        };
+        try {
+          const answer = await runCall(botId, call, release, keyAsOwner, emit);
+          manager.record(botId, { outcome: "accepted", statusCode: answer.status, threadId: answer.body.thread, preview: call.message,
+            ...(deps.store.taskByThread(botId, answer.body.thread)?.botApiAsOwner ? { asOwner: true as const } : {}),
+            reason: "reply" in answer.body ? "Replied" : answer.body.status === "needs_approval" ? "Stopped at an approval" : "Still working" });
+          emit("reply" in answer.body
+            ? { type: "reply", thread: answer.body.thread, reply: answer.body.reply }
+            : answer.body.status === "needs_approval"
+              ? { type: "needs_approval", thread: answer.body.thread }
+              : { type: "still_working", thread: answer.body.thread });
+        } catch (error) {
+          manager.record(botId, { outcome: "rejected", statusCode: statusOf(error), reason: detailOf(error), preview: call.message });
+          emit({ type: "error", ...(call.thread ? { thread: call.thread } : {}), error: callerWords(error) });
+        }
+        res.end();
         return true;
       }
       try {

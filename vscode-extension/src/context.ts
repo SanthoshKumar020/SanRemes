@@ -3,7 +3,7 @@
  * block built here is appended to the message the bot sees, never shown as
  * the user's own text in the panel. */
 
-import type { DirectChatMessage } from "./directApi";
+import { directTextContent, type DirectChatMessage } from "./directApi";
 
 export interface Mention {
   /** File path as typed, without the leading @. */
@@ -12,6 +12,10 @@ export interface Mention {
   startLine?: number;
   /** 1-based last line, when the mention carries :12-34. */
   endLine?: number;
+  /** Non-file mentions carry their kind; file mentions leave this unset. */
+  kind?: "terminal" | "git-changes" | "url" | "folder" | "symbol";
+  /** The payload for a non-file mention: the URL, the folder, or the symbol query. */
+  arg?: string;
 }
 
 export interface ResolvedMention extends Mention {
@@ -36,6 +40,14 @@ export interface ContextParts {
   diagnostics?: DiagnosticsEntry[];
   /** A file the bot should know about but whose contents were too large to send. */
   truncatedFiles?: string[];
+  /** Resolved special mentions: terminal, git changes, URL, folder, symbol. */
+  extras?: ResolvedExtra[];
+}
+
+/** One resolved special mention, ready for the context block. */
+export interface ResolvedExtra {
+  label: string;
+  content: string;
 }
 
 /** Cap on the whole context block, so the message stays under the Bot API's
@@ -46,13 +58,44 @@ export const MAX_FILE_CHARS = 4_000;
 
 const MENTION_PATTERN = /(?:^|\s)@([^\s]+)/g;
 
-/** Mentions in the text: @path, @path:12, @path:12-34. An @ that starts an
- * email address or a URL is not a mention. */
+/** Cap on one resolved special mention inside the context block. */
+export const MAX_EXTRA_CHARS = 4_000;
+/** Most files listed for a @folder/ mention. */
+export const MAX_FOLDER_FILES = 100;
+/** Most symbols returned for one @symbol: query. */
+export const MAX_SYMBOL_MATCHES = 10;
+
+/** Mentions in the text: @path, @path:12, @path:12-34, plus the special
+ * mentions @terminal, @git-changes, @url:<url>, @folder/ and @symbol:<name>.
+ * An @ that starts an email address or a URL is not a mention. */
 export function parseMentions(text: string): Mention[] {
   const mentions: Mention[] = [];
   for (const match of text.matchAll(MENTION_PATTERN)) {
     const token = match[1];
-    if (!token || token.includes("://") || token.startsWith("@")) continue;
+    if (!token || token.startsWith("@")) continue;
+    if (token === "terminal") {
+      mentions.push({ path: "terminal", kind: "terminal" });
+      continue;
+    }
+    if (token === "git-changes") {
+      mentions.push({ path: "git-changes", kind: "git-changes" });
+      continue;
+    }
+    if (token.startsWith("url:")) {
+      const url = token.slice(4);
+      if (url.startsWith("http://") || url.startsWith("https://")) mentions.push({ path: token, kind: "url", arg: url });
+      continue;
+    }
+    if (token.startsWith("symbol:")) {
+      const query = token.slice("symbol:".length);
+      if (query) mentions.push({ path: token, kind: "symbol", arg: query });
+      continue;
+    }
+    if (token.includes("://")) continue;
+    if (token.endsWith("/")) {
+      mentions.push({ path: token.replace(/\/+$/, ""), kind: "folder", arg: token.replace(/\/+$/, "") });
+      continue;
+    }
     const lineMatch = token.match(/^(.*?):(\d+)(?:-(\d+))?$/);
     if (lineMatch) {
       const startLine = Number(lineMatch[2]);
@@ -64,6 +107,85 @@ export function parseMentions(text: string): Mention[] {
     }
   }
   return mentions;
+}
+
+/** The last terminal output, capped; an empty terminal says so plainly. */
+export function resolveTerminalOutput(output: string | null): ResolvedExtra {
+  if (!output || !output.trim()) {
+    return { label: "Terminal (last output)", content: "No terminal output has been captured yet." };
+  }
+  const { text } = truncate(output.trim(), MAX_EXTRA_CHARS);
+  return { label: "Terminal (last output)", content: text };
+}
+
+/** `git diff --name-only` plus `git diff --stat`, both read-only. An empty
+ * diff says so instead of sending nothing. */
+export function resolveGitChanges(nameOnly: string, stat: string): ResolvedExtra {
+  const names = nameOnly.split("\n").map((line) => line.trim()).filter(Boolean);
+  if (names.length === 0) {
+    return { label: "Git changes", content: "No uncommitted changes — git diff is empty." };
+  }
+  const body = [`Changed files (${names.length}):`, ...names.map((name) => `- ${name}`), "", stat.trim()].join("\n").trim();
+  const { text } = truncate(body, MAX_EXTRA_CHARS);
+  return { label: "Git changes", content: text };
+}
+
+/** A @folder/ mention resolves to a capped file listing, never contents. */
+export function resolveFolderListing(folder: string, files: string[]): ResolvedExtra {
+  const shown = files.slice(0, MAX_FOLDER_FILES);
+  const lines = [`Files in ${folder} (${files.length}):`, ...shown.map((file) => `- ${file}`)];
+  if (files.length > MAX_FOLDER_FILES) lines.push(`…and ${files.length - MAX_FOLDER_FILES} more.`);
+  return { label: `Folder ${folder}`, content: lines.join("\n") };
+}
+
+/** Fetch a URL's text, capped. No auth, no JS rendering: a page that needs
+ * either comes back as a plain failure message, never an invented summary. */
+export async function resolveUrlContent(url: string, fetchText: (url: string) => Promise<string | null>): Promise<ResolvedExtra> {
+  let text: string | null = null;
+  try {
+    text = await fetchText(url);
+  } catch {
+    text = null;
+  }
+  if (!text || !text.trim()) {
+    return { label: `URL ${url}`, content: `Could not fetch ${url} — the page did not answer. Try again, or paste the text instead.` };
+  }
+  const { text: capped } = truncate(text.trim(), MAX_EXTRA_CHARS);
+  return { label: `URL ${url}`, content: capped };
+}
+
+export interface SymbolEntry {
+  name: string;
+  kind: string;
+  file: string;
+  line: number;
+}
+
+/** Workspace symbol search is host-side (vscode.executeWorkspaceSymbolProvider);
+ * this is the pure matcher over its results, prefix matches first. */
+export const WORKSPACE_SYMBOL_COMMAND = "vscode.executeWorkspaceSymbolProvider";
+
+export function matchSymbols(query: string, symbols: SymbolEntry[]): SymbolEntry[] {
+  const needle = query.toLowerCase();
+  const scored = symbols
+    .map((symbol) => {
+      const name = symbol.name.toLowerCase();
+      if (name === needle) return { symbol, score: 0 };
+      if (name.startsWith(needle)) return { symbol, score: 1 };
+      if (name.includes(needle)) return { symbol, score: 2 };
+      return null;
+    })
+    .filter((entry): entry is { symbol: SymbolEntry; score: number } => entry !== null)
+    .sort((a, b) => a.score - b.score || a.symbol.name.localeCompare(b.symbol.name));
+  return scored.slice(0, MAX_SYMBOL_MATCHES).map((entry) => entry.symbol);
+}
+
+export function resolveSymbolMatches(query: string, matches: SymbolEntry[]): ResolvedExtra {
+  if (matches.length === 0) {
+    return { label: `Symbol ${query}`, content: `No workspace symbol named ${query} was found.` };
+  }
+  const lines = [`Symbols matching ${query}:`, ...matches.map((entry) => `- ${entry.name} (${entry.kind}) — ${entry.file}:${entry.line}`)];
+  return { label: `Symbol ${query}`, content: lines.join("\n") };
 }
 
 /** Lines of a file, 1-based inclusive. A missing range returns the whole file. */
@@ -100,6 +222,12 @@ export function formatContextBlock(parts: ContextParts): string {
   }
   for (const file of parts.truncatedFiles ?? []) {
     lines.push(`File ${file}: contents too large to include; ask for a smaller range if you need it.`);
+  }
+  for (const extra of parts.extras ?? []) {
+    lines.push(`${extra.label}:`);
+    lines.push("```");
+    lines.push(extra.content);
+    lines.push("```");
   }
   if (parts.diagnostics && parts.diagnostics.length > 0) {
     lines.push("Problems:");
@@ -214,7 +342,7 @@ export function composeDirectMessages(
     messages.push({ role: entry.role, content: entry.content.slice(0, 4000) });
   }
   messages.push({ role: "user", content: message });
-  const totalChars = (): number => messages.reduce((sum, entry) => sum + entry.content.length, 0);
+  const totalChars = (): number => messages.reduce((sum, entry) => sum + directTextContent(entry).length, 0);
   while (totalChars() > MAX_DIRECT_CHARS && messages.length > 2) messages.splice(1, 1);
   return messages;
 }
@@ -231,6 +359,7 @@ export function resolveMentions(
   const truncated: string[] = [];
   const seen = new Set<string>();
   for (const mention of mentions) {
+    if (mention.kind) continue;
     if (seen.has(mention.path)) continue;
     seen.add(mention.path);
     let found: { relative: string; content: string } | null = null;

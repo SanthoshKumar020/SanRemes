@@ -22,3 +22,16 @@ export function botApiCurl(endpoint: string, key: string = BOT_API_KEY_PLACEHOLD
 export type BotApiReply =
   | { reply: string; thread: string }
   | { thread: string; status: "working" | "needs_approval" };
+
+/** Progress events on a streamed call (`{stream: true}` POST, or a GET with
+ * `?thread=&stream=1`): `started` then `working` every two seconds until the
+ * turn settles as `reply`, `needs_approval` or `still_working`. The engine
+ * answers whole — there is no token event; `reply` carries the whole answer
+ * when it settles. Mirrors server/bot-api-host.ts. */
+export type BotApiStreamEvent =
+  | { type: "started"; thread: string }
+  | { type: "working"; thread: string; elapsedMs: number }
+  | { type: "needs_approval"; thread: string }
+  | { type: "reply"; thread: string; reply: string }
+  | { type: "still_working"; thread: string }
+  | { type: "error"; thread?: string; error: string };

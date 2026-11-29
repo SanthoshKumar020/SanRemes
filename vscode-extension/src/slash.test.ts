@@ -19,13 +19,14 @@ test("isKnownSlash knows the panel's commands only", () => {
   assert.equal(isKnownSlash("plan"), true);
   assert.equal(isKnownSlash("chat"), true);
   assert.equal(isKnownSlash("build"), true);
-  assert.equal(isKnownSlash("compact"), false);
+  assert.equal(isKnownSlash("compact"), true);
   assert.equal(isKnownSlash("bash"), false);
 });
 
 test("slashHelp lists every command", () => {
   const help = slashHelp();
-  for (const name of ["new", "chat", "plan", "build", "clear", "history", "model", "usage", "retry", "help"]) {
+  for (const name of ["new", "chat", "plan", "build", "clear", "history", "model", "usage", "compact", "retry", "help"]) {
     assert.match(help, new RegExp(`/${name} —`));
   }
+  assert.match(help, /\/compact — Compact this chat's history/);
 });

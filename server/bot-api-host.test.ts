@@ -631,3 +631,90 @@ describe("Retry in the app on a line a caller sent", () => {
     expect(await h.call("b1", key, undefined, { method: "GET", query: `?thread=${threadId}` })).toEqual({ status: 200, body: { reply: "", thread: threadId } });
   });
 });
+
+describe("Bot API streaming over server-sent events", () => {
+  /** Reads a finished SSE response into its events, in order. */
+  async function readStream(response: Response): Promise<Array<{ type: string; data: Record<string, unknown> }>> {
+    const text = await response.text();
+    return text.split("\n\n").filter(Boolean).map((block) => {
+      const type = /^event: (.+)$/m.exec(block)?.[1] ?? "";
+      const data = /^data: (.+)$/m.exec(block)?.[1] ?? "{}";
+      return { type, data: JSON.parse(data) as Record<string, unknown> };
+    });
+  }
+
+  const streamPost = (base: string, key: string, body: unknown) =>
+    fetch(`${base}/hooks/api/bots/b1/messages`, {
+      method: "POST",
+      headers: { authorization: `Bearer ${key}`, "content-type": "application/json", accept: "text/event-stream" },
+      body: JSON.stringify(body),
+    });
+
+  it("streams started, working and the whole reply, with no token events", async () => {
+    const h = await harness(replies("Hello from Scout"));
+    const key = (await h.app("POST", "/api/bots/b1/bot-api", { enabled: true })).body.key as string;
+    const response = await streamPost(h.base, key, { message: "Who are you?", stream: true });
+    expect(response.status).toBe(200);
+    expect(response.headers.get("content-type")).toContain("text/event-stream");
+    const events = await readStream(response);
+    expect(events.map((event) => event.type)).toEqual(["started", "working", "reply"]);
+    expect(events.at(-1)!.data).toEqual({ type: "reply", thread: expect.any(String), reply: "Hello from Scout" });
+    expect(events[0]!.data.thread).toBe(events.at(-1)!.data.thread);
+    expect(events[1]!.data).toMatchObject({ type: "working", thread: expect.any(String), elapsedMs: expect.any(Number) });
+  });
+
+  it("streams still_working when the reply takes longer than the wait", async () => {
+    const h = await harness((_fake, _botId, _prompt, _opts) => { /* never settles */ }, { waitMs: 50 });
+    const key = (await h.app("POST", "/api/bots/b1/bot-api", { enabled: true })).body.key as string;
+    const events = await readStream(await streamPost(h.base, key, { message: "Think hard", stream: true }));
+    expect(events.map((event) => event.type)).toEqual(["started", "working", "still_working"]);
+  });
+
+  it("streams needs_approval when the bot asks the person, and an error event when the turn fails", async () => {
+    const approval = await harness((fake, _botId, _prompt, opts) => {
+      setTimeout(() => fake.store.appendMessage(opts.threadId, { role: "bot", kind: "options", card: { title: "Approval needed", subtitle: "Bash", options: ["Allow"], requestId: "r1", requestType: "permission" } as never }), 30);
+    });
+    const approvalKey = (await approval.app("POST", "/api/bots/b1/bot-api", { enabled: true })).body.key as string;
+    const approvalEvents = await readStream(await streamPost(approval.base, approvalKey, { message: "Delete everything", stream: true }));
+    expect(approvalEvents.at(-1)!.type).toBe("needs_approval");
+
+    const failing = await harness((_fake, _botId, _prompt, opts) => { setTimeout(() => opts.onDispatchError("the engine is gone"), 20); });
+    const failingKey = (await failing.app("POST", "/api/bots/b1/bot-api", { enabled: true })).body.key as string;
+    const failingEvents = await readStream(await streamPost(failing.base, failingKey, { message: "please fail", stream: true }));
+    expect(failingEvents.at(-1)).toEqual({ type: "error", data: { type: "error", error: "The bot could not answer. Open this thread in the app to see why." } });
+  });
+
+  it("a streamed GET follows a working thread until its reply arrives", async () => {
+    const finish: Array<() => void> = [];
+    const h = await harness((fake, _botId, _prompt, opts) => {
+      finish.push(() => { fake.store.appendMessage(opts.threadId, { role: "bot", kind: "text", text: "Late" }); opts.onSettled({ ok: true, text: "Late" }); });
+    }, { waitMs: 50 });
+    const key = (await h.app("POST", "/api/bots/b1/bot-api", { enabled: true })).body.key as string;
+    const opened = await h.call("b1", key, { message: "Think hard" });
+    expect(opened.body).toMatchObject({ status: "working" });
+    const threadId = opened.body.thread as string;
+    const followed = fetch(`${h.base}/hooks/api/bots/b1/messages?thread=${threadId}&stream=1`, {
+      headers: { authorization: `Bearer ${key}`, accept: "text/event-stream" },
+    });
+    setTimeout(() => finish.shift()!(), 600);
+    const response = await followed;
+    expect(response.headers.get("content-type")).toContain("text/event-stream");
+    const events = await readStream(response);
+    expect(events.map((event) => event.type)).toEqual(["working", "reply"]);
+    expect(events.at(-1)!.data).toEqual({ type: "reply", thread: threadId, reply: "Late" });
+    // A settled thread answers its reply at once on a streamed GET.
+    const settled = await readStream(await fetch(`${h.base}/hooks/api/bots/b1/messages?thread=${threadId}&stream=1`, {
+      headers: { authorization: `Bearer ${key}`, accept: "text/event-stream" },
+    }));
+    expect(settled).toEqual([{ type: "reply", data: { type: "reply", thread: threadId, reply: "Late" } }]);
+  });
+
+  it("refuses a streamed call before any event when the key is wrong", async () => {
+    const h = await harness(replies("ok"));
+    await h.app("POST", "/api/bots/b1/bot-api", { enabled: true });
+    const response = await streamPost(h.base, "bak_wrong", { message: "Hi", stream: true });
+    expect(response.status).toBe(401);
+    expect(response.headers.get("content-type")).toContain("application/json");
+    expect(await response.json()).toEqual({ error: "Invalid key" });
+  });
+});

@@ -3,15 +3,23 @@ import test from "node:test";
 import {
   DIRECT_SYSTEM_PROMPTS,
   MAX_DIRECT_CHARS,
+  WORKSPACE_SYMBOL_COMMAND,
   composeDirectMessages,
   composeMessage,
   formatContextBlock,
+  matchSymbols,
   parseMentions,
   parseWorkMode,
+  resolveFolderListing,
+  resolveGitChanges,
   resolveMentions,
+  resolveSymbolMatches,
+  resolveTerminalOutput,
+  resolveUrlContent,
   sliceLines,
   workModeInfo,
 } from "./context";
+import { directTextContent } from "./directApi";
 
 test("parseMentions finds paths, line ranges and single lines", () => {
   assert.deepEqual(parseMentions("look at @src/app.ts and @src/lib.ts:12-20 please"), [
@@ -25,6 +33,85 @@ test("parseMentions ignores email addresses and bare @", () => {
   assert.deepEqual(parseMentions("mail me at santo062902@gmail.com"), []);
   assert.deepEqual(parseMentions("hello @ there"), []);
   assert.deepEqual(parseMentions("see https://example.com/@user"), []);
+});
+
+test("parseMentions finds the special mentions", () => {
+  assert.deepEqual(parseMentions("check @terminal"), [{ path: "terminal", kind: "terminal" }]);
+  assert.deepEqual(parseMentions("what changed? @git-changes"), [{ path: "git-changes", kind: "git-changes" }]);
+  assert.deepEqual(parseMentions("read @url:https://example.com/docs"), [
+    { path: "url:https://example.com/docs", kind: "url", arg: "https://example.com/docs" },
+  ]);
+  assert.deepEqual(parseMentions("list @src/ for me"), [{ path: "src", kind: "folder", arg: "src" }]);
+  assert.deepEqual(parseMentions("find @symbol:sendDirect"), [{ path: "symbol:sendDirect", kind: "symbol", arg: "sendDirect" }]);
+  assert.deepEqual(parseMentions("read @url:notaurl"), []);
+});
+
+test("resolveTerminalOutput caps output and says when the terminal is empty", () => {
+  assert.equal(resolveTerminalOutput(null).content, "No terminal output has been captured yet.");
+  assert.equal(resolveTerminalOutput("").content, "No terminal output has been captured yet.");
+  assert.equal(resolveTerminalOutput("x".repeat(5000)).content.length, 4000);
+  assert.equal(resolveTerminalOutput("npm test\nok").label, "Terminal (last output)");
+});
+
+test("resolveGitChanges lists changed files with the stat, or says the diff is empty", () => {
+  const changed = resolveGitChanges("src/a.ts\nsrc/b.ts", " src/a.ts | 2 +-");
+  assert.match(changed.content, /Changed files \(2\):/);
+  assert.match(changed.content, /- src\/a\.ts/);
+  assert.match(changed.content, /src\/a\.ts \| 2 \+-/);
+  assert.equal(resolveGitChanges("", "").content, "No uncommitted changes — git diff is empty.");
+});
+
+test("resolveFolderListing caps the listing and counts the rest", () => {
+  const files = Array.from({ length: 105 }, (_, i) => `file${i}.ts`);
+  const listing = resolveFolderListing("src", files);
+  assert.match(listing.content, /Files in src \(105\):/);
+  assert.match(listing.content, /…and 5 more\./);
+  assert.ok(!listing.content.includes("file104.ts"));
+});
+
+test("resolveUrlContent fetches text capped, and fails plainly when unreachable", async () => {
+  const fetched = await resolveUrlContent("https://example.com/docs", async () => "x".repeat(5000));
+  assert.equal(fetched.content.length, 4000);
+  const failed = await resolveUrlContent("https://example.com/docs", async () => null);
+  assert.match(failed.content, /Could not fetch https:\/\/example\.com\/docs/);
+  const throwing = await resolveUrlContent("https://example.com/docs", async () => {
+    throw new Error("boom");
+  });
+  assert.match(throwing.content, /Could not fetch/);
+});
+
+test("matchSymbols ranks exact, then prefix, then substring matches", () => {
+  const symbols = [
+    { name: "sendDirectMessage", kind: "function", file: "src/directApi.ts", line: 1 },
+    { name: "send", kind: "function", file: "src/extension.ts", line: 2 },
+    { name: "sendMessage", kind: "function", file: "src/botApi.ts", line: 3 },
+    { name: "resend", kind: "function", file: "src/other.ts", line: 4 },
+  ];
+  const matches = matchSymbols("send", symbols);
+  assert.deepEqual(matches.map((entry) => entry.name), ["send", "sendDirectMessage", "sendMessage", "resend"]);
+  assert.equal(WORKSPACE_SYMBOL_COMMAND, "vscode.executeWorkspaceSymbolProvider");
+  const none = resolveSymbolMatches("nope", []);
+  assert.match(none.content, /No workspace symbol named nope/);
+  const some = resolveSymbolMatches("send", matchSymbols("send", symbols).slice(0, 1));
+  assert.match(some.content, /Symbols matching send:/);
+});
+
+test("formatContextBlock renders resolved extras", () => {
+  const block = formatContextBlock({
+    extras: [{ label: "Terminal (last output)", content: "ok" }],
+  });
+  assert.match(block, /Terminal \(last output\):/);
+  assert.match(block, /ok/);
+});
+
+test("resolveMentions skips special mentions instead of treating them as files", () => {
+  const { resolved, missing } = resolveMentions(
+    [{ path: "terminal", kind: "terminal" }, { path: "src/app.ts" }],
+    ["/ws"],
+    (absolute: string) => (absolute === "/ws/src/app.ts" ? "code" : null),
+  );
+  assert.deepEqual(resolved, [{ path: "src/app.ts", resolvedPath: "src/app.ts", content: "code" }]);
+  assert.deepEqual(missing, []);
 });
 
 test("sliceLines returns the requested range, 1-based", () => {
@@ -102,8 +189,8 @@ test("composeDirectMessages leads with the build system prompt by default and ke
   assert.deepEqual(messages[1], { role: "user", content: "hello" });
   assert.deepEqual(messages[2], { role: "assistant", content: "hi there" });
   assert.equal(messages[3].role, "user");
-  assert.match(messages[3].content, /fix it/);
-  assert.match(messages[3].content, /Open file: src\/app\.ts/);
+  assert.match(directTextContent(messages[3]), /fix it/);
+  assert.match(directTextContent(messages[3]), /Open file: src\/app\.ts/);
 });
 
 test("composeDirectMessages uses the chat and plan system prompts per mode", () => {
@@ -117,10 +204,11 @@ test("composeDirectMessages drops the oldest history first over the cap", () => 
   const big = "x".repeat(9000);
   const history = Array.from({ length: 10 }, (_, i) => ({ role: (i % 2 === 0 ? "user" : "assistant") as "user" | "assistant", content: big }));
   const messages = composeDirectMessages("hi", {}, history, {});
-  const total = messages.reduce((sum, entry) => sum + entry.content.length, 0);
+  const total = messages.reduce((sum, entry) => sum + directTextContent(entry).length, 0);
   assert.ok(total <= MAX_DIRECT_CHARS, `total ${total} exceeds the cap`);
   assert.equal(messages.at(-1)?.role, "user");
-  assert.match(messages.at(-1)?.content ?? "", /hi/);
+  const last = messages.at(-1);
+  assert.match(last ? directTextContent(last) : "", /hi/);
 });
 
 test("resolveMentions reads files, slices ranges and reports the missing", () => {

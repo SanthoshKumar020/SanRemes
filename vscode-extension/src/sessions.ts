@@ -16,6 +16,35 @@ export interface SessionRecord {
   entries: ChatEntry[];
 }
 
+/** One tab in the session tab bar: the id, the title, when it was last
+ * touched, and the mode tag it is filed under (direct:<provider>:<mode> or
+ * bot:<botId>:<mode>), so tabs never mix chats from different modes. */
+export interface SessionTab {
+  id: string;
+  title: string;
+  updatedAt: number;
+  modeTag: string;
+}
+
+export function sessionTab(record: SessionRecord): SessionTab {
+  return {
+    id: record.threadId,
+    title: record.title || sessionTitle(record.entries),
+    updatedAt: record.updatedAt,
+    modeTag: record.botId ?? "untagged",
+  };
+}
+
+/** Tabs in recency order, newest first. */
+export function listSessionTabs(records: SessionRecord[]): SessionTab[] {
+  return [...records].sort((a, b) => b.updatedAt - a.updatedAt).map(sessionTab);
+}
+
+/** A fresh record for a new tab, filed under the current mode tag. */
+export function newSessionRecord(threadId: string, modeTag: string): SessionRecord {
+  return { threadId, botId: modeTag, title: "New chat", updatedAt: Date.now(), entries: [] };
+}
+
 export interface SessionStoreShape {
   get(key: string): unknown;
   /** PromiseLike, because vscode.Memento.update returns a Thenable, not a Promise. */
@@ -62,5 +91,26 @@ export class SessionStore {
   async remove(threadId: string): Promise<void> {
     const next = this.list().filter((item) => item.threadId !== threadId);
     await this.store.update(SESSIONS_KEY, next);
+  }
+
+  /** Close a tab: the same as removing its session. */
+  async close(threadId: string): Promise<void> {
+    await this.remove(threadId);
+  }
+
+  /** Rename a tab; the title stays as typed, untruncated. */
+  async rename(threadId: string, title: string): Promise<void> {
+    const next = this.list().map((item) => (item.threadId === threadId ? { ...item, title: title.trim() || item.title, updatedAt: Date.now() } : item));
+    await this.store.update(SESSIONS_KEY, next);
+  }
+
+  /** Tabs in recency order, newest first. */
+  listTabs(): SessionTab[] {
+    return listSessionTabs(this.list());
+  }
+
+  /** Switch to a tab: its record, or undefined when it is gone. */
+  switchTo(threadId: string): SessionRecord | undefined {
+    return this.list().find((item) => item.threadId === threadId);
   }
 }

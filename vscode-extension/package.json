@@ -108,6 +108,50 @@
       {
         "command": "sanremes.refreshHub",
         "title": "SanRemes: Refresh Hub"
+      },
+      {
+        "command": "sanremes.compactChat",
+        "title": "SanRemes: Compact This Chat"
+      },
+      {
+        "command": "sanremes.renameSession",
+        "title": "SanRemes: Rename This Chat"
+      },
+      {
+        "command": "sanremes.closeSession",
+        "title": "SanRemes: Close This Chat"
+      },
+      {
+        "command": "sanremes.useTemplate",
+        "title": "SanRemes: Use a Specialized Bot Template"
+      },
+      {
+        "command": "sanremes.toggleInlineAutocomplete",
+        "title": "SanRemes: Toggle Inline Autocomplete"
+      },
+      {
+        "command": "sanremes.toggleAirgap",
+        "title": "SanRemes: Toggle Air-Gap (Local Only)"
+      },
+      {
+        "command": "sanremes.newHandoff",
+        "title": "SanRemes: Write a Hand-off Note for Another Bot"
+      },
+      {
+        "command": "sanremes.searchCode",
+        "title": "SanRemes: Search Code Index"
+      },
+      {
+        "command": "sanremes.showAuditLog",
+        "title": "SanRemes: Show Audit Log"
+      },
+      {
+        "command": "sanremes.sqlHelp",
+        "title": "SanRemes: SQL Help (Generate / Explain / Dry-Run)"
+      },
+      {
+        "command": "sanremes.runNotebookCell",
+        "title": "SanRemes: Run Notebook Cell (Jupyter)"
       }
     ],
     "configuration": {
@@ -131,10 +175,103 @@
           "default": true,
           "description": "Include the text selected in the editor with each message.",
           "type": "boolean"
+        },
+        "sanremes.ollamaBaseUrl": {
+          "default": "http://localhost:11434/v1",
+          "description": "Base URL of the local Ollama server.",
+          "type": "string"
+        },
+        "sanremes.lmStudioBaseUrl": {
+          "default": "http://localhost:1234/v1",
+          "description": "Base URL of the local LM Studio server.",
+          "type": "string"
+        },
+        "sanremes.customEndpointUrl": {
+          "default": "",
+          "description": "Base URL of a custom OpenAI-compatible endpoint.",
+          "type": "string"
+        },
+        "sanremes.azureEndpointUrl": {
+          "default": "",
+          "description": "Azure OpenAI resource endpoint, e.g. https://<resource>.openai.azure.com/.",
+          "type": "string"
+        },
+        "sanremes.inlineAutocomplete": {
+          "default": false,
+          "description": "Inline code completions from the Direct provider's small, fast model. Off by default; needs a Direct provider key.",
+          "type": "boolean"
+        },
+        "sanremes.airgap": {
+          "default": false,
+          "description": "Local only: allow only Ollama, LM Studio and local endpoints. Key providers, Copilot and Bot API mode are blocked while this is on.",
+          "type": "boolean"
         }
       },
       "title": "SanRemes"
     },
+    "walkthroughs": [
+      {
+        "description": "Chat with your bots, Copilot or a free Groq key — then plan, build and undo safely.",
+        "id": "sanremes.getStarted",
+        "steps": [
+          {
+            "completionEvents": [
+              "onView:sanremes.chat"
+            ],
+            "description": "Click the SanRemes icon in the Activity Bar. The chat panel opens in the side bar — that is where every conversation lives.",
+            "id": "open-panel",
+            "title": "Open the SanRemes panel"
+          },
+          {
+            "completionEvents": [
+              "onCommand:sanremes.setupDirect"
+            ],
+            "description": "The fastest way in: pick GitHub Copilot on the setup screen, install Copilot Chat if asked, and sign in with GitHub. No API key to paste.",
+            "id": "copilot-sign-in",
+            "title": "Sign in with GitHub Copilot"
+          },
+          {
+            "completionEvents": [
+              "onCommand:sanremes.setupDirect"
+            ],
+            "description": "No GitHub account handy? Get a free key at console.groq.com/keys, pick Groq on the setup screen, and paste it in. It lives in VS Code's SecretStorage, never in a file.",
+            "id": "free-groq",
+            "title": "Or start free with Groq"
+          },
+          {
+            "completionEvents": [
+              "onCommand:sanremes.newChat"
+            ],
+            "description": "Type a question and send it. Mention a file with @path, or let the panel attach the open file and your selection automatically.",
+            "id": "first-chat",
+            "title": "Send your first chat"
+          },
+          {
+            "completionEvents": [
+              "onCommand:sanremes.togglePlan"
+            ],
+            "description": "Switch the composer to Plan when a change is big: the bot writes a step-by-step plan and changes nothing until you press Implement this plan.",
+            "id": "plan-mode",
+            "title": "Plan before you build"
+          },
+          {
+            "completionEvents": [],
+            "description": "The panel snapshots the workspace before each turn. Changed files get Diff and Undo buttons, and Rewind restores the whole turn.",
+            "id": "checkpoints",
+            "title": "Every turn is undoable"
+          },
+          {
+            "completionEvents": [
+              "onCommand:sanremes.openHub"
+            ],
+            "description": "Approvals, systems, memory, goals, usage and the Job Bot live in the Hub view — open it from the SanRemes: Open Hub command.",
+            "id": "hub",
+            "title": "Open the Hub for the rest"
+          }
+        ],
+        "title": "Get Started with SanRemes"
+      }
+    ],
     "views": {
       "sanremes": [
         {
@@ -159,7 +296,7 @@
       ]
     }
   },
-  "description": "Chat with your SanRemes bots from inside VS Code, over the local Bot API — or directly with Groq, Gemini, OpenAI or GitHub Copilot from an API key, no desktop app needed. File context, plan mode, diffs, checkpoints, terminal, permission modes, documents and video analysis.",
+  "description": "Chat with your SanRemes bots from inside VS Code, over the local Bot API — or directly with Groq, Gemini, OpenAI, Claude, DeepSeek, xAI, Mistral, OpenRouter, Ollama, LM Studio, Together, Fireworks, Azure OpenAI or GitHub Copilot from an API key, no desktop app needed. File context, plan mode, diffs, checkpoints, terminal, permission modes, documents and video analysis.",
   "devDependencies": {
     "@types/node": "^22.0.0",
     "@types/vscode": "^1.90.0",
@@ -189,10 +326,10 @@
     "compile": "tsc -p tsconfig.json",
     "compile-tests": "tsc -p tsconfig.test.json",
     "package": "vsce package",
-    "test": "npm run compile-tests && node --test out-test/botApi.test.js out-test/changes.test.js out-test/context.test.js out-test/copilotChat.test.js out-test/desktop.test.js out-test/directApi.test.js out-test/documents.test.js out-test/edits.test.js out-test/hub.test.js out-test/manifest.test.js out-test/permissions.test.js out-test/sessions.test.js out-test/slash.test.js out-test/video.test.js out-test/webview.test.js",
+    "test": "npm run compile-tests && node --test out-test/airgap.test.js out-test/auditLog.test.js out-test/autocomplete.test.js out-test/botApi.test.js out-test/changes.test.js out-test/codeIndex.test.js out-test/context.test.js out-test/copilotChat.test.js out-test/dataEngineer.test.js out-test/desktop.test.js out-test/directApi.test.js out-test/documents.test.js out-test/edits.test.js out-test/feedbackLoop.test.js out-test/hub.test.js out-test/imagePaste.test.js out-test/manifest.test.js out-test/onboarding.test.js out-test/permissions.test.js out-test/planDocs.test.js out-test/rules.test.js out-test/sessions.test.js out-test/sharedMemory.test.js out-test/slash.test.js out-test/statusStrip.test.js out-test/templates.test.js out-test/tokenMeter.test.js out-test/video.test.js out-test/walkthrough.test.js out-test/webview.test.js",
     "typecheck": "tsc -p tsconfig.json --noEmit"
   },
-  "version": "0.4.0",
+  "version": "0.5.0",
   "dependencies": {
     "docx": "9.16.1",
     "mammoth": "1.13.0",

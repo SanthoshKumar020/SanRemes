@@ -539,6 +539,22 @@ export function createBotApiExtendedDoor(deps: BotApiExtendedDoorDeps) {
       return replay(req, res, url, "/api/computers/frames", method);
     }
 
+    // MCP servers: the desktop list and the per-bot list, plus enable/disable.
+    // The desktop routes need the admin scope on the app port; the replay
+    // runs them as the loopback owner, so an owner key reaches them here.
+    if (method === "GET" && path === "/hooks/api/mcp/servers") return replay(req, res, url, "/api/mcp/servers", method);
+    if (parts[2] === "bots" && parts[4] === "mcp-servers" && method === "GET" && parts.length === 5) {
+      const botId = botOr404(3);
+      if (!botId) return true;
+      return replay(req, res, url, `/api/bots/${botId}/mcp-servers`, method);
+    }
+    if (parts[2] === "mcp" && parts[3] === "servers" && method === "PATCH" && parts.length === 5 && /^[\w-]{1,128}$/.test(parts[4]!)) {
+      return replay(req, res, url, `/api/mcp/servers/${parts[4]}`, method);
+    }
+
+    // Admin activity: the desktop's audit log, with its query filters.
+    if (method === "GET" && path === "/hooks/api/activity") return replay(req, res, url, "/api/admin-activity", method);
+
     return false;
   };
 }

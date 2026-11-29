@@ -1,9 +1,11 @@
-/** Host for the Hub view: loads each of the twelve desktop surfaces over
+/** Host for the Hub view: loads each of the fifteen desktop surfaces over
  * the Bot API and posts {type:'hubState'} back. A route the installed
  * desktop does not have yet (v0.1.12 has none of these) posts
  * status "needs-server", never a crash. OAuth authorisation opens in the
  * browser; generated files are saved only through the workspace save
- * dialog, on the person's click. */
+ * dialog, on the person's click. Hand-offs and the panel audit log are
+ * local to this workspace — the host reads them through the callbacks the
+ * chat provider supplies, never over the network. */
 
 import * as crypto from "node:crypto";
 import * as path from "node:path";
@@ -32,6 +34,8 @@ import {
   isNeedsNewerServer,
   listApprovals,
   listArtifacts,
+  listAdminActivity,
+  listBotMcpServers,
   listBotPresets,
   listBots,
   listComputers,
@@ -39,17 +43,21 @@ import {
   listConnectorCatalog,
   listGoals,
   listJobRuns,
+  listMcpServers,
   listNeedsYou,
   listSavedSteps,
   listSystems,
   motionStatus,
   pauseJobRun,
   resumeJobRun,
+  setMcpServerEnabled,
   stopJobRun,
   updateBotModel,
   updateGoal,
   type BotApiConfig,
 } from "./botApi";
+import { type AuditRow } from "./auditLog";
+import { handoffToBotPrompt, type HandoffNote } from "./sharedMemory";
 import { HUB_SECTIONS, hubHtml } from "./hubView";
 
 type HubStatus = "loading" | "ready" | "empty" | "needs-server" | "offline" | "error";
@@ -77,6 +85,16 @@ interface HubMessage {
   from?: string;
   to?: string;
   groupBy?: string;
+  enabled?: boolean;
+  id?: string;
+  name?: string;
+}
+
+export interface HubLocalData {
+  listHandoffs: () => HandoffNote[];
+  removeHandoff: (id: string) => Promise<void>;
+  listAuditRows: () => AuditRow[];
+  clearAudit: () => Promise<void>;
 }
 
 function errorStatus(error: unknown): { status: HubStatus; message: string } {
@@ -109,6 +127,7 @@ export class HubProvider implements vscode.WebviewViewProvider {
     private readonly context: vscode.ExtensionContext,
     private readonly resolveConfig: () => Promise<BotApiConfig | null>,
     private readonly icons: Record<string, string>,
+    private readonly localData?: HubLocalData,
   ) {}
 
   resolveWebviewView(view: vscode.WebviewView): void {
@@ -141,6 +160,15 @@ export class HubProvider implements vscode.WebviewViewProvider {
     await this.loadSection(this.section);
   }
 
+  /** Jump the Hub to a section (from a command, e.g. the audit log). The
+   * view loads the section when it is ready; if it is already live, the
+   * hubSelect message switches it at once. */
+  showSection(section: string): void {
+    if (!HUB_SECTIONS.some((entry) => entry.id === section)) return;
+    this.section = section;
+    this.post({ type: "hubSelect", section });
+  }
+
   /** Loads a section and posts its state. Called on ready, on tab switch
    * and on Refresh. */
   async loadSection(section: string): Promise<void> {
@@ -167,6 +195,10 @@ export class HubProvider implements vscode.WebviewViewProvider {
         return (data.approvals as unknown[] | undefined)?.length === 0;
       case "needs-you":
         return (data.items as unknown[] | undefined)?.length === 0;
+      case "handoffs":
+        return (data.notes as unknown[] | undefined)?.length === 0;
+      case "audit":
+        return (data.rows as unknown[] | undefined)?.length === 0 && data.serverRows === undefined;
       default:
         return false;
     }
@@ -220,6 +252,25 @@ export class HubProvider implements vscode.WebviewViewProvider {
       }
       case "computer":
         return { recipes: await listSavedSteps(config), computers: await listComputers(config) };
+      case "mcp": {
+        const [servers, botServers] = await Promise.all([
+          listMcpServers(config),
+          listBotMcpServers(config).catch(() => [] as unknown[]),
+        ]);
+        return { servers, botServers };
+      }
+      case "handoffs":
+        return { notes: this.localData?.listHandoffs() ?? [] };
+      case "audit": {
+        const rows = this.localData?.listAuditRows() ?? [];
+        let serverRows: unknown;
+        try {
+          serverRows = await listAdminActivity(config, { limit: 50 });
+        } catch {
+          serverRows = undefined;
+        }
+        return { rows, serverRows };
+      }
       default:
         return {};
     }
@@ -476,6 +527,37 @@ export class HubProvider implements vscode.WebviewViewProvider {
       case "openExternal": {
         if (!message.url) return;
         await vscode.env.openExternal(vscode.Uri.parse(message.url));
+        return;
+      }
+      case "setMcpServer": {
+        if (!message.name || message.enabled === undefined) return;
+        const updated = await setMcpServerEnabled(config, message.name, message.enabled);
+        this.notice(updated ? `${updated.name} is now ${updated.enabled ? "enabled" : "disabled"}.` : "That server is gone from the desktop list.");
+        await this.loadSection("mcp");
+        return;
+      }
+      case "copyHandoff": {
+        if (!message.id) return;
+        const note = this.localData?.listHandoffs().find((item) => item.id === message.id);
+        if (!note) {
+          this.notice("That hand-off is gone.", "error");
+          return;
+        }
+        await vscode.env.clipboard.writeText(handoffToBotPrompt(note));
+        this.notice(`Copied “${note.title}” — paste it into a chat to hand it over.`);
+        return;
+      }
+      case "deleteHandoff": {
+        if (!message.id) return;
+        await this.localData?.removeHandoff(message.id);
+        this.notice("Hand-off deleted.");
+        await this.loadSection("handoffs");
+        return;
+      }
+      case "clearAudit": {
+        await this.localData?.clearAudit();
+        this.notice("Audit log cleared.");
+        await this.loadSection("audit");
         return;
       }
       default:

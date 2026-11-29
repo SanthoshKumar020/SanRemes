@@ -21,12 +21,14 @@ import {
   generateMotion,
   getBotMemory,
   getJobsState,
+  getMcpServer,
   getUsage,
   imageFileUrl,
   imageStatus,
   isNeedsNewerServer,
   listApprovals,
   listArtifacts,
+  listBotMcpServers,
   listBotPresets,
   listBots,
   listComputers,
@@ -34,6 +36,7 @@ import {
   listConnectorCatalog,
   listGoals,
   listJobRuns,
+  listMcpServers,
   listNeedsYou,
   listSavedSteps,
   listSystems,
@@ -41,6 +44,7 @@ import {
   pauseJobRun,
   resumeJobRun,
   sendMessage,
+  setMcpServerEnabled,
   stopJobRun,
   updateBot,
   updateBotModel,
@@ -312,6 +316,49 @@ test("computer use: saved steps and frames are read-only lists", async () => {
     const computers = await listComputers(config);
     assert.equal(computers[0].name, "Cloud desktop");
     assert.ok(computers[0].frame?.startsWith("data:image/png"));
+  } finally {
+    server.close();
+  }
+});
+
+test("mcp: list, per-bot list, detail from the list, and enable/disable by PATCH", async () => {
+  const seen: Array<{ method?: string; url?: string; body?: unknown }> = [];
+  const { server, config } = await startFake((req, res, body) => {
+    seen.push({ method: req.method, url: req.url, body: body ? JSON.parse(body) : undefined });
+    if (req.url === "/hooks/api/mcp/servers" && req.method === "GET") {
+      return json(res, 200, { servers: [{ name: "github", enabled: true, scope: "team" }, { name: "notes", enabled: false, scope: "person" }] });
+    }
+    if (req.url === "/hooks/api/bots/bot-1/mcp-servers") {
+      return json(res, 200, { servers: [{ name: "github", enabled: true, on: true }, { name: "notes", enabled: false, on: false }] });
+    }
+    if (req.method === "PATCH") {
+      return json(res, 200, { servers: [{ name: "github", enabled: true, scope: "team" }, { name: "notes", enabled: true, scope: "person" }] });
+    }
+    return json(res, 404, {});
+  });
+  try {
+    const servers = await listMcpServers(config);
+    assert.equal(servers.length, 2);
+    assert.equal(servers[0].name, "github");
+    assert.equal(servers[1].scope, "person");
+    const forBot = await listBotMcpServers(config);
+    assert.equal(forBot[0].on, true);
+    assert.equal(forBot[1].on, false);
+    assert.equal((await getMcpServer(config, "notes"))?.enabled, false);
+    assert.equal(await getMcpServer(config, "missing"), null);
+    const enabled = await setMcpServerEnabled(config, "notes", true);
+    assert.equal(enabled?.enabled, true);
+    assert.deepEqual(seen[4], { method: "PATCH", url: "/hooks/api/mcp/servers/notes", body: { enabled: true } });
+  } finally {
+    server.close();
+  }
+});
+
+test("mcp: a missing door route means needs_newer_server, never a crash", async () => {
+  const { server, config } = await startFake((_req, res) => json(res, 404, { error: "not found" }));
+  try {
+    await assert.rejects(listMcpServers(config), (error: unknown) => isNeedsNewerServer(error));
+    await assert.rejects(setMcpServerEnabled(config, "github", false), (error: unknown) => isNeedsNewerServer(error));
   } finally {
     server.close();
   }

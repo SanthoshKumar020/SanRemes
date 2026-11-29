@@ -1,4 +1,4 @@
-/** The Hub view: one tabbed panel for the twelve desktop surfaces. This
+/** The Hub view: one tabbed panel for the fifteen desktop surfaces. This
  * module never imports "vscode", so plain-Node tests can render it. The
  * host (hub.ts) loads each section over the Bot API and posts
  * {type:'hubState'}; the panel renders with textContent only, so server
@@ -27,6 +27,9 @@ export const HUB_SECTIONS: HubSection[] = [
   { id: "video", label: "Video", icon: "video", blurb: "Generate a short video on the desktop. Generation runs synchronously — it takes a while." },
   { id: "jobs", label: "Job Bot", icon: "briefcase", blurb: "The Job Bot, read-first. Pause, resume or stop a run here; auto-apply itself stays in the desktop app." },
   { id: "computer", label: "Computer", icon: "monitor", blurb: "Saved step recipes and computer frames — view-only, nothing here drives a computer." },
+  { id: "mcp", label: "MCP", icon: "terminal", blurb: "The desktop's MCP servers — turn one on or off. Needs the desktop replay; until then this section says so." },
+  { id: "handoffs", label: "Hand-offs", icon: "message-square", blurb: "Chats handed off between bots. Copy one into the chat to pick it up." },
+  { id: "audit", label: "Audit", icon: "activity", blurb: "Auto-applied edits, shell runs and checkpoint restores from this panel, plus the desktop's activity log when its replay exists." },
 ];
 
 export const HUB_NEEDS_SERVER_COPY = "Needs a newer desktop server";
@@ -537,10 +540,78 @@ export function hubHtml(icons: Record<string, string>, nonce: string, cspSource:
     });
   }
 
+  function renderMcp(data) {
+    head('MCP', 'The desktop\\'s MCP servers. Turning one off stops every bot using it — the desktop route answers the full list back.');
+    const servers = data.servers || [];
+    const botServers = data.botServers || [];
+    if (servers.length === 0) { showState('empty', 'No MCP servers on the desktop yet. Register one in the desktop app first.'); return; }
+    servers.forEach((s) => {
+      const botEntry = botServers.find((b) => b.name === s.name);
+      const c = card(s.name);
+      const row = el('div', 'hub-row');
+      row.appendChild(pill(s.enabled ? 'Enabled' : 'Disabled', s.enabled ? 'ok' : ''));
+      if (botEntry) row.appendChild(pill(botEntry.on ? 'On for this bot' : 'Off for this bot', botEntry.on ? 'ok' : 'warn'));
+      if (s.scope) row.appendChild(meta('Scope: ' + s.scope));
+      c.appendChild(row);
+      if (s.hasApps) c.appendChild(meta('Has apps attached'));
+      const actions = el('div', 'hub-actions');
+      actions.appendChild(btn(s.enabled ? 'Disable' : 'Enable', 'setMcpServer', { name: s.name, enabled: !s.enabled }, !s.enabled, !!s.enabled));
+      c.appendChild(actions);
+      bodyEl.appendChild(c);
+    });
+  }
+
+  function renderHandoffs(data) {
+    head('Hand-offs', 'Chats handed off between bots. Copy one, paste it into a chat, and the bot picks up where the other left off. Nothing is shared with the server — hand-offs live in this workspace.');
+    const notes = data.notes || [];
+    if (notes.length === 0) { showState('empty', 'No hand-offs yet. Use /handoff in the chat, or the SanRemes: New Hand-off command, to save one.'); return; }
+    notes.forEach((n) => {
+      const c = card(n.title || 'Hand-off');
+      c.appendChild(meta(['From ' + (n.fromBotName || n.fromBotId), n.toBotId ? 'To ' + n.toBotId : 'For any bot', n.createdAt].filter(Boolean).join(' · ')));
+      if (n.summary) c.appendChild(para(n.summary.length > 300 ? n.summary.slice(0, 297) + '…' : n.summary));
+      const actions = el('div', 'hub-actions');
+      actions.appendChild(btn('Copy into chat', 'copyHandoff', { id: n.id }));
+      actions.appendChild(btn('Delete', 'deleteHandoff', { id: n.id }, true, true));
+      c.appendChild(actions);
+      bodyEl.appendChild(c);
+    });
+  }
+
+  function renderAudit(data) {
+    head('Audit', 'Every auto-applied action from this panel, newest first. The desktop\\'s own activity log shows below it when the desktop replay exists.');
+    const rows = data.rows || [];
+    if (rows.length === 0) bodyEl.appendChild(para('No auto-applied actions yet. Edits and commands the panel applies on its own — in Build mode under Always allow or Full control — are logged here.'));
+    rows.forEach((r) => {
+      const c = card(r.label || r.action || 'Action');
+      c.appendChild(meta([r.at, r.file || r.command || '', r.permissionMode ? 'Mode: ' + r.permissionMode : ''].filter(Boolean).join(' · ')));
+      bodyEl.appendChild(c);
+    });
+    if (rows.length > 0) {
+      const actions = el('div', 'hub-actions');
+      actions.appendChild(btn('Clear log', 'clearAudit', {}, true, true));
+      bodyEl.appendChild(actions);
+    }
+    const h = el('h2', null, 'Desktop activity');
+    h.style.cssText = 'font-size:13px;margin:12px 0 8px;';
+    bodyEl.appendChild(h);
+    if (data.serverRows === undefined) {
+      bodyEl.appendChild(para('The desktop activity log needs a newer desktop server — it appears here once the replay lands.'));
+    } else {
+      const serverRows = data.serverRows || [];
+      if (serverRows.length === 0) bodyEl.appendChild(para('No desktop activity in this range.'));
+      serverRows.forEach((r) => {
+        const c = card(r.what || 'Activity');
+        c.appendChild(meta([r.at, r.who, r.target, r.detail].filter(Boolean).join(' · ')));
+        bodyEl.appendChild(c);
+      });
+    }
+  }
+
   const RENDERERS = {
     approvals: renderApprovals, systems: renderSystems, 'needs-you': renderNeedsYou,
     apps: renderApps, image: renderImage, bots: renderBots, memory: renderMemory,
     usage: renderUsage, vision: renderVision, video: renderVideo, jobs: renderJobs, computer: renderComputer,
+    mcp: renderMcp, handoffs: renderHandoffs, audit: renderAudit,
   };
 
   function select(id, reload) {

@@ -1,4 +1,4 @@
-/** Hub view: twelve sections, one shared design system, and the graceful
+/** Hub view: fifteen sections, one shared design system, and the graceful
  * "needs a newer desktop server" state on every surface. */
 import assert from "node:assert/strict";
 import { describe, test } from "node:test";
@@ -11,13 +11,21 @@ for (const section of HUB_SECTIONS) icons[section.icon] = `<svg data-icon="${sec
 const html = hubHtml(icons, "test-nonce", "https://file+.vscode-cdn.net");
 
 describe("hub sections", () => {
-  test("covers all twelve desktop areas, once each", () => {
-    assert.equal(HUB_SECTIONS.length, 12);
+  test("covers all fifteen desktop areas, once each", () => {
+    assert.equal(HUB_SECTIONS.length, 15);
     const ids = HUB_SECTIONS.map((section) => section.id);
-    assert.equal(new Set(ids).size, 12);
-    for (const id of ["approvals", "systems", "needs-you", "apps", "image", "bots", "memory", "usage", "vision", "video", "jobs", "computer"]) {
+    assert.equal(new Set(ids).size, 15);
+    for (const id of ["approvals", "systems", "needs-you", "apps", "image", "bots", "memory", "usage", "vision", "video", "jobs", "computer", "mcp", "handoffs", "audit"]) {
       assert.ok(ids.includes(id), `hub is missing section ${id}`);
     }
+  });
+
+  test("mcp, hand-offs and audit have their actions", () => {
+    assert.ok(html.includes("setMcpServer"), "mcp has no enable/disable action");
+    assert.ok(html.includes("copyHandoff"), "hand-offs have no copy action");
+    assert.ok(html.includes("deleteHandoff"), "hand-offs have no delete action");
+    assert.ok(html.includes("clearAudit"), "audit has no clear action");
+    assert.ok(html.includes("hubSelect"), "hub has no section-jump message");
   });
 
   test("every section renders a tab with its label and icon", () => {

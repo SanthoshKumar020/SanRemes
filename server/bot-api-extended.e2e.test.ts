@@ -82,6 +82,9 @@ it("answers the owner-key aliases, and refuses a fenced key and a wrong key", as
   expect((await ext("POST", "/hooks/api/jobs/runs/nope/pause", {})).status).toBe(404);
   expect((await ext("POST", "/hooks/api/jobs/runs/nope/stop", {})).status).toBe(404);
   expect((await ext("GET", "/hooks/api/computers/frames")).status).toBe(200);
+  expect((await ext("GET", "/hooks/api/mcp/servers")).body.servers).toEqual(expect.any(Array));
+  expect((await ext("GET", `/hooks/api/bots/${bot.id}/mcp-servers`)).body.servers).toEqual(expect.any(Array));
+  expect((await ext("GET", "/hooks/api/activity")).status).toBe(200);
   expect((await ext("GET", `/hooks/api/bots/${bot.id}/saved-steps`)).body).toEqual({ recipes: [] });
   expect((await ext("GET", `/hooks/api/bots/${bot.id}/artifacts`)).body).toEqual({ artifacts: [] });
   const seen = await ext("POST", `/hooks/api/bots/${bot.id}/vision`, { imageBase64: PNG_BASE64, mime: "image/png" });

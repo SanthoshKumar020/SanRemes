@@ -123,3 +123,22 @@ test("probeCopilot: ok with the first model, no_models when empty", async () => 
   }
   assert.match(COPILOT_INSTALL_HINT, /Copilot Chat/);
 });
+
+test("sendCopilotMessage reports progress per fragment without changing the reply", async () => {
+  const lm = fakeLm([fakeModel("gpt-4.1", ["Hello ", "from ", "Copilot."])]);
+  const progress: Array<{ elapsedMs: number; chars: number }> = [];
+  const reply = await sendCopilotMessage(lm, "gpt-4.1", [{ role: "user", content: "Hi" }], undefined, {
+    onProgress: (update) => progress.push(update),
+  });
+  assert.equal(reply, "Hello from Copilot.");
+  assert.deepEqual(
+    progress.map((update) => update.chars),
+    [6, 11, 19],
+  );
+  for (const update of progress) assert.ok(update.elapsedMs >= 0);
+});
+
+test("sendCopilotMessage without onProgress behaves exactly as before", async () => {
+  const lm = fakeLm([fakeModel("gpt-4.1", ["ok"])]);
+  assert.equal(await sendCopilotMessage(lm, "gpt-4.1", [{ role: "user", content: "Hi" }]), "ok");
+});

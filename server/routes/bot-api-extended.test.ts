@@ -13,6 +13,7 @@ import { RecipeStore } from "../saved-steps/store.ts";
 import { Store } from "../store.ts";
 import { workspaceDir } from "../workspace.ts";
 import { createBotApiExtendedDoor } from "./bot-api-extended.ts";
+import { PASS, ROUTES, type RouteHandler } from "./table.ts";
 
 beforeEach(() => {
   closeMessageDb();
@@ -172,5 +173,58 @@ describe("Bot API extended door", () => {
   it("answers 404 for an unknown extended path and leaves other paths alone", async () => {
     expect((await call("GET", "/hooks/api/bots/nope")).status).toBe(404);
     expect((await call("GET", "/hooks/other")).status).toBe(404);
+  });
+
+  it("replays MCP list, per-bot list, enable/disable and activity to the desktop routes", async () => {
+    // The real desktop handlers live in the full server (index.ts pushes
+    // them into ROUTES); here a stand-in answers, so this test proves the
+    // door's path matching, bot check, method and query pass-through.
+    const seen: Array<{ path: string; method: string; body?: unknown; limit?: string | null }> = [];
+    const standIn: RouteHandler = async ({ req, res, path, method, url, json, readBody }) => {
+      if (method === "GET" && path === "/api/mcp/servers") {
+        seen.push({ path, method });
+        json(res, 200, { servers: [{ name: "fs", enabled: true }] });
+        return;
+      }
+      const ofBot = /^\/api\/bots\/([\w-]+)\/mcp-servers$/.exec(path);
+      if (method === "GET" && ofBot) {
+        seen.push({ path, method });
+        json(res, 200, { servers: [{ name: "fs", enabled: true, on: true }] });
+        return;
+      }
+      const patch = /^\/api\/mcp\/servers\/([\w-]{1,128})$/.exec(path);
+      if (method === "PATCH" && patch) {
+        const body = await readBody(req);
+        seen.push({ path, method, body });
+        json(res, 200, { servers: [{ name: patch[1], enabled: (body as { enabled?: unknown }).enabled === true }] });
+        return;
+      }
+      if (method === "GET" && path === "/api/admin-activity") {
+        seen.push({ path, method, limit: url.searchParams.get("limit") });
+        json(res, 200, { rows: [{ at: "2026-11-29T00:00:00Z", who: "owner", what: "bot.created" }] });
+        return;
+      }
+      return PASS;
+    };
+    ROUTES.push(standIn);
+    try {
+      const list = await call("GET", "/hooks/api/mcp/servers");
+      expect(list.status).toBe(200);
+      expect(list.body).toEqual({ servers: [{ name: "fs", enabled: true }] });
+      const perBot = await call("GET", `/hooks/api/bots/${botId}/mcp-servers`);
+      expect(perBot.status).toBe(200);
+      expect(perBot.body).toEqual({ servers: [{ name: "fs", enabled: true, on: true }] });
+      expect((await call("GET", "/hooks/api/bots/no-such-bot/mcp-servers")).status).toBe(404);
+      const patched = await call("PATCH", "/hooks/api/mcp/servers/fs", { enabled: false });
+      expect(patched.status).toBe(200);
+      expect(patched.body).toEqual({ servers: [{ name: "fs", enabled: false }] });
+      expect((await call("PATCH", "/hooks/api/mcp/servers/bad%20name", { enabled: false })).status).toBe(404);
+      const activity = await call("GET", "/hooks/api/activity?limit=5");
+      expect(activity.status).toBe(200);
+      expect(activity.body).toEqual({ rows: [{ at: "2026-11-29T00:00:00Z", who: "owner", what: "bot.created" }] });
+      expect(seen.some((entry) => entry.path === "/api/admin-activity" && entry.limit === "5")).toBe(true);
+    } finally {
+      ROUTES.splice(ROUTES.indexOf(standIn), 1);
+    }
   });
 });
