@@ -12,9 +12,15 @@ const ROOT = fileURLToPath(new URL("../", import.meta.url));
 // child it starts (node, ffmpeg, ollama, powershell, cmd) pops a terminal
 // unless the spawn hides it. The shared helpers guarantee it (OWN_GROUP,
 // spawnCli, execCli); this test locks every other direct spawn site in the
-// shipped server and Electron main process to the same guarantee.
+// shipped server and Electron main process to the same guarantee, including
+// the .cjs files and the spawns passed in as defaults. One process no Node
+// spawn can hide — the CUA daemon the native SDK starts — is pinned below by
+// the GUI-subsystem background copy it runs as. The other, Chrome the
+// agent-browser daemon starts through the generated chrome-launcher.cmd,
+// has no mitigation in this repo: the daemon is a vendored binary, and its
+// Windows spawn path sets no CREATE_NO_WINDOW (see the report for the fix).
 const SCAN_DIRS = ["server", "electron"];
-const SCAN_EXTENSIONS = new Set([".ts", ".mjs", ".js"]);
+const SCAN_EXTENSIONS = new Set([".ts", ".mjs", ".js", ".cjs"]);
 
 // Files the scan skips, with the reason each one cannot show a console on
 // the Windows desktop. A file leaves this list only by gaining a hidden
@@ -120,6 +126,29 @@ function unhiddenAliasSpawns(source: string): { line: number; call: string }[] {
   return found;
 }
 
+// A spawn passed in as a default (`spawnProcess = spawn`, `spawnCommand =
+// spawnSync`), so its call sites name the parameter, not the raw call. The
+// definition ends in `,`/`}`/`)`, never `(`, which keeps a direct call
+// (`child = spawn(`) from reading as an alias.
+const PARAM_ALIAS_DEF = /(\w+)\s*=\s*(spawn|spawnSync|execFile|execFileSync)\s*[,});]/g;
+
+function unhiddenParamAliasSpawns(source: string): { line: number; call: string }[] {
+  const stripped = stripComments(source);
+  const found: { line: number; call: string }[] = [];
+  for (const def of stripped.matchAll(PARAM_ALIAS_DEF)) {
+    const alias = def[1];
+    const callPattern = new RegExp(`(?<![\\w$.])${alias}\\s*\\(`, "g");
+    for (const match of stripped.matchAll(callPattern)) {
+      const forward = stripped.slice(match.index, match.index + WINDOW);
+      if (HIDDEN.test(forward)) continue;
+      const args = forward.slice(0, 300);
+      if (/,\s*[A-Za-z_$][\w$]*\s*[,)]/.test(args) && HIDDEN.test(stripped.slice(Math.max(0, match.index - BACK_WINDOW), match.index))) continue;
+      found.push({ line: stripped.slice(0, match.index).split("\n").length, call: `${alias} (defaulted ${def[2]})` });
+    }
+  }
+  return found;
+}
+
 describe("windows console guard", () => {
   it("the shared spawn options hide the console", () => {
     expect(OWN_GROUP.windowsHide).toBe(true);
@@ -139,6 +168,9 @@ describe("windows console guard", () => {
         for (const { line, call } of unhiddenAliasSpawns(source)) {
           failures.push(`${relative}:${line}: ${call} has no windowsHide: true (or OWN_GROUP) in its options`);
         }
+        for (const { line, call } of unhiddenParamAliasSpawns(source)) {
+          failures.push(`${relative}:${line}: ${call} has no windowsHide: true (or OWN_GROUP) in its options`);
+        }
       }
     }
     expect(failures).toEqual([]);
@@ -155,6 +187,22 @@ describe("windows console guard", () => {
     expect(spawnLog.slice(0, 800)).toContain("windowsHide: true");
     const psExec = source.slice(source.indexOf("function preparePowerShellExec("));
     expect(psExec.slice(0, 600)).toContain("windowsHide: true");
+  });
+
+  // The native CUA SDK spawns its daemon with no windowsHide option, so the
+  // packaged app never hands it the console-subsystem driver: the embedded
+  // host gets the GUI-subsystem background copy instead. A rewire that
+  // hands the SDK the console driver again, a build step that stops
+  // deriving the background copy, or packaging that stops shipping it
+  // puts the console back on every Computer use.
+  it("the packaged CUA daemon runs as a GUI-subsystem binary", () => {
+    const cua = readFileSync(join(ROOT, "electron/cua.mjs"), "utf8");
+    const resolve = cua.slice(cua.indexOf("export function resolveEmbeddedDriverBinary"));
+    expect(resolve.slice(0, 600)).toContain("cua-driver-background.exe");
+    const prepare = readFileSync(join(ROOT, "scripts/prepare-cua-win.mjs"), "utf8");
+    expect(prepare).toContain("createBackgroundExecutable(await readFile(binary))");
+    const builder = readFileSync(join(ROOT, "electron-builder.yml"), "utf8");
+    expect(builder).toContain("cua-driver-background.exe");
   });
 
   it("the deliberate visible spawns stay visible", () => {
