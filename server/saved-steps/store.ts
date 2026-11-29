@@ -32,6 +32,7 @@ const recipeSchema = z.object({
   key: z.string().min(1),
   request: z.string(),
   steps: z.array(step.refine((entry) => argsFitTool(entry.tool, entry.args) && windowScoped(entry.tool, entry.args) && targetsFitTool(entry))).min(1).max(40),
+  terminal: z.object({ app: identity, window: z.object({ title: z.string() }) }).optional(),
   createdAt: z.number().finite(),
   lastUsedAt: z.number().finite(),
 }).refine((recipe) => recipe.key === requestKey(recipe.request)

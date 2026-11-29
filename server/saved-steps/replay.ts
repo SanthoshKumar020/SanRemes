@@ -1,5 +1,5 @@
 import { newId, type RuntimeEvent } from "../contracts.ts";
-import { resolveStepSoon, type CallOutcome, type ComputerCaller, type Patience } from "./resolve.ts";
+import { resolveStepSoon, resolveTerminalWindowSoon, type CallOutcome, type ComputerCaller, type Patience } from "./resolve.ts";
 import { stepLabel, type Recipe, type RecipeStep } from "./rules.ts";
 
 export interface ReplayTurn { threadId: string; turnId: string; provider: string; providerInstanceId: string }
@@ -60,6 +60,15 @@ export async function runSteps(
     publish({ ...base(itemId), type: "item.completed", itemType: "tool", ok: result.ok, output: result.ok ? "done" : result.error });
     if (!result.ok) return failed(result);
   }
+  if (recipe.terminal) {
+    if (signal.aborted) return STOPPED;
+    const checked = await resolveTerminalWindowSoon(recipe.terminal, caller, signal, patience);
+    if (signal.aborted) return STOPPED;
+    if (!checked.ok) {
+      const app = recipe.terminal.app.name ?? recipe.terminal.app.bundleId ?? "the app";
+      return { kind: "failed", done: total, total, tool: "assert", label: `"${recipe.terminal.window.title}" in ${app}`, error: checked.error, ...(checked.gate ? { gate: checked.gate } : {}) };
+    }
+  }
   return { kind: "done" };
 }
 
@@ -92,7 +101,7 @@ export function replayedReply(recipe: Pick<Recipe, "steps">): string {
 
 export function fallbackNote(outcome: Extract<ReplayOutcome, { kind: "failed" }>): string {
   const { done, total, tool, label } = outcome;
-  const progress = done === 0 ? `failed at step 1 of ${total}` : `did steps 1–${done} of ${total} and failed at step ${done + 1}`;
+  const progress = done === 0 ? `failed at step 1 of ${total}` : done === total ? `did all ${total} step${total === 1 ? "" : "s"} and the final check failed` : `did steps 1–${done} of ${total} and failed at step ${done + 1}`;
   // Labels, window titles and driver errors are screen text; JSON keeps them quoted data however they are worded.
   const reported = JSON.stringify({ target: label, error: outcome.error.trim() });
   return `A saved run of this request ${progress} (${tool}). The screen may already be partly changed; look before acting. `

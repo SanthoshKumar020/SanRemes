@@ -1,6 +1,6 @@
 import { setTimeout as delay } from "node:timers/promises";
 import { elementPath, treeDegraded, wholeTree, type WireElement } from "./driver-wire.ts";
-import { KEY_TOOLS, holdsTypedText, type AppIdentity, type ElementIdentity, type RecipeStep } from "./rules.ts";
+import { KEY_TOOLS, holdsTypedText, type AppIdentity, type ElementIdentity, type RecipeStep, type TerminalAssert } from "./rules.ts";
 
 /** `gate`: the computer's control gate refused the call (a person holds it, another turn has it): the step was not tried. */
 export type CallOutcome = { ok: true; structured: Record<string, unknown> } | { ok: false; error: string; gate?: true };
@@ -107,13 +107,35 @@ export const RETRY_MS = 3_000;
 export const POLL_MS = 250;
 const REAL_TIME: Patience = { now: Date.now, sleep: (ms, signal) => delay(ms, undefined, { signal }).catch(() => {}) };
 
-export async function resolveStepSoon(step: RecipeStep, caller: ComputerCaller, signal: AbortSignal, patience: Patience = REAL_TIME): Promise<Resolved> {
+export async function resolveSoon(run: () => Promise<Resolved>, signal: AbortSignal, patience: Patience = REAL_TIME): Promise<Resolved> {
   const deadline = patience.now() + RETRY_MS;
   for (;;) {
-    const target = await resolveStep(step, caller, signal);
+    const target = await run();
     if (target.ok || !target.missing || signal.aborted || patience.now() + POLL_MS > deadline) return target;
     await patience.sleep(POLL_MS, signal);
   }
+}
+
+export async function resolveStepSoon(step: RecipeStep, caller: ComputerCaller, signal: AbortSignal, patience: Patience = REAL_TIME): Promise<Resolved> {
+  return resolveSoon(() => resolveStep(step, caller, signal), signal, patience);
+}
+
+/** Resolve a terminal assert's window without acting on it: the app must be running and the window must exist, uniquely. */
+export async function resolveTerminalWindow(terminal: TerminalAssert, caller: ComputerCaller, signal: AbortSignal): Promise<Resolved> {
+  const name = appName(terminal.app);
+  const apps = await caller.call("list_apps", {}, signal);
+  if (!apps.ok) return apps;
+  const pid = matchApp(apps.structured.apps, terminal.app);
+  if (!pid.ok) return pid.reason === "none" ? missing(`${name} is not running`) : fail(`more than one ${name} app is running`);
+  const windows = await caller.call("list_windows", { pid: pid.value, on_screen_only: false }, signal);
+  if (!windows.ok) return windows;
+  const windowId = matchWindow(windows.structured.windows, pid.value, terminal.window);
+  if (!windowId.ok) return windowId.reason === "none" ? missing(`no window titled "${terminal.window.title}"`) : fail(`more than one window titled "${terminal.window.title}"`);
+  return { ok: true, args: { pid: pid.value, window_id: windowId.value } };
+}
+
+export async function resolveTerminalWindowSoon(terminal: TerminalAssert, caller: ComputerCaller, signal: AbortSignal, patience: Patience = REAL_TIME): Promise<Resolved> {
+  return resolveSoon(() => resolveTerminalWindow(terminal, caller, signal), signal, patience);
 }
 
 export async function resolveStep(step: RecipeStep, caller: ComputerCaller, signal: AbortSignal): Promise<Resolved> {

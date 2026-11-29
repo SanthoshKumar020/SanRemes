@@ -15,7 +15,10 @@ export const OBSERVATION_TOOLS: ReadonlySet<string> = new Set([
 export interface AppIdentity { bundleId?: string; name?: string }
 export interface ElementIdentity { role: string; label: string; path: string[] }
 export interface RecipeStep { tool: ActionTool; args: Record<string, unknown>; app?: AppIdentity; window?: { title: string }; element?: ElementIdentity }
-export interface Recipe { id: string; key: string; request: string; steps: RecipeStep[]; createdAt: number; lastUsedAt: number }
+export interface Recipe { id: string; key: string; request: string; steps: RecipeStep[]; createdAt: number; lastUsedAt: number; terminal?: TerminalAssert }
+
+/** The window the task ended in, as the journal observed it after the last action: replay must find it still there, or the run failed instead of claiming success. */
+export interface TerminalAssert { app: AppIdentity; window: { title: string } }
 
 export type Refusal =
   | "moment-words" | "several-turns" | "incomplete-journal" | "denied" | "tool-error" | "unknown-tool" | "pixel-or-drag" | "extra-arguments"
@@ -235,7 +238,9 @@ export function buildRecipe(input: { request: string; journal: RequestJournal; i
   }
   const returnSafeIn = (id: number | undefined) => id !== undefined && readWhole.has(id) && !showsFinalAction.has(id);
   const steps: RecipeStep[] = [];
-  for (const call of journal.calls) {
+  let lastActionIndex = -1;
+  let lastKeyWindow: number | undefined;
+  for (const [callIndex, call] of journal.calls.entries()) {
     const { tool, arguments: args, result } = call;
     if (result.isError || result.rpcError || result.structured?.refusal) return refuse("tool-error");
     if (OBSERVATION_TOOLS.has(tool)) {
@@ -306,15 +311,35 @@ export function buildRecipe(input: { request: string; journal: RequestJournal; i
     }
     if (pressesReturn(tool, args) && !returnSafeIn(keyWindow)) return refuse("final-action");
     steps.push(step);
+    lastActionIndex = callIndex;
+    lastKeyWindow = keyWindow;
   }
 
   if (steps.length === 0) return refuse("no-steps");
   if (steps.length > MAX_STEPS) return refuse("too-many-steps");
   const outside = wordsOutsideRequest(steps, exactRequest(request));
   if (outside) return refuse(outside);
-  return { ok: true, recipe: { id: input.id, key: requestKey(request), request: exactRequest(request), steps, createdAt: input.now, lastUsedAt: input.now } };
+  const terminal = terminalAssert(journal, lastActionIndex, lastKeyWindow);
+  return { ok: true, recipe: { id: input.id, key: requestKey(request), request: exactRequest(request), steps, ...(terminal ? { terminal } : {}), createdAt: input.now, lastUsedAt: input.now } };
 }
 
 function stripEmpty(app: AppIdentity): AppIdentity {
   return { ...(app.bundleId ? { bundleId: app.bundleId } : {}), ...(app.name ? { name: app.name } : {}) };
+}
+
+/** The window the task ended in: the last observation of the last step's window after the last action. No post-action observation of that window means no outcome proof, and the recipe carries none. */
+function terminalAssert(journal: RequestJournal, lastActionIndex: number, lastKeyWindow: number | undefined): TerminalAssert | undefined {
+  if (lastKeyWindow === undefined) return undefined;
+  for (let index = journal.calls.length - 1; index > lastActionIndex; index--) {
+    const call = journal.calls[index]!;
+    if (call.tool !== "get_window_state") continue;
+    const data: SlimStructured = call.result.structured ?? {};
+    if (data.window_id !== lastKeyWindow) continue;
+    const title = typeof data.window_title === "string" ? data.window_title : undefined;
+    if (title === undefined) return undefined;
+    const app = stripEmpty({ bundleId: typeof data.bundle_id === "string" ? data.bundle_id : undefined, name: typeof data.app_name === "string" ? data.app_name : undefined });
+    if (!app.bundleId && !app.name) return undefined;
+    return { app, window: { title } };
+  }
+  return undefined;
 }

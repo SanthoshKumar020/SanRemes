@@ -37,6 +37,14 @@ describe("RecipeStore", () => {
     if (process.platform !== "win32") expect(statSync(file()).mode & 0o777).toBe(0o600);
   });
 
+  it("round-trips a recipe with a terminal assert, and reads one saved without it", () => {
+    const terminal = { app: { bundleId: "com.apple.TextEdit", name: "TextEdit" }, window: { title: "Untitled" } };
+    store.save("b1", { ...recipe("r1", "open notes"), terminal });
+    expect(store.find("b1", "open notes")!.terminal).toEqual(terminal);
+    store.save("b1", recipe("r2", "open mail"));
+    expect(store.find("b1", "open mail")!.terminal).toBeUndefined();
+  });
+
   it("replaces the recipe for the same key", () => {
     store.save("b1", recipe("r1", "open notes"));
     store.save("b1", recipe("r2", "open notes"));

@@ -14,6 +14,7 @@ const RECIPE: Recipe = {
   id: "r1", key: "open textedit and type hello world", request: "Open TextEdit and type hello world",
   createdAt: 1_000, lastUsedAt: 1_000, steps: [{ tool: "click", args: {}, ...TARGET }, { tool: "set_value", args: { value: "hello world" }, ...TARGET }],
 };
+const TERMINAL: Recipe = { ...RECIPE, terminal: { app: { bundleId: "com.apple.TextEdit", name: "TextEdit" }, window: { title: "Untitled" } } };
 const TURN: ReplayTurn = { threadId: "t1", turnId: "turn-1", provider: "claudeAgent", providerInstanceId: "claude" };
 const OBSERVATIONS = new Set(["list_apps", "list_windows", "get_window_state"]);
 
@@ -136,6 +137,19 @@ describe("runSteps", () => {
     const opening = computer((tool) => (tool === "list_windows" && lookups++ < 3 ? { ok: true, structured: { windows: [] } } : undefined));
     expect(await runSteps(RECIPE, TURN, { ...deps, caller: opening })).toEqual({ kind: "done" });
     expect(acted.map(([tool]) => tool)).toEqual(["click", "set_value"]);
+  });
+
+  it("checks the recorded end window after the last step and reports done when it is there", async () => {
+    expect(await runSteps(TERMINAL, TURN, deps)).toEqual({ kind: "done" });
+    expect(acted.map(([tool]) => tool)).toEqual(["click", "set_value"]);
+  });
+
+  it("fails, with all steps done, when the recorded end window is gone", async () => {
+    let lookups = 0;
+    const closed = computer((tool) => (tool === "list_windows" && ++lookups > 2 ? { ok: true, structured: { windows: [] } } : undefined));
+    const out = await runSteps(TERMINAL, TURN, { ...deps, caller: closed });
+    expect(out).toEqual({ kind: "failed", done: 2, total: 2, tool: "assert", label: '"Untitled" in TextEdit', error: 'no window titled "Untitled"' });
+    expect(fallbackNote(out as never)).toContain("did all 2 steps and the final check failed");
   });
 
   it("stops when the signal aborts during an approval", async () => {

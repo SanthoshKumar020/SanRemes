@@ -306,6 +306,37 @@ describe("buildRecipe", () => {
   });
 });
 
+describe("terminal assert", () => {
+  const after = (structured: SlimStructured) => withCall(action("get_window_state", { pid: 4242, window_id: 7 }, { isError: false, structured }));
+  const terminal = { app: { bundleId: "com.apple.TextEdit", name: "TextEdit" }, window: { title: "Untitled" } };
+
+  it("records the window the task ended in when the journal observes it after the last action", () => {
+    const out = build(after(recordedWindowState(2)));
+    if (!out.ok) throw new Error(out.reason);
+    expect(out.recipe.terminal).toEqual(terminal);
+  });
+
+  it("records no terminal assert without a post-action observation", () => {
+    const out = build();
+    if (!out.ok) throw new Error(out.reason);
+    expect(out.recipe.terminal).toBeUndefined();
+  });
+
+  it("records no terminal assert when the post-action observation is another window", () => {
+    const other = { ...recordedWindowState(2), window_id: 8, window_title: "Other" };
+    const out = build(after(other));
+    if (!out.ok) throw new Error(out.reason);
+    expect(out.recipe.terminal).toBeUndefined();
+  });
+
+  it("records the renamed window when the title changed after the last action", () => {
+    const renamed = { ...recordedWindowState(2), window_title: "hello world" };
+    const out = build(after(renamed));
+    if (!out.ok) throw new Error(out.reason);
+    expect(out.recipe.terminal).toEqual({ ...terminal, window: { title: "hello world" } });
+  });
+});
+
 describe("recipeFitsRequest", () => {
   it("checks a recipe's typed text against new words", () => {
     const recipe = (build() as { ok: true; recipe: Recipe }).recipe;
