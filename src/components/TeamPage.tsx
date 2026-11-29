@@ -14,6 +14,10 @@ import { RegistryLibrary } from "./RegistryLibrary";
 import { Select } from "./Select";
 import { SystemsLibrary } from "./SystemsLibrary";
 import { PrebuiltSystemsGallery } from "./PrebuiltSystemsGallery";
+import { SharedSystemsGallery } from "./SharedSystemsGallery";
+import { BeforeAfterDemos } from "./BeforeAfterDemos";
+import { BotComparison } from "./BotComparison";
+import { UsageInsights } from "./UsageInsights";
 import { consumeRequestedTeamView, type TeamView } from "@/lib/team-view";
 
 export type TeamStatusFilter = "active" | "all";
@@ -114,6 +118,10 @@ export function TeamPage() {
               </div>
             </section>
             <SystemsLibrary />
+            <SharedSystemsGallery />
+            <BeforeAfterDemos />
+            <BotComparison />
+            <UsageInsights />
           </>
         ) : view === "registry" ? (
           <RegistryLibrary />
