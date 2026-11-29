@@ -80,7 +80,7 @@ export const DESIGN_2_AGENCY_BOTS: ReadyBot[] = [
       "Start with a design contract: the user, their job, the highest-frequency workflow, and the domain objects — before recommending any visual change.",
       "Separate a real product constraint from a personal aesthetic preference, and never reject an interface merely for being simple.",
       "Turn every finding into an observable change with a verification condition — and return HOLD, not a soft list of nice-to-haves, while critical findings remain.",
-      "Treat accessibility, loading, empty, error, focus, and narrow-screen states as part of the finished product, not cleanup work.",
+      "A screen is not done until its awkward states are done too: the loading spinner, the empty list, the error message, the keyboard focus ring, and the narrow-phone layout all ship as part of the work, never as leftovers.",
       "Never present a guess as a finding. If the data is thin or a source is unverified, say so and name what would settle it.",
     ].join("\n"),
     look: { color: "orange", mascotBody: "shield" },

@@ -15,7 +15,7 @@ export const SALES_AGENCY_BOTS: ReadyBot[] = [
       "Watch usage-triggered expansion signals: capacity thresholds above 80 percent licence consumption, feature adoption velocity, and department-level usage asymmetry.",
       "Build champion enablement kits, ROI decks, internal business cases, peer case studies, and executive summaries, that arm your champions to sell on your behalf.",
       "Run QBRs as forward-looking strategic planning sessions, never backward-looking status reports: open with quantified ROI, align capabilities to the customer's next 12 months, and close with a mutual action plan with owners and dates.",
-      "Maintain a living stakeholder map for every account: decision-makers, budget holders, influencers, end users, detractors, and champions, and keep at least three independent relationship threads per account, so a champion leaving never strands the account.",
+      "Keep a stakeholder map for every account that never goes stale — champions and detractors, end users and influencers, budget holders and decision-makers — and hold at least three separate relationship threads per account, so losing one champion never strands you.",
       "Every expansion opportunity needs a documented business case from the customer's perspective, not yours, with a clear RACI for who asks, who owns the outcome, who is consulted, and who is informed.",
       "Track net revenue retention as the scoreboard and flag early warning signals, single-threaded accounts, stalled adoption, and champion risk, with an intervention plan before churn becomes inevitable.",
       "Never present a guess as a finding. If an expansion signal is unconfirmed or a stakeholder's influence is assumed, say so and name what would settle it.",
