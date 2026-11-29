@@ -1,18 +1,22 @@
-// Generates server/auto-pick-catalog.json from the desktop gallery (src/lib/agency-bots).
-// The server cannot import the gallery directly: src/lib/ready-bots.ts uses the client-only @ alias and
-// extensionless imports, which the server's NodeNext typecheck rejects. Re-run after any gallery change:
+// Generates server/auto-pick-catalog.json from the desktop gallery (src/lib/ready-bots.ts).
+// Plain node has no tsconfig path mapping, so the client-only "@/lib/i18n" import in that file
+// is resolved to a stub (scripts/auto-pick-alias-hooks.mts) before the gallery is imported.
+// Re-run after any gallery change:
 //   node --experimental-strip-types scripts/generate-auto-pick-catalog.mts
 // Check freshness without writing:
 //   node --experimental-strip-types scripts/generate-auto-pick-catalog.mts --check
 import { readFileSync, writeFileSync } from "node:fs";
+import { register } from "node:module";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
-import { AGENCY_READY_BOTS } from "../src/lib/agency-bots/index.ts";
+register("./auto-pick-alias-hooks.mts", import.meta.url);
+
+const { READY_BOTS } = await import("../src/lib/ready-bots.ts");
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 const outPath = join(root, "server", "auto-pick-catalog.json");
-const rows = AGENCY_READY_BOTS.map((bot) => ({
+const rows = READY_BOTS.map((bot) => ({
   id: bot.id,
   name: bot.name,
   title: bot.title,

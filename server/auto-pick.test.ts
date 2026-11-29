@@ -17,6 +17,17 @@ import {
 const templates: AutoPickCandidate[] = autoPickCatalog.map(readyBotCandidate);
 const csv: AutoPickAttachment = { name: "sales.csv", kind: "file" };
 
+describe("auto-pick catalog", () => {
+  it("covers all 301 ready-made bots: the 283 agency templates plus the 18 built-ins", () => {
+    expect(templates).toHaveLength(301);
+    expect(new Set(templates.map((bot) => bot.id)).size).toBe(301);
+    for (const id of ["agency-data-engineer", "assistant", "inbox", "coder", "analyst", "research", "writer", "design-critic"]) {
+      expect(templates.some((bot) => bot.id === id)).toBe(true);
+    }
+    expect(templates.find((bot) => bot.id === "agency-data-engineer")?.name).toBe("Data Engineer");
+  });
+});
+
 describe("scoreAutoPick: the CSV test case", () => {
   it("routes a CSV transformation request to the Data Engineer bot", () => {
     const result = scoreAutoPick("Transform this for our monthly business report", [csv], templates);
