@@ -34,7 +34,7 @@ import { anySidePanel, botPanelFloats, panelsMovingSidebar, sidebarFoldsForPanel
 import { preloadConnectedApps } from "@/lib/connected-apps";
 import {
   ActivityPanel, AnnouncementsPage, BotPanelHost, CloudAddDialog, ComputerPanel, FilesView, InboxPanel, InspectorPanel, LocalVmWorkspace,
-  PluginsPanel, preloadScreens, PublishedAppsPage, RemoteAgentSettingsPanel, SkillBurgersPage, JobsPage, RunningTasksPage, ManagedAgentsPage, MeetingsPage, RemoteDesktopPanel, RoomPanel, SettingsModal, TeamFilesPage, TeamMapPage, TriggersPage,
+  PluginsPanel, preloadScreens, PublishedAppsPage, RemoteAgentSettingsPanel, SkillBurgersPage, JobsPage, RunningTasksPage, ManagedAgentsPage, MeetingsPage, MemoryBrowserPage, RemoteDesktopPanel, RoomPanel, SettingsModal, TeamFilesPage, TeamMapPage, TriggersPage,
 } from "@/components/lazy-screens";
 import { usePowerMode } from "@/lib/interface-mode";
 import { closeRoomPanel, useRoomPanelShown } from "@/lib/room-panel";
@@ -466,6 +466,8 @@ function Shell({ viewer }: { viewer: WelcomeViewer | null }) {
         <WebPanelPage />
       ) : state.activeView === "skill-burgers" && skillBurger ? (
         <SkillBurgersPage />
+      ) : state.activeView === "memory-browser" ? (
+        <MemoryBrowserPage />
       ) : state.activeView === "jobs" && jobBot ? (
         <JobsPage />
       ) : state.activeView === "running" ? (

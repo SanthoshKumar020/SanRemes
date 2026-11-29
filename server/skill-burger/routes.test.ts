@@ -75,6 +75,26 @@ it("saves a run for every chat, renames, undoes and puts a removal back", async 
   expect(await names(api)).toEqual(["invoice-to-priya"]);
 });
 
+it("saves a reordered workflow, and refuses a stale copy or a broken order", async () => {
+  const { api, bot } = await serve();
+  const saved = await api("/api/skill-burgers", send("POST", { botId: bot, threadId: "t1", summary: "Send the invoice" }));
+  expect(saved.status).toBe(201);
+  const name = saved.body.skill.name as string;
+  const read = await api(`/api/skill-burgers/${name}`);
+  const workflow = read.body.workflow as { steps: Array<Record<string, unknown>> };
+  expect(workflow.steps.length).toBe(2);
+  const reordered = { ...workflow, steps: [workflow.steps[1], workflow.steps[0]] };
+  const stale = await api(`/api/skill-burgers/${name}`, send("PATCH", { workflow: reordered, sha256: "0".repeat(64) }));
+  expect(stale.status).toBe(409);
+  const broken = await api(`/api/skill-burgers/${name}`, send("PATCH", { workflow: { ...workflow, steps: [] }, sha256: saved.body.skill.sha256 }));
+  expect(broken.status).toBe(422);
+  const moved = await api(`/api/skill-burgers/${name}`, send("PATCH", { workflow: reordered, sha256: saved.body.skill.sha256 }));
+  expect(moved.status).toBe(200);
+  expect(moved.body.skill.sha256).not.toBe(saved.body.skill.sha256);
+  const after = await api(`/api/skill-burgers/${name}`);
+  expect((after.body.workflow.steps as Array<Record<string, unknown>>).map((step) => step.id)).toEqual([workflow.steps[1]!.id, workflow.steps[0]!.id]);
+});
+
 it("refuses a conversation the person can't see or that isn't the bot's, and a run with nothing to save", async () => {
   const { api, bot } = await serve();
   expect((await api("/api/skill-burgers", send("POST", { botId: bot, threadId: "t2" }))).status).toBe(404);

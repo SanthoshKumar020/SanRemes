@@ -47,6 +47,16 @@ export async function renameBurger(skill: Pick<SavedWorkflow, "name" | "sha256">
   return renamed;
 }
 
+/** Saves a workflow whose steps were reordered: the whole workflow, steps in their new order, replacing the copy
+ * with this hash; one that changed since is refused. */
+export async function reorderBurger(skill: Pick<SavedWorkflow, "name" | "sha256">, workflow: Workflow): Promise<SavedWorkflow> {
+  const { skill: saved } = await api<{ skill: SavedWorkflow }>(path(skill.name), {
+    method: "PATCH", body: JSON.stringify({ workflow, sha256: skill.sha256 }),
+  });
+  changed();
+  return saved;
+}
+
 export function useSavedBurgers(): { skills: SavedWorkflow[] | null; error: boolean; refresh: () => void } {
   const [skills, setSkills] = useState<SavedWorkflow[] | null>(null);
   const [error, setError] = useState(false);

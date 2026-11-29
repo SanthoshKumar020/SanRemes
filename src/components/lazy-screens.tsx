@@ -92,6 +92,7 @@ export const SettingsModal = pureScreen(lazyScreen("SettingsModal", async () => 
 export const TeamMapPage = lazyScreen("TeamMapPage", async () => (await import("./TeamMapPage")).TeamMapPage);
 export const PublishedAppsPage = lazyScreen("PublishedAppsPage", async () => (await import("./published-apps/PublishedAppsPage")).PublishedAppsPage);
 export const SkillBurgersPage = lazyScreen("SkillBurgersPage", async () => (await import("./skill-burger/SkillBurgersPage")).SkillBurgersPage);
+export const MemoryBrowserPage = lazyScreen("MemoryBrowserPage", async () => (await import("./memory/MemoryBrowserPage")).MemoryBrowserPage);
 export const JobsPage = lazyScreen("JobsPage", async () => (await import("./jobs/JobBotPage")).JobBotPage);
 export const RunningTasksPage = lazyScreen("RunningTasksPage", async () => (await import("./RunningTasksPage")).RunningTasksPage);
 export const ManagedAgentsPage = lazyScreen("ManagedAgentsPage", async () => (await import("./ManagedAgentsPage")).ManagedAgentsPage);
