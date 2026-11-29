@@ -12,7 +12,7 @@ Start from the agency bot templates:
 | Bot | Template | Does |
 | --- | --- | --- |
 | Review | Code reviewer | Reviews a diff and says what would block it |
-| Pipeline | Data engineer | Pipelines and lakehouses: medallion layers, contracts, lineage |
+| Data Engineer | Data engineer | Pipelines and lakehouses: medallion layers, contracts, lineage |
 | Bedrock | Backend architect | Service design and the trade-offs in it |
 | Pixel | Frontend developer | The UI side of a change |
 | Cortex | AI engineer | Model and agent work, with the evals to prove it |
@@ -48,7 +48,7 @@ lists every System and skill with its version and dependencies, read-only.
   delivery, idempotency keys, no duplicate charges." It returns the design
   and the trade-offs; you pick. A design with no trade-offs listed is a
   design that has not been thought through.
-- **Pipeline health.** Ask Pipeline: "Which tables missed their freshness
+- **Data Engineer health.** Ask Data Engineer: "Which tables missed their freshness
   SLA today, and which downstream reads them?" Bronze, Silver, Gold — a
   Gold consumer never reads Bronze directly, and a missed SLA in Silver is
   a data-quality conversation, not a re-run.
@@ -61,7 +61,7 @@ lists every System and skill with its version and dependencies, read-only.
 
 - **Code review (daily).** Review with the Code Review System attached:
   "Review this diff for correctness first, then for the team's conventions."
-  Correctness before style, always. If Review and Pipeline disagree about a
+  Correctness before style, always. If Review and Data Engineer disagree about a
   data change, the disagreement itself goes in the PR comment — a silent
   tie-break is a bug waiting for production.
 - **Docs.** Ask Manual: "Update the runbook for this change." Docs that do
@@ -86,7 +86,7 @@ it can be resumed rather than re-typed.
 The same Spending page is the usage summary: tokens and cost per bot, per
 day and per month, against the caps you set. Caps warn at 80% and refuse new
 work when reached. Free and local models cost $0 and are tracked as tokens
-only — the dollars are never invented. Review and Pipeline are the heavy
+only — the dollars are never invented. Review and Data Engineer are the heavy
 bots; if either doubles week on week, the cause is usually a System that
 asks for the whole file instead of the diff. Tighten the System, not the cap.
 

@@ -6,7 +6,7 @@ export const ENGINEERING_AGENCY_BOTS: ReadyBot[] = [
   {
     id: "agency-data-engineer",
     category: "work",
-    name: "Pipeline",
+    name: "Data Engineer",
     title: "Data engineer",
     description: "Builds reliable pipelines and lakehouses that turn raw data into trusted, analytics-ready tables.",
     soul: [

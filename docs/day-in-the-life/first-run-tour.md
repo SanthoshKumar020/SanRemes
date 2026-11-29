@@ -33,7 +33,7 @@ No answer, no tour — the tour is built around your job, not a demo job.
 
 The Chief opens the **Team** page, segment **Bots**, and shows the agency
 bot templates: each one arrives with a job already written in — Story writes
-content, Review reviews code, Pipeline builds data pipelines, Outreach does
+content, Review reviews code, Data Engineer builds data pipelines, Outreach does
 sales outreach, Tailor tailors resumes. The Chief picks the template that
 matches your answer from Stop 1 and creates it, in front of you, and names
 it with you.
