@@ -8213,6 +8213,7 @@
   "clarity.guide.team": "Set up a team",
   "clarity.recommend.title": "What do you want to achieve?",
   "clarity.recommend.placeholder": "Describe the job, like “review my spending” or “ship a feature”",
+  "clarity.recommend.start": "Start",
   "clarity.recommend.suggested": "Suggested for you",
   "clarity.recommend.noMatch": "I couldn't tell what you want to do from that. Try naming the job, like “review my spending”, “ship a feature”, or “plan next week's posts”.",
   "clarity.recommend.team": "Team",

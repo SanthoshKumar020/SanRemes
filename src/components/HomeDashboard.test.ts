@@ -162,10 +162,11 @@ describe("guideSteps", () => {
 });
 
 describe("HomeDashboard", () => {
-  it("greets and asks what to do", () => {
+  it("greets and leads with what to achieve", () => {
     render();
     expect(text()).toMatch(/Good (morning|afternoon|evening)/);
-    expect(text()).toContain("What do you want to do?");
+    expect(text()).toContain("What do you want to achieve?");
+    expect(text()).not.toContain("What do you want to do?");
   });
 
   it("quick actions trigger the existing surfaces", () => {
@@ -279,31 +280,39 @@ describe("HomeDashboard", () => {
     expect(openInboxMock).toHaveBeenCalledExactlyOnceWith({ reading: "row-1" });
   });
 
-  it("needs-you card comes first on Home, ahead of the actions", () => {
+  it("needs-you card comes first on Home, ahead of the outcome box and the actions", () => {
     const item = { kind: "question", id: "n1", at: 1, botId: "bot-1", threadId: "thread-1", text: "Which model?" } as unknown as NeedsYouItem;
     teamPeople = { people: [], me: null, admin: false, needsYou: [item] } as unknown as TeamPeople;
     state = { ...state, bots: [makeBot()] };
     render();
     const sections = [...host.querySelectorAll("main [data-home-section]")].map((section) => section.getAttribute("data-home-section"));
     expect(sections.indexOf("attention")).toBeGreaterThanOrEqual(0);
+    expect(sections.indexOf("attention")).toBeLessThan(sections.indexOf("recommender"));
     expect(sections.indexOf("attention")).toBeLessThan(sections.indexOf("actions"));
   });
 
-  it("one primary action, the rest smaller and grouped under More actions", () => {
+  it("the outcome box comes first, ahead of the secondary actions", () => {
+    render();
+    const sections = [...host.querySelectorAll("main [data-home-section]")].map((section) => section.getAttribute("data-home-section"));
+    expect(sections.indexOf("recommender")).toBeGreaterThanOrEqual(0);
+    expect(sections.indexOf("recommender")).toBeLessThan(sections.indexOf("actions"));
+  });
+
+  it("one primary action lives in the outcome box, the rest smaller and grouped under More actions", () => {
     state = { ...state, bots: [makeBot()], selectedId: "bot-1" };
     render();
+    const primary = host.querySelectorAll(".ui-button-primary");
+    expect(primary).toHaveLength(1);
+    expect(primary[0]?.textContent).toContain("Start");
+    expect(primary[0]?.closest('[data-home-section="recommender"]')).not.toBeNull();
     const actions = host.querySelector('[data-home-section="actions"]')!;
-    expect(actions.querySelectorAll(".ui-button-primary")).toHaveLength(1);
-    expect(actions.querySelector(".ui-button-primary")?.textContent).toContain("New chat");
-    const group = actions.querySelector('[role="group"]');
-    expect(group?.getAttribute("aria-label")).toBe("More actions");
-    expect(group?.querySelectorAll(".ui-button-sm")).toHaveLength(5);
-    expect(group?.textContent).toContain("Install a team");
-    expect(group?.textContent).toContain("Check approvals");
-    const primaryRow = actions.children[0]!;
-    expect(primaryRow.textContent).toContain("New chat");
-    expect(primaryRow.textContent).toContain("Find a bot");
-    expect(primaryRow.textContent).not.toContain("Install a team");
+    expect(actions.querySelectorAll(".ui-button-primary")).toHaveLength(0);
+    expect(actions.getAttribute("aria-label")).toBe("More actions");
+    expect(actions.querySelectorAll(".ui-button-sm")).toHaveLength(7);
+    expect(actions.textContent).toContain("New chat");
+    expect(actions.textContent).toContain("Find a bot");
+    expect(actions.textContent).toContain("Install a team");
+    expect(actions.textContent).toContain("Check approvals");
   });
 
   it("explains the product in one line under the greeting", () => {
