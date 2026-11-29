@@ -85,6 +85,12 @@ describe("matchesReadyBot", () => {
     expect(["echo", "HUMANIZER", "read like you", "writing", ""].every((query) => matchesReadyBot(echo, query))).toBe(true);
     expect(matchesReadyBot(echo, "spreadsheet")).toBe(false);
   });
+
+  it("finds the data engineer by pipeline, ETL and PySpark, not just its name", () => {
+    const dataEngineer = readyBot("agency-data-engineer")!;
+    expect(["data engineer", "pipeline", "ETL", "PySpark", "pipelines"].every((query) => matchesReadyBot(dataEngineer, query))).toBe(true);
+    expect(matchesReadyBot(dataEngineer, "blog post")).toBe(false);
+  });
 });
 
 describe("readyBotCopy", () => {

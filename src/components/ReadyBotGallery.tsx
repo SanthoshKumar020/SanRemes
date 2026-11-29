@@ -1,10 +1,11 @@
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { createPortal } from "react-dom";
-import { Plus } from "lucide-react";
+import { Plus, Search } from "lucide-react";
 import { stoppedAtBotLimit } from "@/lib/bot-limit";
+import { suggestBots } from "@/lib/bot-suggest";
 import { SanRemesAvatar } from "./Avatar";
 import { NewBotDialog } from "./lazy-screens";
-import { READY_BOT_CATEGORIES, READY_BOTS, matchesReadyBot, readyBot, readyBotCopy, type ReadyBotCategory } from "@/lib/ready-bots";
+import { READY_BOT_CATEGORIES, READY_BOTS, matchesReadyBot, readyBot, readyBotCopy, type ReadyBot, type ReadyBotCategory } from "@/lib/ready-bots";
 import { cn } from "@/lib/cn";
 import { t } from "@/lib/i18n";
 import type { LocaleKey } from "@/locales";
@@ -27,6 +28,9 @@ export function ReadyBotGallery({ search, onDialog, onAdded }: {
   onAdded: (bot: Bot) => void;
 }) {
   const [category, setCategory] = useState<ReadyBotCategory | null>(null);
+  const [describe, setDescribe] = useState("");
+  const suggestions = useMemo(() => suggestBots(describe), [describe]);
+  const described = describe.trim().length > 0;
   const { state, dispatch } = useStore();
   const [adding, setAdding] = useState<string | null>(null);
   const open = (id: string | null) => {
@@ -36,12 +40,35 @@ export function ReadyBotGallery({ search, onDialog, onAdded }: {
     setAdding(id); onDialog(id !== null);
   };
   const visible = READY_BOTS.filter((bot) => (!category || bot.category === category) && matchesReadyBot(bot, search));
-  if (search.trim() && visible.length === 0) return null;
+  if (search.trim() && visible.length === 0 && !described) return null;
   return <section className="mb-8" aria-labelledby="ready-bots-title">
     <div className="mb-1 flex flex-wrap items-baseline justify-between gap-2">
       <h3 id="ready-bots-title" className="text-[12px] font-medium text-ink-secondary">{t("readyBots.title")}</h3>
       <p className="text-[12px] text-ink-tertiary">{t("readyBots.subtitle")}</p>
     </div>
+    <div className="mb-3 mt-2">
+      <label htmlFor="ready-bots-describe" className="mb-1.5 block text-[12px] font-medium text-ink-secondary">{t("readyBots.describeLabel")}</label>
+      <div className="flex h-9 w-full items-center gap-2.5 rounded-lg bg-inset px-3 sm:w-[380px]">
+        <Search size={16} className="shrink-0 text-ink-secondary" aria-hidden="true" />
+        <input id="ready-bots-describe" value={describe} onChange={(event) => setDescribe(event.target.value)}
+          placeholder={t("readyBots.describePlaceholder")}
+          className="min-w-0 flex-1 bg-transparent text-[13px] text-ink placeholder:text-ink-tertiary focus:outline-none" />
+      </div>
+    </div>
+    {described && suggestions.length > 0 && <div className="mb-4">
+      <h4 className="mb-2 text-[12px] font-medium text-ink-secondary">{t("readyBots.suggested")}</h4>
+      <ul className="flex flex-col gap-2">
+        {suggestions.map(({ bot, terms }) => { const copy = readyBotCopy(bot); return <li key={bot.id} className="flex items-center gap-3 rounded-xl border border-hairline/40 bg-card px-3 py-2.5">
+          <SanRemesAvatar color={bot.look.color} bodyId={bot.look.mascotBody} size={32} animated={false} label={bot.name} />
+          <div className="min-w-0 flex-1">
+            <p className="truncate text-[13px] font-medium text-ink">{bot.name} · {copy.title}</p>
+            <p className="truncate text-[12px] text-ink-tertiary">{t("readyBots.matchReason", { terms: terms.join(", ") })}</p>
+          </div>
+          <AddButton bot={bot} title={copy.title} onClick={() => open(bot.id)} />
+        </li>; })}
+      </ul>
+    </div>}
+    {described && suggestions.length === 0 && <p className="mb-3 text-[13px] text-ink-secondary">{t("readyBots.noMatch")}</p>}
     <div className="mb-3 mt-2 flex flex-wrap gap-1.5" role="group" aria-label={t("readyBots.categories")}>
       {[null, ...READY_BOT_CATEGORIES].map((value) => <button key={value ?? "all"} type="button" aria-pressed={category === value}
         onClick={() => setCategory(value)}
@@ -58,10 +85,7 @@ export function ReadyBotGallery({ search, onDialog, onAdded }: {
             <h4 className="truncate text-[14px] font-medium text-ink">{bot.name}</h4>
             <p className="truncate text-[12px] text-ink-secondary">{copy.title} · {t(CATEGORY_KEYS[bot.category])}</p>
           </div>
-          <button type="button" onClick={() => open(bot.id)} aria-label={t("readyBots.addAria", { name: bot.name, title: copy.title })}
-            className="flex h-8 shrink-0 items-center gap-1 rounded-full bg-raised px-3 text-[13px] font-medium text-ink hover:bg-raised-hover focus-visible:outline-2 focus-visible:outline-accent">
-            <Plus size={14} aria-hidden="true" />{t("readyBots.add")}
-          </button>
+          <AddButton bot={bot} title={copy.title} onClick={() => open(bot.id)} />
         </div>
         <p className="mt-3 text-[13px] leading-[1.45] text-ink-secondary">{copy.description}</p>
         <p className="mt-2 text-[12px] italic text-ink-tertiary">{t("readyBots.try", { prompt: copy.tryAsking })}</p>
@@ -74,4 +98,11 @@ export function ReadyBotGallery({ search, onDialog, onAdded }: {
     </div>
     {adding && createPortal(<NewBotDialog readyBotId={adding} onClose={() => open(null)} onCreated={(bot) => { onDialog(false); onAdded(bot); }} />, document.body)}
   </section>;
+}
+
+function AddButton({ bot, title, onClick }: { bot: ReadyBot; title: string; onClick: () => void }) {
+  return <button type="button" onClick={onClick} aria-label={t("readyBots.addAria", { name: bot.name, title })}
+    className="flex h-8 shrink-0 items-center gap-1 rounded-full bg-raised px-3 text-[13px] font-medium text-ink hover:bg-raised-hover focus-visible:outline-2 focus-visible:outline-accent">
+    <Plus size={14} aria-hidden="true" />{t("readyBots.add")}
+  </button>;
 }

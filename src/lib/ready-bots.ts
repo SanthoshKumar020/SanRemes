@@ -15,6 +15,8 @@ export interface ReadyBot {
   title: string;
   description: string;
   soul: string;
+  /** Extra words the gallery search and suggestions match on, for names people use that are not in the title or description. */
+  aliases?: string[];
   look: { color: SanRemesColor; mascotBody: MascotBodyId };
   tryAsking: string[];
   /** Connected apps the bot works best with; suggested, never connected for the person. */
@@ -424,5 +426,5 @@ export function matchesReadyBot(bot: ReadyBot, query: string): boolean {
   const needle = query.trim().toLowerCase();
   if (!needle) return true;
   const copy = readyBotCopy(bot);
-  return [bot.name, bot.title, bot.description, bot.category, copy.title, copy.description].some((field) => field.toLowerCase().includes(needle));
+  return [bot.name, bot.title, bot.description, bot.category, ...(bot.aliases ?? []), copy.title, copy.description].some((field) => field.toLowerCase().includes(needle));
 }
