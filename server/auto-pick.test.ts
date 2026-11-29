@@ -1,0 +1,219 @@
+import { describe, expect, it } from "vitest";
+
+import autoPickCatalog from "./auto-pick-catalog.json" with { type: "json" };
+import {
+  AUTO_PICK_MIN_MARGIN,
+  AUTO_PICK_MIN_SCORE,
+  autoPickLine,
+  autoPickNote,
+  primaryFamily,
+  readyBotCandidate,
+  runAutoPickForChiefTurn,
+  scoreAutoPick,
+  type AutoPickAttachment,
+  type AutoPickCandidate,
+} from "./auto-pick.ts";
+
+const templates: AutoPickCandidate[] = autoPickCatalog.map(readyBotCandidate);
+const csv: AutoPickAttachment = { name: "sales.csv", kind: "file" };
+
+describe("auto-pick catalog", () => {
+  it("covers all 301 ready-made bots: the 283 agency templates plus the 18 built-ins", () => {
+    expect(templates).toHaveLength(301);
+    expect(new Set(templates.map((bot) => bot.id)).size).toBe(301);
+    for (const id of ["agency-data-engineer", "assistant", "inbox", "coder", "analyst", "research", "writer", "design-critic"]) {
+      expect(templates.some((bot) => bot.id === id)).toBe(true);
+    }
+    expect(templates.find((bot) => bot.id === "agency-data-engineer")?.name).toBe("Data Engineer");
+  });
+});
+
+describe("scoreAutoPick: the CSV test case", () => {
+  it("routes a CSV transformation request to the Data Engineer bot", () => {
+    const result = scoreAutoPick("Transform this for our monthly business report", [csv], templates);
+    expect(result).not.toBeNull();
+    expect(result?.candidate.id).toBe("agency-data-engineer");
+    expect(result?.candidate.name).toBe("Data Engineer");
+    expect(result?.score).toBeGreaterThanOrEqual(AUTO_PICK_MIN_SCORE);
+    expect(result?.margin).toBeGreaterThanOrEqual(AUTO_PICK_MIN_MARGIN);
+    expect(result?.reasons.join(" ")).toContain("sales.csv");
+  });
+
+  it("prefers an installed Data Engineer over the template", () => {
+    const installed: AutoPickCandidate = { ...templates.find((bot) => bot.id === "agency-data-engineer")!, id: "bot-de", installed: true };
+    const result = scoreAutoPick("Transform this for our monthly business report", [csv], [installed, ...templates]);
+    expect(result?.candidate.id).toBe("bot-de");
+  });
+
+  it("routes the same request when the CSV is an xlsx", () => {
+    const result = scoreAutoPick("Clean and transform this customer list into a table for our monthly report", [{ name: "customers.xlsx", kind: "file" }], templates);
+    expect(result?.candidate.id).toBe("agency-data-engineer");
+  });
+});
+
+describe("scoreAutoPick: other families", () => {
+  it("routes a code fix with a file to a dev bot", () => {
+    const result = scoreAutoPick("Please fix the crash in this script", [{ name: "app.py", kind: "file" }], templates);
+    expect(result).not.toBeNull();
+    expect(primaryFamily(result!.candidate)).toBe("dev");
+    expect(result!.candidate.id).not.toBe("agency-data-engineer");
+  });
+
+  it("routes a text-only code question with a traceback to a dev bot", () => {
+    const result = scoreAutoPick(
+      "How do I fix this TypeError in my python script?\n```\nTraceback (most recent call last):\n  File \"app.py\", line 42, in <module>\n    process(rows)\nTypeError: 'NoneType' object is not iterable\n```",
+      [],
+      templates,
+    );
+    expect(result).not.toBeNull();
+    expect(primaryFamily(result!.candidate)).toBe("dev");
+  });
+
+  it("routes an image redesign to a design bot", () => {
+    const result = scoreAutoPick("Redesign this logo for our new brand — cleaner, bolder, same colours", [{ name: "logo.png", kind: "image" }], templates);
+    expect(result).not.toBeNull();
+    expect(primaryFamily(result!.candidate)).toBe("design");
+  });
+});
+
+describe("scoreAutoPick: asking instead of guessing", () => {
+  it("returns null for an ambiguous request", () => {
+    expect(scoreAutoPick("Do something with this", [], templates)).toBeNull();
+    expect(scoreAutoPick("Can you help me?", [], templates)).toBeNull();
+    expect(scoreAutoPick("What can you do?", [], templates)).toBeNull();
+  });
+
+  it("returns null below the threshold for a vague data mention", () => {
+    expect(scoreAutoPick("Help me with my data", [], templates)).toBeNull();
+  });
+
+  it("returns null for a greeting", () => {
+    expect(scoreAutoPick("hello", [], templates)).toBeNull();
+  });
+
+  it("returns null when the person keeps the work with the Chief", () => {
+    expect(scoreAutoPick("You do it yourself, don't hand this off", [csv], templates)).toBeNull();
+    expect(scoreAutoPick("Answer yourself, no handoff", [csv], templates)).toBeNull();
+  });
+});
+
+describe("scoreAutoPick: explicit mentions and overrides", () => {
+  it("routes to a bot the person named, even without a file", () => {
+    const result = scoreAutoPick("Ask the Data Engineer to check this", [], templates);
+    expect(result?.candidate.id).toBe("agency-data-engineer");
+    expect(result?.explicit).toBe(true);
+  });
+
+  it("lets an explicit mention override a stronger attachment signal", () => {
+    const result = scoreAutoPick("Actually, use the Data Engineer instead", [csv], templates);
+    expect(result?.candidate.id).toBe("agency-data-engineer");
+    expect(result?.explicit).toBe(true);
+  });
+
+  it("does not treat a common word as naming the bot called Review", () => {
+    const result = scoreAutoPick("Please review my code", [], templates);
+    expect(result === null || !result.explicit || result.candidate.name !== "Review").toBe(true);
+  });
+
+  it("never picks a Chief bot: the Chief is filtered before scoring", () => {
+    const posted: string[] = [];
+    const note = runAutoPickForChiefTurn({
+      isChief: true,
+      canDelegate: true,
+      message: {
+        role: "user",
+        kind: "text",
+        text: "Transform this for our monthly business report",
+        attachments: [{ kind: "file", path: "/tmp/sales.csv", name: "sales.csv" }],
+      } as never,
+      peers: [{
+        id: "bot-chief",
+        name: "Data Engineer",
+        title: "Data Engineer",
+        description: "Builds reliable pipelines and lakehouses that turn raw data into trusted, analytics-ready tables.",
+        soul: "You are a data engineer who builds reliable pipelines.",
+        chiefOfStaff: true,
+      }],
+      post: (text) => { posted.push(text); },
+    });
+    expect(posted[0]).toMatch(/^Routing to Data Engineer — /);
+    expect(note).toContain("agency-data-engineer");
+    expect(note).not.toContain("bot-chief");
+  });
+
+  it("breaks an exact tie deterministically by id", () => {
+    const base = templates.find((bot) => bot.id === "agency-data-engineer")!;
+    const a: AutoPickCandidate = { ...base, id: "bot-a", installed: true };
+    const b: AutoPickCandidate = { ...base, id: "bot-b", installed: true };
+    const result = scoreAutoPick("Transform this for our monthly business report", [csv], [b, a, ...templates]);
+    expect(result?.candidate.id).toBe("bot-a");
+  });
+});
+
+describe("runAutoPickForChiefTurn", () => {
+  const message = (overrides: Record<string, unknown> = {}) => ({
+    role: "user" as const,
+    kind: "text" as const,
+    text: "Transform this for our monthly business report",
+    attachments: [{ kind: "file" as const, path: "/tmp/sales.csv", name: "sales.csv" }],
+    ...overrides,
+  });
+
+  it("posts the routing line and returns a delegation note for a Chief turn", () => {
+    const posted: string[] = [];
+    const note = runAutoPickForChiefTurn({
+      isChief: true,
+      canDelegate: true,
+      message: message() as never,
+      peers: [],
+      post: (text) => { posted.push(text); },
+    });
+    expect(posted).toHaveLength(1);
+    expect(posted[0]).toMatch(/^Routing to Data Engineer — /);
+    expect(note).toContain("agency-data-engineer");
+    expect(note).toContain("coordinate_bots");
+    expect(note).toContain("sales.csv");
+  });
+
+  it("stays silent when the bot is not a Chief, cannot delegate, or the line is not the person's own", () => {
+    const posted: string[] = [];
+    const post = (text: string) => { posted.push(text); };
+    expect(runAutoPickForChiefTurn({ isChief: false, canDelegate: true, message: message() as never, peers: [], post })).toBe("");
+    expect(runAutoPickForChiefTurn({ isChief: true, canDelegate: false, message: message() as never, peers: [], post })).toBe("");
+    expect(runAutoPickForChiefTurn({ isChief: true, canDelegate: true, message: message({ role: "bot" }) as never, peers: [], post })).toBe("");
+    expect(runAutoPickForChiefTurn({ isChief: true, canDelegate: true, message: message({ text: "  " }) as never, peers: [], post })).toBe("");
+    expect(runAutoPickForChiefTurn({ isChief: true, canDelegate: true, message: undefined, peers: [], post })).toBe("");
+    expect(posted).toHaveLength(0);
+  });
+
+  it("stays silent when nothing clears the bar", () => {
+    const posted: string[] = [];
+    const note = runAutoPickForChiefTurn({
+      isChief: true,
+      canDelegate: true,
+      message: message({ text: "Do something with this", attachments: [] }) as never,
+      peers: [],
+      post: (text) => { posted.push(text); },
+    });
+    expect(note).toBe("");
+    expect(posted).toHaveLength(0);
+  });
+});
+
+describe("autoPickLine and autoPickNote", () => {
+  it("states the bot and the reason in one line", () => {
+    const result = scoreAutoPick("Transform this for our monthly business report", [csv], templates)!;
+    expect(autoPickLine(result)).toMatch(/^Routing to Data Engineer — .*sales\.csv.*/);
+    const note = autoPickNote(result, ["sales.csv"]);
+    expect(note).toContain("coordinate_bots");
+    expect(note).toContain("agency-data-engineer");
+    expect(note).toContain("If this match is plainly wrong");
+  });
+
+  it("names an installed bot by id instead of a template", () => {
+    const installed: AutoPickCandidate = { ...templates.find((bot) => bot.id === "agency-data-engineer")!, id: "bot-de", installed: true };
+    const result = scoreAutoPick("Transform this for our monthly business report", [csv], [installed, ...templates])!;
+    expect(autoPickNote(result, ["sales.csv"])).toContain('"bot-de"');
+    expect(autoPickNote(result, ["sales.csv"])).not.toContain("Its soul");
+  });
+});
