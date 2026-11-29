@@ -28,7 +28,7 @@ export interface BotApps {
   connectedSlugs: string[];
 }
 
-function slugLabel(slug: string): string {
+export function slugLabel(slug: string): string {
   return slug.charAt(0).toUpperCase() + slug.slice(1).replace(/[_-]+/g, " ");
 }
 

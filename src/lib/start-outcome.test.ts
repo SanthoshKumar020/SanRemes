@@ -231,6 +231,45 @@ describe("useStartOutcome", () => {
     expect(openBotMock).toHaveBeenCalled();
   });
 
+  it("carries the person's file, folder names, and skipped inputs into the opening message", async () => {
+    const finance = OUTCOME_TEMPLATES.find((template) => template.id === "weekly-finance-review")!;
+    render();
+    await act(async () => {
+      api!.startTemplate(finance, {
+        attachments: [{ kind: "file", id: "att-9", path: "/files/budget.csv", name: "budget.csv", size: 100 }],
+        folder: { name: "My Project", files: ["a.ts", "b.ts"] },
+        missingInputs: ["A budget file"],
+      });
+      await ticks();
+    });
+    expect(dispatched).toContainEqual({
+      type: "send", botId: "bot-1",
+      text: "Review my spending this week against my budget: what changed, what is over budget, and one thing I should fix.\n\nProject folder “My Project”\n\nFiles: a.ts, b.ts\n\nMissing inputs (skipped by me): A budget file. Work with what is here and say what is still missing.\n\n<attached-file path=\"/files/budget.csv\" name=\"budget.csv\" />",
+      threadId: "thread-1",
+    });
+  });
+
+  it("starts the person's own CSV with the ask and their file, never the sample", async () => {
+    render();
+    await act(async () => {
+      api!.startTemplate(cleanCsv, {
+        sample: false,
+        attachments: [{ kind: "file", id: "att-9", path: "/files/mine.csv", name: "mine.csv", size: 100 }],
+      });
+      await ticks();
+    });
+    expect(fetchMock).not.toHaveBeenCalled();
+    await act(async () => {
+      click(createButton());
+      await ticks();
+    });
+    expect(dispatched).toContainEqual({
+      type: "send", botId: "bot-new",
+      text: "I have a messy CSV to clean. Ask me to attach it, then tell me what is in it and what is messy before you change anything.\n\n<attached-file path=\"/files/mine.csv\" name=\"mine.csv\" />",
+      threadId: "thread-new",
+    });
+  });
+
   it("a suggested bot opens the review without sending anything on create", async () => {
     render();
     await act(async () => {

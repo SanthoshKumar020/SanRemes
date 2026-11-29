@@ -1,3 +1,16 @@
+export type TemplateInputKind = "file" | "folder" | "app";
+
+/** One thing the job needs before its opening prompt goes out: a file, a folder, or a connected app. */
+export interface TemplateInput {
+  id: string;
+  kind: TemplateInputKind;
+  label: string;
+  /** The connected app this input needs, for kind "app". */
+  app?: string;
+  /** False when the job can start without it: the CSV job ships with a sample file. Defaults to true. */
+  required?: boolean;
+}
+
 export interface OutcomeTemplate {
   id: string;
   name: string;
@@ -11,6 +24,10 @@ export interface OutcomeTemplate {
   sampleFile?: { name: string; url: string };
   firstTaskWithoutSample?: string;
   requires?: "postiz";
+  /** What the bot will do with the inputs. */
+  does?: string;
+  /** What the job needs before it starts; empty when it needs nothing. */
+  inputs?: TemplateInput[];
 }
 
 /** Complete jobs, not just bots: each one names its team or bot and its first step, so starting it lands the
@@ -23,6 +40,7 @@ export const OUTCOME_TEMPLATES: readonly OutcomeTemplate[] = [
     kind: "system",
     targetId: "system-engineering-team",
     firstTask: "Plan and build the next small feature in this project: scope it first, implement it, then review it and tell me what shipped and what still needs checking.",
+    does: "Scopes the next small feature, builds it, then reviews it.",
   },
   {
     id: "weekly-finance-review",
@@ -31,6 +49,8 @@ export const OUTCOME_TEMPLATES: readonly OutcomeTemplate[] = [
     kind: "system",
     targetId: "system-personal-finance",
     firstTask: "Review my spending this week against my budget: what changed, what is over budget, and one thing I should fix.",
+    does: "Reads your budget file and compares this week's spending against it.",
+    inputs: [{ id: "budget", kind: "file", label: "A budget file" }],
   },
   {
     id: "launch-campaign",
@@ -39,6 +59,7 @@ export const OUTCOME_TEMPLATES: readonly OutcomeTemplate[] = [
     kind: "system",
     targetId: "system-100x-marketing",
     firstTask: "Plan a launch campaign for my product: sharp positioning, the assets I need, where to share them, and when to stop or scale.",
+    does: "Works out the positioning, then lists the assets and where to share them.",
   },
   {
     id: "clean-csv",
@@ -49,6 +70,8 @@ export const OUTCOME_TEMPLATES: readonly OutcomeTemplate[] = [
     firstTask: "Here's a sample messy sales file I attached. Clean it up and give me back a tidy table, and tell me what was wrong with it.",
     sampleFile: { name: "messy-sales.csv", url: "/samples/messy-sales.csv" },
     firstTaskWithoutSample: "I have a messy CSV to clean. Ask me to attach it, then tell me what is in it and what is messy before you change anything.",
+    does: "Reads your file, tidies it into a table, and lists what was wrong.",
+    inputs: [{ id: "csv", kind: "file", label: "A CSV file", required: false }],
   },
   {
     id: "weekly-review",
@@ -57,6 +80,7 @@ export const OUTCOME_TEMPLATES: readonly OutcomeTemplate[] = [
     kind: "bot",
     targetId: "ops",
     firstTask: "Review what my bots did this week: what finished, what needs me, and the decisions I made.",
+    does: "Goes through the week's bot activity and pulls out what finished and what needs you.",
   },
   {
     id: "weekly-posts",
@@ -66,6 +90,8 @@ export const OUTCOME_TEMPLATES: readonly OutcomeTemplate[] = [
     targetId: "social",
     firstTask: "Plan next week's posts from my notes and add them to Postiz as drafts for me to review.",
     requires: "postiz",
+    does: "Plans next week's posts and saves them as drafts in Postiz.",
+    inputs: [{ id: "postiz", kind: "app", label: "Postiz", app: "postiz" }],
   },
   {
     id: "review-code",
@@ -74,6 +100,8 @@ export const OUTCOME_TEMPLATES: readonly OutcomeTemplate[] = [
     kind: "system",
     targetId: "system-code-review",
     firstTask: "Review the recent changes in this project for correctness, security, and the repo's own rules, with file and line references.",
+    does: "Reads the project folder and reviews the recent changes for correctness and security.",
+    inputs: [{ id: "project", kind: "folder", label: "A project folder" }],
   },
 ];
 

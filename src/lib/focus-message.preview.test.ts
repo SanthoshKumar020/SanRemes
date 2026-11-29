@@ -48,7 +48,7 @@ describe("landing on a search hit off the active path", () => {
   it("still switches the branch, but only as the explicit continue action", async () => {
     fixture.api.mockImplementation(async (path: string, options?: { method?: string }) => {
       if (options?.method === "POST" && path.includes("active-branch")) return { activeLeafId: "m50" };
-      return { messages: [], hasMore: false };
+      return { messages: range(40, 61), hasMore: true, activeLeafId: "m600" };
     });
     await landOnSearchHit({ ...hit, botId: "scout", threadId: "t" }, state, dispatch, true);
     expect(fixture.api).toHaveBeenCalledWith(

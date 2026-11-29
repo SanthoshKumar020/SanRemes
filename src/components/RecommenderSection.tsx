@@ -1,18 +1,26 @@
 import { useMemo, useState } from "react";
 import { Search, Users } from "lucide-react";
 
+import { CapabilityBadges } from "@/components/CapabilityBadges";
+import { TemplateJobCard } from "@/components/TemplateJobCard";
+import { configuredAppSlugs, readyBotBadges, useAppLabels, type CapabilityBadge } from "@/lib/bot-capabilities";
 import { t } from "@/lib/i18n";
-import { OUTCOME_TEMPLATES, type OutcomeTemplate } from "@/lib/outcome-templates";
+import { OUTCOME_TEMPLATES } from "@/lib/outcome-templates";
 import { readyBot, readyBotCopy } from "@/lib/ready-bots";
 import { recommend, type Recommendation } from "@/lib/recommend";
 import { useStartOutcome } from "@/lib/start-outcome";
+import { deleteSavedTemplate, savedAsOutcomeTemplate, useSavedTemplates } from "@/lib/saved-templates";
 import { useSystems } from "@/lib/systems";
+import { useStore } from "@/state/store";
 import { SanRemesAvatar } from "./Avatar";
 
 export function RecommenderSection() {
+  const { state } = useStore();
   const { systems, loading: systemsLoading } = useSystems();
   const [query, setQuery] = useState("");
-  const { startTemplate, startRecommendation, systemBusyId, useError, dialog } = useStartOutcome();
+  const { startRecommendation, systemBusyId, useError, dialog } = useStartOutcome();
+  const appLabels = useAppLabels();
+  const saved = useSavedTemplates();
   const recommendations = useMemo(() => recommend(query, systems), [query, systems]);
   const described = query.trim().length > 0;
 
@@ -32,10 +40,14 @@ export function RecommenderSection() {
         <div className="mt-3">
           <h3 className="mb-2 text-[12px] font-medium text-ink-secondary">{t("clarity.recommend.suggested")}</h3>
           <ul className="flex flex-col gap-2">
-            {recommendations.map((recommendation) => (
-              <RecommendationRow key={`${recommendation.kind}:${recommendation.id}`} recommendation={recommendation}
-                busy={systemBusyId === recommendation.id} onStart={() => startRecommendation(recommendation)} />
-            ))}
+            {recommendations.map((recommendation) => {
+              const bot = recommendation.kind === "bot" ? readyBot(recommendation.id) : undefined;
+              return (
+                <RecommendationRow key={`${recommendation.kind}:${recommendation.id}`} recommendation={recommendation}
+                  badges={bot ? readyBotBadges(bot, { configuredApps: configuredAppSlugs(state.config), appLabels }) : []}
+                  busy={systemBusyId === recommendation.id} onStart={() => startRecommendation(recommendation)} />
+              );
+            })}
           </ul>
         </div>
       )}
@@ -47,10 +59,21 @@ export function RecommenderSection() {
       <p className="mt-0.5 text-[12px] leading-4 text-ink-tertiary">{t("clarity.outcomes.subtitle")}</p>
       <ul className="mt-2 flex flex-col gap-2">
         {OUTCOME_TEMPLATES.map((template) => (
-          <OutcomeRow key={template.id} template={template}
-            busy={systemBusyId === template.targetId} onStart={() => startTemplate(template)} />
+          <TemplateJobCard key={template.id} template={template} />
         ))}
       </ul>
+
+      {saved.length > 0 && (
+        <>
+          <h3 className="mt-5 text-[13px] font-medium leading-[18px] text-ink-secondary">{t("savedTemplates.title")}</h3>
+          <ul className="mt-2 flex flex-col gap-2">
+            {saved.map((entry) => (
+              <TemplateJobCard key={entry.id} template={savedAsOutcomeTemplate(entry)}
+                onDelete={() => deleteSavedTemplate(entry.id)} />
+            ))}
+          </ul>
+        </>
+      )}
       {useError && <p role="alert" className="mt-3 text-[13px] leading-[18px] text-danger">{useError}</p>}
 
       {dialog}
@@ -58,8 +81,9 @@ export function RecommenderSection() {
   );
 }
 
-function RecommendationRow({ recommendation, busy, onStart }: {
+function RecommendationRow({ recommendation, badges, busy, onStart }: {
   recommendation: Recommendation;
+  badges: CapabilityBadge[];
   busy: boolean;
   onStart: () => void;
 }) {
@@ -73,33 +97,11 @@ function RecommendationRow({ recommendation, busy, onStart }: {
       <div className="min-w-0 flex-1">
         <p className="truncate text-[13px] font-medium text-ink">{recommendation.name} · {kind}</p>
         <p className="truncate text-[12px] text-ink-tertiary">{recommendation.outcome}</p>
+        <CapabilityBadges badges={badges} />
       </div>
       <button type="button" disabled={busy} onClick={onStart}
         className="ui-button ui-button-sm shrink-0 touch:min-h-10">
         {busy ? t("clarity.systems.using") : recommendation.kind === "bot" ? t("readyBots.add") : t("clarity.systems.use")}
-      </button>
-    </li>
-  );
-}
-
-function OutcomeRow({ template, busy, onStart }: {
-  template: OutcomeTemplate;
-  busy: boolean;
-  onStart: () => void;
-}) {
-  const bot = template.kind === "bot" ? readyBot(template.targetId) : undefined;
-  return (
-    <li className="flex items-center gap-3 rounded-xl border border-hairline/40 bg-card px-3 py-2.5">
-      {bot
-        ? <SanRemesAvatar color={bot.look.color} bodyId={bot.look.mascotBody} size={32} animated={false} label={bot.name} />
-        : <Users size={16} aria-hidden="true" className="shrink-0 text-ink-secondary" />}
-      <div className="min-w-0 flex-1">
-        <p className="truncate text-[13px] font-medium text-ink">{template.name}</p>
-        <p className="truncate text-[12px] text-ink-tertiary">{template.outcome}</p>
-      </div>
-      <button type="button" disabled={busy} onClick={onStart}
-        className="ui-button ui-button-sm shrink-0 touch:min-h-10">
-        {busy ? t("clarity.systems.using") : t("clarity.create.start")}
       </button>
     </li>
   );

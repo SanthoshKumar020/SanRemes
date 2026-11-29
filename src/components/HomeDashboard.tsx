@@ -14,6 +14,7 @@ import { requestTeamView } from "@/lib/team-view";
 import { PrebuiltSystemsGallery } from "./PrebuiltSystemsGallery";
 import { FirstWinCard, dismissFirstWin, firstWinDismissed } from "./FirstWinCard";
 import { RecommenderSection } from "./RecommenderSection";
+import { ResultsShelf } from "./ResultsShelf";
 import { TeamLibraryPanel } from "./lazy-screens";
 import { YourDaySection } from "./YourDaySection";
 
@@ -350,6 +351,8 @@ export function HomeDashboard() {
         </div>
 
         <RecommenderSection />
+
+        <ResultsShelf />
 
         <section data-home-section="brief" aria-label={t("clarity.brief.title")}>
           <h2 className="text-[17px] font-semibold leading-6 text-ink">{t("clarity.brief.title")}</h2>

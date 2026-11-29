@@ -82,7 +82,10 @@ describe("FirstWinBeat", () => {
   it("starts the messy-file job on one tap", () => {
     render();
     click(rowButton("Clean up a messy CSV"));
-    expect(mocks.startTemplate).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ id: "clean-csv" }));
+    expect(mocks.startTemplate).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({ id: "clean-csv" }),
+      expect.objectContaining({ sample: true, attachments: [], missingInputs: [] }),
+    );
   });
 
   it("says the posts job needs Postiz first, and waits instead of failing mid-flow", () => {

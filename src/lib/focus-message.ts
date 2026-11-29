@@ -1,35 +1,37 @@
 // Rows are `display: contents` wrappers with no box, so their last child is what gets scrolled and highlighted.
 import { useEffect, type RefObject } from "react";
-import { api, MESSAGE_PAGE_SIZE, type Action, type AppState, type Message } from "@/state/store";
+import { api, type Action, type AppState, type Message } from "@/state/store";
 import { useStoreDispatch, useStoreSelector } from "@/state/store-select";
 import type { SearchHit } from "@/lib/search-hit";
 import { t } from "@/lib/i18n";
 
+/** How many rows one window fetch returns around the hit: 20 either side, so the reader lands in context. */
+const LANDING_WINDOW_LIMIT = 41;
+
 const FLASH_CLASSES = ["ring-2", "ring-accent/70", "rounded-2xl", "transition-shadow"];
 
-async function loadThroughMessage(
+/** One request for the rows around the hit, merged into the transcript. `before` is the oldest row already
+ * on screen, so the reducer's gap guard accepts the merge and rows the transcript already holds are dropped. */
+async function loadWindowAroundHit(
   owner: { threadId: string; messages: Message[]; hasMore?: boolean },
   messageId: string,
   generation: number,
   dispatch: React.Dispatch<Action>,
-): Promise<void> {
-  if (!owner.hasMore || owner.messages.some((message) => message.id === messageId)) return;
-  const older: Message[] = [];
-  const heldFrom = owner.messages[0]?.id;
-  let before = heldFrom;
-  let hasMore = true;
-  let found = false;
-  while (before && hasMore && !found) {
-    const page = await api<{ messages?: Message[]; hasMore?: boolean }>(
-      `/api/threads/${owner.threadId}/messages?limit=${MESSAGE_PAGE_SIZE}&before=${encodeURIComponent(before)}`,
-    );
-    const messages = page.messages ?? [];
-    older.unshift(...messages);
-    found = messages.some((message) => message.id === messageId);
-    hasMore = Boolean(page.hasMore) && messages.length > 0;
-    before = messages[0]?.id;
-  }
-  if (older.length) dispatch({ type: "olderMessages", threadId: owner.threadId, generation, before: heldFrom, messages: older, hasMore });
+): Promise<boolean> {
+  if (!owner.hasMore || owner.messages.some((message) => message.id === messageId)) return true;
+  const page = await api<{ messages?: Message[]; hasMore?: boolean }>(
+    `/api/threads/${owner.threadId}/messages?around=${encodeURIComponent(messageId)}&limit=${LANDING_WINDOW_LIMIT}`,
+  );
+  const messages = page.messages ?? [];
+  dispatch({
+    type: "olderMessages",
+    threadId: owner.threadId,
+    generation,
+    before: owner.messages[0]?.id,
+    messages,
+    hasMore: Boolean(page.hasMore),
+  });
+  return messages.some((message) => message.id === messageId);
 }
 
 export interface SearchHitPreview {
@@ -67,7 +69,9 @@ export async function landOnSearchHit(
     if (result?.group) dispatch({ type: "groupPatched", group: result.group });
   }
   const open = bot?.threadId === hit.threadId ? bot : group?.threadId === hit.threadId ? group : undefined;
-  if (open) await loadThroughMessage(open, hit.messageId, state.transcriptGeneration[hit.threadId] ?? 0, dispatch);
+  if (open && !(await loadWindowAroundHit(open, hit.messageId, state.transcriptGeneration[hit.threadId] ?? 0, dispatch))) {
+    throw new Error(t("search.landFailed"));
+  }
   if (bot && !hit.onActivePath) {
     const branch = await api(`/api/bots/${bot.id}/active-branch`, {
       method: "POST",

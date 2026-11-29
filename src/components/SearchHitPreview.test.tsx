@@ -97,4 +97,39 @@ describe("opening a search hit", () => {
     expect(fixture.api.mock.calls.flat().join(" ")).not.toContain("active-branch");
     expect(fixture.onLanded).toHaveBeenCalled();
   });
+
+  it("shows Opening… while the jump loads, then lands", async () => {
+    let resolveWindow!: (value: { messages: Message[]; hasMore: boolean; activeLeafId: string }) => void;
+    const windowPromise = new Promise<{ messages: Message[]; hasMore: boolean; activeLeafId: string }>((resolve) => { resolveWindow = resolve; });
+    fixture.api.mockImplementation(async (path: string, options?: { method?: string }) => {
+      if (options?.method === "POST" && path.includes("active-branch")) return { activeLeafId: "m50" };
+      if (path.includes("limit=41")) return windowPromise;
+      if (path.includes("around=")) return { messages: range(40, 61), hasMore: true, activeLeafId: "m600" };
+      return { messages: [], hasMore: false };
+    });
+    await show();
+    await act(async () => { button("Continue from this version")!.click(); });
+    expect(button("Opening…")).toBeDefined();
+    expect(fixture.onLanded).not.toHaveBeenCalled();
+    await act(async () => {
+      resolveWindow({ messages: range(40, 61), hasMore: true, activeLeafId: "m600" });
+      await windowPromise;
+    });
+    expect(fixture.onLanded).toHaveBeenCalled();
+  });
+
+  it("keeps the preview open when the window comes back without the hit", async () => {
+    fixture.api.mockImplementation(async (path: string, options?: { method?: string }) => {
+      if (options?.method === "POST" && path.includes("active-branch")) return { activeLeafId: "m50" };
+      if (path.includes("limit=41")) return { messages: range(100, 141), hasMore: true, activeLeafId: "m600" };
+      if (path.includes("around=")) return { messages: range(40, 61), hasMore: true, activeLeafId: "m600" };
+      return { messages: [], hasMore: false };
+    });
+    await show();
+    await act(async () => { button("Continue from this version")!.click(); });
+    expect(fixture.onLanded).not.toHaveBeenCalled();
+    expect(fixture.dispatch).toHaveBeenCalledWith({ type: "error", message: "Couldn't open that message." });
+    expect(host.querySelector("[data-search-preview]")).not.toBeNull();
+    expect(button("Continue from this version")).toBeDefined();
+  });
 });

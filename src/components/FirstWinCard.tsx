@@ -1,9 +1,11 @@
+import { useState } from "react";
 import { Check, X } from "lucide-react";
 
 import { firstWinState, firstWinTemplate } from "@/lib/first-win";
 import { t } from "@/lib/i18n";
 import type { OnboardingStatus } from "@/lib/onboarding";
 import { outcomeTemplate } from "@/lib/outcome-templates";
+import { saveTemplateFromOutcome } from "@/lib/saved-templates";
 import { useStartOutcome } from "@/lib/start-outcome";
 import { useShowThreads } from "@/lib/thread-preferences";
 import { openBot, useStore } from "@/state/store";
@@ -29,6 +31,7 @@ export function FirstWinCard({ record, onDismiss }: { record: OnboardingStatus; 
   const { state, dispatch } = useStore();
   const showThreads = useShowThreads();
   const { startTemplate, dialog } = useStartOutcome({ freshBot: true });
+  const [templateSaved, setTemplateSaved] = useState(false);
   const win = firstWinState(state.bots, record);
   if (!win.started) return null;
   const template = firstWinTemplate(record);
@@ -68,6 +71,11 @@ export function FirstWinCard({ record, onDismiss }: { record: OnboardingStatus; 
   const tryAgain = () => {
     if (template) startTemplate(template, { sample: true });
   };
+  const saveAsTemplate = () => {
+    if (!template) return;
+    saveTemplateFromOutcome(template);
+    setTemplateSaved(true);
+  };
   return (
     <section data-home-section="first-win" aria-label={title} className="rounded-xl border border-hairline bg-card p-4">
       <div className="flex items-start gap-3">
@@ -83,6 +91,11 @@ export function FirstWinCard({ record, onDismiss }: { record: OnboardingStatus; 
               <button type="button" onClick={startAnother} className="ui-button ui-button-sm touch:min-h-10">
                 {t("clarity.firstWin.another")}
               </button>
+              {template && (
+                <button type="button" disabled={templateSaved} onClick={saveAsTemplate} className="ui-button ui-button-sm touch:min-h-10">
+                  {templateSaved ? t("results.savedAsTemplate") : t("results.saveAsTemplate")}
+                </button>
+              )}
             </div>
           )}
           {win.status === "needs-input" && win.botId && (
