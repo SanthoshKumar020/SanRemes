@@ -1,5 +1,5 @@
-/** Hub view: fifteen sections, one shared design system, and the graceful
- * "needs a newer desktop server" state on every surface. */
+/** Hub view: sixteen sections, one shared design system, and the graceful
+ * "needs a newer desktop server" state on every desktop surface. */
 import assert from "node:assert/strict";
 import { describe, test } from "node:test";
 import { HUB_NEEDS_SERVER_TEXT, HUB_SECTIONS, hubHtml } from "./hubView";
@@ -11,11 +11,11 @@ for (const section of HUB_SECTIONS) icons[section.icon] = `<svg data-icon="${sec
 const html = hubHtml(icons, "test-nonce", "https://file+.vscode-cdn.net");
 
 describe("hub sections", () => {
-  test("covers all fifteen desktop areas, once each", () => {
-    assert.equal(HUB_SECTIONS.length, 15);
+  test("covers all sixteen sections, once each", () => {
+    assert.equal(HUB_SECTIONS.length, 16);
     const ids = HUB_SECTIONS.map((section) => section.id);
-    assert.equal(new Set(ids).size, 15);
-    for (const id of ["approvals", "systems", "needs-you", "apps", "image", "bots", "memory", "usage", "vision", "video", "jobs", "computer", "mcp", "handoffs", "audit"]) {
+    assert.equal(new Set(ids).size, 16);
+    for (const id of ["approvals", "systems", "needs-you", "apps", "image", "bots", "devbots", "memory", "usage", "vision", "video", "jobs", "computer", "mcp", "handoffs", "audit"]) {
       assert.ok(ids.includes(id), `hub is missing section ${id}`);
     }
   });
@@ -77,6 +77,14 @@ describe("hub sections", () => {
     assert.ok(html.includes("view-only"), "computer section does not say it is view-only");
     assert.ok(html.includes("“unknown”"), "usage does not explain the unknown channel");
     assert.ok(html.includes("Group by channel") || html.includes("groupBy"), "usage has no channel grouping");
+  });
+
+  test("dev bots have a searchable browser that chats with no desktop", () => {
+    assert.ok(html.includes("devBotSearch"), "dev bots have no search input");
+    assert.ok(html.includes("Search development bots"), "dev bots search has no placeholder");
+    assert.ok(html.includes("chatDevBot"), "dev bots have no chat action");
+    assert.ok(html.includes("No desktop app needed"), "dev bots do not say no desktop is needed");
+    assert.ok(html.includes("dev-bot-card"), "dev bot cards have no search class");
   });
 
   test("every section can show the needs-a-newer-server state", () => {

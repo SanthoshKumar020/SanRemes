@@ -1,9 +1,10 @@
-/** The Hub view: one tabbed panel for the fifteen desktop surfaces. This
- * module never imports "vscode", so plain-Node tests can render it. The
- * host (hub.ts) loads each section over the Bot API and posts
- * {type:'hubState'}; the panel renders with textContent only, so server
- * data cannot inject markup. VS Code has no stable screenshot API, so
- * Vision takes a picked image file only — the panel says so. */
+/** The Hub view: one tabbed panel for the sixteen sections. This module
+ * never imports "vscode", so plain-Node tests can render it. The host
+ * (hub.ts) loads each section over the Bot API and posts
+ * {type:'hubState'} — except Dev bots, whose data is bundled in the
+ * extension; the panel renders with textContent only, so server data
+ * cannot inject markup. VS Code has no stable screenshot API, so Vision
+ * takes a picked image file only — the panel says so. */
 
 import { SHARED_CSS } from "./design";
 
@@ -21,6 +22,7 @@ export const HUB_SECTIONS: HubSection[] = [
   { id: "apps", label: "Apps", icon: "plug", blurb: "Connected apps. Authorising opens the provider in your browser — OAuth stays out of the extension." },
   { id: "image", label: "Image", icon: "image", blurb: "Generate images on the desktop's engines. Save the result into this workspace." },
   { id: "bots", label: "Bots", icon: "bot", blurb: "All bots — create, duplicate, change model, delete." },
+  { id: "devbots", label: "Dev bots", icon: "code", blurb: "Development bots built into the extension — pick one and chat with it. No desktop needed." },
   { id: "memory", label: "Memory", icon: "brain", blurb: "One bot's memory, goals and artifacts." },
   { id: "usage", label: "Cost", icon: "wallet", blurb: "Usage by bot, model, day or channel. Channel shows as “unknown” for older rows — the desktop never recorded one for them." },
   { id: "vision", label: "Vision", icon: "eye", blurb: "Ask the desktop's vision model about a picked image file." },
@@ -320,6 +322,36 @@ export function hubHtml(icons: Record<string, string>, nonce: string, cspSource:
     });
   }
 
+  function renderDevBots(data) {
+    head('Development bots', '66 development bots built into the extension — pick one and chat with it. No desktop app needed: the bot\u2019s instructions set the system prompt for this chat.');
+    const search = el('input', 'hub-input');
+    search.id = 'devBotSearch';
+    search.placeholder = 'Search development bots…';
+    search.setAttribute('aria-label', 'Search development bots');
+    bodyEl.appendChild(search);
+    const bots = data.bots || [];
+    if (bots.length === 0) { showState('empty', 'No development bots bundled.'); return; }
+    const list = el('div');
+    bodyEl.appendChild(list);
+    bots.forEach((b) => {
+      const c = card(b.name || b.id);
+      c.className += ' dev-bot-card';
+      if (b.title) c.appendChild(meta(b.title));
+      if (b.description) c.appendChild(para(b.description));
+      if (b.tryAsking && b.tryAsking[0]) c.appendChild(meta('Try asking: ' + b.tryAsking[0]));
+      const r = el('div', 'hub-actions');
+      r.appendChild(btn('Chat', 'chatDevBot', { id: b.id }));
+      c.appendChild(r);
+      list.appendChild(c);
+    });
+    search.addEventListener('input', () => {
+      const needle = search.value.trim().toLowerCase();
+      list.querySelectorAll('.dev-bot-card').forEach((cardEl) => {
+        cardEl.style.display = !needle || (cardEl.textContent || '').toLowerCase().includes(needle) ? '' : 'none';
+      });
+    });
+  }
+
   function renderMemory(data) {
     head('Memory', 'One bot\\'s memory, goals and artifacts — read the memory, work the goals, open the artifacts.');
     if (data.memory !== undefined) {
@@ -609,7 +641,7 @@ export function hubHtml(icons: Record<string, string>, nonce: string, cspSource:
 
   const RENDERERS = {
     approvals: renderApprovals, systems: renderSystems, 'needs-you': renderNeedsYou,
-    apps: renderApps, image: renderImage, bots: renderBots, memory: renderMemory,
+    apps: renderApps, image: renderImage, bots: renderBots, devbots: renderDevBots, memory: renderMemory,
     usage: renderUsage, vision: renderVision, video: renderVideo, jobs: renderJobs, computer: renderComputer,
     mcp: renderMcp, handoffs: renderHandoffs, audit: renderAudit,
   };

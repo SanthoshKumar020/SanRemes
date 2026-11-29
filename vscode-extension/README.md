@@ -110,6 +110,15 @@ Settings:
   instead of failing silently. Chats are kept per mode and provider, so switching
   modes or providers never resumes the other chat. Copilot answers stream
   and are collected into one reply; the key providers answer whole.
+- **Development bots.** **SanRemes: Chat with a Development Bot** (or the
+  **Dev bots** tab in the Hub, with search) picks one of 66 development
+  bots built into the extension — Data Engineer, Review, Uptime… — and
+  chats with it. The bot's instructions become the system prompt for
+  that chat, so it answers as that specialist. The bots are bundled in
+  the extension: no desktop app, no Bot API key, no connection needed to
+  browse or pick one. In Bot API mode the instructions ride along with
+  your first message instead, and the desktop bot answers with its own
+  instructions too.
 - **File context.** Type `@path`, `@path:12` or `@path:12-20` and the file
   (or line range) goes to the bot with your message. The paperclip button
   picks a file to mention. The open file's path and any selection are

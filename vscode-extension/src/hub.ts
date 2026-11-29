@@ -1,7 +1,8 @@
-/** Host for the Hub view: loads each of the fifteen desktop surfaces over
- * the Bot API and posts {type:'hubState'} back. A route the installed
- * desktop does not have yet (v0.1.12 has none of these) posts
- * status "needs-server", never a crash. OAuth authorisation opens in the
+/** Host for the Hub view: loads each section and posts {type:'hubState'}
+ * back. Fifteen sections come from the desktop over the Bot API; a route
+ * the installed desktop does not have yet (v0.1.12 has none of these)
+ * posts status "needs-server", never a crash. The Dev bots tab is bundled
+ * data, loaded locally with no desktop. OAuth authorisation opens in the
  * browser; generated files are saved only through the workspace save
  * dialog, on the person's click. Hand-offs and the panel audit log are
  * local to this workspace — the host reads them through the callbacks the
@@ -59,6 +60,7 @@ import {
 import { type AuditRow } from "./auditLog";
 import { handoffToBotPrompt, type HandoffNote } from "./sharedMemory";
 import { HUB_SECTIONS, hubHtml } from "./hubView";
+import { DEV_BOTS, devBotById } from "./devBots";
 
 type HubStatus = "loading" | "ready" | "empty" | "needs-server" | "offline" | "error";
 
@@ -95,6 +97,8 @@ export interface HubLocalData {
   removeHandoff: (id: string) => Promise<void>;
   listAuditRows: () => AuditRow[];
   clearAudit: () => Promise<void>;
+  /** Start a chat with a built-in development bot (bundled data — no desktop). */
+  chatDevBot: (id: string) => Promise<void>;
 }
 
 function errorStatus(error: unknown): { status: HubStatus; message: string } {
@@ -173,6 +177,10 @@ export class HubProvider implements vscode.WebviewViewProvider {
    * and on Refresh. */
   async loadSection(section: string): Promise<void> {
     this.section = section;
+    if (section === "devbots") {
+      this.postState(section, "ready", { bots: DEV_BOTS });
+      return;
+    }
     this.postState(section, "loading");
     const config = await this.resolveConfig();
     if (!config) {
@@ -302,6 +310,19 @@ export class HubProvider implements vscode.WebviewViewProvider {
     }
     if (action === "select" && message.section && HUB_SECTIONS.some((entry) => entry.id === message.section)) {
       await this.loadSection(message.section);
+      return;
+    }
+    if (action === "chatDevBot" && message.id) {
+      const bot = devBotById(message.id);
+      if (!bot) {
+        this.notice("That development bot is gone.", "error");
+        return;
+      }
+      if (this.localData?.chatDevBot) {
+        await this.localData.chatDevBot(message.id);
+      } else {
+        this.notice("Open the chat and run SanRemes: Chat with a development bot.", "error");
+      }
       return;
     }
     const config = await this.resolveConfig();

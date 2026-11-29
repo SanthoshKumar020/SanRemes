@@ -38,7 +38,8 @@ import {
   pauseJobRun,
 } from "../out/botApi.js";
 import { checkpointFromChanges, diffSnapshots, restoreCheckpoint, snapshotDir } from "../out/changes.js";
-import { composeMessage, formatContextBlock } from "../out/context.js";
+import { composeDirectMessages, composeMessage, formatContextBlock } from "../out/context.js";
+import { DEV_BOTS, devBotById, searchDevBots } from "../out/devBots.js";
 import { docxToPdfBytes, extractDocxText, extractPdfText, generateDocxBytes, generatePdfBytes, markdownToBlocks } from "../out/documents.js";
 import { parseEditBlocks, parseShellBlocks } from "../out/edits.js";
 import { isDestructiveShell, modeAllowsEdit, modeAllowsShell, permissionModeLine } from "../out/permissions.js";
@@ -263,6 +264,21 @@ try {
   } finally {
     contract.close();
   }
+
+  // v0.6.0: the 66 development bots are bundled data — no desktop, no Bot
+  // API call. The host stores the picked bot's soul as the session's
+  // template addition and appends it to the system message in Direct mode,
+  // exactly as the five built-in templates already do; this drives that
+  // same composition against the real compiled modules, with no network.
+  const devEngineer = devBotById("agency-data-engineer");
+  check("dev bots: catalog bundles exactly 66, once each", DEV_BOTS.length === 66 && new Set(DEV_BOTS.map((bot) => bot.id)).size === 66);
+  check("dev bots: Data Engineer present under its new name", devEngineer?.name === "Data Engineer" && (devEngineer?.soul.includes("medallion") ?? false));
+  check("dev bots: search finds Data Engineer by a stack word", searchDevBots("lakehouse").some((bot) => bot.id === "agency-data-engineer"));
+  const directMessages = composeDirectMessages("Design the medallion layers for our events.", {}, [], { workMode: "chat" });
+  const directSystem = directMessages.find((entry) => entry.role === "system");
+  const withSoul = typeof directSystem?.content === "string" && devEngineer ? `${directSystem.content}\n\n${devEngineer.soul}` : "";
+  check("dev bots: soul composes into the Direct system message with no Bot API call", withSoul.includes("medallion") && withSoul.includes("PySpark"), withSoul.slice(0, 80));
+  check("dev bots: the user message stays a user message, not part of the system prompt", directMessages.some((entry) => entry.role === "user" && typeof entry.content === "string" && entry.content.includes("Design the medallion layers")) && !withSoul.includes("Design the medallion layers"));
 } finally {
   await fixture.close();
 }

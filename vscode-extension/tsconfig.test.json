@@ -62,6 +62,8 @@
     "src/codeIndex.test.ts",
     "src/dataEngineer.ts",
     "src/dataEngineer.test.ts",
+    "src/devBots.ts",
+    "src/devBots.test.ts",
     "src/providers.ts",
     "src/documents.ts",
     "src/documents-io.ts",

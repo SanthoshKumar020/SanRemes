@@ -119,7 +119,8 @@ import {
   planFeedbackRound,
   type FeedbackLoopState,
 } from "./feedbackLoop";
-import { AGENT_TEMPLATES, templateById } from "./templates";
+import { AGENT_TEMPLATES, templateById, type AgentTemplate } from "./templates";
+import { DEV_BOTS, devBotById, type DevBot } from "./devBots";
 import {
   attachImagesToTurn,
   parsePastedImage,
@@ -327,6 +328,9 @@ class ChatProvider implements vscode.WebviewViewProvider {
   private deSchemaSummary: string | null = null;
   /** System-prompt addition from a picked bot template, for this session. */
   private templateAddition: string | null = null;
+  /** The development bot armed for this session, if one was picked. Its soul
+   * is the templateAddition; this remembers which bot it came from. */
+  private armedDevBot: DevBot | null = null;
   private inlineCompletion: vscode.Disposable | null = null;
   private inlineCompletionEnabled = false;
   private inlineCompletionWarned = false;
@@ -1632,25 +1636,71 @@ class ChatProvider implements vscode.WebviewViewProvider {
     this.append("notice", `Hand-off “${note.title}” saved. ${handoffToBotPrompt(note)}`);
   }
 
-  /** Use one of the Debug / Test / Docs / Data / Review templates. */
+  /** Use one of the Debug / Test / Docs / Data / Review templates, or open
+   * the development-bot picker. A picked template clears an armed dev bot:
+   * they share one slot. */
   async useTemplate(templateId?: string): Promise<void> {
+    const fromId = templateId ? templateById(templateId) : undefined;
+    if (fromId) {
+      await this.armTemplate(fromId);
+      return;
+    }
+    const pickedItem = await vscode.window.showQuickPick(
+      [
+        { label: "Development bots…", description: "66 built-in development bots — Data Engineer, Review, Uptime…", id: "__devbots" },
+        ...AGENT_TEMPLATES.map((template) => ({ label: template.name, description: template.blurb, id: template.id })),
+      ],
+      {
+        title: "Start with a template",
+        placeHolder: "Debug, Test, Docs, Data or Review — each sets a work mode and a starter prompt — or pick a development bot.",
+        matchOnDescription: true,
+        ignoreFocusOut: true,
+      },
+    );
+    if (!pickedItem) return;
+    if (pickedItem.id === "__devbots") {
+      await this.useDevBot();
+      return;
+    }
+    const picked = templateById(pickedItem.id);
+    if (!picked) return;
+    await this.armTemplate(picked);
+  }
+
+  private async armTemplate(template: AgentTemplate): Promise<void> {
+    await this.setWorkMode(template.workMode, false);
+    this.armedDevBot = null;
+    this.templateAddition = template.systemPromptAddition;
+    this.append("notice", `${template.name} template ready — ${template.blurb} Describe the task and send it; the template's instructions ride along with your first message.`);
+  }
+
+  /** Chat with one of the 66 built-in development bots. The bot's soul
+   * becomes the system prompt for this session in Direct mode, and rides
+   * with the first message in Bot API mode — the same slot the five
+   * built-in templates use, so nothing here needs the desktop. */
+  async useDevBot(devBotId?: string): Promise<void> {
     const picked =
-      (templateId ? templateById(templateId) : undefined) ??
+      (devBotId ? devBotById(devBotId) : undefined) ??
       (await vscode.window
         .showQuickPick(
-          AGENT_TEMPLATES.map((template) => ({ label: template.name, description: template.blurb, id: template.id })),
+          DEV_BOTS.map((bot) => ({ label: bot.name, description: bot.title, detail: bot.description, id: bot.id })),
           {
-            title: "Start with a template",
-            placeHolder: "Debug, Test, Docs, Data or Review — each sets a work mode and a starter prompt.",
+            title: "Chat with a development bot",
+            placeHolder: "66 built-in development bots — Data Engineer, Review, Uptime… Each sets the system prompt for this chat.",
             matchOnDescription: true,
+            matchOnDetail: true,
             ignoreFocusOut: true,
           },
         )
-        .then((item) => (item ? templateById(item.id) : undefined)));
+        .then((item) => (item ? devBotById(item.id) : undefined)));
     if (!picked) return;
-    await this.setWorkMode(picked.workMode, false);
-    this.templateAddition = picked.systemPromptAddition;
-    this.append("notice", `${picked.name} template ready — ${picked.blurb} Describe the task and send it; the template's instructions ride along with your first message.`);
+    this.armedDevBot = picked;
+    this.templateAddition = picked.soul;
+    const modeNote =
+      this.chatMode === "direct"
+        ? "Its instructions set the system prompt for this chat — describe the task and send it."
+        : "In Bot API mode the desktop bot answers with its own soul too — this bot's instructions ride along with your first message.";
+    this.append("notice", `${picked.name} ready — ${picked.description} ${modeNote}`);
   }
 
   /** Toggle inline autocomplete. Needs a Direct provider key; Copilot
@@ -2898,6 +2948,7 @@ class ChatProvider implements vscode.WebviewViewProvider {
     this.pendingDiagnostics = [];
     this.pastedImages = [];
     this.templateAddition = null;
+    this.armedDevBot = null;
     this.setStatus(this.connectedStatus(), "ok");
     this.post({ type: "setPlanDoc", doc: null, text: "" });
     this.post({ type: "showEmpty" });
@@ -2928,6 +2979,7 @@ export function activate(context: vscode.ExtensionContext): void {
     "message-square",
     "activity",
     "terminal",
+    "code",
   ]) {
     try {
       hubIcons[name] = fs.readFileSync(path.join(context.extensionPath, "media", "icons", `${name}.svg`), "utf8");
@@ -2940,6 +2992,10 @@ export function activate(context: vscode.ExtensionContext): void {
     removeHandoff: (id) => provider.removeHandoff(id),
     listAuditRows: () => provider.listAuditRows(),
     clearAudit: () => provider.clearAuditLog(),
+    chatDevBot: async (id) => {
+      await provider.useDevBot(id);
+      await vscode.commands.executeCommand("sanremes.chat.focus").then(undefined, () => undefined);
+    },
   });
   context.subscriptions.push(
     vscode.workspace.registerTextDocumentContentProvider(BEFORE_SCHEME, {
@@ -2962,6 +3018,7 @@ export function activate(context: vscode.ExtensionContext): void {
     vscode.commands.registerCommand("sanremes.renameSession", () => provider.renameSession()),
     vscode.commands.registerCommand("sanremes.closeSession", () => provider.closeSession()),
     vscode.commands.registerCommand("sanremes.useTemplate", () => provider.useTemplate()),
+    vscode.commands.registerCommand("sanremes.useDevBot", () => provider.useDevBot()),
     vscode.commands.registerCommand("sanremes.toggleInlineAutocomplete", () => provider.toggleInlineAutocomplete()),
     vscode.commands.registerCommand("sanremes.toggleAirgap", () => provider.toggleAirgap()),
     vscode.commands.registerCommand("sanremes.newHandoff", () => provider.newHandoff()),
