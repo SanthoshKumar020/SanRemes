@@ -36,6 +36,26 @@ describe("SystemsStore", () => {
     expect(systems.every((system) => system.builtin && system.version === 1)).toBe(true);
   });
 
+  it("seeds the six openmausbot-teams playbooks as Systems", () => {
+    const systems = store().list();
+    const teams: Array<[string, string]> = [
+      ["system-seo-growth", "SEO Growth"],
+      ["system-engineering-team", "Engineering Team"],
+      ["system-100x-marketing", "100x Marketing"],
+      ["system-reddit-lead-miner", "Reddit Lead Miner"],
+      ["system-competitor-watch", "Competitor Watch"],
+      ["system-inbox-follow-up", "Inbox Follow-up"],
+    ];
+    for (const [id, name] of teams) {
+      const system = systems.find((candidate) => candidate.id === id);
+      expect(system?.name).toBe(name);
+      expect(system?.objective.length).toBeGreaterThan(0);
+      expect(system?.instructions).toContain("Chief of Staff");
+      expect(system?.instructions).toContain("Routine:");
+    }
+    expect(new Set(systems.map((system) => system.id)).size).toBe(systems.length);
+  });
+
   it("creates, updates with a version bump, and removes a System", () => {
     const shop = store();
     const created = shop.create(draft);
