@@ -25,6 +25,8 @@ export interface UsageSummary {
   turns: number;
   input: number;
   output: number;
+  /** Input tokens context compression saved across the runs in scope. */
+  tokensSaved: number;
   /** Null when no run in scope reported a cost, so the view must say so instead of showing $0. */
   costUsd: number | null;
   perBot: UsageBotRow[];
@@ -94,6 +96,7 @@ export function summarizeUsage(bots: readonly UsageBot[], now = Date.now()): Usa
     turns: total.turns,
     input: total.input,
     output: total.output,
+    tokensSaved: total.tokensSaved ?? 0,
     costUsd: hasFiniteCost(total.costUsd) ? total.costUsd : null,
     perBot: perBot.filter((row) => row.tasks > 0),
     perDay,

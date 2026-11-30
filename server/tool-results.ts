@@ -1,6 +1,7 @@
 // Short-lived overflow for agents tool results: authorize the live turn first; ownership is both bot and conversation.
 import { randomUUID } from "node:crypto";
 import { redactSecretsInText } from "../shared/redact.ts";
+import { compressContextText, type HeadroomCompression } from "./headroom.ts";
 
 export const TOOL_RESULT_PREVIEW_CHARS = 16_000;
 export const TOOL_RESULT_MAX_CHARS = 128 * 1024;
@@ -22,8 +23,12 @@ type SavedResult = Owner & { text: string; bytes: number; expiresAt: number; tru
 export class ToolResults {
   private readonly results = new Map<string, SavedResult>();
   private readonly now: () => number;
+  private readonly onCompressed?: (saving: { botId: string; threadId: string; tokensSaved: number }) => void;
 
-  constructor(now: () => number = Date.now) { this.now = now; }
+  constructor(now: () => number = Date.now, onCompressed?: (saving: { botId: string; threadId: string; tokensSaved: number }) => void) {
+    this.now = now;
+    this.onCompressed = onCompressed;
+  }
 
   private expire(): void {
     const now = this.now();
@@ -67,5 +72,17 @@ export class ToolResults {
     const text = toolResultPrefix(result.text.slice(start), TOOL_RESULT_PREVIEW_CHARS);
     return { id, text, offset: start, nextOffset: start + text.length, length: result.text.length,
       truncated: result.truncated, expiresAt: result.expiresAt };
+  }
+
+  /** The preview the engine hands to the model, compressed when the proxy answers. The whole result stays saved, so
+   * paging still walks the original text: the next offset counts the uncompressed page. */
+  async readCompressed(owner: Owner, id: string, offset: number,
+    compress: (text: string) => Promise<HeadroomCompression> = compressContextText) {
+    const page = this.read(owner, id, offset);
+    if (!page) return null;
+    const compressed = await compress(page.text);
+    if (!compressed.compressed) return page;
+    if (compressed.tokensSaved > 0) this.onCompressed?.({ botId: owner.botId, threadId: owner.threadId, tokensSaved: compressed.tokensSaved });
+    return { ...page, text: compressed.text };
   }
 }

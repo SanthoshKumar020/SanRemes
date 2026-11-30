@@ -88,6 +88,9 @@ importers:
       docx:
         specifier: ^9.16.1
         version: 9.16.1
+      headroom-ai:
+        specifier: 0.45.0
+        version: 0.45.0
       imapflow:
         specifier: 2.10.0
         version: 2.10.0
@@ -4044,6 +4047,24 @@ packages:
   he@1.2.0:
     resolution: {integrity: sha512-F/1DnUGPopORZi0ni+CvrCgHQ5FyEAHRLSApuYWMmrbSwoN2Mn/7k+Gl38gJnR7yyDZk6WLXwiGod1JOWNDKGw==}
     hasBin: true
+
+  headroom-ai@0.45.0:
+    resolution: {integrity: sha512-3keNqXp/MgLzicYLCOlUvFy2WQ/kLzol/wuUsmN4LSCUBcaJq5DEP3/xLp4XQVE1T6dxKAGsMVZlpzrvlmXOFA==}
+    engines: {node: '>=18.0.0'}
+    peerDependencies:
+      '@ai-sdk/provider': '>=1.0.0'
+      '@anthropic-ai/sdk': '>=0.30.0'
+      ai: '>=6.0.0'
+      openai: '>=4.0.0'
+    peerDependenciesMeta:
+      '@ai-sdk/provider':
+        optional: true
+      '@anthropic-ai/sdk':
+        optional: true
+      ai:
+        optional: true
+      openai:
+        optional: true
 
   hosted-git-info@4.1.0:
     resolution: {integrity: sha512-kyCuEOWjJqZuDbRHzL8V93NzQhwIB71oFWSyzVo+KPZI+pnQPPxucdkrOZvkLRnrf5URsQM+IJ09Dw29cRALIA==}
@@ -9460,6 +9481,8 @@ snapshots:
       space-separated-tokens: 2.0.2
 
   he@1.2.0: {}
+
+  headroom-ai@0.45.0: {}
 
   hosted-git-info@4.1.0:
     dependencies:

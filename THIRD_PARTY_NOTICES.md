@@ -224,6 +224,16 @@ entry says so.
   — MIT License — Copyright (c) 2026 Dominik Scholz — full text in
   `packages/phone-protocol/src/open-bot-avatar/LICENSE`; also in `NOTICE`.
   Version 0.3.0, with the changes its vendored README lists.
+- **Headroom** — <https://github.com/headroomlabs-ai/headroom> — Apache
+  License, Version 2.0 — Headroom Labs — version 0.45.0 of the
+  `headroom-ai` npm package (its licence text travels inside the staged
+  node_modules tree). The TypeScript SDK compresses saved tool-result
+  previews before the engine hands them to the model
+  (`server/headroom.ts`); it talks to the person's own local Headroom
+  proxy (http://localhost:8787) and returns the text untouched when no
+  proxy answers. The proxy itself is not bundled: it comes from the
+  Python `headroom-ai[proxy]` package, which the person installs
+  separately if they want compression.
 
 ## 6. Fonts and icons
 

@@ -25,6 +25,12 @@ describe("usage formatting", () => {
     expect(sumUsage([usage, { ...usage, input: 0, cachedInput: undefined }]).cachedInput).toBe(0);
     expect(sumUsage([usage, { ...usage, cachedInput: Number.NaN }]).cachedInput).toBeUndefined();
   });
+
+  it("sums compression savings, and leaves them unset when no run saved any", () => {
+    const usage = { input: 100, output: 8, costUsd: null, turns: 1, tokensSaved: 400 };
+    expect(sumUsage([usage, { ...usage, tokensSaved: 100 }]).tokensSaved).toBe(500);
+    expect(sumUsage([{ input: 100, output: 8, costUsd: null, turns: 1 }]).tokensSaved).toBeUndefined();
+  });
   it("formats token counts compactly", () => {
     expect(formatTokens(950)).toBe("950");
     expect(formatTokens(12_400)).toBe("12.4k");

@@ -10,7 +10,7 @@ import { existsSync, realpathSync, rmSync } from "node:fs";
 import { homedir } from "node:os";
 import { rm as removeDirectory } from "node:fs/promises";
 import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
-import { ToolResults, TOOL_RESULT_MAX_CHARS } from "./tool-results.ts"; import { startToolResultsSweep } from "./host/tool-results-sweep.ts";
+import { ToolResults, TOOL_RESULT_MAX_CHARS } from "./tool-results.ts"; import { createCompressionRecorder } from "./headroom.ts"; import { startToolResultsSweep } from "./host/tool-results-sweep.ts";
 import { basename, join } from "node:path";
 import { authorizeExternalRuntime, externalRuntimeIsActive, type ExternalRuntimeGrant } from "./external-runtime.ts";
 import { z } from "zod";
@@ -12379,7 +12379,7 @@ ROUTES.push(createLiveRoutes({
   },
 }));
 
-const toolResults = new ToolResults();
+const toolResults = new ToolResults(Date.now, createCompressionRecorder(store));
 const handleRequest = async (req: IncomingMessage, res: ServerResponse) => {
   markRequestArrival(); if (CLOUD_TEAM) holdBodyDeadline(req, res);
   let url: URL;
@@ -12831,7 +12831,7 @@ const handleRequest = async (req: IncomingMessage, res: ServerResponse) => {
         if (!/^r-[0-9a-f-]{36}$/.test(id) || !Number.isSafeInteger(offset) || offset < 0) {
           return json(res, 400, { error: "Expected a saved result id and a non-negative integer offset." });
         }
-        const result = toolResults.read(internalCapability, id, offset);
+        const result = await toolResults.readCompressed(internalCapability, id, offset);
         return result ? json(res, 200, result) : json(res, 404, { error: "Saved result unavailable in this bot's conversation, expired, or offset out of range. Do not repeat an action to retrieve its output." });
       }
       if (method === "POST" && path === "/api/internal/options-card") {

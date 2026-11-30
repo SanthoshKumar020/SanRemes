@@ -24,6 +24,7 @@ export function UsageInsights() {
             {summary.tasks === 1 ? t("growth.usage.runsOne") : t("growth.usage.runsMany", { count: summary.tasks })}
             {` · ${summary.turns === 1 ? t("growth.usage.turnsOne") : t("growth.usage.turnsMany", { count: summary.turns })}`}
             {` · ${formatTokens(summary.input + summary.output)}`}
+            {summary.tokensSaved > 0 ? ` · ${t("growth.usage.compressionSaved", { tokens: formatTokens(summary.tokensSaved) })}` : ""}
             {summary.costUsd === null ? ` · ${t("growth.usage.noCost")}` : ` · ${formatUsd(summary.costUsd)}`}
           </p>
           <h3 className="text-[12px] font-medium leading-4 text-ink-tertiary">{t("growth.usage.byBot")}</h3>

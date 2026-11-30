@@ -37,8 +37,23 @@ describe("summarizeUsage", () => {
     expect(summary.perBot[0]?.costUsd).toBeNull();
   });
 
+  it("totals compression savings across runs, and zero when none saved", () => {
+    const summary = summarizeUsage([
+      {
+        id: "bot-a", name: "Ada",
+        tasks: [
+          { createdAt: NOW, usage: { input: 100, output: 50, costUsd: null, turns: 1, tokensSaved: 400 } },
+          { createdAt: NOW, usage: { input: 200, output: 0, costUsd: null, turns: 1 } },
+        ],
+      },
+      { id: "bot-b", name: "Bo", tasks: [{ createdAt: NOW, usage: { input: 50, output: 0, costUsd: null, turns: 1, tokensSaved: 100 } }] },
+    ], NOW);
+    expect(summary.tokensSaved).toBe(500);
+    expect(summarizeUsage([], NOW).tokensSaved).toBe(0);
+  });
+
   it("is empty with no bots", () => {
     const summary = summarizeUsage([], NOW);
-    expect(summary).toEqual({ tasks: 0, turns: 0, input: 0, output: 0, costUsd: null, perBot: [], perDay: [] });
+    expect(summary).toEqual({ tasks: 0, turns: 0, input: 0, output: 0, tokensSaved: 0, costUsd: null, perBot: [], perDay: [] });
   });
 });

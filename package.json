@@ -120,6 +120,7 @@
     "codemirror": "6.0.2",
     "croner": "10.0.1",
     "docx": "^9.16.1",
+    "headroom-ai": "0.45.0",
     "imapflow": "2.10.0",
     "jmespath": "0.16.0",
     "jose": "6.2.10",
