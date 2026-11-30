@@ -26,7 +26,7 @@ export function openShelfChat(entry: ShelfEntry, state: { bots: readonly Bot[] }
 /** Open a shelf result where it lives: the data card, the file download, or the chat message it came from. */
 export function openShelfEntry(entry: ShelfEntry, state: { bots: readonly Bot[] }, dispatch: (action: Action) => void, showThreads: boolean): void {
   if (entry.kind === "data" && entry.cardId) {
-    dispatch({ type: "openDataResult", botId: entry.botId, cardId: entry.cardId });
+    dispatch({ type: "openDataResult", botId: entry.resultBotId ?? entry.botId, cardId: entry.cardId });
     return;
   }
   if (entry.kind === "file") {
@@ -66,7 +66,7 @@ export function ResultsShelf() {
       setBusyExport(entry.id);
       setExportError(null);
       try {
-        const result = await api<{ path?: string }>(DATA_ROUTES.export(entry.botId), {
+        const result = await api<{ path?: string }>(DATA_ROUTES.export(entry.resultBotId ?? entry.botId), {
           method: "POST",
           body: JSON.stringify({ cardId: entry.cardId, format: "csv" }),
         });

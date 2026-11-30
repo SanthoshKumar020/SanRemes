@@ -108,7 +108,7 @@ export function ActivityFeed({ items, adminError, onRefreshAdmin, children }: {
     if (target.type === "result") {
       const entry = target.entry;
       if (entry.kind === "data" && entry.cardId) {
-        dispatch({ type: "openDataResult", botId: entry.botId, cardId: entry.cardId });
+        dispatch({ type: "openDataResult", botId: entry.resultBotId ?? entry.botId, cardId: entry.cardId });
         return;
       }
       if (entry.kind === "file") {

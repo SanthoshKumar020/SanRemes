@@ -61,6 +61,19 @@ describe("shelfEntries", () => {
     expect(entries[0]?.detail).toBe("Room");
   });
 
+  it("names the bot that produced a room result, not the room", () => {
+    const entries = shelfEntries([], [
+      group([message({ id: "m1", at: 1, dataResult: { botId: "bot-2", cardId: "c9", title: "Room sales", kind: "table" } })]),
+    ]);
+    expect(entries[0]?.botId).toBe("g-1");
+    expect(entries[0]?.resultBotId).toBe("bot-2");
+    const table = shelfEntries([], [
+      group([message({ id: "m2", at: 2, text: TABLE_TEXT, from: { botId: "bot-2", name: "Bo", color: "blue" } })]),
+    ]);
+    expect(table[0]?.botId).toBe("g-1");
+    expect(table[0]?.resultBotId).toBe("bot-2");
+  });
+
   it("marks the first-win result with its template", () => {
     const entries = shelfEntries(
       [bot([message({ id: "m2", at: 3, text: TABLE_TEXT })])],

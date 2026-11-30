@@ -127,6 +127,20 @@ describe("ActivityFeed", () => {
     expect(refreshNeedsYouMock).toHaveBeenCalled();
   });
 
+  it("opens a room's data result on its own bot, not the room", () => {
+    render([
+      item({
+        id: "r1", kind: "result", title: "Room sales", detail: "Room",
+        target: {
+          type: "result",
+          entry: { id: "data:m1", kind: "data", title: "Room sales", detail: "Room", botId: "g-1", resultBotId: "bot-2", threadId: "tg", messageId: "m1", at: NOW, cardId: "c9" },
+        },
+      }),
+    ]);
+    click(button("Room sales"));
+    expect(dispatched).toContainEqual({ type: "openDataResult", botId: "bot-2", cardId: "c9" });
+  });
+
   it("switches the review to the week and shows the empty line when nothing happened", () => {
     render([]);
     expect(text()).toContain("Nothing happened yet in this period.");

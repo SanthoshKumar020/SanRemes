@@ -9,6 +9,8 @@ export interface ShelfEntry {
   title: string;
   detail: string;
   botId: string;
+  /** The bot that produced the result, when it differs from the chat's id (a room's result). */
+  resultBotId?: string;
   threadId: string;
   messageId: string;
   at: number;
@@ -39,12 +41,14 @@ function entriesForMessage(
   owner: { id: string; threadId: string; name: string },
   firstWin?: { templateId: string | null; resultMessageId: string | null },
 ): ShelfEntry[] {
+  const resultBotId = message.dataResult?.botId ?? message.from?.botId;
   const base = {
     botId: owner.id,
     threadId: owner.threadId,
     messageId: message.id,
     at: message.at,
     detail: owner.name,
+    ...(resultBotId ? { resultBotId } : {}),
     ...(message.id === firstWin?.resultMessageId && firstWin.templateId ? { templateId: firstWin.templateId } : {}),
   };
   if (message.dataResult) {

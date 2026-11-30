@@ -5,7 +5,7 @@ import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { setLocale } from "@/lib/i18n";
-import type { AppState, Bot, Message } from "@/state/store";
+import type { AppState, Bot, Group, Message } from "@/state/store";
 import { listSavedTemplates } from "@/lib/saved-templates";
 
 const fixture = vi.hoisted(() => ({
@@ -37,6 +37,9 @@ const message = (over: Partial<Message> & { id: string }): Message => ({
 const bot = (over: Partial<Bot> & { id: string; threadId: string }): Bot => ({
   name: "Ada", messages: [], tasks: [], hidden: false, ...over,
 } as unknown as Bot);
+const group = (over: Partial<Group> & { id: string; threadId: string }): Group => ({
+  name: "Room", messages: [], tasks: [], memberIds: [], ...over,
+} as unknown as Group);
 
 let host: HTMLDivElement;
 let root: Root;
@@ -137,6 +140,24 @@ describe("ResultsShelf", () => {
     });
     expect(fixture.api).toHaveBeenCalledWith("/api/bots/bot-2/data/export", expect.objectContaining({ method: "POST" }));
     expect(text()).toContain("Saved to /home/user/Downloads/sales.csv");
+  });
+
+  it("opens a room's data result on its own bot, and exports it from that bot", async () => {
+    fixture.state = {
+      ...fixture.state,
+      groups: [group({
+        id: "g-1", threadId: "tg", name: "Room",
+        messages: [message({ id: "m9", at: 900, dataResult: { botId: "bot-2", cardId: "c9", title: "Room sales", kind: "table" } })],
+      })],
+    } as unknown as AppState;
+    render();
+    click(rowButton("Room sales", "Open"));
+    expect(fixture.dispatch).toHaveBeenCalledWith({ type: "openDataResult", botId: "bot-2", cardId: "c9" });
+    await act(async () => {
+      click(rowButton("Room sales", "Download"));
+      await ticks();
+    });
+    expect(fixture.api).toHaveBeenCalledWith("/api/bots/bot-2/data/export", expect.objectContaining({ method: "POST" }));
   });
 
   it("downloads a table as CSV and a file from its attachment URL", () => {
