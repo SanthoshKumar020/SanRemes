@@ -148,7 +148,7 @@ function stem(word: string): string {
 
 function tokens(text: string): string[] {
   const found: string[] = [];
-  for (const raw of text.toLowerCase().split(/[^a-z0-9]+/)) {
+  for (const raw of text.toLowerCase().split(/[^\p{L}\p{M}\p{N}]+/u)) {
     if (raw.length < 3 || STOPWORDS.has(raw)) continue;
     found.push(stem(raw));
   }
@@ -496,6 +496,17 @@ export function autoPickMark(result: AutoPickResult): NonNullable<Message["autoP
     reasons: [...result.reasons],
     ...(candidate.installed ? { botId: candidate.id } : { templateId: candidate.id }),
   };
+
+/** The instruction added to the Chief's prompt when the request is written in a language the keyword router cannot read: the Chief decides which bot fits it, or handles it directly. */
+export function autoPickLanguageNote(): string {
+  return "Auto-pick: this request is written in a language the keyword router cannot read — decide yourself which bot fits it, or handle it directly.";
+}
+
+function hasNonLatinLetter(text: string): boolean {
+  for (const char of text) {
+    if (/\p{L}/u.test(char) && !/\p{Script=Latin}/u.test(char)) return true;
+  }
+  return false;
 }
 
 /** The hook the Chief's turn runs: score the person's own request, post the routing line, and return the prompt note. */
@@ -513,7 +524,7 @@ export function runAutoPickForChiefTurn(args: {
   const attachments: AutoPickAttachment[] = conversationAttachments([args.message]).map((file) => ({ name: file.name, kind: kindOf(file.name) }));
   const indexed = [...installedBotCandidates(args.peers), ...templateCandidates()];
   const result = scoreIndexed(text, attachments, indexed);
-  if (!result) return "";
+  if (!result) return hasNonLatinLetter(text) ? autoPickLanguageNote() : "";
   args.post(autoPickLine(result), autoPickMark(result));
   return autoPickNote(result, attachments.map((attachment) => attachment.name));
 }

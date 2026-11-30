@@ -4,10 +4,12 @@ import autoPickCatalog from "./auto-pick-catalog.json" with { type: "json" };
 import {
   AUTO_PICK_MIN_MARGIN,
   AUTO_PICK_MIN_SCORE,
+  autoPickLanguageNote,
   autoPickLine,
   autoPickMark,
   autoPickNote,
   primaryFamily,
+  rankAutoPick,
   readyBotCandidate,
   runAutoPickForChiefTurn,
   scoreAutoPick,
@@ -242,6 +244,51 @@ describe("runAutoPickForChiefTurn", () => {
     });
     expect(note).toBe("");
     expect(posted).toHaveLength(0);
+  });
+
+  it("hands a Tamil request the keyword router cannot read to the Chief instead of staying silent", () => {
+    const posted: string[] = [];
+    const note = runAutoPickForChiefTurn({
+      isChief: true,
+      canDelegate: true,
+      message: message({ text: "தமிழில் எனக்கு உதவி வேண்டும்", attachments: [] }) as never,
+      peers: [],
+      post: (text) => { posted.push(text); },
+    });
+    expect(note).toBe(autoPickLanguageNote());
+    expect(posted).toHaveLength(0);
+  });
+
+  it("hands a mixed Tamil and English code question to the Chief when no bot clears the bar", () => {
+    const posted: string[] = [];
+    const note = runAutoPickForChiefTurn({
+      isChief: true,
+      canDelegate: true,
+      message: message({ text: "என்னுடைய Python script ஏன் crash ஆகிறது", attachments: [] }) as never,
+      peers: [],
+      post: (text) => { posted.push(text); },
+    });
+    expect(note).toBe(autoPickLanguageNote());
+    expect(posted).toHaveLength(0);
+  });
+});
+
+describe("scoreAutoPick: non-Latin requests", () => {
+  const tamilBot: AutoPickCandidate = {
+    id: "tamil-test-bot",
+    name: "Tamil Helper",
+    title: "Tamil helper",
+    description: "Helps with தமிழ் text and translation",
+    soul: "You help with Tamil text.",
+    tryAsking: ["தமிழ் உரையை மொழிபெயர்"],
+    category: "other",
+    installed: true,
+  };
+
+  it("reads Tamil words as tokens instead of dropping them", () => {
+    const ranking = rankAutoPick("தமிழ் உரையை மொழிபெயர்", [], [tamilBot, ...templates]);
+    expect(ranking[0]?.candidate.id).toBe("tamil-test-bot");
+    expect(ranking[0]?.reasons.join(" ")).toContain("matches 'தமிழ்'");
   });
 });
 
