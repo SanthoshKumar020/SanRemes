@@ -254,6 +254,22 @@ describe("TemplateJobCard", () => {
     expect(text()).toContain("Nothing in that folder can be sent for review");
     expect(button("Start")?.disabled).toBe(true);
   });
+
+  it("shows a desktop folder without a file count, which is unknown there", async () => {
+    (window as unknown as { ogb?: unknown }).ogb = { pickFolder: async () => "/home/person/project" };
+    try {
+      render(review);
+      await act(async () => {
+        click(button("Choose folder"));
+        await ticks();
+      });
+      expect(text()).toContain("Folder: project");
+      expect(text()).not.toContain("0 files");
+      expect(button("Start")?.disabled).toBe(false);
+    } finally {
+      delete (window as unknown as { ogb?: unknown }).ogb;
+    }
+  });
 });
 
 describe("pickFolderUploads", () => {

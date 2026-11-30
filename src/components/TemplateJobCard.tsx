@@ -236,7 +236,11 @@ export function TemplateJobCard({ template, freshBot, onStarted, onDelete, onSav
       return (
         <>
           {current === "ready" && folder && (
-            <span className="text-ink-secondary">{t("outcomes.folderPicked", { name: folder.name, count: folder.files.length })}</span>
+            <span className="text-ink-secondary">
+              {folder.path
+                ? t("outcomes.folderPickedNoCount", { name: folder.name })
+                : t("outcomes.folderPicked", { name: folder.name, count: folder.files.length })}
+            </span>
           )}
           {current === "skipped" && <span className="text-ink-tertiary">{t("outcomes.skipped")}</span>}
           <button type="button" className="shrink-0 rounded text-[12px] font-medium text-accent hover:underline"
