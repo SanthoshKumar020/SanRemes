@@ -95,6 +95,8 @@ export interface TaskUsage {
   /** null until any turn reported a cost — most engines never do */
   costUsd: number | null;
   turns: number;
+  /** Input tokens context compression saved on this thread's turns. */
+  tokensSaved?: number;
   /** the most recent settled turn on its own */
   lastTurn?: { input: number; output: number; cachedInput?: number; costUsd: number | null };
   /** what filled the model's window on the last model call, and the window's size when known */
