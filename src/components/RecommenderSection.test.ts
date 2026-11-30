@@ -123,7 +123,7 @@ describe("RecommenderSection", () => {
     expect((host.querySelector(".ui-button-primary") as HTMLButtonElement).disabled).toBe(true);
   });
 
-  it("Start begins the top suggestion", async () => {
+  it("Start begins the top suggestion in a new chat", async () => {
     render();
     typeQuery("review my spending");
     const start = host.querySelector(".ui-button-primary") as HTMLButtonElement;
@@ -133,7 +133,12 @@ describe("RecommenderSection", () => {
       await Promise.resolve();
       await Promise.resolve();
     });
-    expect(attachThreadMock).toHaveBeenCalledWith("thread-1", "system-personal-finance");
+    const created = dispatched.find((action) => action.type === "newBot");
+    expect(created).toBeDefined();
+    await (created as { onCreated?: (bot: Bot) => void }).onCreated?.(makeBot({ id: "bot-2", threadId: "thread-2", name: "Bo" }));
+    await Promise.resolve();
+    await Promise.resolve();
+    expect(attachThreadMock).toHaveBeenCalledWith("thread-2", "system-personal-finance");
     expect(openBotMock).toHaveBeenCalled();
   });
 
@@ -161,16 +166,22 @@ describe("RecommenderSection", () => {
     expect(text()).not.toContain("Suggested for you");
   });
 
-  it("starting a team job attaches the team and sends its first step", async () => {
+  it("starting a team job opens a new chat, attaches the team and sends its first step", async () => {
     render();
     click(rowButton("Ship a feature"));
     await Promise.resolve();
     await Promise.resolve();
-    expect(attachThreadMock).toHaveBeenCalledWith("thread-1", "system-engineering-team");
+    const created = dispatched.find((action) => action.type === "newBot");
+    expect(created).toBeDefined();
+    expect(attachThreadMock).not.toHaveBeenCalled();
+    await (created as { onCreated?: (bot: Bot) => void }).onCreated?.(makeBot({ id: "bot-2", threadId: "thread-2", name: "Bo" }));
+    await Promise.resolve();
+    await Promise.resolve();
+    expect(attachThreadMock).toHaveBeenCalledWith("thread-2", "system-engineering-team");
     expect(dispatched).toContainEqual({
-      type: "send", botId: "bot-1",
+      type: "send", botId: "bot-2",
       text: "Plan and build the next small feature in this project: scope it first, implement it, then review it and tell me what shipped and what still needs checking.\n\nWhen you reply, end with [done] if the job is finished, or [needs-input] if you need something from me first.",
-      threadId: "thread-1",
+      threadId: "thread-2",
     });
     expect(openBotMock).toHaveBeenCalled();
   });
@@ -236,6 +247,13 @@ describe("RecommenderSection", () => {
     await act(async () => {
       click(rowButton("Ship a feature"));
       await Promise.resolve();
+      await Promise.resolve();
+      await Promise.resolve();
+    });
+    const created = dispatched.find((action) => action.type === "newBot");
+    expect(created).toBeDefined();
+    await act(async () => {
+      await (created as { onCreated?: (bot: Bot) => void }).onCreated?.(makeBot({ id: "bot-2", threadId: "thread-2", name: "Bo" }));
       await Promise.resolve();
       await Promise.resolve();
     });

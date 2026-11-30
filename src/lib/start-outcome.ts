@@ -95,8 +95,6 @@ export function useStartOutcome(options?: {
   const [systemBusyId, setSystemBusyId] = useState<string | null>(null);
   const [useError, setUseError] = useState("");
   const samples = useRef(new Map<string, Promise<FileAttachment | null>>());
-  const bots = state.bots.filter((bot) => !bot.hidden);
-  const selected = bots.find((bot) => bot.id === state.selectedId) ?? bots[0] ?? null;
 
   const prepareSample = (template: OutcomeTemplate): Promise<FileAttachment | null> => {
     if (!template.sampleFile) return Promise.resolve(null);
@@ -170,11 +168,9 @@ export function useStartOutcome(options?: {
   };
 
   const startSystem = (systemId: string, template: OutcomeTemplate | null, first: PendingFirstTask | null) => {
-    if (options?.freshBot || !selected) {
-      dispatch({ type: "newBot", onCreated: (bot) => void startSystemOn(bot, systemId, template, first) });
-      return;
-    }
-    void startSystemOn(selected, systemId, template, first);
+    // A team job always opens in a new chat: attaching it to whichever chat happens to be selected
+    // would land its first step in the wrong conversation.
+    dispatch({ type: "newBot", onCreated: (bot) => void startSystemOn(bot, systemId, template, first) });
   };
 
   const startBot = (botId: string, first: PendingFirstTask | null) => {

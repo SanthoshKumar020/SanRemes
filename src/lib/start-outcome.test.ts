@@ -287,18 +287,26 @@ describe("useStartOutcome", () => {
     });
   });
 
-  it("starts a team job in the bot already open and sends its first step", async () => {
+  it("starts a team job in a new chat, not the chat already open", async () => {
     render();
     await act(async () => {
       api!.startTemplate(shipFeature);
       await ticks();
     });
-    expect(attachThreadMock).toHaveBeenCalledWith("thread-1", "system-engineering-team");
-    expect(dispatched).toContainEqual({
-      type: "send", botId: "bot-1",
-      text: "Plan and build the next small feature in this project: scope it first, implement it, then review it and tell me what shipped and what still needs checking.\n\nWhen you reply, end with [done] if the job is finished, or [needs-input] if you need something from me first.",
-      threadId: "thread-1",
+    const created = dispatched.find((action) => action.type === "newBot");
+    expect(created).toBeDefined();
+    expect(attachThreadMock).not.toHaveBeenCalled();
+    await act(async () => {
+      await (created as { onCreated?: (bot: Bot) => void }).onCreated?.(makeBot({ id: "bot-2", threadId: "thread-2", name: "Bo" }));
+      await ticks();
     });
+    expect(attachThreadMock).toHaveBeenCalledWith("thread-2", "system-engineering-team");
+    expect(dispatched).toContainEqual({
+      type: "send", botId: "bot-2",
+      text: "Plan and build the next small feature in this project: scope it first, implement it, then review it and tell me what shipped and what still needs checking.\n\nWhen you reply, end with [done] if the job is finished, or [needs-input] if you need something from me first.",
+      threadId: "thread-2",
+    });
+    expect(dispatched).not.toContainEqual(expect.objectContaining({ type: "send", botId: "bot-1" }));
     expect(openBotMock).toHaveBeenCalled();
   });
 
@@ -313,10 +321,16 @@ describe("useStartOutcome", () => {
       });
       await ticks();
     });
+    const created = dispatched.find((action) => action.type === "newBot");
+    expect(created).toBeDefined();
+    await act(async () => {
+      await (created as { onCreated?: (bot: Bot) => void }).onCreated?.(makeBot({ id: "bot-2", threadId: "thread-2", name: "Bo" }));
+      await ticks();
+    });
     expect(dispatched).toContainEqual({
-      type: "send", botId: "bot-1",
+      type: "send", botId: "bot-2",
       text: "Review my spending this week against my budget: what changed, what is over budget, and one thing I should fix.\n\nProject folder “My Project”\n\nFiles: a.ts, b.ts\n\nMissing inputs (skipped by me): A budget file. Work with what is here and say what is still missing.\n\nWhen you reply, end with [done] if the job is finished, or [needs-input] if you need something from me first.\n\n<attached-file path=\"/files/budget.csv\" name=\"budget.csv\" />",
-      threadId: "thread-1",
+      threadId: "thread-2",
     });
   });
 
@@ -378,6 +392,12 @@ describe("useStartOutcome", () => {
     render();
     await act(async () => {
       api!.startTemplate(shipFeature);
+      await ticks();
+    });
+    const created = dispatched.find((action) => action.type === "newBot");
+    expect(created).toBeDefined();
+    await act(async () => {
+      await (created as { onCreated?: (bot: Bot) => void }).onCreated?.(makeBot({ id: "bot-2", threadId: "thread-2", name: "Bo" }));
       await ticks();
     });
     expect(host.textContent).toContain("Could not start that chat. Try again.");
