@@ -145,13 +145,43 @@ describe("firstWinState", () => {
     expect(state.resultMessageId).toBe("m-2");
   });
 
-  it("any other job's finished reply is still its result", () => {
+  it("a plain finished reply is not a result for any other job: it needs input, even a question", () => {
     const bot = makeBot({
-      messages: [makeMessage({ id: "m-done", role: "bot", text: "Shipped.", at: 2000, turnCompletedAt: 2000 })],
+      messages: [makeMessage({ id: "m-done", role: "bot", text: "Shipped. Which feature should I do next?", at: 2000, turnCompletedAt: 2000 })],
+    });
+    const state = firstWinState([bot], record({ firstWin: { threadId: "thread-1", templateId: "ship-feature", startedAt: 1000 } }));
+    expect(state.done).toBe(false);
+    expect(state.status).toBe("needs-input");
+    expect(state.detail).toBe("Shipped. Which feature should I do next?");
+  });
+
+  it("any other job is ready when the bot ends its reply with [done], without showing the marker", () => {
+    const bot = makeBot({
+      messages: [makeMessage({ id: "m-done", role: "bot", text: "Shipped the feature. [done]", at: 2000, turnCompletedAt: 2000 })],
     });
     const state = firstWinState([bot], record({ firstWin: { threadId: "thread-1", templateId: "ship-feature", startedAt: 1000 } }));
     expect(state.status).toBe("ready");
-    expect(state.detail).toBe("Shipped.");
+    expect(state.detail).toBe("Shipped the feature.");
+    expect(state.resultMessageId).toBe("m-done");
+  });
+
+  it("any other job is needs-input when the bot ends its reply with [needs-input]", () => {
+    const bot = makeBot({
+      messages: [makeMessage({ id: "m-done", role: "bot", text: "I need the brief before I can scope it. [needs-input]", at: 2000, turnCompletedAt: 2000 })],
+    });
+    const state = firstWinState([bot], record({ firstWin: { threadId: "thread-1", templateId: "ship-feature", startedAt: 1000 } }));
+    expect(state.done).toBe(false);
+    expect(state.status).toBe("needs-input");
+    expect(state.detail).toBe("I need the brief before I can scope it.");
+  });
+
+  it("any other job is ready when the reply carries a table", () => {
+    const bot = makeBot({
+      messages: [makeMessage({ id: "m-done", role: "bot", text: TABLE_REPLY, at: 2000, turnCompletedAt: 2000 })],
+    });
+    const state = firstWinState([bot], record({ firstWin: { threadId: "thread-1", templateId: "ship-feature", startedAt: 1000 } }));
+    expect(state.status).toBe("ready");
+    expect(state.resultMessageId).toBe("m-done");
   });
 });
 

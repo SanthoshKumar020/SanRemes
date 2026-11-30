@@ -38,16 +38,24 @@ export function messageHasTable(text: string): boolean {
   return lines.some((line, index) => isTableRow(line) && isTableSeparator(lines[index + 1] ?? ""));
 }
 
-/** A reply counts as a result when it carries something to open: a data result, a file, or, for the CSV job, the
- * tidy table itself. Any other job's finished reply is its result, as before. */
+/** A reply counts as a result when it carries something to open: a data result, a file, a table — or, for a job
+ * with no table to show for itself, the bot's own word that it finished: [done]. A plain reply, even a finished
+ * one, is never a result: it may be a question, and the card must not call it done. */
+export function messageJobState(text: string): "done" | "needs-input" | null {
+  if (/\[done\]/i.test(text)) return "done";
+  if (/\[needs-input\]/i.test(text)) return "needs-input";
+  return null;
+}
+
 function messageHasResult(message: Message, csvJob: boolean): boolean {
   if (message.dataResult) return true;
   if ((message.attachments?.length ?? 0) > 0) return true;
-  return csvJob ? messageHasTable(message.text ?? "") : true;
+  if (messageHasTable(message.text ?? "")) return true;
+  return !csvJob && messageJobState(message.text ?? "") === "done";
 }
 
 function firstLine(text: string): string {
-  return (text.split("\n")[0] ?? "").trim();
+  return (text.split("\n")[0] ?? "").replace(/\[(?:done|needs-input)\]/gi, "").trim();
 }
 
 export function firstWinState(bots: readonly StoreBot[], record: OnboardingStatus | undefined): FirstWinState {

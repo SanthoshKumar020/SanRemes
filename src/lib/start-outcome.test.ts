@@ -225,7 +225,7 @@ describe("useStartOutcome", () => {
     expect(attachThreadMock).toHaveBeenCalledWith("thread-1", "system-engineering-team");
     expect(dispatched).toContainEqual({
       type: "send", botId: "bot-1",
-      text: "Plan and build the next small feature in this project: scope it first, implement it, then review it and tell me what shipped and what still needs checking.",
+      text: "Plan and build the next small feature in this project: scope it first, implement it, then review it and tell me what shipped and what still needs checking.\n\nWhen you reply, end with [done] if the job is finished, or [needs-input] if you need something from me first.",
       threadId: "thread-1",
     });
     expect(openBotMock).toHaveBeenCalled();
@@ -244,7 +244,7 @@ describe("useStartOutcome", () => {
     });
     expect(dispatched).toContainEqual({
       type: "send", botId: "bot-1",
-      text: "Review my spending this week against my budget: what changed, what is over budget, and one thing I should fix.\n\nProject folder “My Project”\n\nFiles: a.ts, b.ts\n\nMissing inputs (skipped by me): A budget file. Work with what is here and say what is still missing.\n\n<attached-file path=\"/files/budget.csv\" name=\"budget.csv\" />",
+      text: "Review my spending this week against my budget: what changed, what is over budget, and one thing I should fix.\n\nProject folder “My Project”\n\nFiles: a.ts, b.ts\n\nMissing inputs (skipped by me): A budget file. Work with what is here and say what is still missing.\n\nWhen you reply, end with [done] if the job is finished, or [needs-input] if you need something from me first.\n\n<attached-file path=\"/files/budget.csv\" name=\"budget.csv\" />",
       threadId: "thread-1",
     });
   });

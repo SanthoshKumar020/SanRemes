@@ -135,8 +135,13 @@ export function useStartOutcome(options?: {
         ...folderLines,
         ...(first.missingInputs?.length ? [t("outcomes.missingInputs", { inputs: first.missingInputs.join(", ") })] : []),
       ];
+      // A job with no table to show for itself reports its state in the reply: [done] when it finished,
+      // [needs-input] when it needs the person. The CSV job's tidy table is its result, so it needs no marker.
+      const stateNote = template.id === "clean-csv"
+        ? null
+        : "When you reply, end with [done] if the job is finished, or [needs-input] if you need something from me first.";
       const body = notes.length ? `${text}\n\n${notes.join("\n\n")}` : text;
-      dispatch({ type: "send", botId: bot.id, text: composeMessage(body, attachments), threadId: bot.threadId });
+      dispatch({ type: "send", botId: bot.id, text: composeMessage(stateNote ? `${body}\n\n${stateNote}` : body, attachments), threadId: bot.threadId });
     }
     openBot(dispatch, bot, showThreads);
     options?.onStarted?.({ bot, threadId: bot.threadId, template, sampleExpected: expectsSample, sampleAttached: attached });

@@ -245,7 +245,7 @@ describe("FirstWinCard", () => {
     mocks.state = {
       ...mocks.state,
       bots: [makeBot({
-        messages: [makeMessage({ id: "m-done", role: "bot", text: "Shipped.", at: 2000, turnCompletedAt: 2000, dataResult: { cardId: "c1", botId: "bot-1", title: "Shipped" } })],
+        messages: [makeMessage({ id: "m-done", role: "bot", text: "Shipped. [done]", at: 2000, turnCompletedAt: 2000 })],
       })],
     };
     render(record({ firstWin: { threadId: "thread-1", templateId: "ship-feature", startedAt: 1000 } }));
