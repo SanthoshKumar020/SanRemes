@@ -91,14 +91,15 @@ export function FirstWinCard({ record, onDismiss }: { record: OnboardingStatus; 
   if (!win.started) return null;
   const template = firstWinTemplate(record);
   const sampleMissing = record.firstWin?.sampleExpected === true && record.firstWin?.sampleAttached !== true;
+  const isCsvJob = template?.id === "clean-csv";
   const title = win.status === "ready"
-    ? template?.id === "clean-csv"
+    ? isCsvJob
       ? t("clarity.firstWin.doneTitle")
       : template?.outcome ?? t("clarity.firstWin.doneTitle")
     : win.status === "failed"
       ? t("clarity.firstWin.failedTitle")
       : win.status === "needs-input"
-        ? t("clarity.firstWin.needsInputTitle")
+        ? isCsvJob ? t("clarity.firstWin.needsInputTitle") : t("clarity.firstWin.needsInputTitleOther")
         : t("clarity.firstWin.runningTitle");
   const body = win.status === "ready"
     ? win.detail
@@ -109,8 +110,8 @@ export function FirstWinCard({ record, onDismiss }: { record: OnboardingStatus; 
           ? t("clarity.firstWin.needsInputSampleBody")
           : win.detail
             ? win.detail
-            : t("clarity.firstWin.needsInputNoResultBody")
-        : t("clarity.firstWin.runningBody");
+            : isCsvJob ? t("clarity.firstWin.needsInputNoResultBody") : t("clarity.firstWin.needsInputNoResultBodyOther")
+        : isCsvJob ? t("clarity.firstWin.runningBody") : t("clarity.firstWin.runningBodyOther", { name: template?.name ?? "your first job" });
   const tryOwnCsv = () => {
     const cleanCsv = outcomeTemplate("clean-csv");
     if (cleanCsv) startTemplate(cleanCsv, { sample: false });
@@ -151,9 +152,11 @@ export function FirstWinCard({ record, onDismiss }: { record: OnboardingStatus; 
               <button type="button" onClick={openChat} className="ui-button ui-button-sm ui-button-primary touch:min-h-10">
                 {t("clarity.firstWin.viewResult")}
               </button>
-              <button type="button" onClick={tryOwnCsv} className="ui-button ui-button-sm touch:min-h-10">
-                {t("clarity.firstWin.tryOwn")}
-              </button>
+              {isCsvJob && (
+                <button type="button" onClick={tryOwnCsv} className="ui-button ui-button-sm touch:min-h-10">
+                  {t("clarity.firstWin.tryOwn")}
+                </button>
+              )}
               <button type="button" onClick={startAnother} className="ui-button ui-button-sm touch:min-h-10">
                 {t("clarity.firstWin.another")}
               </button>

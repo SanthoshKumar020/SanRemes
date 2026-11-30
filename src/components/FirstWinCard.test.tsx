@@ -241,15 +241,25 @@ describe("FirstWinCard", () => {
     );
   });
 
-  it("names another job's outcome instead of the messy file", () => {
+  it("names another job's outcome instead of the messy file, with no CSV offer", () => {
     mocks.state = {
       ...mocks.state,
       bots: [makeBot({
-        messages: [makeMessage({ id: "m-done", role: "bot", text: "Shipped.", at: 2000, turnCompletedAt: 2000 })],
+        messages: [makeMessage({ id: "m-done", role: "bot", text: "Shipped.", at: 2000, turnCompletedAt: 2000, dataResult: { cardId: "c1", botId: "bot-1", title: "Shipped" } })],
       })],
     };
     render(record({ firstWin: { threadId: "thread-1", templateId: "ship-feature", startedAt: 1000 } }));
     expect(text()).toContain("A scoped feature, built and reviewed, with a clear call on whether it is ready to release.");
+    expect(text()).not.toContain("messy file");
+    expect(button("Try your own CSV")).toBeNull();
+    expect(button("Start another job")).not.toBeNull();
+  });
+
+  it("says what another job is working on while it runs, not the messy file", () => {
+    render(record({ firstWin: { threadId: "thread-1", templateId: "ship-feature", startedAt: 1000 } }));
+    expect(text()).toContain("Your first job is running.");
+    expect(text()).toContain("It's working on Ship a feature.");
+    expect(text()).not.toContain("messy file");
   });
 
   it("trying your own CSV starts the job with the ask, never the sample", () => {
