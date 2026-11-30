@@ -13,7 +13,7 @@ export interface SettingsPlace {
 export const SETTINGS_HOW_TO_OPEN = "Settings opens from the menu under the person's name at the bottom of the sidebar (or Cmd+, on a Mac, Ctrl+, elsewhere). Its first entry is General.";
 
 export const SETTINGS_PLACES = [
-  {"id":"page:general","path":"Settings → General","words":["general","language","typing","send","enter","notifications","sounds","startup","login","analytics","privacy","talk","account","sign in","log in","log out","sign out","email","organization","plan","billing","subscription","landing page","start page"]},
+  {"id":"page:general","path":"Settings → General","words":["general","language","typing","send","enter","notifications","sounds","startup","login","analytics","privacy","talk","account","sign in","log in","log out","sign out","email","landing page","start page"]},
   {"id":"page:appearance","path":"Settings → Appearance","words":["appearance","theme","skin","looks","dark mode","light mode","font","font size","text size","chat width","layout","threads","pins","density","compact","comfortable"]},
   {"id":"page:ai-models","path":"Settings → AI & models","words":["ai","models","model providers","providers","engines","api keys","keys","key","claude","codex","openai","anthropic","ollama","lm studio","local model","spending","usage","cost","tokens"]},
   {"id":"page:team-defaults","path":"Settings → Team defaults","words":["team","all bots","bots","about you","about me","profile","new bots","defaults","effort","limits","rules","people","members","invite","roles","bot access","sharing"]},
@@ -69,11 +69,7 @@ export const SETTINGS_PLACES = [
   {"id":"members","path":"Settings → Team defaults → Members","words":["invite","roles","admins"]},
   {"id":"bot-access","path":"Settings → Team defaults → Bot access","words":["who can","share","permissions"]},
   {"id":"account","path":"Settings → General → Your account","words":["sign in","log in","log out","sign out","email","account","sanremes cloud"]},
-  {"id":"organization","path":"Settings → General → Organization","words":["company","organisation","managed"],"only":"a company's managed SanRemes"},
   {"id":"emails","path":"Settings → General → Emails from SanRemes","words":["newsletter","product updates","email updates"],"only":"the desktop app"},
-  {"id":"plan","path":"Settings → General → Plan & billing","words":["billing","subscription","invoice","receipt","payment","card","upgrade","plan","trial","cancel","cancel plan","cancel subscription","cancel trial","unsubscribe","refund","usage & billing","manage subscription"]},
-  {"id":"together","path":"Settings → General → Plan & billing → This computer and My Cloud together","words":["together","one list","both places","cloud bots","sidebar"]},
-  {"id":"this-week","path":"Settings → General → Plan & billing → This week","words":["usage","weekly","limits","cloud desktop hours","voice replies"]},
   {"id":"updates","path":"Settings → About → Updates","words":["update","version","check for updates","release"],"only":"the desktop app"},
   {"id":"your-computers","path":"Settings → Computers → Your computers","words":["servers","connect to another computer","connect to a server","environments","switch"],"only":"the desktop app"},
   {"id":"help","path":"Settings → About → Help","words":["help center","feedback","diagnostics","logs","tour","welcome tour"]},

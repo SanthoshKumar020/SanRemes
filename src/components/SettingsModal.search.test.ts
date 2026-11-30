@@ -83,10 +83,10 @@ describe("Settings search in Default", () => {
     expect(document.querySelector("[data-settings-hit]")!.textContent).toContain("Computers");
   });
 
-  it("tags an Advanced row from Simple; choosing it lands on the row and Default stays on", () => {
+  it("tags a Power mode row from Default; choosing it lands on the row and Default stays on", () => {
     type("parallel threads");
     const hit = document.querySelector<HTMLButtonElement>('[data-settings-hit="parallel"]')!;
-    expect(hit.textContent).toContain("Advanced");
+    expect(hit.textContent).toContain("Power mode");
     flushSync(() => hit.click());
     expect(vi.mocked(setPowerMode)).not.toHaveBeenCalled();
     expect(fixture.dispatch).toHaveBeenCalledWith({ type: "toggleAppSettings", open: true, section: "team-defaults" });
