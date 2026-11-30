@@ -1,4 +1,4 @@
-// Dev-only gallery of a bot handing a step to the person, served at /handoff-preview.html; not in the packaged app. It
+// Dev-only gallery of a bot handing a step to the person, served at /previews/handoff-preview.html; not in the packaged app. It
 // mounts the real chat, sidebar and viewer pill over a fixed store with no server behind it.
 // ?view=pending|connecting|stack|collapsed|suggest-waiting|pill-watching|pill-control|pill-request|sidebar|site&skin=midnight|daylight
 import { StrictMode, useEffect, type ReactNode } from "react";

@@ -1,4 +1,4 @@
-// Dev-only gallery of moving a bot from this computer to My Cloud, served at /move-preview.html; not in the packaged app.
+// Dev-only gallery of moving a bot from this computer to My Cloud, served at /previews/move-preview.html; not in the packaged app.
 // It mounts the real confirm, chooser and line over fake bridges, with no server behind them.
 // ?state=confirm|confirm-more|chooser|chooser-end|done|intro&skin=midnight|daylight&lang=de
 import { StrictMode, useEffect } from "react";

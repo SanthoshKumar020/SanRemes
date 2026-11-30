@@ -9,8 +9,8 @@ describe("pnpm shots", () => {
   });
 
   it("names a preview's pictures after its page and state, unless --name says", () => {
-    expect(nameFor("/room-card-preview.html?state=memory&layout=phone")).toBe("room-card-preview-state-memory-layout-phone");
-    expect(parseShotsArgs(["/room-card-preview.html", "--name", "after"]).name).toBe("after");
+    expect(nameFor("/previews/room-card-preview.html?state=memory&layout=phone")).toBe("room-card-preview-state-memory-layout-phone");
+    expect(parseShotsArgs(["/previews/room-card-preview.html", "--name", "after"]).name).toBe("after");
   });
 
   it("refuses a path that is not the app's, a second path and a name that is not a file name", () => {
@@ -22,13 +22,13 @@ describe("pnpm shots", () => {
   });
 
   it("covers phone, tablet and desktop in Midnight and Daylight, each with its own file and skin in the address", () => {
-    const plan = shotPlan(parseShotsArgs(["/one-home-preview.html?state=menu", "--name", "before", "--out", "pr"]));
+    const plan = shotPlan(parseShotsArgs(["/previews/one-home-preview.html?state=menu", "--name", "before", "--out", "pr"]));
     expect(plan.map(({ width, height, skin, scheme }) => `${width}x${height} ${skin} ${scheme}`)).toEqual([
       "390x844 midnight dark", "768x1024 midnight dark", "1440x900 midnight dark",
       "390x844 daylight light", "768x1024 daylight light", "1440x900 daylight light",
     ]);
-    expect(plan[0]).toMatchObject({ url: "http://127.0.0.1:5199/one-home-preview.html?state=menu&skin=midnight", file: join("pr", "before-390-midnight.png"), mobile: true });
-    expect(plan[5]).toMatchObject({ url: "http://127.0.0.1:5199/one-home-preview.html?state=menu&skin=daylight", file: join("pr", "before-1440-daylight.png"), mobile: false });
+    expect(plan[0]).toMatchObject({ url: "http://127.0.0.1:5199/previews/one-home-preview.html?state=menu&skin=midnight", file: join("pr", "before-390-midnight.png"), mobile: true });
+    expect(plan[5]).toMatchObject({ url: "http://127.0.0.1:5199/previews/one-home-preview.html?state=menu&skin=daylight", file: join("pr", "before-1440-daylight.png"), mobile: false });
     expect(new Set(plan.map(({ file }) => file)).size).toBe(6);
   });
 

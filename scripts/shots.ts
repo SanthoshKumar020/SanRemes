@@ -41,8 +41,8 @@ export interface Shot {
 
 const USAGE = "usage: pnpm shots [PATH] [--name NAME] [--url http://127.0.0.1:5199] [--out shots] [--wait SELECTOR]";
 
-/** "/room-card-preview.html?state=memory" → "room-card-preview-state-memory"; the app's own page is "app". */
-export const nameFor = (path: string) => path.replace(/\.html\b/, "").replace(/[^a-z0-9]+/gi, "-").replace(/^-|-$/g, "").toLowerCase() || "app";
+/** "/previews/room-card-preview.html?state=memory" → "room-card-preview-state-memory"; the app's own page is "app". */
+export const nameFor = (path: string) => path.replace(/^\/previews\//, "/").replace(/\.html\b/, "").replace(/[^a-z0-9]+/gi, "-").replace(/^-|-$/g, "").toLowerCase() || "app";
 
 export function parseShotsArgs(argv: string[]): ShotsOptions {
   const { values, positionals } = parseArgs({
@@ -57,7 +57,7 @@ export function parseShotsArgs(argv: string[]): ShotsOptions {
   });
   if (positionals.length > 1) throw new Error(USAGE);
   const path = positionals[0] ?? "/";
-  if (!path.startsWith("/")) throw new Error(`PATH starts with "/", such as /room-card-preview.html\n${USAGE}`);
+  if (!path.startsWith("/")) throw new Error(`PATH starts with "/", such as /previews/room-card-preview.html\n${USAGE}`);
   // "//host/page" and "/\host/page" start with "/" too, yet name another site.
   if (new URL(path, values.url).origin !== new URL(values.url!).origin) throw new Error(`PATH is a page of ${values.url}, not another site\n${USAGE}`);
   if (values.name !== undefined && !/^[\w-]+$/.test(values.name)) throw new Error("--name takes letters, digits, - and _");

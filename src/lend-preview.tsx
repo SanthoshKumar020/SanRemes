@@ -1,4 +1,4 @@
-// Dev-only gallery of "Let <server>'s bots use this computer", served at /lend-preview.html; not in the packaged app. It
+// Dev-only gallery of "Let <server>'s bots use this computer", served at /previews/lend-preview.html; not in the packaged app. It
 // mounts the real switch, the real Settings window and the real add form over a fake desktop bridge (no main process,
 // no server), so each state can be looked at and photographed.
 // ?view=panel&state=off|on|connecting|permissions|shared|team|old|browser  (the Screen panel's part, on a server's page)

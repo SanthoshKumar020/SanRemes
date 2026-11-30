@@ -1,5 +1,5 @@
 // Dev-only: the real Settings window and the real sidebar foot against a Cloud home's answers, served at
-// /storage-preview.html; not in the packaged app. Every request is answered here, so it needs no server.
+// /previews/storage-preview.html; not in the packaged app. Every request is answered here, so it needs no server.
 // ?view=settings|sidebar&page=storage|overview&state=none|first|normal|near|full&skin=midnight|daylight&lang=de&team=1
 import { StrictMode, useEffect } from "react";
 import { createRoot } from "react-dom/client";
