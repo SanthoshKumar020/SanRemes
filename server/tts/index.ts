@@ -1,15 +1,15 @@
 import type { AppConfig } from "../config.ts";
-import { voiceCredential } from "../included-services.ts";
 import * as chatterbox from "./chatterbox.ts";
-import * as elevenlabs from "./elevenlabs.ts";
 import * as openai from "./openai.ts";
 import * as grok from "./grok.ts";
 import * as fish from "./fish.ts";
 import * as gemini from "./gemini.ts";
 import * as deepseek from "./deepseek.ts";
 import * as systemVoices from "./system-voices.ts";
+import type { Voice } from "./voice-types.ts";
 
-export type VoiceProvider = "elevenlabs" | "fish" | "system" | "chatterbox" | "xai" | "gemini" | "openai" | "deepseek";
+/** "system" is the default: the computer's own voices, which need no key and no account. */
+export type VoiceProvider = "fish" | "system" | "chatterbox" | "xai" | "gemini" | "openai" | "deepseek";
 
 export class NoVoiceConfigured extends Error {
   // Not a parameter property: the harness runs under strip-only `node --experimental-strip-types`, which rejects one at load.
@@ -19,14 +19,13 @@ export class NoVoiceConfigured extends Error {
     super(
       hint ??
         (reason === "key"
-          ? "Add an ElevenLabs key in Settings on the computer to turn on voice."
+          ? "Add a voice key in Settings on the computer to turn on voice."
           : "Pick a voice in the agent profile."),
     );
     this.reason = reason;
   }
 }
 
-const elevenLabs = (cfg: AppConfig) => voiceCredential(cfg.tts?.key);
 /** A bot's voice from another provider's catalog speaks in the workspace's DeepSeek voice. */
 const deepseekVoice = (cfg: AppConfig, voiceId?: string) => (deepseek.isDeepSeekVoice(voiceId) ? voiceId : cfg.tts?.voice ?? "");
 
@@ -37,7 +36,7 @@ const deepseekVoice = (cfg: AppConfig, voiceId?: string) => (deepseek.isDeepSeek
  */
 export function voiceProvider(cfg: AppConfig): VoiceProvider {
   const provider = cfg.tts?.provider;
-  return provider === "deepseek" || provider === "gemini" || provider === "openai" || provider === "xai" || provider === "fish" || provider === "system" || provider === "chatterbox" ? provider : "elevenlabs";
+  return provider === "deepseek" || provider === "gemini" || provider === "openai" || provider === "xai" || provider === "fish" || provider === "system" || provider === "chatterbox" ? provider : "system";
 }
 
 /**
@@ -54,7 +53,7 @@ export function providerConfigured(cfg: AppConfig): boolean {
   if (provider === "system") return systemVoices.systemVoicesAvailable();
   if (provider === "chatterbox") return Boolean(cfg.tts?.baseUrl?.trim());
   if (provider === "fish") return Boolean(cfg.tts?.fishKey);
-  return Boolean(elevenLabs(cfg));
+  return false;
 }
 
 /**
@@ -73,7 +72,7 @@ export function voiceConfigured(cfg: AppConfig): boolean {
   }
   if (provider === "chatterbox") return Boolean(cfg.tts?.baseUrl?.trim() && cfg.tts?.voice);
   if (provider === "fish") return Boolean(cfg.tts?.fishKey && cfg.tts?.voice);
-  return Boolean(elevenLabs(cfg) && cfg.tts?.voice);
+  return false;
 }
 
 /**
@@ -93,7 +92,7 @@ export function voiceReady(cfg: AppConfig, voiceId?: string): boolean {
   }
   if (provider === "chatterbox") return Boolean(cfg.tts?.baseUrl?.trim() && (voiceId || cfg.tts?.voice));
   if (provider === "fish") return Boolean(cfg.tts?.fishKey && (voiceId || cfg.tts?.voice));
-  return Boolean(elevenLabs(cfg) && (voiceId || cfg.tts?.voice));
+  return false;
 }
 
 /**
@@ -103,7 +102,6 @@ export function voiceReady(cfg: AppConfig, voiceId?: string): boolean {
  */
 export function describeVoice(cfg: AppConfig) {
   const provider = voiceProvider(cfg);
-  const included = provider === "elevenlabs" && elevenLabs(cfg)?.included === true;
   return {
     configured: providerConfigured(cfg),
     ready: voiceConfigured(cfg),
@@ -112,9 +110,7 @@ export function describeVoice(cfg: AppConfig) {
     baseUrl: provider === "chatterbox" ? (cfg.tts?.baseUrl ?? "") : "",
     model: provider === "gemini" ? (cfg.tts?.model || gemini.DEFAULT_GEMINI_MODEL) : provider === "chatterbox" ? (cfg.tts?.model ?? "") : "",
     ...(provider === "fish" ? { fishModel: cfg.tts?.fishModel ?? fish.DEFAULT_FISH_MODEL } : {}),
-    ...(included ? { included: true as const } : {}),
     ...(cfg.tts?.everyReply ? { everyReply: true as const } : {}),
-    ...(cfg.tts?.hearWith === "elevenlabs" ? { hearWith: "elevenlabs" as const } : {}),
     ...(cfg.tts?.hearWith === "voicestudio"
       ? {
           hearWith: "voicestudio" as const,
@@ -128,14 +124,13 @@ export function describeVoice(cfg: AppConfig) {
 
 /**
  * Verifies an API key with the corresponding speech provider before saving.
- * @param provider The TTS provider name ("elevenlabs" | "fish" | "gemini").
+ * @param provider The TTS provider name ("fish" | "gemini").
  * @param key The API key to test.
  * @returns Result indicating whether the key is valid.
  */
-export function verifyKey(provider: "elevenlabs" | "fish" | "gemini", key: string) {
+export function verifyKey(provider: "fish" | "gemini", key: string) {
   if (provider === "fish") return fish.verifyKey(key);
-  if (provider === "gemini") return gemini.verifyKey(key);
-  return elevenlabs.verifyKey(key);
+  return gemini.verifyKey(key);
 }
 
 /**
@@ -149,7 +144,7 @@ export async function listVoices(
   cfg: AppConfig,
   run?: systemVoices.Runner,
   search?: fish.VoiceSearch,
-): Promise<elevenlabs.Voice[]> {
+): Promise<Voice[]> {
   const provider = voiceProvider(cfg);
   if (provider === "gemini") return cfg.tts?.geminiKey ? gemini.listVoices() : [];
   if (provider === "openai") return cfg.openai?.key ? openai.listVoices() : [];
@@ -164,23 +159,7 @@ export async function listVoices(
     const key = cfg.tts?.fishKey;
     return key ? fish.listVoices(key, search) : [];
   }
-  const credential = elevenLabs(cfg);
-  if (!credential) return [];
-  return elevenlabs.listVoices(credential.token, credential.api, search);
-}
-
-/**
- * Adds a shared community voice from the Voice Library to the user's account.
- * @param cfg The application configuration.
- * @param publicOwnerId Public owner ID of the shared voice.
- * @param voiceId ID of the shared voice to add.
- * @param name Display name for the added voice.
- * @returns Added voice ID.
- */
-export async function addSharedVoice(cfg: AppConfig, publicOwnerId: string, voiceId: string, name: string): Promise<string> {
-  const credential = voiceProvider(cfg) === "elevenlabs" ? elevenLabs(cfg) : null;
-  if (!credential) throw new NoVoiceConfigured("key");
-  return elevenlabs.addSharedVoice(credential.token, credential.api, publicOwnerId, voiceId, name);
+  return [];
 }
 
 /**
@@ -240,11 +219,7 @@ export function speak(cfg: AppConfig, text: string, voiceId?: string, run?: syst
     if (!voice) throw new NoVoiceConfigured("voice");
     return fish.synthesize(text, voice, key, cfg.tts?.fishModel, signal);
   }
-  const credential = elevenLabs(cfg);
-  if (!credential) throw new NoVoiceConfigured("key");
-  const voice = voiceId || cfg.tts?.voice;
-  if (!voice) throw new NoVoiceConfigured("voice");
-  return elevenlabs.synthesize(text, voice, credential.token, credential.api, credential.included, signal).audio;
+  throw new NoVoiceConfigured("key");
 }
 
-export type { Voice } from "./elevenlabs.ts";
+export type { Voice } from "./voice-types.ts";

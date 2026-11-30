@@ -7900,12 +7900,12 @@ describe("harness HTTP API", () => {
     let botId = "";
     try {
       expect((await api("PUT", "/api/config", {
-        tts: { provider: "elevenlabs", voice: "eleven-default" },
+        tts: { provider: "system", voice: "system-default" },
       })).status).toBe(200);
       const created = await api("POST", "/api/bots");
       botId = created.body.bot.id;
       expect((await api("PATCH", `/api/bots/${botId}/profile`, {
-        voice: "eleven-agent",
+        voice: "system-agent",
       })).status).toBe(200);
 
       const changed = await api("PUT", "/api/config", { tts: { provider } });
@@ -7919,7 +7919,7 @@ describe("harness HTTP API", () => {
       expect(disk.tts).toMatchObject({ provider, voice: "" });
     } finally {
       if (botId) await api("DELETE", `/api/bots/${botId}`).catch(() => undefined);
-      await api("PUT", "/api/config", { tts: { provider: "elevenlabs", voice: "" } }).catch(() => undefined);
+      await api("PUT", "/api/config", { tts: { provider: "system", voice: "" } }).catch(() => undefined);
     }
   });
 
@@ -7934,14 +7934,14 @@ describe("harness HTTP API", () => {
       expect(free.body.tts).toMatchObject({ provider: "fish", fishModel: "s2.1-pro-free" });
       expect((await api("PUT", "/api/config", { tts: { fishModel: "s1" } })).status).toBe(400);
 
-      const away = await api("PUT", "/api/config", { tts: { provider: "elevenlabs" } });
+      const away = await api("PUT", "/api/config", { tts: { provider: "system" } });
       expect(away.body.tts).not.toHaveProperty("fishModel");
       const back = await api("PUT", "/api/config", { tts: { provider: "fish" } });
       expect(back.body.tts).toMatchObject({ provider: "fish", fishModel: "s2.1-pro-free" });
       const disk = JSON.parse(readFileSync(join(home, ".sanremes", "config.json"), "utf8"));
       expect(disk.tts).toMatchObject({ provider: "fish", fishModel: "s2.1-pro-free" });
     } finally {
-      await api("PUT", "/api/config", { tts: { provider: "elevenlabs", voice: "", fishModel: "s2.1-pro" } }).catch(() => undefined);
+      await api("PUT", "/api/config", { tts: { provider: "system", voice: "", fishModel: "s2.1-pro" } }).catch(() => undefined);
     }
   });
 
@@ -7952,12 +7952,12 @@ describe("harness HTTP API", () => {
     let blocked = false;
     try {
       expect((await api("PUT", "/api/config", {
-        tts: { provider: "elevenlabs", voice: "eleven-default" },
+        tts: { provider: "system", voice: "system-default" },
       })).status).toBe(200);
       const created = await api("POST", "/api/bots");
       botId = created.body.bot.id;
       expect((await api("PATCH", `/api/bots/${botId}/profile`, {
-        voice: "eleven-agent",
+        voice: "system-agent",
       })).status).toBe(200);
 
       renameSync(botsPath, backupPath);
@@ -7966,18 +7966,18 @@ describe("harness HTTP API", () => {
       const changed = await api("PUT", "/api/config", { tts: { provider: "fish" } });
       expect(changed.status).toBe(500);
       const config = await api("GET", "/api/config");
-      expect(config.body.tts).toMatchObject({ provider: "elevenlabs", voice: "eleven-default" });
+      expect(config.body.tts).toMatchObject({ provider: "system", voice: "system-default" });
       const bot = (await api("GET", "/api/bots?messages=0")).body.bots.find(
         (candidate: { id: string }) => candidate.id === botId,
       );
-      expect(bot).toMatchObject({ voice: "eleven-agent" });
+      expect(bot).toMatchObject({ voice: "system-agent" });
     } finally {
       if (blocked) {
         rmSync(botsPath, { recursive: true, force: true });
         renameSync(backupPath, botsPath);
       }
       if (botId) await api("DELETE", `/api/bots/${botId}`).catch(() => undefined);
-      await api("PUT", "/api/config", { tts: { provider: "elevenlabs", voice: "" } }).catch(() => undefined);
+      await api("PUT", "/api/config", { tts: { provider: "system", voice: "" } }).catch(() => undefined);
     }
   });
 

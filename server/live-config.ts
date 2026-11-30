@@ -5,11 +5,11 @@ export const LIVE_KEY_NEEDS_ENDPOINT = "Save the Azure endpoint first: a Live ke
 export const LIVE_KEY_NEEDS_CUSTOM_ENDPOINT = "Save the custom endpoint first: a Live key works only with the endpoint it was saved for.";
 const NOWHERE = "nowhere";
 
-/** Live calls: `key` is a key for Live calls only; with `provider` "openai" (the default) a call without one uses `openai.key`, with "azure" it is the Azure resource's key and is required, with "fish", "gemini" or "elevenlabs" it is not used: Fish Audio calls use the Fish Audio key (`tts.fishKey`), Gemini calls the Gemini key (`tts.geminiKey`) and ElevenLabs calls the ElevenLabs key (`tts.key`). `keyFor` says where `key` may go (`liveKeyTarget`): the server sets it when the key is saved and never takes it from a request; absent, the key is from before Azure was offered, so OpenAI's. `azureEndpoint` is the resource URL and `azureDeployment` the gpt-live-1 deployment name; with "custom", `key` is the key of the OpenAI-compatible server at `customEndpoint` and is required, and `customModel` its model. `fishAgentId` is the Fish Audio agent a "fish" call starts, which the harness sets up on the account of the key whose `fishKeyPrint` is `fishAgentFor`; without `fishAgentFor` (an operator's SANREMES_FISH_LIVE_AGENT_ID) it is used with any key, and `fishAgentLanguage` is the language the harness last set it to speak (absent: English, as agents were first set up). `elevenlabsAgentId` and `elevenlabsAgentFor` are the same for an "elevenlabs" call's ElevenLabs agent. `voice` is a GPT-Live voice, `geminiVoice` a Gemini Live voice. */
+/** Live calls: `key` is a key for Live calls only; with `provider` "openai" (the default) a call without one uses `openai.key`, with "azure" it is the Azure resource's key and is required, with "fish" or "gemini" it is not used: Fish Audio calls use the Fish Audio key (`tts.fishKey`) and Gemini calls the Gemini key (`tts.geminiKey`). `keyFor` says where `key` may go (`liveKeyTarget`): the server sets it when the key is saved and never takes it from a request; absent, the key is from before Azure was offered, so OpenAI's. `azureEndpoint` is the resource URL and `azureDeployment` the gpt-live-1 deployment name; with "custom", `key` is the key of the OpenAI-compatible server at `customEndpoint` and is required, and `customModel` its model. `fishAgentId` is the Fish Audio agent a "fish" call starts, which the harness sets up on the account of the key whose `fishKeyPrint` is `fishAgentFor`; without `fishAgentFor` (an operator's SANREMES_FISH_LIVE_AGENT_ID) it is used with any key, and `fishAgentLanguage` is the language the harness last set it to speak (absent: English, as agents were first set up). `voice` is a GPT-Live voice, `geminiVoice` a Gemini Live voice. */
 export const liveConfigSchema = z.object({
   key: z.string().optional(),
   keyFor: z.string().max(300).optional(),
-  provider: z.enum(["openai", "azure", "fish", "gemini", "elevenlabs", "custom"]).optional(),
+  provider: z.enum(["openai", "azure", "fish", "gemini", "custom"]).optional(),
   azureEndpoint: z.string().trim().max(300).optional(),
   azureDeployment: z.string().trim().max(64).optional(),
   customEndpoint: z.string().trim().max(300).optional(),
@@ -17,8 +17,6 @@ export const liveConfigSchema = z.object({
   fishAgentId: z.string().trim().max(128).optional(),
   fishAgentFor: z.string().max(64).optional(),
   fishAgentLanguage: z.string().max(8).optional(),
-  elevenlabsAgentId: z.string().trim().max(128).optional(),
-  elevenlabsAgentFor: z.string().max(64).optional(),
   voice: z.string().trim().max(40).regex(/^[a-z]*$/, "a Live voice is a lowercase built-in voice name").optional(),
   geminiVoice: z.string().trim().max(40).regex(/^[A-Za-z]*$/, "a Gemini Live voice is a built-in voice name").optional(),
   readTypedReplies: z.boolean().optional(),
@@ -28,7 +26,7 @@ export const liveConfigSchema = z.object({
 export interface LiveConfig {
   key?: string;
   keyFor?: string;
-  provider?: "openai" | "azure" | "fish" | "gemini" | "elevenlabs" | "custom";
+  provider?: "openai" | "azure" | "fish" | "gemini" | "custom";
   azureEndpoint?: string;
   azureDeployment?: string;
   customEndpoint?: string;
@@ -36,8 +34,6 @@ export interface LiveConfig {
   fishAgentId?: string;
   fishAgentFor?: string;
   fishAgentLanguage?: string;
-  elevenlabsAgentId?: string;
-  elevenlabsAgentFor?: string;
   voice?: string;
   geminiVoice?: string;
   readTypedReplies?: boolean;
@@ -45,7 +41,7 @@ export interface LiveConfig {
 }
 
 /** Where a key saved now may go: "openai", "azure:<host>" or "custom:<host>"; null while Azure or a custom endpoint is chosen
- * with no endpoint to tie it to. Fish Audio, Gemini and ElevenLabs calls never use this key, so with any of them chosen it stays OpenAI's. */
+ * with no endpoint to tie it to. Fish Audio and Gemini calls never use this key, so with either chosen it stays OpenAI's. */
 export function liveKeyTarget(live: LiveConfig | undefined): string | null {
   if (live?.provider !== "azure" && live?.provider !== "custom") return "openai";
   try {
@@ -85,7 +81,7 @@ export function liveConfigWithEnv(live: LiveConfig | undefined, env: NodeJS.Proc
     next.key = envKey;
   }
   const provider = env.SANREMES_LIVE_PROVIDER?.trim().toLowerCase();
-  if (provider === "openai" || provider === "azure" || provider === "fish" || provider === "gemini" || provider === "elevenlabs" || provider === "custom") next.provider = provider;
+  if (provider === "openai" || provider === "azure" || provider === "fish" || provider === "gemini" || provider === "custom") next.provider = provider;
   if (env.SANREMES_AZURE_OPENAI_LIVE_ENDPOINT !== undefined) next.azureEndpoint = env.SANREMES_AZURE_OPENAI_LIVE_ENDPOINT.trim();
   if (env.SANREMES_AZURE_OPENAI_LIVE_DEPLOYMENT !== undefined) next.azureDeployment = env.SANREMES_AZURE_OPENAI_LIVE_DEPLOYMENT.trim();
   if (env.SANREMES_CUSTOM_LIVE_ENDPOINT !== undefined) next.customEndpoint = env.SANREMES_CUSTOM_LIVE_ENDPOINT.trim();

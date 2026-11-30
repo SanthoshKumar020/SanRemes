@@ -30,7 +30,6 @@ beforeAll(async () => {
     entered(res);
   });
   providerUrl = await listen(provider);
-  vi.stubEnv("SANREMES_ELEVENLABS_API", `${providerUrl}/v1`);
   vi.stubEnv("SANREMES_FISH_AUDIO_API", providerUrl);
   vi.stubEnv("SANREMES_XAI_TTS_API", `${providerUrl}/v1`);
   vi.stubEnv("SANREMES_GEMINI_TTS_API", providerUrl);
@@ -57,13 +56,13 @@ afterAll(async () => {
 });
 
 describe("stopping read aloud", () => {
-  it.each(["elevenlabs", "fish", "gemini", "xai", "chatterbox"] as const)(
+  it.each(["fish", "gemini", "xai", "chatterbox"] as const)(
     "closes the in-flight %s request when the reader disconnects", async (kind) => {
       config = {
         xai: { key: "local-fixture-only" },
         tts: {
           provider: kind, voice: kind === "gemini" ? "Kore" : "test-voice", baseUrl: providerUrl,
-          key: "local-fixture-only", fishKey: "local-fixture-only", geminiKey: "local-fixture-only",
+          fishKey: "local-fixture-only", geminiKey: "local-fixture-only",
         },
       };
       const receiving = new Promise<ServerResponse>((resolve) => { entered = resolve; });

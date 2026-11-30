@@ -50,22 +50,20 @@ export interface LiveCallRecord {
   endReason: LiveEndReason;
   /** only when LLM thread titles are on and the engine can generateText */
   title?: string;
-  /** what the bot said aloud, in order; absent when the voice session sent no words (Fish, Gemini, ElevenLabs) */
+  /** what the bot said aloud, in order; absent when the voice session sent no words (Fish, Gemini) */
   spoken?: LiveSpokenLine[];
 }
 
 /** Who runs a Live call's voice session: OpenAI itself, a GPT-Live deployment on the user's own Azure OpenAI / Foundry
  * resource, a Fish Audio Live 3 agent the harness sets up on the person's Fish Audio account, whose session the client joins with Fish's SDK,
- * the Gemini Live API on the person's Gemini key, which the client reaches with a single-use token the harness creates, or an
- * ElevenLabs agent the harness sets up on the person's ElevenLabs account, which the client reaches with a signed URL, or
+ * the Gemini Live API on the person's Gemini key, which the client reaches with a single-use token the harness creates, or
  * "custom": an OpenAI-compatible server the person names (a gateway that serves the GPT-Live API), reached like OpenAI. */
-export type LiveProvider = "openai" | "azure" | "fish" | "gemini" | "elevenlabs" | "custom";
+export type LiveProvider = "openai" | "azure" | "fish" | "gemini" | "custom";
 
 /** `live`: the key saved for Live calls only; `openai`: the OpenAI API key from Settings → AI & models → Other services, used when there is no `live` key;
  * `fishAudio`: the Fish Audio key from Settings → AI & models → Other services, the only key a Fish Audio call uses;
- * `gemini`: the Gemini key from Settings → AI & models → Other services, the only key a Gemini call uses;
- * `elevenlabs`: the person's own ElevenLabs key from Settings → AI & models → Other services, the only key an ElevenLabs call uses. */
-export type LiveKeySource = "live" | "openai" | "fishAudio" | "gemini" | "elevenlabs";
+ * `gemini`: the Gemini key from Settings → AI & models → Other services, the only key a Gemini call uses. */
+export type LiveKeySource = "live" | "openai" | "fishAudio" | "gemini";
 
 /** Non-secret Live settings, as GET /api/config and PATCH /api/live/settings report them. */
 export interface LiveSettings {
@@ -73,7 +71,7 @@ export interface LiveSettings {
   configured: boolean;
   keySource?: LiveKeySource;
   /** Absent means "openai". With "azure" or "custom" only the `live` key is used, with "fish" only the Fish Audio key, with "gemini" only the
-   * Gemini key and with "elevenlabs" only the ElevenLabs key, never the OpenAI API key. */
+   * Gemini key, never the OpenAI API key. */
   provider?: LiveProvider;
   /** The Azure resource endpoint as saved, e.g. `https://my-resource.openai.azure.com`. Not a secret. */
   azureEndpoint?: string;
@@ -131,28 +129,7 @@ export interface LiveGeminiTransport {
   relayToken: string;
 }
 
-/** An ElevenLabs agent conversation the client opens itself: `signed_url` is a short-lived WebSocket URL ElevenLabs signed for
- * the harness's agent, and `instructions` the system prompt the client sends as the conversation's prompt override. Holds no
- * API key. */
-export interface LiveElevenLabsSession {
-  /** The harness's own id for the call's relay; ElevenLabs names the conversation only once the client connects. */
-  session_id: string;
-  signed_url: string;
-  instructions: string;
-  /** The bot's own ElevenLabs voice, sent as the conversation's voice override; absent when the call keeps the agent's voice. */
-  voice_id?: string;
-  /** ISO time by which the client must connect */
-  expires_at: string;
-}
-
-/** An "elevenlabs" call's transport, answered only to the client that started the call; it relays as a "fish" call does. */
-export interface LiveElevenLabsTransport {
-  type: "elevenlabs";
-  session: LiveElevenLabsSession;
-  relayToken: string;
-}
-
-/** What the client of a "fish", "gemini" or "elevenlabs" call reports on POST /api/live/relay. Times are ms since the client joined the session. */
+/** What the client of a "fish" or "gemini" call reports on POST /api/live/relay. Times are ms since the client joined the session. */
 export type LiveFishRelayEvent =
   | { type: "connected" }
   | { type: "heard"; text: string; startMs: number; endMs: number }
@@ -161,7 +138,7 @@ export type LiveFishRelayEvent =
   | { type: "ended"; reason: string }
   | { type: "error"; code: string };
 
-/** What the harness hands the client of a relayed ("fish", "gemini" or "elevenlabs") call: words for the agent to speak or know (`kind` as on GPT-Live), or the end of the call. */
+/** What the harness hands the client of a relayed ("fish" or "gemini") call: words for the agent to speak or know (`kind` as on GPT-Live), or the end of the call. */
 export type LiveFishRelayCommand =
   | { type: "append"; kind: "instructions" | "thinking" | "commentary"; content: string; delegationId: string | null }
   | { type: "close" };

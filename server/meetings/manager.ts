@@ -76,7 +76,6 @@ const SEND_WAIT_MS = 25_000;
 const KEEP_ENDED = 200;
 const INLINE_CHARS = 60_000;
 /** What a Cloud whose included transcription refused can do instead: never taken without the person asking. */
-export const LOCAL_OFFER = "To transcribe on the cloud computer itself instead (slower, set up once, about a minute), ask me to join again with local transcription.";
 /** Read through a function: a handled event changes the phase under a narrowed check. */
 const isEnded = (record: MeetingRecord) => record.phase === "ended";
 
@@ -165,19 +164,6 @@ export function createMeetings(deps: MeetingDeps) {
     deps.card.update(record);
   };
 
-  async function grant(record: MeetingRecord, computer: MeetingComputer): Promise<void> {
-    const source = deps.speech(record);
-    if (source.kind !== "relay" && source.kind !== "eleven") return;
-    try {
-      await deps.engine.supply(computer, record.id, await source.grant());
-      problem(record, undefined);
-    } catch (error) {
-      const text = error instanceof Error ? error.message : String(error);
-      deps.log(`meeting ${record.id}: no speech token: ${text}`);
-      problem(record, text);
-    }
-  }
-
   /** Each utterance the computer sent back, transcribed here in order and its words handed back. */
   function transcribe(record: MeetingRecord, computer: MeetingComputer, chunk: { start: number; b64: string }): void {
     const source = deps.speech(record);
@@ -228,9 +214,6 @@ export function createMeetings(deps: MeetingDeps) {
         break;
       case "sent":
         sends.get(`${record.id}:${event.id}`)?.({ ok: event.ok, ...(event.error ? { error: event.error } : {}) });
-        break;
-      case "need_token":
-        await grant(record, computer);
         break;
       case "audio":
         transcribe(record, computer, event);
@@ -287,13 +270,7 @@ export function createMeetings(deps: MeetingDeps) {
     try {
       const speech = deps.speech(record);
       record.speech = speech.kind;
-      let grant: SpeechGrant;
-      try {
-        grant = speech.kind === "relay" || speech.kind === "eleven" ? await speech.grant() : { kind: speech.kind };
-      } catch (error) {
-        const said = error instanceof Error ? error.message : String(error);
-        return end(record, "speech_unavailable", speech.kind === "relay" ? `${said} ${LOCAL_OFFER}` : said);
-      }
+      const grant: SpeechGrant = { kind: speech.kind };
       const computer = await deps.computerFor(record);
       if ("error" in computer) return end(record, "join_failed", computer.error);
       record.boxId = computer.boxId;

@@ -1,5 +1,5 @@
 // Every credential on the keys page, saved through a real server the way its row saves it, read back from GET
-// /api/config and shown masked. The services that check a key before it is kept (Boat, Composio, ElevenLabs, Fish Audio
+// /api/config and shown masked. The services that check a key before it is kept (Boat, Composio, Fish Audio,
 // the decision models and Postiz) answer from one loopback stand-in, so nothing leaves this machine.
 import { spawn, type ChildProcess } from "node:child_process";
 import { randomBytes } from "node:crypto";
@@ -26,7 +26,7 @@ const { setLocale } = await import("@/lib/i18n");
 
 const ROOT = new URL("../..", import.meta.url);
 const ACCOUNT_ID = "0123456789abcdef0123456789abcdef";
-const PREFIX: Record<string, string> = { box: "boat_", composio: "ak_", elevenlabs: "sk_" };
+const PREFIX: Record<string, string> = { box: "boat_", composio: "ak_" };
 const EXTRA_PATCH: Record<string, (key: string) => Record<string, unknown>> = {
   workersAi: (key) => ({ decider: { workersAiToken: key, workersAiAccountId: ACCOUNT_ID } }),
   imageCustom: (key) => ({ imageGen: { customApiKey: key } }),
@@ -106,7 +106,6 @@ beforeAll(async () => {
       }
       return reply(200, { text: "hello from deepseek", request_id: "fixture", duration_ms: 1000 });
     }
-    if (url.startsWith("/eleven/voices")) return reply(200, { voices: [] });
     if (url.startsWith("/fish/model")) return reply(200, { items: [], total: 0 });
     return reply(404, { error: "not in the stand-in" });
   });
@@ -122,7 +121,7 @@ beforeAll(async () => {
     ...verificationServerEnvironment({}, fixture.info.dataDir, Number(new URL(fixture.info.url).port)),
     SANREMES_BOAT_API: origin, SANREMES_COMPOSIO_API: `${origin}/composio`, SANREMES_COMPOSIO_TOOLKITS_API: `${origin}/composio`,
     SANREMES_GEMINI_TTS_API: `${origin}/gemini`, SANREMES_DEEPSEEK_SPEECH_API: `${origin}/deepseek`,
-    SANREMES_ELEVENLABS_API: `${origin}/eleven`, SANREMES_FISH_AUDIO_API: `${origin}/fish`, SANREMES_POSTIZ_CLOUD_URL: `${origin}/postiz`,
+    SANREMES_FISH_AUDIO_API: `${origin}/fish`, SANREMES_POSTIZ_CLOUD_URL: `${origin}/postiz`,
   };
   const log = openSync(fixture.info.logPath, "a", 0o600);
   server = spawn(process.execPath, verificationServerArgs(env), { cwd: fileURLToPath(ROOT), env, stdio: ["ignore", log, log] });
@@ -147,7 +146,7 @@ it("saves every kind of credential, reads it back and shows it masked to its las
   setLocale("en");
   expect(saveds.map((entry) => entry.id)).toEqual([
     "openai", "anthropic", "xai", "openrouter", "mistral", "cerebras", "groq", "greenference", "modelgo", "meta", "deepseek", "opencodeGo", "openaiCompat",
-    "liveKey", "elevenlabs", "geminiTts", "fishAudio", "box", "composio", "treg", "postiz", "jev", "openrouterHelper", "workersAi", "imageOpenai", "imageCustom",
+    "liveKey", "geminiTts", "fishAudio", "box", "composio", "treg", "postiz", "jev", "openrouterHelper", "workersAi", "imageOpenai", "imageCustom",
   ]);
   for (const storage of ["", "?secretStorage=external"]) {
     for (const entry of saveds) {
@@ -175,7 +174,7 @@ it("saves every kind of credential, reads it back and shows it masked to its las
     }
   }
   expect(stubCalls).toEqual(expect.arrayContaining([
-    "GET /sandboxes", "POST /composio/tool_router/session", "GET /eleven/voices", "GET /fish/model", "POST /jev/v1/systemone", "POST /alpha/decisions", "POST /postiz/mcp",
+    "GET /sandboxes", "POST /composio/tool_router/session", "GET /fish/model", "POST /jev/v1/systemone", "POST /alpha/decisions", "POST /postiz/mcp",
   ]));
 }, hostTimeout(180_000));
 
@@ -206,7 +205,7 @@ it("speaks and hears through DeepSeek with the existing DeepSeek key on the isol
   const speak = (body: unknown) => fetch(`${fixture.info.url}/api/tts/speak`, { method: "POST", headers: { "content-type": "application/json", origin: fixture.info.url }, body: JSON.stringify(body) });
   const hear = (audio: Buffer) => fetch(`${fixture.info.url}/api/tts/transcribe`, { method: "POST", headers: { "content-type": "audio/wav", origin: fixture.info.url }, body: audio });
   deepseekCalls.length = 0;
-  expect((await call("PUT", "/api/config", { tts: { provider: "elevenlabs" }, deepseek: { key: "fixture-deepseek-secret" } })).status).toBe(200);
+  expect((await call("PUT", "/api/config", { tts: { provider: "system" }, deepseek: { key: "fixture-deepseek-secret" } })).status).toBe(200);
   const chosen = (await call("PUT", "/api/config", { tts: { provider: "deepseek", fishKey: "" } })).body;
   expect(chosen.tts).toMatchObject({ provider: "deepseek", configured: true, ready: true, voice: "stella" });
   expect(JSON.stringify(chosen)).not.toContain("fixture-deepseek-secret");
@@ -219,7 +218,7 @@ it("speaks and hears through DeepSeek with the existing DeepSeek key on the isol
   expect(sample.headers.get("content-type")).toBe("audio/wav");
   expect(Buffer.from(await sample.arrayBuffer()).equals(pcmWav(0.25, 24_000))).toBe(true);
   expect(JSON.parse(deepseekCalls.at(-1)!.body.toString())).toEqual({ text: "Hello from the fixture", voice_id: "stella", format: "wav", filter_markdown: true });
-  expect((await speak({ text: "Fallback", voiceId: "elevenlabs-voice" })).status).toBe(200);
+  expect((await speak({ text: "Fallback", voiceId: "some-other-voice" })).status).toBe(200);
   expect(JSON.parse(deepseekCalls.at(-1)!.body.toString()).voice_id).toBe("tide");
   const refused = await speak({ text: "please refuse this" });
   expect(refused.status).toBe(502);

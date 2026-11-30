@@ -24,7 +24,7 @@ describe("workspace credential migration", () => {
     const config = {
       xai: { key: "xai-secret", url: "https://api.example.test/v1" },
       box: { token: "boat-secret" },
-      tts: { key: "tts-secret", fishKey: "fish-secret", voice: "narrator" },
+      tts: { fishKey: "fish-secret", voice: "narrator" },
       imageGen: { key: "image-secret" },
       opencodeGo: { apiKey: "ocg-secret" },
       profile: { name: "Ada" },
@@ -35,7 +35,6 @@ describe("workspace credential migration", () => {
     expect(result.credentials).toEqual({
       xaiApiKey: "xai-secret",
       boxToken: "boat-secret",
-      ttsKey: "tts-secret",
       fishAudioKey: "fish-secret",
       opencodeGoApiKey: "ocg-secret",
       openaiImageApiKey: "image-secret",
@@ -77,7 +76,7 @@ describe("workspace credential migration", () => {
 
   it("is idempotent: a second boot over migrated output changes nothing", () => {
     const first = migrateWorkspaceCredentials(
-      { xai: { key: "xai-secret" }, tts: { key: "tts-secret", voice: "narrator" } },
+      { xai: { key: "xai-secret" }, tts: { fishKey: "fish-secret", voice: "narrator" } },
       {},
     );
     const second = migrateWorkspaceCredentials(first.config, first.credentials);
@@ -99,11 +98,11 @@ describe("workspace credential migration", () => {
   it("treats an empty saved value as no information and keeps the stored secret", () => {
     // The packaged app tombstones every external-mode save as "" in config.json while the key goes to credentials.bin.
     const result = migrateWorkspaceCredentials(
-      { xai: { key: "" }, tts: { key: "   " } },
-      { xaiApiKey: "xai-OLD", ttsKey: "tts-OLD", boxToken: "box-keep" },
+      { xai: { key: "" }, tts: { fishKey: "   " } },
+      { xaiApiKey: "xai-OLD", fishAudioKey: "fish-OLD", boxToken: "box-keep" },
     );
     expect(result.credentialsChanged).toBe(false);
-    expect(result.credentials).toEqual({ xaiApiKey: "xai-OLD", ttsKey: "tts-OLD", boxToken: "box-keep" });
+    expect(result.credentials).toEqual({ xaiApiKey: "xai-OLD", fishAudioKey: "fish-OLD", boxToken: "box-keep" });
     expect(result.config).toEqual({ xai: {}, tts: {} });
     expect(result.configChanged).toBe(true);
   });
@@ -142,7 +141,6 @@ describe("workspace credential env", () => {
       workspaceCredentialEnv({
         xaiApiKey: "xai-secret",
         boxToken: "boat-secret",
-        ttsKey: "tts-secret",
         fishAudioKey: "fish-secret",
         opencodeGoApiKey: "ocg-secret",
         openaiImageApiKey: "image-secret",
@@ -151,7 +149,6 @@ describe("workspace credential env", () => {
     ).toEqual({
       XAI_API_KEY: "xai-secret",
       BOX_TOKEN: "boat-secret",
-      SANREMES_TTS_KEY: "tts-secret",
       SANREMES_FISH_AUDIO_API_KEY: "fish-secret",
       OPENCODE_API_KEY: "ocg-secret",
       SANREMES_OPENAI_IMAGE_KEY: "image-secret",

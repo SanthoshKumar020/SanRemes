@@ -110,11 +110,11 @@ export async function verifyWorkspaceBackup(report: (event: unknown) => void = (
     // saves deliberately contact the provider, so seed only this owned file.
     const configPath = join(source.info.dataDir, "config.json");
     const savedConfig = JSON.parse(readFileSync(configPath, "utf8"));
-    savedConfig.tts = { ...savedConfig.tts, key: "fixture-voice-key" };
+    savedConfig.tts = { ...savedConfig.tts, fishKey: "fixture-voice-key" };
     writeFileSync(configPath, JSON.stringify(savedConfig), { mode: 0o600 });
     const destinationConfigPath = join(destination.info.dataDir, "config.json");
     const destinationConfig = JSON.parse(readFileSync(destinationConfigPath, "utf8"));
-    destinationConfig.tts = { key: "destination-voice-key", provider: "elevenlabs", voice: "destination-voice" };
+    destinationConfig.tts = { fishKey: "destination-voice-key", provider: "fish", voice: "destination-voice" };
     writeFileSync(destinationConfigPath, JSON.stringify(destinationConfig), { mode: 0o600 });
 
     // A reviewed skill and memory seed are written only into our fixture;
