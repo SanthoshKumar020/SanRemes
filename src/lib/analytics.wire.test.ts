@@ -4,7 +4,7 @@
 import { gunzipSync } from "node:zlib";
 import { expect, it, vi } from "vitest";
 
-const TOKEN = "phc_m2hP39w8y2gLPvHgDvSXAu6xcZ3agjf4ruL56rGcMZEe";
+const TOKEN = "phc_test_wire_only_not_a_real_key";
 const STORED = `ph_${TOKEN}_posthog`;
 const FIRST_PAGE = "https://first-tenant.sanremes.invalid/rooms/FIRST-ROOM?share-computer=FIRST-COMPUTER&utm_source=first-campaign";
 const REFERRER = "https://referrer.example/search?q=SECRET-REFERRER";
@@ -49,6 +49,7 @@ function memoryStorage(seed: Record<string, string> = {}) {
 }
 
 // posthog-js reads these when its module loads, so they are in place before analytics.ts imports it.
+vi.stubEnv("VITE_POSTHOG_KEY", TOKEN);
 vi.stubGlobal("fetch", async (input: unknown, init?: { body?: unknown }) => {
   const url = String((input as { url?: string })?.url ?? input);
   sent.push({ url, body: init?.body });
@@ -103,6 +104,7 @@ it("sends events without any stored or current address, polls nothing, and sends
   vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "setInterval", "clearInterval"] });
   try {
     const analytics = await import("./analytics");
+    analytics.setAnalyticsEnabled(true);
     await analytics.initAnalytics();
     analytics.track("app_snapshot", { bots: 3 });
     await minutes(11);

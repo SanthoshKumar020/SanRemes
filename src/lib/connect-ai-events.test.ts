@@ -34,7 +34,9 @@ const sent = (event: string) => ph.captured.filter((entry) => entry.event === ev
 beforeEach(async () => {
   store.clear();
   ph.captured = [];
-  const { initAnalytics } = await import("./analytics");
+  vi.stubEnv("VITE_POSTHOG_KEY", "phc_test_key_for_analytics");
+  const { initAnalytics, setAnalyticsEnabled } = await import("./analytics");
+  setAnalyticsEnabled(true);
   await initAnalytics();
 });
 

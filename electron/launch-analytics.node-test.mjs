@@ -4,12 +4,12 @@ import { createLaunchAnalytics, launchAnalyticsAllowed } from "./launch-analytic
 
 const ON = { packaged: true, env: {} };
 
-function launch({ choice = null, lastVersion = null, version = "0.1.170", packaged = true, env = {}, platform = "darwin" } = {}) {
+function launch({ choice = true, lastVersion = null, version = "0.1.170", packaged = true, env = {}, platform = "darwin", token = "phc_test_launch_key" } = {}) {
   const sent = [];
   let clock = 1_000;
   const analytics = createLaunchAnalytics({
     fetch: async (url, init) => { sent.push({ url, init, body: JSON.parse(init.body) }); return { ok: true }; },
-    choice: () => choice, lastVersion, version, platform, packaged, env, now: () => clock, id: "launch-id",
+    choice: () => choice, lastVersion, version, platform, packaged, env, token, now: () => clock, id: "launch-id",
   });
   return { analytics, sent, tick: (ms) => { clock += ms; } };
 }
@@ -25,6 +25,7 @@ test("each stage of one launch is sent once, under that launch's own id, with no
   analytics.stage("window_shown", { reason: "painted" });
   assert.deepEqual(sent.map(({ body }) => body.properties.stage), ["started", "server_spawned", "server_ready", "window_shown"]);
   assert.equal(sent[0].url, "https://us.i.posthog.com/i/v0/e/");
+  assert.equal(sent[0].body.api_key, "phc_test_launch_key");
   const [first, , ready, shown] = sent.map(({ body }) => body);
   assert.equal(first.event, "desktop_launch");
   assert.equal(first.distinct_id, "launch-id");
@@ -60,19 +61,25 @@ test("nothing is sent with the switch off, in development, under the smoke tests
   }
 });
 
-test("with no choice kept, only a first launch or one after a version that kept page opt-outs sends", () => {
+test("with no choice kept, nothing is sent, not even on a first launch", () => {
   assert.equal(launchAnalyticsAllowed({ ...ON, choice: true, firstLaunch: false, lastVersion: "0.1.1" }), true);
   assert.equal(launchAnalyticsAllowed({ ...ON, choice: false, firstLaunch: true, lastVersion: null }), false);
-  assert.equal(launchAnalyticsAllowed({ ...ON, choice: null, firstLaunch: true, lastVersion: null }), true);
-  assert.equal(launchAnalyticsAllowed({ ...ON, choice: null, firstLaunch: false, lastVersion: "0.1.113" }), true);
-  assert.equal(launchAnalyticsAllowed({ ...ON, choice: null, firstLaunch: false, lastVersion: "0.2.0" }), true);
-  assert.equal(launchAnalyticsAllowed({ ...ON, choice: null, firstLaunch: false, lastVersion: "0.1.112" }), false);
+  assert.equal(launchAnalyticsAllowed({ ...ON, choice: null, firstLaunch: true, lastVersion: null }), false);
+  assert.equal(launchAnalyticsAllowed({ ...ON, choice: null, firstLaunch: false, lastVersion: "0.1.113" }), false);
+  assert.equal(launchAnalyticsAllowed({ ...ON, choice: null, firstLaunch: false, lastVersion: "0.2.0" }), false);
   assert.equal(launchAnalyticsAllowed({ ...ON, choice: null, firstLaunch: false, lastVersion: "garbage" }), false);
+});
+
+test("nothing is sent without a key, even when the switch is on", () => {
+  const { analytics, sent } = launch({ token: "" });
+  analytics.stage("started");
+  analytics.stage("server_failed");
+  assert.equal(sent.length, 0);
 });
 
 test("a send that throws or rejects never reaches the launch", async () => {
   for (const fetch of [() => { throw new Error("offline"); }, async () => { throw new Error("offline"); }]) {
-    const analytics = createLaunchAnalytics({ fetch, choice: () => true, lastVersion: null, version: "1.0.0", platform: "win32", packaged: true, env: {} });
+    const analytics = createLaunchAnalytics({ fetch, choice: () => true, lastVersion: null, version: "1.0.0", platform: "win32", packaged: true, env: {}, token: "phc_test_launch_key" });
     assert.doesNotThrow(() => analytics.stage("started"));
   }
   await new Promise((resolve) => setImmediate(resolve));

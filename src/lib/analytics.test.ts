@@ -11,6 +11,7 @@ const ph = vi.hoisted(() => {
     initThrows: false,
     storedOptOut: false,
     calls: [] as string[],
+    tokens: [] as string[],
     captured: [] as Array<{ event: string; props: unknown }>,
     options: [] as Record<string, unknown>[],
     registered: [] as Record<string, unknown>[],
@@ -22,9 +23,10 @@ const ph = vi.hoisted(() => {
       let optedOut = ph.storedOptOut;
       return {
         default: {
-          init: (_token: string, options: Record<string, unknown>) => {
+          init: (token: string, options: Record<string, unknown>) => {
             if (ph.initThrows) throw new Error("init failed");
             ph.calls.push("init");
+            ph.tokens.push(token);
             ph.options.push(options);
           },
           has_opted_out_capturing: () => optedOut,
@@ -68,20 +70,33 @@ beforeEach(() => {
   ph.initThrows = false;
   ph.storedOptOut = false;
   ph.calls = [];
+  ph.tokens = [];
   ph.captured = [];
   ph.options = [];
   ph.registered = [];
   ph.unregistered = [];
   ph.optIns = [];
+  vi.stubEnv("VITE_POSTHOG_KEY", "phc_test_key_for_analytics");
 });
 // Restored in afterEach: an inline restore would be skipped when an assertion fails mid-test.
-afterEach(() => vi.stubGlobal("localStorage", baseStorage));
+afterEach(() => {
+  vi.stubGlobal("localStorage", baseStorage);
+  vi.unstubAllEnvs();
+});
 
 // resetModules keeps the mocked posthog-js cached, so it is registered again and `loads` counts this graph only.
 async function freshAnalytics() {
   vi.resetModules();
   vi.doMock("posthog-js", () => ph.module());
   return import("./analytics");
+}
+
+// Analytics is off by default: the tests that exercise a running client record an opt-in, without starting the
+// load — the test itself decides when initAnalytics runs, and a stored opt-out stays an opt-out.
+async function freshOptedInAnalytics() {
+  const fresh = await freshAnalytics();
+  if (!store.has("sanremes-analytics-opt-out")) store.set("sanremes-analytics-opt-out", "0");
+  return fresh;
 }
 
 const OPENED = ["init", "register", "capture app_first_open", "capture app_opened"];
@@ -105,8 +120,8 @@ describe("optAction", () => {
 });
 
 describe("the stored choice", () => {
-  it("is on for a fresh install", () => {
-    expect(analyticsEnabled()).toBe(true);
+  it("is off for a fresh install", () => {
+    expect(analyticsEnabled()).toBe(false);
   });
 
   it("survives a restart once opted out", () => {
@@ -138,7 +153,8 @@ describe("the stored choice", () => {
     expect(store.get("sanremes-installed")).toBeUndefined();
   });
 
-  it("treats unusable storage as a fresh install rather than failing", () => {
+  it("treats unusable storage as a fresh install rather than failing", async () => {
+    const fresh = await freshAnalytics();
     vi.stubGlobal("localStorage", {
       getItem: () => {
         throw new Error("denied");
@@ -147,8 +163,38 @@ describe("the stored choice", () => {
         throw new Error("denied");
       },
     });
-    expect(analyticsEnabled()).toBe(true);
-    expect(() => setAnalyticsEnabled(false)).not.toThrow();
+    expect(fresh.analyticsEnabled()).toBe(false);
+    expect(() => fresh.setAnalyticsEnabled(false)).not.toThrow();
+  });
+});
+
+describe("the key and the opt-in", () => {
+  it("sends nothing on a fresh install even with a key, until the switch is turned on", async () => {
+    const fresh = await freshAnalytics();
+    expect(fresh.analyticsEnabled()).toBe(false);
+    await fresh.initAnalytics();
+    fresh.track("onboarding_step");
+    expect(ph.loads).toBe(0);
+    expect(ph.calls).toEqual([]);
+  });
+
+  it("sends nothing when switched on with no key configured", async () => {
+    vi.unstubAllEnvs();
+    const fresh = await freshAnalytics();
+    expect(fresh.analyticsToken()).toBe("");
+    fresh.setAnalyticsEnabled(true);
+    await fresh.initAnalytics();
+    fresh.track("onboarding_step");
+    expect(ph.loads).toBe(0);
+    expect(ph.calls).toEqual([]);
+  });
+
+  it("initialises with the configured key, never a shipped one", async () => {
+    const fresh = await freshAnalytics();
+    expect(fresh.analyticsToken()).toBe("phc_test_key_for_analytics");
+    fresh.setAnalyticsEnabled(true);
+    await fresh.initAnalytics();
+    expect(ph.tokens).toEqual(["phc_test_key_for_analytics"]);
   });
 });
 
@@ -169,14 +215,14 @@ describe("initAnalytics while opted out", () => {
 
 describe("loading the client", () => {
   it("leaves posthog-js out of the startup bundle until initAnalytics runs", async () => {
-    const fresh = await freshAnalytics();
+    const fresh = await freshOptedInAnalytics();
     expect(ph.loads).toBe(0);
     await fresh.initAnalytics();
     expect(ph.loads).toBe(1);
   });
 
   it("says which app sent every event, and from which page, before the first one", async () => {
-    const fresh = await freshAnalytics();
+    const fresh = await freshOptedInAnalytics();
     await fresh.initAnalytics();
     expect(ph.registered).toEqual([{ app_version: appVersion(), surface: "server", platform: "browser" }]);
     expect(appVersion()).toMatch(/^\d+\.\d+\.\d+/);
@@ -187,7 +233,7 @@ describe("loading the client", () => {
   });
 
   it("initialises once, with autocapture, surveys and feature flags off", async () => {
-    const fresh = await freshAnalytics();
+    const fresh = await freshOptedInAnalytics();
     const first = fresh.initAnalytics();
     expect(fresh.initAnalytics()).toBe(first);
     await first;
@@ -199,14 +245,14 @@ describe("loading the client", () => {
   });
 
   it("forgets the first page's address that PostHog stored for the person", async () => {
-    const fresh = await freshAnalytics();
+    const fresh = await freshOptedInAnalytics();
     await fresh.initAnalytics();
     expect(ph.unregistered).toEqual(["$initial_person_info", "$initial_referrer_info", "$initial_campaign_params"]);
   });
 
   it("opts back in without PostHog's own $opt_in event, at start and from Settings", async () => {
     ph.storedOptOut = true;
-    const fresh = await freshAnalytics();
+    const fresh = await freshOptedInAnalytics();
     await fresh.initAnalytics();
     fresh.setAnalyticsEnabled(false);
     fresh.setAnalyticsEnabled(true);
@@ -215,7 +261,7 @@ describe("loading the client", () => {
   });
 
   it("sends no address: no URL, host, path, referrer or campaign, on the event or on the person", async () => {
-    const fresh = await freshAnalytics();
+    const fresh = await freshOptedInAnalytics();
     await fresh.initAnalytics();
     expect(ph.options[0]).toMatchObject({ save_referrer: false, save_campaign_params: false, disable_capture_url_hashes: true });
     const beforeSend = ph.options[0]!.before_send as (event: unknown) => unknown;
@@ -249,7 +295,7 @@ describe("loading the client", () => {
   });
 
   it("delivers calls made while it loads once each, after app_opened, in order", async () => {
-    const fresh = await freshAnalytics();
+    const fresh = await freshOptedInAnalytics();
     const loading = fresh.initAnalytics();
     fresh.track("onboarding_step", { step: "hello" });
     fresh.track("onboarding_done");
@@ -259,14 +305,14 @@ describe("loading the client", () => {
   });
 
   it("drops calls made before initAnalytics, as before", async () => {
-    const fresh = await freshAnalytics();
+    const fresh = await freshOptedInAnalytics();
     fresh.track("too_early");
     await fresh.initAnalytics();
     expect(ph.calls).toEqual(OPENED);
   });
 
   it("never initialises, and drops the queued events, when switched off mid-load", async () => {
-    const fresh = await freshAnalytics();
+    const fresh = await freshOptedInAnalytics();
     const loading = fresh.initAnalytics();
     fresh.track("onboarding_step");
     fresh.setAnalyticsEnabled(false);
@@ -281,7 +327,7 @@ describe("loading the client", () => {
   });
 
   it("initialises once when switched off and on again mid-load", async () => {
-    const fresh = await freshAnalytics();
+    const fresh = await freshOptedInAnalytics();
     const loading = fresh.initAnalytics();
     fresh.track("before_off");
     fresh.setAnalyticsEnabled(false);
@@ -295,7 +341,7 @@ describe("loading the client", () => {
   });
 
   it("stops a running client when switched off", async () => {
-    const fresh = await freshAnalytics();
+    const fresh = await freshOptedInAnalytics();
     await fresh.initAnalytics();
     fresh.setAnalyticsEnabled(false);
     fresh.track("after_off");
@@ -305,7 +351,7 @@ describe("loading the client", () => {
 
   it("stays off without throwing when the library fails to load", async () => {
     ph.fail = true;
-    const fresh = await freshAnalytics();
+    const fresh = await freshOptedInAnalytics();
     const loading = fresh.initAnalytics();
     fresh.track("onboarding_step");
     await expect(loading).resolves.toBeUndefined();
@@ -320,7 +366,7 @@ describe("loading the client", () => {
 
   it("settles quietly, and drops the queue, when the library throws while starting", async () => {
     ph.initThrows = true;
-    const fresh = await freshAnalytics();
+    const fresh = await freshOptedInAnalytics();
     const loading = fresh.initAnalytics();
     fresh.track("while_starting");
     await expect(loading).resolves.toBeUndefined();
@@ -353,7 +399,7 @@ describe("app_active", () => {
         const now = Date.now();
         vi.clearAllTimers();
         vi.setSystemTime(now);
-        const analytics = await freshAnalytics();
+        const analytics = await freshOptedInAnalytics();
         await analytics.initAnalytics();
         return analytics;
       },

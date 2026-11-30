@@ -1,10 +1,14 @@
-// The phc_ token is a write-only public key, safe to ship in the client.
 // posthog-js loads on demand: a static import would put ~240 kB into the startup bundle.
+// No analytics key ships with the app: nothing is sent until whoever builds it supplies their own PostHog project
+// key (VITE_POSTHOG_KEY) and the switch is turned on.
 import type { CaptureResult, PostHog } from "posthog-js";
 import { appVersion } from "@/lib/app-links";
 import { readPowerMode } from "@/lib/interface-mode";
 
-const TOKEN = "phc_m2hP39w8y2gLPvHgDvSXAu6xcZ3agjf4ruL56rGcMZEe";
+export function analyticsToken(): string {
+  const key = import.meta.env.VITE_POSTHOG_KEY;
+  return typeof key === "string" && key.trim().startsWith("phc_") ? key.trim() : "";
+}
 
 // Read before init(): an opted-out install must never call posthog.init(), so no request leaves the machine.
 const OPT_OUT_KEY = "sanremes-analytics-opt-out";
@@ -23,9 +27,10 @@ export function analyticsEnabled(): boolean {
   const desktop = desktopSwitch()?.enabled();
   if (typeof desktop === "boolean") return desktop;
   try {
-    return localStorage.getItem(OPT_OUT_KEY) !== "1";
+    // Off by default: only an explicit opt-in ("0") turns it on.
+    return localStorage.getItem(OPT_OUT_KEY) === "0";
   } catch {
-    return true;
+    return false;
   }
 }
 
@@ -71,7 +76,7 @@ function keepStoredOptOut() {
 
 export function initAnalytics(): Promise<void> {
   keepStoredOptOut();
-  if (client || !analyticsEnabled()) return Promise.resolve();
+  if (client || !analyticsEnabled() || !analyticsToken()) return Promise.resolve();
   loading ??= import("posthog-js")
     .then(({ default: posthog }) => start(posthog))
     .catch(() => {
@@ -84,11 +89,11 @@ export function initAnalytics(): Promise<void> {
 }
 
 function start(posthog: PostHog) {
-  if (!analyticsEnabled()) {
+  if (!analyticsEnabled() || !analyticsToken()) {
     pending = [];
     return;
   }
-  posthog.init(TOKEN, {
+  posthog.init(analyticsToken(), {
     api_host: "https://us.i.posthog.com",
     autocapture: false, // never capture clicked-element text (conversation leak)
     capture_pageview: false,
