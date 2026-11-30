@@ -32,6 +32,35 @@ function subscribe(watch: () => void) {
   };
 }
 
+const meetingWatchers = new Set<() => void>();
+let openMeetingGroupId: string | null = null;
+
+/** Open the room's team meeting view for `groupId`. The room panel closes; the room itself shows the meeting. */
+export function openTeamMeeting(groupId: string): void {
+  if (openMeetingGroupId === groupId) return;
+  openMeetingGroupId = groupId;
+  for (const watch of Array.from(meetingWatchers)) watch();
+}
+
+export function closeTeamMeeting(): void {
+  if (openMeetingGroupId === null) return;
+  openMeetingGroupId = null;
+  for (const watch of Array.from(meetingWatchers)) watch();
+}
+
+export function useTeamMeetingOpen(): string | null {
+  return useSyncExternalStore(
+    (watch) => {
+      meetingWatchers.add(watch);
+      return () => {
+        meetingWatchers.delete(watch);
+      };
+    },
+    () => openMeetingGroupId,
+    () => null,
+  );
+}
+
 export function useRoomPanel(): string | null {
   return useSyncExternalStore(subscribe, () => openGroupId, () => null);
 }
