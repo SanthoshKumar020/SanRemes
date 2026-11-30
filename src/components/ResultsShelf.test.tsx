@@ -5,6 +5,7 @@ import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { setLocale } from "@/lib/i18n";
+import { toLocalTimeInput } from "@/lib/routine-calendar";
 import type { AppState, Bot, Group, Message } from "@/state/store";
 import { listSavedTemplates } from "@/lib/saved-templates";
 
@@ -232,5 +233,36 @@ describe("ResultsShelf", () => {
     expect(saved?.sourceTemplateId).toBe("clean-csv");
     expect(saved?.firstTask).toBe("Clean my own sales file. Ask me to attach it, then show me what is messy.");
     expect(saved?.firstTask).not.toContain("attached-file");
+  });
+
+  it("turns a result into a weekly routine from the ask behind it", () => {
+    fixture.state = {
+      ...fixture.state,
+      bots: [
+        bot({ id: "bot-1", threadId: "t1", name: "Ada", messages: [
+          message({ id: "m1", role: "user", at: 100, text: "tidy the sales table" }),
+          message({ id: "m2", at: 200, turnCompletedAt: 200, text: TABLE_TEXT }),
+        ] }),
+        bot({ id: "bot-2", threadId: "t2", name: "Bo", messages: [message({ id: "m3", at: 300, dataResult: { botId: "bot-2", cardId: "c1", title: "Sales by product", kind: "table" } })] }),
+      ],
+    } as unknown as AppState;
+    render();
+    const repeat = rowButton("Here is the tidy table:", "Repeat weekly");
+    expect(repeat).not.toBeNull();
+    click(repeat);
+    expect(fixture.dispatch).toHaveBeenCalledWith({
+      type: "createRoutine",
+      input: expect.objectContaining({
+        name: "Here is the tidy table:",
+        prompt: "tidy the sales table",
+        target: "bot",
+        botId: "bot-1",
+        resultsThreadId: "t1",
+        schedule: { type: "daily", time: toLocalTimeInput(200), weekdays: [new Date(200).getDay()] },
+      }),
+    });
+    expect(text()).toContain("Repeating weekly");
+    expect(rowButton("Sales by product", "Repeat weekly")).toBeNull();
+  });
   });
 });

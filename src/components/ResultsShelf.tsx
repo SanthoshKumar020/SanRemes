@@ -5,6 +5,7 @@ import { DATA_ROUTES } from "../../shared/data-surface";
 import { firstWinState } from "@/lib/first-win";
 import { t } from "@/lib/i18n";
 import { outcomeTemplate } from "@/lib/outcome-templates";
+import { promptForShelfEntry, weeklyRoutineInput } from "@/lib/repeat-weekly";
 import { SHELF_LIMIT, shelfDownload, shelfEntries, type ShelfEntry } from "@/lib/results-shelf";
 import { firstSentPrompt, saveTemplateFromOutcome } from "@/lib/saved-templates";
 import { useShowThreads } from "@/lib/thread-preferences";
@@ -75,6 +76,7 @@ export function ResultsShelf() {
       .slice(0, SHELF_LIMIT);
   }, [serverEntries, clientEntries, firstWin]);
   const [saved, setSaved] = useState<ReadonlySet<string>>(new Set());
+  const [repeated, setRepeated] = useState<ReadonlySet<string>>(new Set());
   const [exported, setExported] = useState<Record<string, string>>({});
   const [exportError, setExportError] = useState<string | null>(null);
   const [busyExport, setBusyExport] = useState<string | null>(null);
@@ -119,11 +121,18 @@ export function ResultsShelf() {
     setSaved((prev) => new Set([...prev, entry.id]));
   };
 
+  const repeatWeekly = (entry: ShelfEntry, prompt: string) => {
+    dispatch({ type: "createRoutine", input: weeklyRoutineInput(entry, prompt) });
+    setRepeated((prev) => new Set([...prev, entry.id]));
+  };
+
   return (
     <section data-home-section="results" aria-label={t("results.title")}>
       <h2 className="text-[17px] font-semibold leading-6 text-ink">{t("results.title")}</h2>
       <ul className="mt-2 flex flex-col gap-2">
-        {entries.map((entry) => (
+        {entries.map((entry) => {
+          const prompt = promptForShelfEntry(entry, state.bots);
+          return (
           <li key={entry.id} className="rounded-xl border border-hairline/40 bg-card px-3 py-2.5">
             <div className="flex flex-wrap items-center gap-3">
               {entryIcon(entry.kind)}
@@ -151,10 +160,17 @@ export function ResultsShelf() {
                     {saved.has(entry.id) ? t("results.savedAsTemplate") : t("results.saveAsTemplate")}
                   </button>
                 )}
+                {prompt && (
+                  <button type="button" disabled={repeated.has(entry.id)} onClick={() => repeatWeekly(entry, prompt)}
+                    className="ui-button ui-button-sm touch:min-h-10">
+                    {repeated.has(entry.id) ? t("results.repeatingWeekly") : t("results.repeatWeekly")}
+                  </button>
+                )}
               </div>
             </div>
           </li>
-        ))}
+          );
+        })}
       </ul>
       {exportError && <p role="alert" className="mt-2 text-[13px] leading-[18px] text-danger">{exportError}</p>}
     </section>

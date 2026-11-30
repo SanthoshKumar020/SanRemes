@@ -3791,6 +3791,8 @@
   "results.savedFile": "Saved to {path}",
   "results.saveAsTemplate": "Save as template",
   "results.savedAsTemplate": "Saved as a template",
+  "results.repeatWeekly": "Repeat weekly",
+  "results.repeatingWeekly": "Repeating weekly",
   "feed.title": "What happened",
   "feed.activityTitle": "Activity",
   "feed.filter.all": "All",
