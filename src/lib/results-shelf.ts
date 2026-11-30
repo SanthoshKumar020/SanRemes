@@ -1,3 +1,6 @@
+import { fromMarkdown } from "mdast-util-from-markdown";
+import { gfmFromMarkdown } from "mdast-util-gfm";
+import { gfm } from "micromark-extension-gfm";
 import { messageHasTable } from "@/lib/first-win";
 import { isCsvFormula } from "@/lib/table-data";
 import type { Bot, Group, Message } from "@/state/store";
@@ -107,21 +110,39 @@ function csvCell(cell: string): string {
   return /[",\n]/.test(value) ? `"${value.replace(/"/g, '""')}"` : value;
 }
 
-function isSeparatorRow(cells: string[]): boolean {
-  return cells.length > 0 && cells.every((cell) => /^:?-{2,}:?$/.test(cell.trim()));
+type MarkdownTable = Extract<ReturnType<typeof fromMarkdown>["children"][number], { type: "table" }>;
+type MarkdownCell = MarkdownTable["children"][number]["children"][number];
+type MarkdownInline = MarkdownCell["children"][number];
+
+function inlineText(node: MarkdownInline): string {
+  switch (node.type) {
+    case "text":
+    case "inlineCode":
+    case "html":
+      return node.value;
+    case "image":
+    case "imageReference":
+      return node.alt ?? "";
+    case "break":
+      return "\n";
+    default:
+      return "children" in node ? node.children.map(inlineText).join("") : "";
+  }
 }
 
-/** A markdown table as CSV: the header and body rows, the separator row dropped, cells quoted as needed. */
+function cellText(cell: MarkdownCell): string {
+  return cell.children.map(inlineText).join("");
+}
+
+/** The first markdown table as CSV: its header and body rows, cells quoted as needed. The delimiter row is
+ * structure, not data, and escaped pipes stay inside their cell. */
 export function tableToCsv(text: string): string {
-  const rows: string[][] = [];
-  for (const line of text.split("\n")) {
-    const trimmed = line.trim();
-    if (!trimmed.startsWith("|")) continue;
-    const cells = trimmed.replace(/^\||\|$/g, "").split("|").map((cell) => cell.trim());
-    if (isSeparatorRow(cells)) continue;
-    rows.push(cells);
-  }
-  return rows.map((row) => row.map(csvCell).join(",")).join("\n");
+  const tree = fromMarkdown(text, { extensions: [gfm()], mdastExtensions: [gfmFromMarkdown()] });
+  const table = tree.children.find((node) => node.type === "table");
+  if (!table) return "";
+  return table.children
+    .map((row) => row.children.map((cell) => csvCell(cellText(cell))).join(","))
+    .join("\n");
 }
 
 /** The browser download for a shelf entry: a table becomes a CSV file, a file entry its attachment URL. */

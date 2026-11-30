@@ -25,6 +25,18 @@ describe("tableToCsv", () => {
       "item,value\n'=2+2,-12.50\n'@x,+5\n'-foo,\"'=HYPERLINK(\"\"https://example.com\"\",\"\"x\"\")\"",
     );
   });
+
+  it("takes the first table only when a message carries two", () => {
+    expect(tableToCsv("| a | b |\n| --- | --- |\n| 1 | 2 |\n\n| c | d |\n| --- | --- |\n| 3 | 4 |")).toBe("a,b\n1,2");
+  });
+
+  it("keeps an escaped pipe inside its cell", () => {
+    expect(tableToCsv("| item | qty |\n| --- | --- |\n| a \\| b | 1 |")).toBe("item,qty\na | b,1");
+  });
+
+  it("drops a single-dash separator row instead of emitting it as data", () => {
+    expect(tableToCsv("| a | b |\n|-|-|\n| 1 | 2 |")).toBe("a,b\n1,2");
+  });
 });
 
 describe("shelfEntries", () => {
