@@ -48,7 +48,7 @@ export interface KeyTarget {
 
 export type KeyId =
   | "openai" | "anthropic" | "xai" | "openrouter" | "mistral" | "cerebras" | "groq" | "greenference" | "modelgo" | "meta" | "deepseek" | "opencodeGo" | "opencodeProviders"
-  | "ollama" | "lmStudio" | "openaiCompat" | "liveCalls" | "liveKey" | "elevenlabs" | "fishAudio" | "geminiTts" | "box" | "vps" | "onePassword" | "composio" | "treg" | "postiz"
+  | "ollama" | "lmStudio" | "openaiCompat" | "liveCalls" | "liveKey" | "fishAudio" | "geminiTts" | "box" | "vps" | "onePassword" | "composio" | "treg" | "postiz"
   | "jev" | "openrouterHelper" | "workersAi" | "customDecider" | "imageOpenai" | "imageGemini" | "imageCustom";
 
 export type KeyMark = { driverKind: string; preset?: ProviderIconPreset } | { icon: LucideIcon };
@@ -142,12 +142,6 @@ export const KEY_CATALOG: readonly KeyEntry[] = [
     target: { patch: (value) => ({ live: { key: value } }), slot: "openaiLiveKey",
       saved: (config) => flag(config.savedKeys?.openaiLiveKey ?? { configured: config.live?.keySource === "live" }),
       placeholder: "sk-…", href: "https://platform.openai.com/api-keys", analytics: "openai_live", shape: OPENAI_SHAPE } },
-  { id: "elevenlabs", section: "voice", labelKey: "keys.label.elevenlabs", purposeKey: "keys.purpose.elevenlabs", name: "ElevenLabs", env: ["SANREMES_TTS_KEY"],
-    words: ["elevenlabs", "eleven labs", "voice", "voices", "speech", "tts"], mark: { icon: AudioLines }, kind: "key",
-    target: { patch: (value) => ({ tts: { key: value } }), slot: "ttsKey", verifiedOnSave: true,
-      saved: (config) => ({ ...flag(config.savedKeys?.ttsKey ?? { configured: config.tts?.provider === "elevenlabs" && config.tts.configured && !config.tts.included }),
-        ...(config.tts?.included ? { included: true } : {}) }),
-      placeholder: "sk_…", href: "https://elevenlabs.io/app/settings/api-keys", analytics: "elevenlabs", shape: /^sk_/ } },
   { id: "geminiTts", section: "voice", labelKey: "keys.label.geminiTts", purposeKey: "keys.purpose.geminiTts", name: "Gemini", env: ["SANREMES_GEMINI_API_KEY"],
     words: ["google", "gemini", "speech", "voice", "tts"], mark: { icon: AudioLines }, kind: "key",
     target: { patch: (value) => ({ tts: { geminiKey: value } }), slot: "geminiTtsKey",
@@ -222,27 +216,18 @@ export function keyEntry(id: KeyId): KeyEntry {
   return entry;
 }
 
-/** With Azure OpenAI, a custom endpoint, Fish Audio, Gemini or ElevenLabs chosen for Live calls, the row for their key is about that service:
- * required, and no OpenAI key. With Fish Audio, Gemini or ElevenLabs it is that service's key itself, which its voices use too. */
+/** With Azure OpenAI, a custom endpoint, Fish Audio or Gemini chosen for Live calls, the row for their key is about that service:
+ * required, and no OpenAI key. With Fish Audio or Gemini it is that service's key itself, which its voices use too. */
 export function shownKeyEntry(id: KeyId, config: ConfigStatus | null | undefined): KeyEntry {
   const entry = keyEntry(id);
   const provider = config?.live?.provider;
-  if (id !== "liveKey" || (provider !== "azure" && provider !== "custom" && provider !== "fish" && provider !== "gemini" && provider !== "elevenlabs") || !entry.target) return entry;
+  if (id !== "liveKey" || (provider !== "azure" && provider !== "custom" && provider !== "fish" && provider !== "gemini") || !entry.target) return entry;
   const { shape: _openAiShape, ...target } = entry.target;
   if (provider === "fish") {
     return { ...entry, name: "Fish Audio", labelKey: "keys.label.fishAudio", purposeKey: "keys.purpose.liveKeyFish", target: keyEntry("fishAudio").target };
   }
   if (provider === "gemini") {
     return { ...entry, name: "Gemini", labelKey: "keys.label.geminiTts", purposeKey: "keys.purpose.liveKeyGemini", target: keyEntry("geminiTts").target };
-  }
-  if (provider === "elevenlabs") {
-    // Cloud's included voices cannot place Live calls, so this row asks for the person's own key even then.
-    const voices = keyEntry("elevenlabs").target!;
-    const saved = (config: ConfigStatus): SavedState => {
-      const { included: _included, ...own } = voices.saved(config);
-      return own;
-    };
-    return { ...entry, name: "ElevenLabs", labelKey: "keys.label.elevenlabs", purposeKey: "keys.purpose.liveKeyElevenLabs", target: { ...voices, saved } };
   }
   if (provider === "custom") {
     const { href: _openAiPage, ...own } = target;
@@ -261,11 +246,11 @@ export function savedState(entry: KeyEntry, config: ConfigStatus | null | undefi
   return entry.target?.saved(config) ?? entry.status?.(config) ?? { configured: false };
 }
 
-/** With Azure, a custom endpoint, Fish Audio, Gemini or ElevenLabs chosen, Live calls do not use the OpenAI key the Live calls row points at, so that row is
+/** With Azure, a custom endpoint, Fish Audio or Gemini chosen, Live calls do not use the OpenAI key the Live calls row points at, so that row is
  * hidden. */
 export function keyHidden(id: KeyId, config: ConfigStatus | null | undefined): boolean {
   const provider = config?.live?.provider;
-  return id === "liveCalls" && (provider === "azure" || provider === "custom" || provider === "fish" || provider === "gemini" || provider === "elevenlabs");
+  return id === "liveCalls" && (provider === "azure" || provider === "custom" || provider === "fish" || provider === "gemini");
 }
 
 /** With `config`, the row is matched as shown: the Live key row by the provider Live calls use. */

@@ -19,9 +19,9 @@ export function VoiceSection({
   const { draft } = useBotEditor();
   const state = useStoreSelector((s) => ({ config: s.config }), sameFields);
   const live = state.config?.live;
-  // Fish Audio and ElevenLabs calls speak in their agent's own voice, so only the other providers have a voice to pick.
+  // Fish Audio calls speak in their agent's own voice, so only the other providers have a voice to pick.
   // A bot being created has no call voice yet: new-bot defaults don't keep one.
-  const liveVoicePicker = !draft && live?.configured && live.provider !== "fish" && live.provider !== "elevenlabs";
+  const liveVoicePicker = !draft && live?.configured && live.provider !== "fish";
 
   return (
     <div className="flex flex-col gap-4">

@@ -4,7 +4,7 @@ import { setLocale, t } from "@/lib/i18n";
 import type { ConfigStatus } from "@/state/store";
 import { WORKSPACE_CREDENTIAL_ENV } from "../../../server/credential-env.ts";
 import { CREDENTIAL_TARGETS, credentialConfigPatch, desktopCredentialSlot, isConfigCredentialTarget } from "../../../shared/credential-request";
-import { KEY_CATALOG, KEY_SECTIONS, keyEntry, keyForInstance, keyHidden, keyMatches, looksLikeOtherKey, savedState, shownKeyEntry, type KeyId } from "./key-catalog";
+import { KEY_CATALOG, KEY_SECTIONS, keyEntry, keyForInstance, keyHidden, keyMatches, looksLikeOtherKey, savedState, type KeyId } from "./key-catalog";
 
 const NOT_A_PERSONS_KEY: Record<string, string> = {
   SANREMES_ANTHROPIC_API_URL: "the address the Anthropic key goes to, set by a hosted install",
@@ -27,11 +27,15 @@ const electron = (file: string) => readFileSync(new URL(`../../../electron/${fil
 
 beforeEach(() => setLocale("en"));
 
+// The desktop still stores this key, but the client no longer offers its row.
+const WITHOUT_CLIENT_ROW = new Set(["SANREMES_TTS_KEY"]);
+
 describe("every credential has one home on the keys page", () => {
   it("files each workspace credential under exactly one row, in one section", () => {
     for (const env of WORKSPACE_CREDENTIAL_ENV) {
       const rows = KEY_CATALOG.filter((entry) => entry.env.includes(env)).map((entry) => entry.id);
-      if (env in NOT_A_PERSONS_KEY) expect(rows, env).toEqual([]);
+      if (WITHOUT_CLIENT_ROW.has(env)) expect(rows, env).toEqual([]);
+      else if (env in NOT_A_PERSONS_KEY) expect(rows, env).toEqual([]);
       else expect(rows, env).toHaveLength(1);
     }
     for (const entry of KEY_CATALOG) expect(KEY_SECTIONS.map((section) => section.id)).toContain(entry.section);
@@ -39,8 +43,8 @@ describe("every credential has one home on the keys page", () => {
   });
 
   it("covers every key the desktop keeps in its encrypted store, saving the ones with a row through that store", () => {
-    const stored = [...electron("workspace-credentials.mjs").matchAll(/name: "(\w+)", env: "(\w+)"/g)].map(([, name, env]) => ({ name: name!, env: env! }));
-    const patched = [...electron("credential-patch.mjs").matchAll(/^ {2}(\w+): \(value\) =>/gm)].map(([, name]) => name!);
+    const stored = [...electron("workspace-credentials.mjs").matchAll(/name: "(\w+)", env: "(\w+)"/g)].map(([, name, env]) => ({ name: name!, env: env! })).filter((row) => !WITHOUT_CLIENT_ROW.has(row.env));
+    const patched = [...electron("credential-patch.mjs").matchAll(/^ {2}(\w+): \(value\) =>/gm)].map(([, name]) => name!).filter((name) => name !== "ttsKey");
     expect(stored.length).toBeGreaterThan(10);
     for (const { name, env } of stored) {
       const home = KEY_CATALOG.find((entry) => entry.env.includes(env));
@@ -54,13 +58,13 @@ describe("every credential has one home on the keys page", () => {
 
   // A key saved from a bot's card lands exactly where its Settings row puts it: the same desktop slot, or the same config.
   it("covers every credential a bot can ask for in a chat, saved where Settings saves it", () => {
-    const homes: Record<keyof typeof CREDENTIAL_TARGETS, KeyId> = {
-      xaiApiKey: "xai", boxToken: "box", opencodeGoApiKey: "opencodeGo", ttsKey: "elevenlabs", fishAudioKey: "fishAudio", geminiTtsKey: "geminiTts",
+    const homes: Record<Exclude<keyof typeof CREDENTIAL_TARGETS, "ttsKey">, KeyId> = {
+      xaiApiKey: "xai", boxToken: "box", opencodeGoApiKey: "opencodeGo", fishAudioKey: "fishAudio", geminiTtsKey: "geminiTts",
       openaiImageApiKey: "imageOpenai", onePasswordToken: "onePassword", composioApiKey: "composio", openaiApiKey: "openai",
       anthropicApiKey: "anthropic", openrouterApiKey: "openrouter", mistralApiKey: "mistral", cerebrasApiKey: "cerebras", groqApiKey: "groq",
       greenferenceApiKey: "greenference", modelgoApiKey: "modelgo", metaApiKey: "meta", deepseekApiKey: "deepseek",
     };
-    expect(Object.keys(homes).sort()).toEqual(Object.keys(CREDENTIAL_TARGETS).sort());
+    expect(Object.keys(homes).sort()).toEqual(Object.keys(CREDENTIAL_TARGETS).filter((key) => key !== "ttsKey").sort());
     for (const [name, id] of Object.entries(homes) as Array<[keyof typeof CREDENTIAL_TARGETS, KeyId]>) {
       const entry = keyEntry(id);
       if (!entry.target) {
@@ -97,11 +101,6 @@ describe("every credential has one home on the keys page", () => {
     expect(t(keyEntry("openai").labelKey)).toBe("OpenAI API key");
   });
 
-  it("never shows Cloud's included voices on the ElevenLabs Live key row: Live calls need the person's own key", () => {
-    const config = { live: { provider: "elevenlabs" }, tts: { provider: "elevenlabs", configured: true, included: true } } as ConfigStatus;
-    expect(savedState(shownKeyEntry("liveKey", config), config)).toEqual({ configured: false });
-    expect(savedState(keyEntry("elevenlabs"), config)).toEqual({ configured: false, included: true });
-  });
 });
 
 describe("searching the keys", () => {
@@ -109,9 +108,9 @@ describe("searching the keys", () => {
 
   it("matches a provider's name, what the key is for, and its section's title", () => {
     expect(found("fish")).toEqual(["fishAudio"]);
-    expect(found("ElevenLabs")).toEqual(["elevenlabs"]);
+    expect(found("eleven")).toEqual([]);
     expect(found("Computers and browser")).toEqual(["box", "vps", "onePassword"]);
-    expect(found("voice")).toEqual(expect.arrayContaining(["liveCalls", "liveKey", "elevenlabs", "fishAudio"]));
+    expect(found("voice")).toEqual(expect.arrayContaining(["liveCalls", "liveKey", "fishAudio"]));
     expect(found("openai")).toEqual(expect.arrayContaining(["openai", "liveCalls", "liveKey", "imageOpenai"]));
     expect(found("gmail")).toEqual(["composio"]);
     expect(found("gemini")).toEqual(["openaiCompat", "geminiTts", "imageGemini"]);

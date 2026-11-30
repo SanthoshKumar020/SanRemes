@@ -1,4 +1,4 @@
-// Security: the harness holds the cloud provider keys; the renderer never talks to ElevenLabs or Fish Audio itself.
+// Security: the harness holds the cloud provider keys; the renderer never talks to a hosted voice service itself.
 import { DEFAULT_OPENAI_VOICE, OPENAI_VOICES } from "../../shared/openai-voice";
 import { DEFAULT_DEEPSEEK_VOICE, DEEPSEEK_VOICES } from "../../shared/deepseek-voice";
 import { useEffect, useRef, useState } from "react";
@@ -63,12 +63,12 @@ export function VoiceSettings({
   const { capabilities } = useDesktopCapabilities();
   const speech = useSpeech();
   const preparingSample = speech.status === "preparing" && speech.botId === bot.id && !speech.messageId;
-  const localMacClient = workspaceConfigurationLocked && localSystemVoicesAvailable();
+  const localSystemClient = workspaceConfigurationLocked && localSystemVoicesAvailable();
   const [deviceProvider, setDeviceProvider] = useState<RemoteVoiceProvider>(() => remoteVoiceProvider());
   const [deviceVoice, setDeviceVoice] = useState(() => remoteSystemVoice(bot.id));
-  const usesLocalSystem = localMacClient && deviceProvider === "system";
-  const provider = tts?.provider ?? "elevenlabs";
-  const searchable = (provider === "fish" || provider === "elevenlabs" || provider === "gemini") && !usesLocalSystem;
+  const usesLocalSystem = localSystemClient && deviceProvider === "system";
+  const provider = tts?.provider ?? "fish";
+  const searchable = (provider === "fish" || provider === "gemini") && !usesLocalSystem;
   const voiceSearch = searchable && provider !== "gemini" ? searchedQuery : "";
   const pickedVoice = searchable && provider !== "gemini" ? (bot.voice ?? "") : "";
   const cloudProvider = provider === "gemini"
@@ -83,22 +83,11 @@ export function VoiceSettings({
         placeholder: t("voice.fish.keyPlaceholder"),
         keyUrl: "https://fish.audio/app/api-keys/",
       }
-    : provider === "elevenlabs"
-      ? {
-          id: "elevenlabs" as const,
-          name: "ElevenLabs",
-          credential: "ttsKey" as const,
-          configField: "key" as const,
-          placeholder: t("voice.elevenlabs.keyPlaceholder"),
-          keyUrl: "https://elevenlabs.io/app/settings/api-keys",
-        }
-      : null;
+    : null;
   const key = cloudProvider ? voiceKeyDraftValue(keyDraft, cloudProvider.id) : "";
   const hostProviderLabel = provider === "gemini" ? t("voice.hostLabel", { provider: "Gemini" }) : provider === "fish"
     ? t("voice.hostLabel", { provider: t("voice.fish.label") })
-    : provider === "elevenlabs"
-      ? t("voice.hostLabel", { provider: t("voice.elevenlabs.label") })
-      : provider === "chatterbox"
+    : provider === "chatterbox"
         ? t("voice.hostLabel", { provider: t("voice.chatterboxLabel") })
         : provider === "openai" ? t("voice.hostLabel", { provider: "OpenAI" })
           : provider === "deepseek" ? t("voice.hostLabel", { provider: "DeepSeek" })
@@ -284,8 +273,8 @@ export function VoiceSettings({
     <div className="rounded-xl bg-card p-4">
       <div className="text-[15px] font-medium text-ink">{t("voice.title")}</div>
       <div className="mt-0.5 text-[13px] text-ink-secondary">
-        {localMacClient
-          ? t("voice.macChoice")
+        {localSystemClient
+          ? t("voice.systemChoice")
           : workspaceConfigurationLocked
             ? t("voice.agentChoice")
             : <>{t("voice.description")}
@@ -302,12 +291,12 @@ export function VoiceSettings({
                   : ` ${t("voice.providerShared", { provider: cloudProvider?.name ?? t("voice.provider") })}`}</>}
       </div>
 
-      {localMacClient && (
+      {localSystemClient && (
         <div className="mt-4">
-          <div className="mb-2 text-[13px] text-ink-secondary">{t("voice.macOutput")}</div>
-          <div className="inline-flex rounded-xl bg-inset p-1" role="radiogroup" aria-label={t("voice.macOutput")}>
+          <div className="mb-2 text-[13px] text-ink-secondary">{t("voice.systemOutput")}</div>
+          <div className="inline-flex rounded-xl bg-inset p-1" role="radiogroup" aria-label={t("voice.systemOutput")}>
             {([
-              { value: "system", label: t("voice.macBuiltIn"), available: true },
+              { value: "system", label: t("voice.systemBuiltIn"), available: true },
               { value: "host", label: hostProviderLabel, available: hostConfigured },
             ] as const).map((option) => (
               <button
@@ -335,7 +324,6 @@ export function VoiceSettings({
           <div className="mb-2 text-[13px] text-ink-secondary">{t("voice.engine")}</div>
           <div className="grid grid-cols-4 gap-1 rounded-xl bg-inset p-1" role="radiogroup" aria-label={t("voice.engine")}>
             {([
-              { value: "elevenlabs", label: t("voice.elevenlabs.label"), available: true, span: "col-span-1" },
               { value: "fish", label: t("voice.fish.label"), available: true, span: "col-span-1" },
               { value: "openai", label: "OpenAI", available: true, span: "col-span-1" },
               { value: "xai", label: t("voice.grok.label"), available: true, span: "col-span-1" },
@@ -539,7 +527,7 @@ export function VoiceSettings({
                   {loadingVoices
                     ? t("voice.loading")
                     : usesLocalSystem
-                      ? t("voice.macDefault")
+                      ? t("voice.systemDefault")
                       : tts.voice
                         ? t("voice.yourVoice", { provider: providerName })
                         : t("voice.pick")}

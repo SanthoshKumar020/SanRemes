@@ -4,7 +4,7 @@ import type { LiveProvider, LiveSettings } from "../../shared/wire";
 import type { ConfigStatus } from "@/state/store";
 import { desktopCapabilitiesNow } from "./desktop";
 import { t } from "./i18n";
-import { pageRecords, scribeChosen } from "./speech";
+import { pageRecords } from "./speech";
 
 export type CallMode = "turns" | "live";
 export const CALL_MODE_KEY = "sanremes.callMode.v1";
@@ -14,16 +14,15 @@ export const CALL_MODES: ReadonlyArray<{ id: CallMode; label: LocaleKey }> = [
   { id: "live", label: "call.mode.live" },
 ];
 
-export function liveDisclosure({ cloudHome = false, azure = false, custom = false, fish = false, gemini = false, elevenlabs = false }: { cloudHome?: boolean; azure?: boolean; custom?: boolean; fish?: boolean; gemini?: boolean; elevenlabs?: boolean } = {}): string {
+export function liveDisclosure({ cloudHome = false, azure = false, custom = false, fish = false, gemini = false }: { cloudHome?: boolean; azure?: boolean; custom?: boolean; fish?: boolean; gemini?: boolean } = {}): string {
   if (custom) return t(cloudHome ? "call.live.disclosureCustomCloud" : "call.live.disclosureCustom");
   if (azure) return t(cloudHome ? "call.live.disclosureAzureCloud" : "call.live.disclosureAzure");
   if (fish) return t(cloudHome ? "call.live.disclosureFishCloud" : "call.live.disclosureFish");
   if (gemini) return t(cloudHome ? "call.live.disclosureGeminiCloud" : "call.live.disclosureGemini");
-  if (elevenlabs) return t(cloudHome ? "call.live.disclosureElevenLabsCloud" : "call.live.disclosureElevenLabs");
   return t(cloudHome ? "call.live.disclosureCloud" : "call.live.disclosure");
 }
 
-/** The copy about a Live call's key: Azure, a custom endpoint, Fish Audio, Gemini and ElevenLabs need a key of their own, OpenAI can borrow the OpenAI key. */
+/** The copy about a Live call's key: Azure, a custom endpoint, Fish Audio and Gemini need a key of their own, OpenAI can borrow the OpenAI key. */
 export function liveKeyCopy(provider: LiveProvider | undefined) {
   if (provider === "azure") {
     return { title: "call.live.azureKeyTitle", explain: "call.live.azureKeyExplain", field: "call.live.azureKeyField", key: "call.live.azureKey", missing: "call.live.azureNeedsKey", needs: "call.live.needsAzure", cost: "call.live.azureCost" } as const;
@@ -36,9 +35,6 @@ export function liveKeyCopy(provider: LiveProvider | undefined) {
   }
   if (provider === "gemini") {
     return { title: "call.live.geminiKeyTitle", explain: "call.live.geminiKeyExplain", field: "call.live.geminiKeyField", key: "call.live.geminiKey", missing: "call.live.geminiNeedsKey", needs: "call.live.needsGemini", cost: "call.live.geminiCost" } as const;
-  }
-  if (provider === "elevenlabs") {
-    return { title: "call.live.elevenLabsKeyTitle", explain: "call.live.elevenLabsKeyExplain", field: "call.live.elevenLabsKeyField", key: "call.live.elevenLabsKey", missing: "call.live.elevenLabsNeedsKey", needs: "call.live.needsElevenLabs", cost: "call.live.elevenLabsCost" } as const;
   }
   return { title: "call.live.keyTitle", explain: "call.live.keyExplain", field: "call.live.keyField", key: "call.live.key", missing: "call.live.needsKey", needs: "call.live.needsKey", cost: "call.live.cost" } as const;
 }
@@ -53,7 +49,6 @@ export function liveKeyFormKey(live: Partial<Pick<LiveSettings, "provider" | "az
 export function callModeHint(mode: CallMode, where: { cloudHome?: boolean; config?: ConfigStatus | null } = {}): string {
   if (mode === "live") return `${t("call.mode.liveHint")} ${liveDisclosure(where)}`;
   const capabilities = desktopCapabilitiesNow();
-  if (capabilities.dictation.available && scribeChosen(where.config)) return t("call.mode.turnsHintEleven");
   return t(pageRecords(capabilities, where.config) ? "call.mode.turnsHintFish" : "call.mode.turnsHint");
 }
 

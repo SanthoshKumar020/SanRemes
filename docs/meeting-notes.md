@@ -22,20 +22,19 @@ A bot can join an online meeting from its cloud computer, take notes, answer que
 
 ## Speech-to-text and keys
 
-**The project's hosted ElevenLabs key is used only for SanRemes Cloud plans**, through the Cloud's Admin voice relay,
+**Transcription on SanRemes Cloud plans runs through the Cloud's Admin voice relay**,
 metered from the plan's monthly voice allowance. When that allowance is used up the card says so plainly; the bot
 never switches to another service on its own. The person can ask for transcription on the cloud computer itself
 instead.
 
 Everyone else uses their own keys, in this order, from the keys already in Settings (nothing new to enter):
 
-1. their **ElevenLabs** key (Settings → Voice): realtime transcription;
-2. their **Groq** key: `whisper-large-v3-turbo`;
-3. their **OpenAI** key: `whisper-1`;
-4. otherwise **Whisper on the cloud computer** (faster-whisper `small.en`, CPU), which installs itself on first use;
+1. their **Groq** key: `whisper-large-v3-turbo`;
+2. their **OpenAI** key: `whisper-1`;
+3. otherwise **Whisper on the cloud computer** (faster-whisper `small.en`, CPU), which installs itself on first use;
    the card shows "Setting up transcription (one-time, about a minute)…".
 
-No provider key ever reaches the cloud computer. ElevenLabs gives the computer single-use 15-minute tokens minted on the
+No provider key ever reaches the cloud computer. The voice relay gives the computer single-use 15-minute tokens minted on the
 SanRemes server (or by the Cloud's relay). With Groq or OpenAI, the computer cuts the meeting audio into short pieces at
 the pauses and hands them back to the SanRemes server over the same channel it reports events on; the server
 transcribes them and hands the words back, so the computer can label each word with who was speaking.

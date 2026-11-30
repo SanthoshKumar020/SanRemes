@@ -204,7 +204,7 @@ describe("chat transcript rows", () => {
       expect(await speak()).toEqual([]);
       expect(barButtons()).toBe(2);
       await switchTo("host");
-      expect(await speak()).toEqual([`${t("chat.speak.needsKey")} (off)`, `${t("chat.speak.needsKey")} (off)`]);
+      expect(await speak()).toEqual([`${t("chat.speak.needsSetup")} (off)`, `${t("chat.speak.needsSetup")} (off)`]);
       expect(barButtons()).toBe(0);
     } finally {
       window.ogb = bridge;

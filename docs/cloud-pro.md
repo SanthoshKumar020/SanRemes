@@ -1456,7 +1456,7 @@ ignores them:
 
 ### Included Boat computers, voice and decisions
 
-Pro includes Boat cloud computers, ElevenLabs voice and the decision model
+Pro includes Boat cloud computers, hosted voices and the decision model
 (TypeSafe's Jev, [decision-model.md](decision-model.md)) with no key to paste.
 For each service the Admin has configured, it also sets:
 
@@ -1466,7 +1466,7 @@ For each service the Admin has configured, it also sets:
 | `SANREMES_CLOUD_BOAT_TOKEN` | secret | This machine's Boat relay token (`box_omb_…`). It is not a Boat key and works only through the relay. |
 | `SANREMES_CLOUD_VOICE_URL` | env | `https://cloud.sanremes.invalid/api/cloud/services/voice/v1`, the Admin's voice relay. |
 | `SANREMES_CLOUD_VOICE_TOKEN` | secret | This machine's voice relay token (`omb_voice_…`). |
-| `SANREMES_TTS_DEFAULT_VOICE` | env | An ElevenLabs voice id, used until the person picks a voice or another speech provider in Settings. |
+| `SANREMES_TTS_DEFAULT_VOICE` | env | A hosted voice id, used until the person picks a voice or another speech provider in Settings. |
 | `SANREMES_CLOUD_DECIDER_URL` | env | `https://cloud.sanremes.invalid/api/cloud/services/decider`, the Admin's Jev relay. It is a Jev base URL, used as it is: the decider adds `/v1/systemone`, so every included decision goes to exactly `<SANREMES_CLOUD_DECIDER_URL>/v1/systemone`, and extraction adds `/v1/extract`. |
 | `SANREMES_CLOUD_DECIDER_TOKEN` | secret | This machine's decision relay token (`omb_decide_…`). It is not a Jev key and works only through the relay. |
 | `SANREMES_CLOUD_X_URL` | env | `https://cloud.sanremes.invalid/api/cloud/services/x`, the Admin's treg relay; the client calls `<SANREMES_CLOUD_X_URL>/call/<endpoint>` for the X tools' eight endpoints, `/research/search`, `/research/endpoints/<id>` and `/research/call/<id>` for the research tools, and `GET /usage` for the month's calls on the Apps page's X card (`GET /api/x/status`). The home asks `GET /research/search` with no job at start, which spends nothing: a 400 means research is on, an off answer hides the research tools (x_search stays) until an hour later or a restart, and a research call refused as off does the same. A person's own treg key (Settings → API keys) wins over it and goes straight to treg. |
@@ -1475,7 +1475,7 @@ For each service the Admin has configured, it also sets:
 | `SANREMES_CLOUD_HOSTING_TOKEN` | secret | This machine's app hosting relay token (`omb_host_…`). Not a Netlify token; it works only through the relay, within the plan's apps and monthly publishes. Bots never get it: they call `publish_app`, and the server publishes. |
 
 A service is included only when both its URL and its token are set
-(`server/included-services.ts`). The real Boat, ElevenLabs and Jev keys stay
+(`server/included-services.ts`). The real Boat, hosted-voice and Jev keys stay
 on the Admin, which checks the subscription, the monthly caps and which
 computers belong to this machine on every request.
 
@@ -1490,8 +1490,8 @@ computers belong to this machine on every request.
   computers is refused). The choice is made on every request.
 - **Each credential goes to one place.** The relays know only the Admin's
   accounts, so an own key goes only to the provider (`SANREMES_BOAT_API`,
-  `SANREMES_ELEVENLABS_API` or `decider.baseUrl` when set, for development and
-  tests, else Boat's, ElevenLabs' and Jev's own APIs) and an included token
+  a hosted-voice API base URL or `decider.baseUrl` when set, for development and
+  tests, else Boat's, the hosted voice provider's and Jev's own APIs) and an included token
   only to its relay, whatever those settings say.
 - **The decision relay takes four decision requests and three extraction
   requests, and the app sends it nothing else.** Through the included token

@@ -11,8 +11,8 @@ bundled, embedded, or started by SanRemes.
 
 VoiceStudio is heavy and GPU-hungry. Its first speech generation downloads
 about 2.3 GB of model weights, and it wants a capable machine. If the machine
-struggles, leave it off and keep the built-in hearing (Fish Audio / ElevenLabs
-Scribe). SanRemes works fully without it.
+struggles, leave it off and keep the built-in hearing (Fish Audio
+speech-to-text). SanRemes works fully without it.
 
 ## Setup
 

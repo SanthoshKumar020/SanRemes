@@ -33,11 +33,12 @@ function write(next: Preferences): void {
   }
 }
 
+/** The system voices this computer already has: Chromium's speech synthesis is
+ * present in the desktop app on every platform, so read-aloud needs no remote
+ * client, no Mac and no key. The renderer speaks through it directly. */
 export function localSystemVoicesAvailable(): boolean {
   return (
     typeof window !== "undefined" &&
-    window.ogb?.remoteClient?.active === true &&
-    window.ogb?.platform === "darwin" &&
     typeof window.speechSynthesis !== "undefined" &&
     typeof window.SpeechSynthesisUtterance !== "undefined"
   );
