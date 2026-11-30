@@ -50,6 +50,17 @@ entry says so.
   License — Copyright (c) 2026 Affaan Mustafa — attribution in
   `third_party/claude-swarm/README.md`; the full licence text lives
   upstream. Patterns only, plus the Swarm Run System documentation.
+- **i-have-adhd** — <https://github.com/ayghri/i-have-adhd> — MIT
+  License — attribution in `third_party/i-have-adhd/README.md`; the full
+  licence text lives upstream. Its ten output rules are the default output
+  style in `server/default-behaviour.ts` (verified live 2026-11-30).
+- **Karpathy guidelines** — <https://github.com/multica-ai/andrej-karpathy-skills>
+  — the repository declares MIT in its README but ships no LICENSE file,
+  so no upstream file is included: the four working rules (Think Before
+  Coding, Simplicity First, Surgical Changes, Goal-Driven Execution) are
+  restated in SanRemes's own words in `server/default-behaviour.ts`,
+  after the guidelines derived from Andrej Karpathy's observations on LLM
+  coding pitfalls.
 
 ## 3. Creative-suite patterns (studied, not copied — no Rust code)
 

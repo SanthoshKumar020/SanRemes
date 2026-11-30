@@ -7,6 +7,7 @@ import { codexDeveloperInstructions, syncCodexInstructions } from "./drivers/cod
 import { volatileContextNote, withVolatileNote } from "./drivers/prompt-split.ts";
 import { meetingsUnavailablePrompt } from "./meetings/prompt.ts";
 import { REPLY_HABITS_PROMPT } from "./reply-habits.ts";
+import { DEFAULT_BEHAVIOUR_PROMPT } from "./default-behaviour.ts";
 import { setupSystemPrompt } from "./setup-mode.ts";
 import { computerSelectionPrompt } from "./surface.ts";
 import { memoryRulesPrompt, workspaceDir } from "./workspace.ts";
@@ -44,6 +45,7 @@ async function measured(): Promise<Record<string, number>> {
     return {};
   });
   return {
+    "default-behaviour": bytes(DEFAULT_BEHAVIOUR_PROMPT),
     "reply-habits": bytes(REPLY_HABITS_PROMPT),
     "tool-bridge": bytes(AGENTS_TOOL_BRIDGE_PROMPT),
     "sign-in": bytes(SIGN_IN_PROMPT),
@@ -64,18 +66,22 @@ async function measured(): Promise<Record<string, number>> {
 
 /** Bytes when the budget was last set. The direct chat's stable half now also carries "computer-selection", and a bot's
  * stable half "memory-rules" too (with its own paths), both moved out of the volatile note: 8,895 before the move and the
- * rewording (when the two rode the note, about 3,800 more bytes per conversation), 8,391 + 2,048 after. */
+ * rewording (when the two rode the note, about 3,800 more bytes per conversation), 8,391 + 2,048 after. The
+ * "default-behaviour" section (2,594 bytes) joined the stable half in v0.1.21 Phase 1, taking the direct chats to
+ * 11,024 / 13,420; "meetings", "routine" and "codex:volatile-note" were re-baselined at the same time to their
+ * measured values (288, 2,677, 94), drift that predates the new section. */
 const PROMPT_BUDGET_BASELINE: Record<string, number> = {
+  "default-behaviour": 2594,
   "reply-habits": 2046,
   "tool-bridge": 593,
   "sign-in": 2552,
   "chief-of-staff": 4856,
   "memory-rules": 2048,
   "setup": 2396,
-  "meetings": 296,
+  "meetings": 288,
   "computer-selection": 1269,
   "credential": 895,
-  "routine": 2624,
+  "routine": 2677,
   "profile": 931,
   "team-memory": 286,
   // Both sandbox kinds carry +130 bytes on purpose: the person's own files (C:\Users\…, /Users/…, Desktop) are reached only on This computer.
@@ -84,13 +90,13 @@ const PROMPT_BUDGET_BASELINE: Record<string, number> = {
   "computer:box": 4034,
   "computer:vps": 4678,
   "computer:local": 4987,
-  "claude:direct-chat": 8391,
-  "claude:setup-chat": 10787,
+  "claude:direct-chat": 11024,
+  "claude:setup-chat": 13420,
   "claude:volatile-note": 178,
-  "codex:direct-chat": 8391,
-  "codex:setup-chat": 10787,
+  "codex:direct-chat": 11024,
+  "codex:setup-chat": 13420,
   "codex:resumed-instructions": 213,
-  "codex:volatile-note": 97,
+  "codex:volatile-note": 94,
 };
 
 describe("SanRemes's prompt text per turn", () => {
