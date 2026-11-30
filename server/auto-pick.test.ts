@@ -114,6 +114,31 @@ describe("scoreAutoPick: asking instead of guessing", () => {
   });
 });
 
+describe("scoreAutoPick: stemmed code markers", () => {
+  const stemBot: AutoPickCandidate = {
+    id: "stem-test-bot",
+    name: "Programming Helper",
+    title: "Programming helper",
+    description: "Programming help for undefined behavior in failing systems",
+    soul: "",
+    tryAsking: [],
+    category: "other",
+    installed: true,
+  };
+
+  it("counts undefined as a code signal for a bot whose role only names stemmed markers", () => {
+    const ranking = rankAutoPick("Why is my code undefined", [], [stemBot, ...templates]);
+    const entry = ranking.find((item) => item.candidate.id === "stem-test-bot")!;
+    expect(entry.reasons.join(" ")).toContain("the request includes code");
+  });
+
+  it("counts failing and fails as one code signal, not two", () => {
+    const ranking = rankAutoPick("It keeps failing and fails", [], [stemBot, ...templates]);
+    const entry = ranking.find((item) => item.candidate.id === "stem-test-bot")!;
+    expect(entry.score).toBe(8);
+  });
+});
+
 describe("scoreAutoPick: explicit mentions and overrides", () => {
   it("routes to a bot the person named, even without a file", () => {
     const result = scoreAutoPick("Ask the Data Engineer to check this", [], templates);

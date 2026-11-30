@@ -56,6 +56,7 @@ const DATA_VERBS = ["transform", "clean", "dedup", "deduplicate", "merge", "spli
 const DEV_VERBS = ["fix", "debug", "refactor", "test", "build", "deploy", "review", "explain"];
 const DESIGN_VERBS = ["redesign", "design", "mockup", "banner", "thumbnail", "illustration", "logo"];
 const CODE_MARKERS = ["error", "crash", "bug", "exception", "traceback", "function", "script", "python", "typescript", "javascript", "import", "stack", "typeerror", "null", "undefined", "failing", "fails", "code", "sql", "query"];
+const CODE_MARKER_STEMS = [...new Set(CODE_MARKERS.map(stem))];
 
 /** Words that mark a bot as belonging to one vertical: a geospatial bot, a sales bot, a loans bot. A request that names no
  * vertical does not go to a vertical bot. */
@@ -303,8 +304,8 @@ function scoreVerbs(requestTokens: Set<string>, hasTable: boolean, indexed: Inde
 
 function scoreCodeText(text: string, requestTokens: Set<string>, indexed: IndexedCandidate): number {
   if (indexed.devTier === 0) return 0;
-  if (!CODE_MARKERS.some((marker) => indexed.allTokens.has(marker))) return 0;
-  const markers = CODE_MARKERS.filter((marker) => requestTokens.has(marker)).length;
+  if (!CODE_MARKER_STEMS.some((marker) => indexed.allTokens.has(marker))) return 0;
+  const markers = CODE_MARKER_STEMS.filter((marker) => requestTokens.has(marker)).length;
   const fenced = /```/.test(text) || /(?:^|\n)\s{4}\S/.test(text);
   if (fenced || markers >= 2) return indexed.devTier === 2 ? 25 : 12;
   if (markers === 1) return indexed.devTier === 2 ? 12 : 6;
