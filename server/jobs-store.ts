@@ -6,6 +6,7 @@ import { join } from "node:path";
 
 import { DAILY_CAP_DEFAULT, jobRunSchema, jobsFileSchema, jobsJobSchema, jobsProfileSchema, jobsResumeSchema, jobsSettingsSchema, type JobOutcome, type JobPlatform, type JobPlatformSettings, type JobRun, type JobsData, type JobsJob, type JobsProfile, type JobsQueueItem, type JobsResume, type JobsSettings, type JobStatus, type QueueState } from "../shared/jobs.ts";
 import type { CompanyResearchOutcome } from "./jobs-company-research.ts";
+import { scoreRole } from "./jobs-scoring.ts";
 
 import { writeFileAtomic } from "./atomic.ts";
 
@@ -36,12 +37,14 @@ export interface JobsSettingsPatch {
   reportBridge?: { whatsappUrl?: string; telegramUrl?: string; secretName?: string };
 }
 
-/** The Jobs page tracker: status totals, per-platform results, follow-ups due now, outcome counts. */
+/** The Jobs page tracker: status totals, per-platform results, follow-ups due now, outcome counts, and the 1–5 score spread. */
 export interface TrackerSummary {
   totals: Record<JobStatus, number>;
   perPlatform: { platform: string; applied: number; interview: number; rejected: number; offer: number; conversion: number }[];
   followUpsDue: JobsJob[];
   outcomes: { interview: number; rejected: number; offer: number; noReply: number };
+  /** Roles counted per score, best first; jobs scored before this field existed are left out. */
+  scores: { score: number; count: number }[];
 }
 
 /** One found job as a search turn reports it, before the store scores and dedupes it. */
@@ -206,7 +209,7 @@ export class JobsStore {
     return changed;
   }
 
-  /** Records found jobs, scoring each against the stored profile skills and skipping urls already known. */
+  /** Records found jobs, scoring each 1–5 against the stored CV and skipping urls already known. */
   recordFoundJobs(inputs: readonly FoundJobInput[]): { added: JobsJob[]; skipped: number } {
     const at = this.now();
     const data = this.read();
@@ -217,9 +220,11 @@ export class JobsStore {
     for (const input of inputs) {
       if (knownUrls.has(input.url.toLowerCase())) { skipped++; continue; }
       const jdKeywords = [...new Set((input.jdKeywords ?? deriveKeywords(input.jdText ?? "", skills)).map((keyword) => keyword.trim()).filter(Boolean))];
+      const scored = data.profile ? scoreRole(data.profile, { title: input.title, location: input.location, jdKeywords, jdText: input.jdText }) : null;
       const job: JobsJob = jobsJobSchema.parse({
         ...input, jdKeywords, id: randomUUID(), status: "new", statusAt: at, foundAt: at,
         matchScore: keywordMatchScore(skills, jdKeywords),
+        ...(scored ? { roleScore: scored.score, roleScoreReasons: scored.reasons } : {}),
       });
       knownUrls.add(job.url.toLowerCase());
       added.push(job);
@@ -416,15 +421,17 @@ export class JobsStore {
     return changed;
   }
 
-  /** Status totals, per-platform results with interview conversion, follow-ups due now, outcome counts. */
+  /** Status totals, per-platform results with interview conversion, follow-ups due now, outcome counts, and the 1–5 score spread. */
   trackerSummary(): TrackerSummary {
     const data = this.read();
     const now = this.now();
     const totals: Record<JobStatus, number> = { new: 0, queued: 0, approved: 0, applied: 0, interview: 0, rejected: 0, saved: 0, skipped: 0, expired: 0 };
     const byPlatform = new Map<string, { platform: string; applied: number; interview: number; rejected: number; offer: number }>();
     const outcomes = { interview: 0, rejected: 0, offer: 0, noReply: 0 };
+    const byScore = new Map<number, number>();
     for (const job of data.jobs) {
       totals[job.status]++;
+      if (job.roleScore !== undefined) byScore.set(job.roleScore, (byScore.get(job.roleScore) ?? 0) + 1);
       const row = byPlatform.get(job.platform) ?? { platform: job.platform, applied: 0, interview: 0, rejected: 0, offer: 0 };
       byPlatform.set(job.platform, row);
       if (job.status === "applied") row.applied++;
@@ -440,7 +447,10 @@ export class JobsStore {
       .filter((job) => job.followUpAt !== undefined && job.followUpAt <= now && (job.status === "applied" || job.status === "interview"))
       .sort((a, b) => (a.followUpAt ?? 0) - (b.followUpAt ?? 0))
       .map((job) => structuredClone(job));
-    return { totals, perPlatform, followUpsDue, outcomes };
+    const scores = [...byScore.entries()]
+      .sort((a, b) => b[0] - a[0])
+      .map(([score, count]) => ({ score, count }));
+    return { totals, perPlatform, followUpsDue, outcomes, scores };
   }
 
   appliedToday(now: number = this.now()): number {

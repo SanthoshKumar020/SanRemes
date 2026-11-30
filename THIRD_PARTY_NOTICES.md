@@ -69,6 +69,14 @@ entry says so.
   command prompts, keeping the upstream rules and finding format and
   adding SanRemes's own paths and checks; the cost-band idea is adapted
   into the usage-insights view as a latest-run strip.
+- **career-ops** — <https://github.com/career-ops-hq/career-ops> — MIT
+  License — the full licence text lives upstream. Patterns adapted, not
+  copied: score each role 1–5 against the CV before applying, tailor an
+  ATS resume and cover letter per match, interview prep per application,
+  and an application tracker. SanRemes's implementation is its own
+  TypeScript (`server/jobs-scoring.ts`, the Job Bot run driver and the
+  Jobs page tracker); no upstream file is included. Licence verified live
+  on the repo page 2026-11-30.
 
 ## 3. Creative-suite patterns (studied, not copied — no Rust code)
 

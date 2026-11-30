@@ -89,6 +89,9 @@ export const jobsJobSchema = z.object({
   jdText: textSchema(50_000).optional(),
   jdKeywords: stringList(100, 100),
   matchScore: z.number().min(0).max(100).optional(),
+  /** The 1–5 score against the stored CV: keyword overlap sets the band, a title naming different work drops it one step. */
+  roleScore: z.number().int().min(1).max(5).optional(),
+  roleScoreReasons: z.array(z.string().max(200)).max(5).optional(),
   status: jobStatusSchema,
   statusAt: z.number(),
   tailoredResumeId: z.string().max(128).optional(),
