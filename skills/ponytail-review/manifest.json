@@ -1,0 +1,1 @@
+{"defaultEnabled":true,"description":"Quality review of the current changes: bugs, security, load, tests, speed, bloat","id":"ponytail-review","name":"Ponytail Review","requiredCapabilities":[],"triggerTerms":["ponytail review","review my changes","review the current changes","review this diff"],"version":"1.0.0"}

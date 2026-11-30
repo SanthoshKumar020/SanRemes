@@ -20,6 +20,15 @@ export interface UsageDayRow {
   costUsd: number | null;
 }
 
+export interface UsageLatestRun {
+  botName: string;
+  createdAt: number;
+  input: number;
+  output: number;
+  costUsd: number | null;
+  turns: number;
+}
+
 export interface UsageSummary {
   tasks: number;
   turns: number;
@@ -29,6 +38,8 @@ export interface UsageSummary {
   tokensSaved: number;
   /** Null when no run in scope reported a cost, so the view must say so instead of showing $0. */
   costUsd: number | null;
+  /** The most recent run that reported usage, or null when there is none. */
+  latest: UsageLatestRun | null;
   perBot: UsageBotRow[];
   perDay: UsageDayRow[];
 }
@@ -51,12 +62,25 @@ export function summarizeUsage(bots: readonly UsageBot[], now = Date.now()): Usa
   const days = new Map<string, { tasks: number; usages: TaskUsage[] }>();
   let allUsages: TaskUsage[] = [];
   let taskCount = 0;
+  let latest: UsageLatestRun | null = null;
   for (const bot of bots) {
     const tasks = bot.tasks ?? [];
     const usages = tasks.map((task) => task.usage).filter((usage): usage is TaskUsage => usage !== undefined);
     const total = sumUsage(usages);
     taskCount += tasks.length;
     allUsages = allUsages.concat(usages);
+    for (const task of tasks) {
+      if (task.usage && (latest === null || task.createdAt >= latest.createdAt)) {
+        latest = {
+          botName: bot.name,
+          createdAt: task.createdAt,
+          input: task.usage.input,
+          output: task.usage.output,
+          costUsd: hasFiniteCost(task.usage.costUsd) ? task.usage.costUsd : null,
+          turns: task.usage.turns,
+        };
+      }
+    }
     perBot.push({
       botId: bot.id,
       name: bot.name,
@@ -98,6 +122,7 @@ export function summarizeUsage(bots: readonly UsageBot[], now = Date.now()): Usa
     output: total.output,
     tokensSaved: total.tokensSaved ?? 0,
     costUsd: hasFiniteCost(total.costUsd) ? total.costUsd : null,
+    latest,
     perBot: perBot.filter((row) => row.tasks > 0),
     perDay,
   };

@@ -54,6 +54,24 @@ describe("summarizeUsage", () => {
 
   it("is empty with no bots", () => {
     const summary = summarizeUsage([], NOW);
-    expect(summary).toEqual({ tasks: 0, turns: 0, input: 0, output: 0, tokensSaved: 0, costUsd: null, perBot: [], perDay: [] });
+    expect(summary).toEqual({ tasks: 0, turns: 0, input: 0, output: 0, tokensSaved: 0, costUsd: null, latest: null, perBot: [], perDay: [] });
+  });
+
+  it("names the most recent run with usage, and none when no run reported any", () => {
+    const summary = summarizeUsage([
+      {
+        id: "bot-a", name: "Ada",
+        tasks: [
+          { createdAt: NOW - DAY, usage: { input: 100, output: 50, costUsd: 0.02, turns: 2 } },
+          { createdAt: NOW, usage: { input: 200, output: 0, costUsd: null, turns: 1 } },
+        ],
+      },
+      { id: "bot-b", name: "Bo", tasks: [{ createdAt: NOW - 30 * DAY, usage: { input: 999, output: 999, costUsd: 9, turns: 9 } }] },
+    ], NOW);
+    expect(summary.latest).toEqual({ botName: "Ada", createdAt: NOW, input: 200, output: 0, costUsd: null, turns: 1 });
+    const withoutUsage = summarizeUsage([
+      { id: "bot-a", name: "Ada", tasks: [{ createdAt: NOW }] },
+    ], NOW);
+    expect(withoutUsage.latest).toBeNull();
   });
 });

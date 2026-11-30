@@ -27,6 +27,16 @@ export function UsageInsights() {
             {summary.tokensSaved > 0 ? ` · ${t("growth.usage.compressionSaved", { tokens: formatTokens(summary.tokensSaved) })}` : ""}
             {summary.costUsd === null ? ` · ${t("growth.usage.noCost")}` : ` · ${formatUsd(summary.costUsd)}`}
           </p>
+          {summary.latest && (
+            <p className="text-[13px] leading-[18px] text-ink-secondary">
+              {t("growth.usage.latestRun")}
+              {` · `}
+              <span dir="auto" className="font-medium text-ink">{summary.latest.botName}</span>
+              {` · ${formatTokens(summary.latest.input + summary.latest.output)}`}
+              {summary.latest.costUsd === null ? "" : ` · ${formatUsd(summary.latest.costUsd)}`}
+              {` · ${summary.latest.turns === 1 ? t("growth.usage.turnsOne") : t("growth.usage.turnsMany", { count: summary.latest.turns })}`}
+            </p>
+          )}
           <h3 className="text-[12px] font-medium leading-4 text-ink-tertiary">{t("growth.usage.byBot")}</h3>
           <ul className="flex flex-col gap-1">
             {summary.perBot.slice(0, 5).map((row) => (
