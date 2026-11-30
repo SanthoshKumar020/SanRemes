@@ -13,6 +13,58 @@ import { CapabilityBadges } from "./CapabilityBadges";
 
 type InputStatus = "ready" | "skipped" | "pending";
 
+/** A picked folder sends at most this many files, this much in all: a project folder can hold thousands. */
+const FOLDER_UPLOAD_MAX_FILES = 50;
+const FOLDER_UPLOAD_MAX_BYTES = 5 * 1024 * 1024;
+
+/** Folders a person never means to send for review: dependencies, build output, version control. */
+const FOLDER_UPLOAD_SKIP_DIRS = new Set([
+  "node_modules", ".git", "dist", "build", "out", "target", "vendor", "__pycache__", "coverage", ".next", ".turbo", ".cache", ".venv", "venv",
+]);
+
+/** What the bot can read: source, text and config files. Binaries, images and archives stay out. */
+const FOLDER_UPLOAD_EXTENSIONS = new Set([
+  "ts", "tsx", "js", "jsx", "mjs", "cjs", "py", "rb", "php", "java", "kt", "kts", "swift", "go", "rs",
+  "c", "h", "cpp", "cc", "hh", "cs", "css", "scss", "less", "html", "vue", "svelte",
+  "json", "yaml", "yml", "toml", "md", "markdown", "txt", "sql", "sh", "bash", "xml", "csv", "tsv",
+]);
+
+/** Extensionless files worth sending, by name. */
+const FOLDER_UPLOAD_NAMES = new Set(["dockerfile", "makefile", "gemfile", "rakefile", "justfile"]);
+
+export function folderRelativePath(file: File): string {
+  return (file as File & { webkitRelativePath?: string }).webkitRelativePath || file.name;
+}
+
+/** The files from a picked folder worth sending for review, in order and within the caps: hidden files, skipped
+ * folders and unreadable types stay out, so the bot gets the folder's contents instead of only its names. */
+export function pickFolderUploads(files: readonly File[]): { upload: File[]; skipped: number } {
+  const upload: File[] = [];
+  let bytes = 0;
+  let skipped = 0;
+  for (const file of files) {
+    const relative = folderRelativePath(file);
+    const segments = relative.split("/");
+    const basename = file.name.toLowerCase();
+    const extension = file.name.includes(".") ? basename.split(".").at(-1) ?? "" : "";
+    if (
+      segments.some((segment) => segment.startsWith(".")) ||
+      segments.some((segment) => FOLDER_UPLOAD_SKIP_DIRS.has(segment)) ||
+      (!FOLDER_UPLOAD_EXTENSIONS.has(extension) && !FOLDER_UPLOAD_NAMES.has(basename))
+    ) {
+      skipped += 1;
+      continue;
+    }
+    if (upload.length >= FOLDER_UPLOAD_MAX_FILES || bytes + file.size > FOLDER_UPLOAD_MAX_BYTES) {
+      skipped += 1;
+      continue;
+    }
+    upload.push(file);
+    bytes += file.size;
+  }
+  return { upload, skipped };
+}
+
 function statusIcon(status: InputStatus) {
   if (status === "ready") return <Check size={13} aria-hidden="true" className="shrink-0 text-accent" />;
   if (status === "skipped") return <Minus size={13} aria-hidden="true" className="shrink-0 text-ink-tertiary" />;
@@ -40,6 +92,7 @@ export function TemplateJobCard({ template, freshBot, onStarted, onDelete, onSav
   const appLabels = useAppLabels();
   const [filesByInput, setFilesByInput] = useState<Partial<Record<string, FileAttachment>>>({});
   const [folder, setFolder] = useState<{ name: string; path?: string; files: string[] } | null>(null);
+  const [folderAttachments, setFolderAttachments] = useState<FileAttachment[]>([]);
   const [skipped, setSkipped] = useState<ReadonlySet<string>>(new Set());
   const [useSample, setUseSample] = useState(true);
   const [attachError, setAttachError] = useState<string | null>(null);
@@ -105,26 +158,42 @@ export function TemplateJobCard({ template, freshBot, onStarted, onDelete, onSav
   };
 
   const chooseFolder = async (inputId: string) => {
+    // The active input is known the moment the person taps: record it before the desktop picker
+    // resolves, so the folder input's change handler can always tell which input it came from.
+    setActiveFolderInput(inputId);
     const picked = await window.ogb?.pickFolder?.();
     if (picked) {
       const name = picked.split(/[\\/]/).filter(Boolean).at(-1) ?? picked;
       setFolder({ name, path: picked, files: [] });
+      setFolderAttachments([]);
       setSkipped((prev) => new Set([...prev].filter((id) => id !== inputId)));
       return;
     }
-    setActiveFolderInput(inputId);
     folderRef.current?.click();
   };
 
-  const onFolderFiles = (files: FileList | null) => {
+  const onFolderFiles = async (files: FileList | null) => {
     const list = [...(files ?? [])];
     if (list.length === 0 || !activeFolderInput) return;
-    const relative = (list[0] as File & { webkitRelativePath?: string }).webkitRelativePath ?? list[0]!.name;
+    const relative = folderRelativePath(list[0]!);
     const name = relative.split("/")[0] ?? list[0]!.name;
-    setFolder({
-      name,
-      files: list.map((file) => (file as File & { webkitRelativePath?: string }).webkitRelativePath || file.name),
-    });
+    const picked = pickFolderUploads(list);
+    setAttachError(null);
+    const uploaded: { file: File; attachment: FileAttachment }[] = [];
+    for (const file of picked.upload) {
+      try {
+        const attachment = await fileAttachmentFromFile(file, true);
+        if (attachment) uploaded.push({ file, attachment });
+      } catch {
+        // Over the per-file limit: left out with the other skipped files.
+      }
+    }
+    if (uploaded.length === 0) {
+      setAttachError(t("outcomes.folderNothingUploadable"));
+      return;
+    }
+    setFolderAttachments(uploaded.map((entry) => entry.attachment));
+    setFolder({ name, files: uploaded.map((entry) => folderRelativePath(entry.file)) });
     setSkipped((prev) => new Set([...prev].filter((id) => id !== activeFolderInput)));
   };
 
@@ -132,7 +201,10 @@ export function TemplateJobCard({ template, freshBot, onStarted, onDelete, onSav
     if (!canStart) return;
     starter.startTemplate(template, {
       sample: useSample,
-      attachments: Object.values(filesByInput).filter((attachment): attachment is FileAttachment => attachment !== undefined),
+      attachments: [
+        ...Object.values(filesByInput).filter((attachment): attachment is FileAttachment => attachment !== undefined),
+        ...folderAttachments,
+      ],
       folder: folder ?? undefined,
       missingInputs: [...skipped].map((id) => template.inputs?.find((input) => input.id === id)?.label ?? id),
     });
@@ -278,7 +350,7 @@ export function TemplateJobCard({ template, freshBot, onStarted, onDelete, onSav
           event.target.value = "";
         }} />
       <input ref={folderRef} type="file" hidden multiple {...{ webkitdirectory: "" }}
-        onChange={(event) => { onFolderFiles(event.target.files); event.target.value = ""; }} />
+        onChange={(event) => { void onFolderFiles(event.target.files); event.target.value = ""; }} />
       {starter.dialog}
     </li>
   );

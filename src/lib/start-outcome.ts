@@ -27,9 +27,9 @@ interface PendingFirstTask {
   useSample: boolean;
   /** Files the person attached for the job, uploaded through the composer's normal path. */
   attachments?: FileAttachment[];
-  /** A folder the person picked for the job: its name and the file names inside it, names only — the bot
-   * reads the files themselves only when they are attached. `path` is set only when the desktop picker
-   * returned one, so the bot on that machine can open it. */
+  /** A folder the person picked for the job: its name, and the files inside it. In a browser the files
+   * themselves travel as attachments; `path` is set only when the desktop picker returned one, so the
+   * bot on that machine can open the folder instead. */
   folder?: { name: string; path?: string; files: string[] };
   /** Required inputs the person skipped: named in the opening message so the bot knows what is missing. */
   missingInputs?: string[];

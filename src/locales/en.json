@@ -3788,6 +3788,7 @@
   "outcomes.startWithout": "Start without it",
   "outcomes.attached": "Attached: {name}",
   "outcomes.folderPicked": "Folder: {name} ({count} files)",
+  "outcomes.folderNothingUploadable": "Nothing in that folder can be sent for review — pick a folder with code or text files.",
   "outcomes.skipped": "Skipped",
   "outcomes.attachFailed": "Couldn't attach that file: {error}",
   "outcomes.startNeedsInputs": "Attach the file first, or start without it.",

@@ -47,7 +47,7 @@ vi.mock("@/lib/composer-attachments", async (original) => {
   };
 });
 
-const { TemplateJobCard } = await import("./TemplateJobCard");
+const { TemplateJobCard, pickFolderUploads } = await import("./TemplateJobCard");
 const { initialState } = await import("@/state/store");
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -197,5 +197,89 @@ describe("TemplateJobCard", () => {
     click(button("Cancel"));
     expect(onSaveEdit).not.toHaveBeenCalled();
     expect(host.querySelector("textarea")).toBeNull();
+  });
+
+  it("sends a picked folder's code files, not its names alone", async () => {
+    render(review);
+    const fileWithPath = (contents: string, path: string, type = "text/plain") => {
+      const file = new File([contents], path.split("/").at(-1)!, { type });
+      Object.defineProperty(file, "webkitRelativePath", { value: path });
+      return file;
+    };
+    const inputs = host.querySelectorAll('input[type="file"]');
+    const folderInput = inputs[1] as HTMLInputElement;
+    Object.defineProperty(folderInput, "files", {
+      value: [
+        fileWithPath("export const a = 1;", "project/src/a.ts"),
+        fileWithPath("module.exports = {};", "project/node_modules/dep/index.js"),
+        fileWithPath("binary", "project/photo.png", "image/png"),
+        fileWithPath("key", "project/.env"),
+      ],
+    });
+    await act(async () => {
+      click(button("Choose folder"));
+      await ticks();
+      folderInput.dispatchEvent(new Event("change", { bubbles: true }));
+      await ticks();
+    });
+    expect(text()).toContain("Folder: project (1 files)");
+    expect(button("Start")?.disabled).toBe(false);
+    click(button("Start"));
+    expect(mocks.startTemplate).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({ id: "review-code" }),
+      expect.objectContaining({
+        attachments: [expect.objectContaining({ name: "a.ts" })],
+        folder: expect.objectContaining({ name: "project", files: ["project/src/a.ts"] }),
+        missingInputs: [],
+      }),
+    );
+  });
+
+  it("keeps Start shut when a picked folder has nothing to send", async () => {
+    render(review);
+    const fileWithPath = (contents: string, path: string, type = "text/plain") => {
+      const file = new File([contents], path.split("/").at(-1)!, { type });
+      Object.defineProperty(file, "webkitRelativePath", { value: path });
+      return file;
+    };
+    const inputs = host.querySelectorAll('input[type="file"]');
+    const folderInput = inputs[1] as HTMLInputElement;
+    Object.defineProperty(folderInput, "files", { value: [fileWithPath("binary", "project/photo.png", "image/png")] });
+    await act(async () => {
+      click(button("Choose folder"));
+      await ticks();
+      folderInput.dispatchEvent(new Event("change", { bubbles: true }));
+      await ticks();
+    });
+    expect(text()).toContain("Nothing in that folder can be sent for review");
+    expect(button("Start")?.disabled).toBe(true);
+  });
+});
+
+describe("pickFolderUploads", () => {
+  const fileWithPath = (contents: string, path: string) => {
+    const file = new File([contents], path.split("/").at(-1)!, { type: "text/plain" });
+    Object.defineProperty(file, "webkitRelativePath", { value: path });
+    return file;
+  };
+
+  it("keeps source files and drops dependencies, hidden files and binaries", () => {
+    const picked = pickFolderUploads([
+      fileWithPath("code", "project/src/a.ts"),
+      fileWithPath("docs", "project/README.md"),
+      fileWithPath("dep", "project/node_modules/dep/index.js"),
+      fileWithPath("key", "project/.env"),
+      fileWithPath("img", "project/logo.png"),
+      fileWithPath("build", "project/dist/bundle.js"),
+    ]);
+    expect(picked.upload.map((file) => file.name)).toEqual(["a.ts", "README.md"]);
+    expect(picked.skipped).toBe(4);
+  });
+
+  it("caps the upload at fifty files", () => {
+    const files = Array.from({ length: 51 }, (_, i) => fileWithPath("x", `project/f${i}.ts`));
+    const picked = pickFolderUploads(files);
+    expect(picked.upload).toHaveLength(50);
+    expect(picked.skipped).toBe(1);
   });
 });
