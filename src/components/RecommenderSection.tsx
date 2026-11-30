@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import { Search, Users } from "lucide-react";
 
 import { CapabilityBadges } from "@/components/CapabilityBadges";
@@ -9,7 +9,7 @@ import { OUTCOME_TEMPLATES } from "@/lib/outcome-templates";
 import { readyBot, readyBotBestFor, readyBotCopy } from "@/lib/ready-bots";
 import { recommend, type Recommendation } from "@/lib/recommend";
 import { useStartOutcome } from "@/lib/start-outcome";
-import { deleteSavedTemplate, savedAsOutcomeTemplate, updateSavedTemplate, useSavedTemplates } from "@/lib/saved-templates";
+import { deleteSavedTemplate, downloadSavedTemplate, importSavedTemplate, savedAsOutcomeTemplate, updateSavedTemplate, useSavedTemplates, type SavedTemplate } from "@/lib/saved-templates";
 import { useSystems } from "@/lib/systems";
 import { useStore } from "@/state/store";
 import { SanRemesAvatar } from "./Avatar";
@@ -21,6 +21,18 @@ export function RecommenderSection() {
   const { startRecommendation, systemBusyId, useError, dialog } = useStartOutcome();
   const appLabels = useAppLabels();
   const saved = useSavedTemplates();
+  const [editingId, setEditingId] = useState<string | null>(null);
+  const [importError, setImportError] = useState<string | null>(null);
+  const importRef = useRef<HTMLInputElement | null>(null);
+  const importFile = async (file: File | undefined) => {
+    if (!file) return;
+    try {
+      importSavedTemplate(await file.text());
+      setImportError(null);
+    } catch {
+      setImportError(t("savedTemplates.importFailed"));
+    }
+  };
   const recommendations = useMemo(() => recommend(query, systems), [query, systems]);
   const described = query.trim().length > 0;
   const top = recommendations[0] ?? null;
@@ -79,12 +91,24 @@ export function RecommenderSection() {
         <>
           <h3 className="mt-5 text-[13px] font-medium leading-[18px] text-ink-secondary">{t("savedTemplates.title")}</h3>
           <ul className="mt-2 flex flex-col gap-2">
-            {saved.map((entry) => (
+            {saved.map((entry) => editingId === entry.id ? (
+              <SavedTemplateEditor key={entry.id} entry={entry} onDone={() => setEditingId(null)} />
+            ) : (
               <TemplateJobCard key={entry.id} template={savedAsOutcomeTemplate(entry)}
                 onDelete={() => deleteSavedTemplate(entry.id)}
-                onSaveEdit={(patch) => updateSavedTemplate(entry.id, patch)} />
+                onSaveEdit={(patch) => updateSavedTemplate(entry.id, patch)}
+                onEdit={() => setEditingId(entry.id)}
+                onExport={() => downloadSavedTemplate(entry)} />
             ))}
           </ul>
+          <div className="mt-2">
+            <input ref={importRef} type="file" accept=".json,application/json" className="hidden"
+              onChange={(event) => { void importFile(event.target.files?.[0]); event.target.value = ""; }} />
+            <button type="button" onClick={() => importRef.current?.click()} className="ui-button ui-button-sm touch:min-h-10">
+              {t("savedTemplates.import")}
+            </button>
+            {importError && <p role="alert" className="mt-2 text-[13px] leading-[18px] text-danger">{importError}</p>}
+          </div>
         </>
       )}
       {useError && <p role="alert" className="mt-3 text-[13px] leading-[18px] text-danger">{useError}</p>}
@@ -117,6 +141,40 @@ function RecommendationRow({ recommendation, badges, busy, onStart }: {
         className="ui-button ui-button-sm shrink-0 touch:min-h-10">
         {busy ? t("clarity.systems.using") : recommendation.kind === "bot" ? t("readyBots.add") : t("clarity.systems.use")}
       </button>
+    </li>
+  );
+}
+
+/** A saved job's name, opening step and outcome, edited in place. */
+function SavedTemplateEditor({ entry, onDone }: { entry: SavedTemplate; onDone: () => void }) {
+  const [name, setName] = useState(entry.name);
+  const [firstTask, setFirstTask] = useState(entry.firstTask);
+  const [outcome, setOutcome] = useState(entry.outcome);
+  const valid = name.trim().length > 0 && firstTask.trim().length > 0 && outcome.trim().length > 0;
+  const save = () => {
+    if (!valid) return;
+    updateSavedTemplate(entry.id, { name, firstTask, outcome });
+    onDone();
+  };
+  return (
+    <li className="rounded-xl border border-hairline/40 bg-card px-3 py-2.5">
+      <h4 className="text-[13px] font-medium text-ink">{t("savedTemplates.editTitle")}</h4>
+      <label className="mt-2 block text-[12px] text-ink-secondary">{t("savedTemplates.name")}
+        <input value={name} onChange={(event) => setName(event.target.value)}
+          className="mt-0.5 block w-full rounded-lg bg-inset px-2 py-1.5 text-[13px] text-ink focus:outline-none" />
+      </label>
+      <label className="mt-2 block text-[12px] text-ink-secondary">{t("savedTemplates.firstTask")}
+        <textarea value={firstTask} onChange={(event) => setFirstTask(event.target.value)} rows={2}
+          className="mt-0.5 block w-full rounded-lg bg-inset px-2 py-1.5 text-[13px] text-ink focus:outline-none" />
+      </label>
+      <label className="mt-2 block text-[12px] text-ink-secondary">{t("savedTemplates.outcome")}
+        <textarea value={outcome} onChange={(event) => setOutcome(event.target.value)} rows={2}
+          className="mt-0.5 block w-full rounded-lg bg-inset px-2 py-1.5 text-[13px] text-ink focus:outline-none" />
+      </label>
+      <div className="mt-2 flex gap-1">
+        <button type="button" disabled={!valid} onClick={save} className="ui-button ui-button-sm touch:min-h-10">{t("common.save")}</button>
+        <button type="button" onClick={onDone} className="ui-button ui-button-sm touch:min-h-10">{t("common.cancel")}</button>
+      </div>
     </li>
   );
 }

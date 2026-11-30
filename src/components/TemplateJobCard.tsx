@@ -1,5 +1,5 @@
 import { useRef, useState } from "react";
-import { Check, Circle, FileUp, FolderUp, Link2, Minus, Pencil, Users, X } from "lucide-react";
+import { Check, Circle, Download, FileUp, FolderUp, Link2, Minus, Pencil, Users, X } from "lucide-react";
 
 import { SanRemesAvatar } from "@/components/Avatar";
 import { fileAttachmentFromFile, type FileAttachment } from "@/lib/composer-attachments";
@@ -22,7 +22,7 @@ function statusIcon(status: InputStatus) {
 /** One complete job: its checklist (what it needs, what it does, what you get), the action that collects
  * each input right on the card, and a Start button that stays shut until the required inputs are in — or
  * the person explicitly starts without them, with the gap named in the opening message. */
-export function TemplateJobCard({ template, freshBot, onStarted, onDelete, onSaveEdit, primary }: {
+export function TemplateJobCard({ template, freshBot, onStarted, onDelete, onSaveEdit, onEdit, onExport, primary }: {
   template: OutcomeTemplate;
   freshBot?: boolean;
   onStarted?: (started: StartedOutcome) => void;
@@ -30,6 +30,9 @@ export function TemplateJobCard({ template, freshBot, onStarted, onDelete, onSav
   onDelete?: () => void;
   /** A saved template's edit action: only saved templates carry one. */
   onSaveEdit?: (patch: { name: string; firstTask: string }) => void;
+  /** A saved template's edit and file-share actions: only saved templates carry them. */
+  onEdit?: () => void;
+  onExport?: () => void;
   primary?: boolean;
 }) {
   const { state, dispatch } = useStore();
@@ -194,10 +197,16 @@ export function TemplateJobCard({ template, freshBot, onStarted, onDelete, onSav
           className="ui-button ui-button-sm shrink-0 touch:min-h-10">
           {busy ? t("clarity.systems.using") : t("outcomes.start")}
         </button>
-        {onSaveEdit && (
-          <button type="button" onClick={openEdit} aria-label={t("savedTemplates.edit")} title={t("savedTemplates.edit")}
+        {(onEdit || onSaveEdit) && (
+          <button type="button" onClick={onEdit ?? openEdit} aria-label={t("savedTemplates.edit")} title={t("savedTemplates.edit")}
             className="flex size-7 shrink-0 items-center justify-center rounded-full text-ink-secondary transition-colors hover:bg-ink/[0.06] hover:text-ink">
             <Pencil size={14} aria-hidden="true" />
+          </button>
+        )}
+        {onExport && (
+          <button type="button" onClick={onExport} aria-label={t("savedTemplates.export")} title={t("savedTemplates.export")}
+            className="flex size-7 shrink-0 items-center justify-center rounded-full text-ink-secondary transition-colors hover:bg-ink/[0.06] hover:text-ink">
+            <Download size={14} aria-hidden="true" />
           </button>
         )}
         {onDelete && (

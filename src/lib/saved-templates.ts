@@ -159,20 +159,55 @@ export function saveTemplateFromOutcome(
   return saved;
 }
 
-/** Edits a saved template's name and first message in place. Blank values leave the stored value alone. */
-export function updateSavedTemplate(id: string, patch: { name?: string; firstTask?: string }): SavedTemplate | undefined {
-  const list = listSavedTemplates();
-  const index = list.findIndex((entry) => entry.id === id);
-  if (index < 0) return undefined;
-  const current = list[index]!;
-  const name = patch.name?.trim();
-  const firstTask = patch.firstTask?.trim();
+export function deleteSavedTemplate(id: string): void {
+  cache = (cache ?? []).filter((entry) => entry.id !== id);
+  notify();
+  try {
+    void api(`/api/saved-templates/${encodeURIComponent(id)}`, { method: "DELETE" }).catch(() => {
+      /* the server is down: the template stays deleted for this session */
+    });
+  } catch {
+    /* the request never left: same as a failed send */
+  }
+}
+
+function isTemplateInput(value: unknown): value is TemplateInput {
+  if (typeof value !== "object" || value === null) return false;
+  const candidate = value as Record<string, unknown>;
+  return typeof candidate.id === "string" && candidate.id.length > 0
+    && (candidate.kind === "file" || candidate.kind === "folder" || candidate.kind === "app")
+    && typeof candidate.label === "string" && candidate.label.length > 0
+    && (candidate.app === undefined || typeof candidate.app === "string")
+    && (candidate.required === undefined || typeof candidate.required === "boolean");
+}
+
+export interface SavedTemplatePatch {
+  name?: string;
+  firstTask?: string;
+  outcome?: string;
+  does?: string;
+  inputs?: TemplateInput[];
+}
+
+/** Edits a saved job in place: its name, opening step, outcome, description or inputs. A blank name,
+ * opening step or outcome, or a malformed input, leaves the saved job untouched and returns null. */
+export function updateSavedTemplate(id: string, patch: SavedTemplatePatch): SavedTemplate | null {
+  const saved = listSavedTemplates();
+  const index = saved.findIndex((entry) => entry.id === id);
+  if (index < 0) return null;
+  if (patch.name !== undefined && patch.name.trim().length === 0) return null;
+  if (patch.firstTask !== undefined && patch.firstTask.trim().length === 0) return null;
+  if (patch.outcome !== undefined && patch.outcome.trim().length === 0) return null;
+  if (patch.inputs !== undefined && !patch.inputs.every(isTemplateInput)) return null;
   const updated: SavedTemplate = {
-    ...current,
-    ...(name ? { name } : {}),
-    ...(firstTask ? { firstTask } : {}),
+    ...saved[index]!,
+    ...(patch.name !== undefined ? { name: patch.name.trim() } : {}),
+    ...(patch.firstTask !== undefined ? { firstTask: patch.firstTask.trim() } : {}),
+    ...(patch.outcome !== undefined ? { outcome: patch.outcome.trim() } : {}),
+    ...(patch.does !== undefined ? { does: patch.does } : {}),
+    ...(patch.inputs !== undefined ? { inputs: patch.inputs.map((input) => ({ ...input })) } : {}),
   };
-  cache = list.map((entry, i) => (i === index ? updated : entry));
+  cache = saved.map((entry, i) => (i === index ? updated : entry));
   notify();
   try {
     void api("/api/saved-templates", { method: "POST", body: JSON.stringify(updated) }).catch(() => {
@@ -184,15 +219,71 @@ export function updateSavedTemplate(id: string, patch: { name?: string; firstTas
   return updated;
 }
 
-export function deleteSavedTemplate(id: string): void {
-  cache = (cache ?? []).filter((entry) => entry.id !== id);
+/** A saved job as a file others can import: its instructions, bot and inputs — never files, paths or secrets. */
+export const SAVED_TEMPLATE_EXPORT_VERSION = 1;
+
+export interface SavedTemplateExport {
+  format: "sanremes.saved-template";
+  version: typeof SAVED_TEMPLATE_EXPORT_VERSION;
+  template: SavedTemplate;
+}
+
+export function exportSavedTemplate(saved: SavedTemplate): string {
+  return JSON.stringify({ format: "sanremes.saved-template", version: SAVED_TEMPLATE_EXPORT_VERSION, template: saved } satisfies SavedTemplateExport, null, 2);
+}
+
+/** Reads a shared template file: wrong format, wrong version, or a malformed job throws. */
+export function parseSavedTemplateExport(text: string): SavedTemplate {
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(text);
+  } catch {
+    throw new Error("not a template file");
+  }
+  if (typeof parsed !== "object" || parsed === null) throw new Error("not a template file");
+  const candidate = parsed as Record<string, unknown>;
+  if (candidate.format !== "sanremes.saved-template" || candidate.version !== SAVED_TEMPLATE_EXPORT_VERSION) {
+    throw new Error("not a template file");
+  }
+  if (!isSavedTemplate(candidate.template)) throw new Error("not a template file");
+  return candidate.template;
+}
+
+/** Imports a shared template file as a saved job: a fresh id, saved now, replacing any earlier copy of
+ * the same job. */
+export function importSavedTemplate(text: string): SavedTemplate {
+  const template = parseSavedTemplateExport(text);
+  const saved: SavedTemplate = {
+    ...template,
+    inputs: template.inputs.map((input) => ({ ...input })),
+    id: `saved-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`,
+    createdAt: Date.now(),
+  };
+  const kept = listSavedTemplates().filter((entry) => entry.sourceTemplateId !== saved.sourceTemplateId);
+  cache = [saved, ...kept];
   notify();
   try {
-    void api(`/api/saved-templates/${encodeURIComponent(id)}`, { method: "DELETE" }).catch(() => {
-      /* the server is down: the template stays deleted for this session */
+    void api("/api/saved-templates", { method: "POST", body: JSON.stringify(saved) }).catch(() => {
+      /* the server is down: the import stays for this session, and the next load refetches */
     });
   } catch {
     /* the request never left: same as a failed send */
+  }
+  return saved;
+}
+
+/** Puts a saved job on this device as a `.sanremes-template.json` download. */
+export function downloadSavedTemplate(saved: SavedTemplate): void {
+  const url = URL.createObjectURL(new Blob([exportSavedTemplate(saved)], { type: "application/json" }));
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = `${saved.name.replace(/[^\p{L}\p{N} _-]+/gu, "").trim() || "template"}.sanremes-template.json`;
+  document.body.append(link);
+  try {
+    link.click();
+  } finally {
+    link.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
   }
 }
 

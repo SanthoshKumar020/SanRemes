@@ -115,13 +115,15 @@ describe("saved templates", () => {
     ])).toBe("Do this.");
   });
 
-  it("updates a saved template's name and first message, ignoring blanks and unknown ids", () => {
+  it("updates a saved template's name and first message, refusing blanks and unknown ids", () => {
     const saved = mod.saveTemplateFromOutcome(finance);
-    const updated = mod.updateSavedTemplate(saved.id, { name: "  ", firstTask: "Ask for my budget, then review it." });
-    expect(updated?.name).toBe("Weekly finance review");
+    const updated = mod.updateSavedTemplate(saved.id, { name: "Friday money check", firstTask: "Ask for my budget, then review it." });
+    expect(updated?.name).toBe("Friday money check");
     expect(updated?.firstTask).toBe("Ask for my budget, then review it.");
     expect(mod.listSavedTemplates()[0]?.firstTask).toBe("Ask for my budget, then review it.");
-    expect(mod.updateSavedTemplate("missing", { name: "x" })).toBeUndefined();
+    expect(mod.updateSavedTemplate(saved.id, { name: "  " })).toBeNull();
+    expect(mod.updateSavedTemplate("missing", { name: "x" })).toBeNull();
+    expect(mod.listSavedTemplates()[0]?.name).toBe("Friday money check");
   });
 
   it("deletes a saved template, and ignores stored junk", () => {
@@ -131,6 +133,62 @@ describe("saved templates", () => {
     localStorage.setItem("sanremes.savedTemplates.v1", JSON.stringify([{ id: "junk" }, "nope", null]));
     expect(mod.listSavedTemplates()).toEqual([]);
     localStorage.setItem("sanremes.savedTemplates.v1", "not json");
+    expect(mod.listSavedTemplates()).toEqual([]);
+  });
+});
+
+describe("editing a saved template", () => {
+  it("renames a job and rewrites its opening step and inputs", () => {
+    const saved = mod.saveTemplateFromOutcome(finance);
+    const updated = mod.updateSavedTemplate(saved.id, {
+      name: "Friday money check",
+      firstTask: "Review my spending this week.",
+      inputs: [{ id: "budget", kind: "file", label: "This week's budget file" }],
+    });
+    expect(updated?.name).toBe("Friday money check");
+    expect(updated?.firstTask).toBe("Review my spending this week.");
+    expect(updated?.inputs).toEqual([{ id: "budget", kind: "file", label: "This week's budget file" }]);
+    expect(updated?.targetId).toBe("system-personal-finance");
+    expect(mod.listSavedTemplates()).toEqual([updated]);
+  });
+
+  it("refuses a blank name or a malformed input and leaves the job untouched", () => {
+    const saved = mod.saveTemplateFromOutcome(finance);
+    expect(mod.updateSavedTemplate(saved.id, { name: "   " })).toBeNull();
+    expect(mod.updateSavedTemplate(saved.id, { inputs: [{ id: "x", kind: "email", label: "x" }] as never })).toBeNull();
+    expect(mod.updateSavedTemplate("missing", { name: "New" })).toBeNull();
+    expect(mod.listSavedTemplates()).toEqual([saved]);
+  });
+});
+
+describe("sharing a saved template as a file", () => {
+  it("exports a job and imports it back as a new saved job", () => {
+    const saved = mod.saveTemplateFromOutcome(finance);
+    const file = mod.exportSavedTemplate(saved);
+    expect(JSON.parse(file).format).toBe("sanremes.saved-template");
+    expect(JSON.parse(file).version).toBe(1);
+    const imported = mod.importSavedTemplate(file);
+    expect(imported.name).toBe(saved.name);
+    expect(imported.firstTask).toBe(saved.firstTask);
+    expect(imported.inputs).toEqual(saved.inputs);
+    expect(imported.id).not.toBe(saved.id);
+    expect(mod.listSavedTemplates()).toHaveLength(1);
+    expect(mod.listSavedTemplates()[0]?.id).toBe(imported.id);
+  });
+
+  it("round-trips an edited job, so what was shared is what was edited", () => {
+    const saved = mod.saveTemplateFromOutcome(finance);
+    const updated = mod.updateSavedTemplate(saved.id, { name: "Friday money check" })!;
+    const imported = mod.importSavedTemplate(mod.exportSavedTemplate(updated));
+    expect(imported.name).toBe("Friday money check");
+    expect(imported.sourceTemplateId).toBe(saved.sourceTemplateId);
+  });
+
+  it("refuses files that are not a saved template", () => {
+    expect(() => mod.parseSavedTemplateExport("not json")).toThrow("not a template file");
+    expect(() => mod.parseSavedTemplateExport(JSON.stringify({ format: "other", version: 1, template: {} }))).toThrow("not a template file");
+    expect(() => mod.parseSavedTemplateExport(JSON.stringify({ format: "sanremes.saved-template", version: 99, template: {} }))).toThrow("not a template file");
+    expect(() => mod.importSavedTemplate(JSON.stringify({ format: "sanremes.saved-template", version: 1, template: { id: "junk" } }))).toThrow("not a template file");
     expect(mod.listSavedTemplates()).toEqual([]);
   });
 });
