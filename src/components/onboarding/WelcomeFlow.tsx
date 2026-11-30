@@ -151,15 +151,22 @@ export function WelcomeFlow({
 
   // Escape moves on as Later does; Enter on the screen itself presses Next while it can be pressed.
   const onKeyDown = (event: ReactKeyboardEvent<HTMLDivElement>) => {
-    if (beat === "meet" && event.key === "Escape") {
-      event.preventDefault();
-      next();
-      return;
-    }
-    if (beat === "first" && event.key === "Escape") {
-      event.preventDefault();
-      void finish("completed", null);
-      return;
+    if (event.key === "Escape") {
+      // A dialog open over the welcome owns Escape: the New Bot dialog closes itself, and the
+      // welcome stays. The welcome root is itself a dialog, so only a nested one counts.
+      const target = event.target as HTMLElement | null;
+      const dialog = target?.closest?.('[role="dialog"], [role="alertdialog"]');
+      if (dialog && dialog !== root.current) return;
+      if (beat === "meet") {
+        event.preventDefault();
+        next();
+        return;
+      }
+      if (beat === "first") {
+        event.preventDefault();
+        void finish("completed", null);
+        return;
+      }
     }
     if ((beat === "meet" || beat === "first") && event.key === "Enter" && event.target === root.current) {
       event.preventDefault();
