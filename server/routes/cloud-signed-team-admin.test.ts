@@ -17,7 +17,6 @@ const summary: TeamAdminSummary = teamAdminSummary({
   mcp: [{ name: "linear", type: "http", url: "https://mcp.linear.app/sse?token=never-shown", headerKeys: ["Authorization"], enabled: true, auth: "signed-in" },
     { name: "files", command: "npx", envKeys: ["FILES_TOKEN"], enabled: false }],
   status: { treg: { configured: true }, xai: { configured: false }, anthropic: { configured: true, everyClaudeBot: true }, openai: { configured: false }, openrouter: { configured: false } },
-  voice: { key: false, included: true },
   engines: [{ instanceId: "claude", name: "Claude", snapshot: { state: "available", authenticated: true, account: { email: "mira@gmail.com", method: "login" } } },
     { instanceId: "codex", name: "Codex", snapshot: { state: "available", authenticated: false } }, { instanceId: "gone", name: "Gone", snapshot: { state: "unavailable" } }],
 });
@@ -55,12 +54,12 @@ describe("the Team admin's signed read and changes", () => {
       apps: { available: true, services: [{ slug: "gmail", status: "ACTIVE", accounts: [{ id: "ca_1", alias: "team@acme.test", status: "ACTIVE" }] }] },
       mcp: [{ name: "linear", transport: "http", host: "mcp.linear.app", enabled: true, signedIn: true, secrets: ["Authorization"] },
         { name: "files", transport: "stdio", host: null, enabled: false, signedIn: null, secrets: ["FILES_TOKEN"] }],
-      keys: [{ id: "treg", configured: true }, { id: "voice", configured: false, included: true }],
+      keys: [{ id: "treg", configured: true }],
       ai: { keys: [{ id: "anthropic", configured: true }, { id: "openai", configured: false }, { id: "openrouter", configured: false }],
         engines: [{ id: "claude", name: "Claude", authenticated: true, account: { email: "mira@gmail.com", organization: null, method: "login" } }, { id: "codex", name: "Codex", authenticated: false, account: null }] },
     });
     expect(JSON.stringify(summary)).not.toMatch(/never-shown|token=|sse\?/);
-    expect(teamAdminSummary({ apps: null, mcp: [], status: {}, voice: { key: true, included: false }, engines: [] })).toMatchObject({ apps: { available: false, services: [] }, keys: [{ id: "treg", configured: false }, { id: "voice", configured: true }] });
+    expect(teamAdminSummary({ apps: null, mcp: [], status: {}, engines: [] })).toMatchObject({ apps: { available: false, services: [] }, keys: [{ id: "treg", configured: false }] });
   });
 
   it("answers the Admin's signed read on a Team Cloud, and refuses a wrong key, a replay and an unsigned read", async () => {

@@ -1,5 +1,5 @@
 import { z } from "zod";
-import type { Audio, Voice } from "./elevenlabs.ts";
+import type { Audio, Voice } from "./voice-types.ts";
 
 const API = (process.env.SANREMES_XAI_TTS_API || "https://api.x.ai/v1").replace(/\/+$/, "");
 const voicesSchema = z.object({

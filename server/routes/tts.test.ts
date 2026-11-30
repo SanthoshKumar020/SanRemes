@@ -23,12 +23,6 @@ describe("voice routes", () => {
     expect((await call("DELETE", "/api/tts/voices")).out).toBe(PASS);
   });
 
-  it("add a Voice Library voice only with an owner, a voice id and a name made of plain ids", async () => {
-    for (const body of [{}, { publicOwnerId: "owner1", voiceId: "../voices", name: "x" }, { publicOwnerId: "owner1", voiceId: "v1", name: " " }]) {
-      expect((await call("POST", "/api/tts/voices/add", body)).answers).toEqual([[400, { error: "publicOwnerId, voiceId and name required" }]]);
-    }
-  });
-
   it("keeps the 413 and English refusal above the utterance ceiling", async () => {
     expect((await call("POST", "/api/tts/speak", { text: "a".repeat(501) })).answers).toEqual([[413, {
       error: "voice utterances are limited to 500 characters", errorKey: "serverError.voice.utteranceTooLong",
@@ -82,76 +76,18 @@ describe("transcribe route", () => {
     expect(answers).toEqual([[400, { error: "content-type must be audio/wav" }]]);
   });
 
-  it("asks for a Fish Audio or ElevenLabs key when neither is saved", async () => {
+  it("asks for a Fish Audio key when none is saved", async () => {
     const { answers } = await call("POST", "/api/tts/transcribe", {}, {} as AppConfig, upload(Buffer.from("x")));
     expect(answers[0]![0]).toBe(409);
-    expect((answers[0]![1] as { error: string }).error).toContain("Fish Audio or ElevenLabs key");
+    expect((answers[0]![1] as { error: string }).error).toContain("Fish Audio key");
   });
 
-  it("hears through ElevenLabs Scribe with the person's own key when no Fish key is saved", async () => {
-    const seen: Array<{ url: string; key: string | null; model: unknown; file: unknown }> = [];
-    vi.stubGlobal("fetch", vi.fn(async (url: string, init: RequestInit) => {
-      const form = init.body as FormData;
-      seen.push({ url, key: new Headers(init.headers).get("xi-api-key"), model: form.get("model_id"), file: form.get("file") });
-      return new Response(JSON.stringify({ text: " สวัสดีครับ ", language_code: "tha" }), { status: 200 });
-    }));
-    const { answers } = await call("POST", "/api/tts/transcribe", {}, { tts: { key: "el-own" } } as AppConfig, upload(Buffer.from("RIFF")));
-    expect(answers).toEqual([[200, { text: "สวัสดีครับ" }]]);
-    expect(seen).toHaveLength(1);
-    expect(seen[0]!.url).toMatch(/\/v1\/speech-to-text$/);
-    expect(seen[0]!.key).toBe("el-own");
-    expect(seen[0]!.model).toBe("scribe_v2");
-    expect(seen[0]!.file).toBeInstanceOf(Blob);
-  });
-
-  it("keeps Fish Audio first when both keys are saved", async () => {
+  it("hears through Fish Audio with its key saved", async () => {
     const fetchMock = vi.fn(async () => new Response(JSON.stringify({ text: "from fish" }), { status: 200 }));
     vi.stubGlobal("fetch", fetchMock);
-    const { answers } = await call("POST", "/api/tts/transcribe", {}, { tts: { fishKey: "fish-key", key: "el-own" } } as AppConfig, upload(Buffer.from("RIFF")));
+    const { answers } = await call("POST", "/api/tts/transcribe", {}, { tts: { fishKey: "fish-key" } } as AppConfig, upload(Buffer.from("RIFF")));
     expect(answers).toEqual([[200, { text: "from fish" }]]);
     expect(String((fetchMock.mock.calls[0] as unknown[])[0])).toContain("/v1/asr");
-  });
-
-  it("hears through Scribe in the chosen language when the person picked ElevenLabs, over Fish and DeepSeek", async () => {
-    const seen: Array<{ url: string; language: unknown }> = [];
-    vi.stubGlobal("fetch", vi.fn(async (url: string, init: RequestInit) => {
-      seen.push({ url, language: (init.body as FormData).get("language_code") });
-      return new Response(JSON.stringify({ text: "hola" }), { status: 200 });
-    }));
-    const cfg = {
-      deepseek: { key: "ds-key" },
-      tts: { provider: "deepseek", fishKey: "fish-key", key: "el-own", hearWith: "elevenlabs", hearLanguage: "es" },
-    } as AppConfig;
-    const { answers } = await call("POST", "/api/tts/transcribe", {}, cfg, upload(Buffer.from("RIFF")));
-    expect(answers).toEqual([[200, { text: "hola" }]]);
-    expect(seen).toEqual([{ url: expect.stringMatching(/\/v1\/speech-to-text$/), language: "es" }]);
-  });
-
-  it("lets Scribe detect the language when none is chosen, and sends no language when Scribe was not picked", async () => {
-    const languages: unknown[] = [];
-    vi.stubGlobal("fetch", vi.fn(async (_url: string, init: RequestInit) => {
-      languages.push((init.body as FormData).get("language_code"));
-      return new Response(JSON.stringify({ text: "hi" }), { status: 200 });
-    }));
-    await call("POST", "/api/tts/transcribe", {}, { tts: { key: "el-own", hearWith: "elevenlabs", hearLanguage: "" } } as AppConfig, upload(Buffer.from("RIFF")));
-    await call("POST", "/api/tts/transcribe", {}, { tts: { key: "el-own", hearLanguage: "es" } } as AppConfig, upload(Buffer.from("RIFF")));
-    expect(languages).toEqual([null, null]);
-  });
-
-  it("keeps Fish Audio when ElevenLabs was picked but no own ElevenLabs key is saved", async () => {
-    const fetchMock = vi.fn(async () => new Response(JSON.stringify({ text: "from fish" }), { status: 200 }));
-    vi.stubGlobal("fetch", fetchMock);
-    const cfg = { tts: { fishKey: "fish-key", hearWith: "elevenlabs" } } as AppConfig;
-    const { answers } = await call("POST", "/api/tts/transcribe", {}, cfg, upload(Buffer.from("RIFF")));
-    expect(answers).toEqual([[200, { text: "from fish" }]]);
-    expect(String((fetchMock.mock.calls[0] as unknown[])[0])).toContain("/v1/asr");
-  });
-
-  it("names the Speech to Text permission when ElevenLabs refuses the key", async () => {
-    vi.stubGlobal("fetch", vi.fn(async () => new Response(JSON.stringify({ detail: { message: "missing_permissions" } }), { status: 401 })));
-    const { answers } = await call("POST", "/api/tts/transcribe", {}, { tts: { key: "el-own" } } as AppConfig, upload(Buffer.from("RIFF")));
-    expect(answers[0]![0]).toBe(502);
-    expect((answers[0]![1] as { error: string }).error).toContain("Speech to Text permissions");
   });
 
   it("hears through DeepSeek alone while DeepSeek is the voice, even with a Fish key saved", async () => {
@@ -216,14 +152,3 @@ it("keeps the English network refusal and its translation fields", async () => {
   } finally { vi.unstubAllGlobals(); }
 });
 
-it("keeps the English ElevenLabs network refusal and its translation fields", async () => {
-  vi.stubGlobal("fetch", vi.fn(async () => { throw new Error("offline"); }));
-  try {
-    const req = Object.assign(Readable.from([Buffer.from("RIFF")]), { headers: { "content-type": "audio/wav", "content-length": "4" } });
-    const { answers } = await call("POST", "/api/tts/transcribe", {}, { tts: { key: "el-own" } } as AppConfig, req as never);
-    expect(answers).toEqual([[502, {
-      error: "Couldn't reach ElevenLabs to hear you — check your connection.",
-      errorKey: "serverError.voice.elevenLabsTranscribeConnection",
-    }]]);
-  } finally { vi.unstubAllGlobals(); }
-});

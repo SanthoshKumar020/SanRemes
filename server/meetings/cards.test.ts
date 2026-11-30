@@ -7,7 +7,7 @@ import type { MeetingRecord } from "./manager.ts";
 
 const record = (over: Partial<MeetingRecord> = {}): MeetingRecord => ({
   id: "m-1", botId: "b1", botName: "Ada", threadId: "t1", owner: "b1", platform: "meet", url: "https://meet.google.com/abc-defg-hij", createdAt: 0,
-  phase: "lobby", others: 0, attendees: [], lines: 0, seq: 0, speech: "eleven", questions: 0, ...over,
+  phase: "lobby", others: 0, attendees: [], lines: 0, seq: 0, speech: "whisper", questions: 0, ...over,
 });
 
 const nodes = (root: unknown): Array<Record<string, any>> => {

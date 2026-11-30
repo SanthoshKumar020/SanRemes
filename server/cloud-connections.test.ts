@@ -56,7 +56,7 @@ describe("what GET /api/cloud-connections names", () => {
         notes: { type: "http", url: "http://127.0.0.1:9/mcp" },
         broken: { command: "" },
       },
-      openrouter: { key: "sk-or-fake" }, anthropic: { key: "sk-ant-fake", everyClaudeBot: true }, elevenlabs: { key: "voice-fake" },
+      openrouter: { key: "sk-or-fake" }, anthropic: { key: "sk-ant-fake", everyClaudeBot: true },
     } as unknown as AppConfig;
     const listed = listConnections(sources(config, { mcpAuth: (name) => (name === "linear" ? "signed-in" : "none"),
       composio: { mode: "managed", account: "managed:abc", installationId: "11111111-2222-4333-8444-555555555555", shared: false },
@@ -71,7 +71,7 @@ describe("what GET /api/cloud-connections names", () => {
       { id: "email", kind: "email", label: "Email" },
     ]);
     const text = JSON.stringify(listed);
-    for (const secret of ["dodo_live_fake", "sk-or-fake", "sk-ant-fake", "sk_live_fake", "linear_fake", "voice-fake"]) expect(text).not.toContain(secret);
+    for (const secret of ["dodo_live_fake", "sk-or-fake", "sk-ant-fake", "sk_live_fake", "linear_fake"]) expect(text).not.toContain(secret);
   });
 
   it("an Anthropic key serves Claude (API key) alone there, never Claude bots that sign in with an account", () => {

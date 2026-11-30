@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { jevEndpoint } from "./decider/jev.ts";
-import { applyIncludedXMessage, boatCredential, deciderCredential, researchCredential, trialCreditCredential, voiceCredential, xCredential, xResearchStatus } from "./included-services.ts";
+import { applyIncludedXMessage, boatCredential, deciderCredential, researchCredential, trialCreditCredential, xCredential, xResearchStatus } from "./included-services.ts";
 
 const RELAY_BOAT = "https://cloud.example.test/api/cloud/services/boat/api/box/v1";
 const RELAY_VOICE = "https://cloud.example.test/api/cloud/services/voice/v1";
@@ -40,24 +40,6 @@ describe("Boat credential", () => {
     expect(boatCredential(undefined, { SANREMES_CLOUD_BOAT_URL: RELAY_BOAT })).toBeNull();
     expect(boatCredential(undefined, { SANREMES_CLOUD_BOAT_URL: `${RELAY_BOAT}/`, SANREMES_CLOUD_BOAT_TOKEN: " box_omb_included " }))
       .toEqual({ token: "box_omb_included", api: RELAY_BOAT, included: true });
-  });
-});
-
-describe("ElevenLabs credential", () => {
-  it("falls back to the included token, sent only to the relay, when there is no own key", () => {
-    expect(voiceCredential(undefined, cloud)).toEqual({ token: "omb_voice_included", api: RELAY_VOICE, included: true });
-    expect(voiceCredential(undefined, { SANREMES_CLOUD_VOICE_TOKEN: "omb_voice_included" })).toBeNull();
-  });
-
-  it("uses the person's own key, sent only to ElevenLabs", () => {
-    expect(voiceCredential("sk-own", cloud)).toEqual({ token: "sk-own", api: "https://api.elevenlabs.io/v1", included: false });
-    expect(voiceCredential("sk-own", { ...cloud, SANREMES_ELEVENLABS_API: "http://127.0.0.1:9/v1" }))
-      .toEqual({ token: "sk-own", api: "http://127.0.0.1:9/v1", included: false });
-  });
-
-  it("never mixes the two services' tokens", () => {
-    expect(voiceCredential("box_omb_included", cloud)).toMatchObject({ api: "https://api.elevenlabs.io/v1", included: false });
-    expect(boatCredential(undefined, { SANREMES_CLOUD_VOICE_URL: RELAY_VOICE, SANREMES_CLOUD_VOICE_TOKEN: "omb_voice_included" })).toBeNull();
   });
 });
 
@@ -149,10 +131,8 @@ describe("holdIncludedServices", () => {
     expect(process.env.SANREMES_CLOUD_BOAT_URL).toBe(RELAY_BOAT);
     expect(process.env.SANREMES_CLOUD_DECIDER_URL).toBe(RELAY_DECIDER);
     expect(services.boatCredential(undefined)).toEqual({ token: "box_omb_included", api: RELAY_BOAT, included: true });
-    expect(services.voiceCredential(undefined)).toEqual({ token: "omb_voice_included", api: RELAY_VOICE, included: true });
     expect(services.deciderCredential(undefined, undefined)).toEqual({ token: "omb_decide_included", api: RELAY_DECIDER, included: true });
     expect(services.boatCredential("box_own")).toMatchObject({ token: "box_own", included: false });
-    expect(services.voiceCredential("sk-own")).toMatchObject({ token: "sk-own", included: false });
     expect(services.deciderCredential("tsk_own", undefined)).toEqual({ token: "tsk_own", api: "https://api.typesafe.ai", included: false });
   });
 });

@@ -1,22 +1,12 @@
 import { createServer, type Server } from "node:http";
-import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
 import type { AppConfig } from "../config.ts";
-import * as elevenlabs from "./elevenlabs.ts";
-
-// tsconfig.server.json targets ES2023: Promise.withResolvers is ES2024.
-function withResolvers<T>() {
-  let resolve!: (value: T) => void;
-  let reject!: (reason?: unknown) => void;
-  const promise = new Promise<T>((done, fail) => { resolve = done; reject = fail; });
-  return { promise, resolve, reject };
-}
 
 let server: Server;
 const seen: Array<{ method: string; url: string; headers: Record<string, string>; body: string }> = [];
 let refuse: { status: number; body: unknown } | null = null;
 
-const SHARED_VOICE = "SharedVoiceId0000001";
 const FISH_LONG_TAIL = "0327fdb5da9e4fd782899a8058c8ae2b";
 // Someone else's private voice: Fish refuses to describe it to this key.
 const FISH_PRIVATE = "9f8e7d6c5b4a39281706f5e4d3c2b1a0";
@@ -26,8 +16,6 @@ let modelsFail = false;
 let modelsDrop = false;
 let audioVoicesFail = false;
 let stubBase = "";
-// The streamed-response case: the first chunk goes out at once, the rest only when the test releases them.
-let speakStreamed: { first: Buffer; rest: Buffer; release: Promise<void> } | null = null;
 
 beforeAll(async () => {
   server = createServer((req, res) => {
@@ -45,44 +33,8 @@ beforeAll(async () => {
         res.end(JSON.stringify(payload));
       };
       if (refuse) return send(refuse.status, refuse.body);
-      // /relay plays Cloud Pro's voice relay: same routes, another base URL
-      const path = (req.url ?? "").split("?")[0].replace(/^\/relay\//, "/");
+      const path = (req.url ?? "").split("?")[0];
       // A restricted key (the common real case) has no user_read: verifying against /user would reject it.
-      if (path === "/v1/user") return send(401, { detail: { status: "missing_permissions" } });
-      if (path === "/v1/voices") {
-        return send(200, {
-          voices: [{ voice_id: "v-1", name: "Rachel", labels: { accent: "american", description: "calm" } }],
-        });
-      }
-      if (path === "/v1/shared-voices") {
-        const query = new URL(req.url ?? "/", "http://stub").searchParams;
-        if (query.get("owner_id") === "owner1") {
-          return send(200, {
-            has_more: false,
-            voices: [{ voice_id: SHARED_VOICE, public_owner_id: "owner1", name: "Deep Narrator", accent: "british", description: "Gravelly", is_added_by_user: false }],
-          });
-        }
-        return send(200, {
-          has_more: false,
-          voices: [
-            { voice_id: "lib-1", public_owner_id: "owner2", name: "Library Rachel", accent: "irish", is_added_by_user: false },
-            { voice_id: "v-1", public_owner_id: "owner3", name: "Rachel", is_added_by_user: true },
-          ],
-        });
-      }
-      if (path.startsWith("/v1/voices/add/")) return send(200, { voice_id: path.split("/").at(-1) });
-      if (/^\/v1\/text-to-speech\/[^/]+\/stream$/.test(path)) {
-        if (speakStreamed) {
-          const { first, rest, release } = speakStreamed;
-          speakStreamed = null;
-          res.writeHead(200, { "content-type": "audio/mpeg" });
-          res.write(first);
-          void release.then(() => res.end(rest));
-          return;
-        }
-        res.writeHead(200, { "content-type": "audio/mpeg" });
-        return res.end(MP3);
-      }
       if (path === `/model/${FISH_LONG_TAIL}`) {
         return send(200, { _id: FISH_LONG_TAIL, type: "tts", state: "trained", title: "Calm Narrator", description: "British" });
       }
@@ -164,7 +116,6 @@ beforeAll(async () => {
   await new Promise<void>((r) => server.listen(0, "127.0.0.1", r));
   const port = (server.address() as { port: number }).port;
   stubBase = `http://127.0.0.1:${port}`;
-  process.env.SANREMES_ELEVENLABS_API = `${stubBase}/v1`;
   process.env.SANREMES_FISH_AUDIO_API = stubBase;
 });
 
@@ -179,18 +130,18 @@ const cfg = (tts: AppConfig["tts"]): AppConfig => ({ tts });
 describe("configuration", () => {
   it("needs both a key and a voice before it can speak", async () => {
     const { voiceConfigured, voiceReady } = await voice();
+    const fish = { provider: "fish" as const, fishKey: "fish-key" };
     expect(voiceConfigured({})).toBe(false);
-    expect(voiceConfigured(cfg({ key: "k" }))).toBe(false);
-    expect(voiceConfigured(cfg({ voice: "v-1" }))).toBe(false);
-    expect(voiceConfigured(cfg({ key: "k", voice: "v-1" }))).toBe(true);
-    expect(voiceReady(cfg({ key: "k" }), "v-per-bot")).toBe(true);
-    expect(voiceReady({}, "v-per-bot")).toBe(false);
+    expect(voiceConfigured(cfg(fish))).toBe(false);
+    expect(voiceConfigured(cfg({ ...fish, voice: "fish-1" }))).toBe(true);
+    expect(voiceReady(cfg(fish), "fish-per-bot")).toBe(true);
+    expect(voiceReady({}, "fish-per-bot")).toBe(false);
   });
 
   it("never reports the key itself", async () => {
     const { describeVoice } = await voice();
-    const described = describeVoice(cfg({ key: "sk-secret", voice: "v-1" }));
-    expect(described).toEqual({ configured: true, ready: true, voice: "v-1", provider: "elevenlabs", baseUrl: "", model: "" });
+    const described = describeVoice(cfg({ provider: "fish", fishKey: "sk-secret", voice: "fish-1" }));
+    expect(described).toEqual({ configured: true, ready: true, voice: "fish-1", provider: "fish", baseUrl: "", model: "", fishModel: "s2.1-pro" });
     expect(JSON.stringify(described)).not.toContain("sk-secret");
   });
 
@@ -198,9 +149,9 @@ describe("configuration", () => {
     const { speak, NoVoiceConfigured } = await voice();
     expect(() => speak({}, "hi")).toThrow(NoVoiceConfigured);
     expect(() => speak({}, "hi")).toThrow(
-      "Add an ElevenLabs key in Settings on the computer to turn on voice.",
+      "Add a voice key in Settings on the computer to turn on voice.",
     );
-    expect(() => speak(cfg({ key: "k" }), "hi")).toThrow(
+    expect(() => speak(cfg({ provider: "fish", fishKey: "k" }), "hi")).toThrow(
       "Pick a voice in the agent profile.",
     );
   });
@@ -208,142 +159,16 @@ describe("configuration", () => {
   it("lists no voices without a key, rather than calling out", async () => {
     seen.length = 0;
     const { listVoices } = await voice();
-    expect(await listVoices({})).toEqual([]);
+    expect(await listVoices(cfg({ provider: "fish" }))).toEqual([]);
     expect(seen).toHaveLength(0);
-  });
-});
-
-describe("ElevenLabs", () => {
-  const ready = { key: "el-key", voice: "v-1" };
-
-  it("accepts a restricted key that can read voices and speak", async () => {
-    refuse = null;
-    seen.length = 0;
-    const { verifyKey } = await voice();
-    expect(await verifyKey("elevenlabs", "el-key")).toEqual({ ok: true });
-    expect(seen.map((r) => r.url.split("?")[0])).not.toContain("/v1/user");
-  });
-
-  it("says what to do when the key is genuinely refused", async () => {
-    refuse = { status: 401, body: { detail: "invalid api key" } };
-    const { verifyKey } = await voice();
-    const result = await verifyKey("elevenlabs", "nope");
-    refuse = null;
-    expect(result.ok).toBe(false);
-    if (!result.ok) expect(result.message).toMatch(/permission|restricted/i);
-  });
-
-  it("lists voices with their labels", async () => {
-    const { listVoices } = await voice();
-    expect(await listVoices(cfg(ready))).toEqual([
-      { id: "v-1", label: "Rachel", description: "american · calm" },
-    ]);
-  });
-
-  it("searches the account and the Voice Library, marking voices that are not in the account yet", async () => {
-    seen.length = 0;
-    const { listVoices } = await voice();
-    expect(await listVoices(cfg(ready), undefined, { query: "rachel" })).toEqual([
-      { id: "v-1", label: "Rachel", description: "american · calm" },
-      { id: "lib-1", label: "Library Rachel", description: "irish", publicOwnerId: "owner2" },
-    ]);
-    expect(seen.map((call) => call.url)).toContain("/v1/shared-voices?page_size=100&search=rachel");
-  });
-
-  it("resolves a pasted Voice Library share link through its owner", async () => {
-    seen.length = 0;
-    const { listVoices } = await voice();
-    expect(await listVoices(cfg(ready), undefined, { query: `https://elevenlabs.io/app/voice-lab/share/owner1/${SHARED_VOICE}` })).toEqual([
-      { id: SHARED_VOICE, label: "Deep Narrator", description: "british · Gravelly", publicOwnerId: "owner1" },
-    ]);
-    expect(seen.map((call) => call.url)).toEqual(["/v1/voices", "/v1/shared-voices?page_size=100&owner_id=owner1"]);
-  });
-
-  it("reads a voice id from a share link, a voiceId link or a bare id", () => {
-    expect(elevenlabs.pastedVoice(`elevenlabs.io/app/voice-lab/share/abc123/${SHARED_VOICE}/`)).toEqual({ owner: "abc123", id: SHARED_VOICE });
-    expect(elevenlabs.pastedVoice(`https://elevenlabs.io/app/voice-library?voiceId=${SHARED_VOICE}`)).toEqual({ id: SHARED_VOICE });
-    expect(elevenlabs.pastedVoice(` ${SHARED_VOICE} `)).toEqual({ id: SHARED_VOICE });
-    expect(elevenlabs.pastedVoice("calm british narrator")).toBeUndefined();
-  });
-
-  it("adds a shared voice to the account under its library name", async () => {
-    seen.length = 0;
-    const { addSharedVoice } = await voice();
-    expect(await addSharedVoice(cfg(ready), "owner1", SHARED_VOICE, "Deep Narrator")).toBe(SHARED_VOICE);
-    const call = seen.at(-1)!;
-    expect([call.method, call.url]).toEqual(["POST", `/v1/voices/add/owner1/${SHARED_VOICE}`]);
-    expect(JSON.parse(call.body)).toEqual({ new_name: "Deep Narrator" });
-    expect(call.headers["xi-api-key"]).toBe("el-key");
-    await expect(addSharedVoice(cfg({ ...ready, provider: "fish", fishKey: "fish-key" }), "owner1", SHARED_VOICE, "x")).rejects.toThrow();
-  });
-
-  it("asks for mp3 and sends the key as a header, never in the URL", async () => {
-    seen.length = 0;
-    const { speak } = await voice();
-    const audio = await speak(cfg(ready), "hello there");
-    expect(audio.mime).toBe("audio/mpeg");
-    expect(Buffer.from(audio.bytes)).toEqual(MP3);
-
-    const call = seen.at(-1)!;
-    expect(call.method).toBe("POST");
-    expect(call.url).toContain("/v1/text-to-speech/v-1/stream");
-    expect(call.url).toContain("output_format=mp3");
-    expect(call.headers["xi-api-key"]).toBe("el-key");
-    expect(call.url).not.toContain("el-key");
-    expect(JSON.parse(call.body)).toMatchObject({ text: "hello there", model_id: "eleven_flash_v2_5" });
-  });
-
-  it("lets a caller override the voice per bot", async () => {
-    seen.length = 0;
-    const { speak } = await voice();
-    await speak(cfg(ready), "hello", "v-other");
-    expect(seen.at(-1)!.url).toContain("/v1/text-to-speech/v-other/stream");
-  });
-
-  it("requests streamed delivery from ElevenLabs", async () => {
-    seen.length = 0;
-    const { speak } = await voice();
-    const audio = await speak(cfg(ready), "hello there");
-    expect(Buffer.from(audio.bytes)).toEqual(MP3);
-    expect(new URL(seen.at(-1)!.url, "http://stub").pathname).toBe("/v1/text-to-speech/v-1/stream");
-  });
-
-  it("returns first audio before the clip completes", async () => {
-    const release = withResolvers<void>();
-    speakStreamed = { first: MP3.subarray(0, 4), rest: MP3.subarray(4), release: release.promise };
-    const clip = elevenlabs.synthesize("hello there", "v-1", "el-key", `${stubBase}/v1`);
-
-    const first = await clip.firstAudio;
-    expect(first.mime).toBe("audio/mpeg");
-    expect(Buffer.from(first.bytes)).toEqual(MP3.subarray(0, 4));
-    // The stub still holds the final chunk, so completion cannot have happened yet.
-    let settled = false;
-    void clip.audio.then(() => (settled = true));
-    const flushed = withResolvers<void>();
-    setImmediate(flushed.resolve);
-    await flushed.promise;
-    expect(settled).toBe(false);
-
-    release.resolve();
-    const whole = await clip.audio;
-    expect(Buffer.from(whole.bytes)).toEqual(MP3);
-  });
-
-  it("surfaces the service's own refusal rather than a bare status", async () => {
-    refuse = { status: 429, body: { detail: "You have exceeded your quota." } };
-    const { speak } = await voice();
-    const message = await speak(cfg(ready), "hi").catch((e: Error) => e.message);
-    refuse = null;
-    expect(message).toContain("exceeded your quota");
   });
 });
 
 describe("Fish Audio", () => {
   const ready = { provider: "fish" as const, fishKey: "fish-key", voice: "fish-1" };
 
-  it("keeps its setup and key separate from ElevenLabs", async () => {
+  it("keeps its setup and key separate from the other providers", async () => {
     const { describeVoice, providerConfigured, voiceConfigured, voiceReady } = await voice();
-    expect(providerConfigured(cfg({ provider: "fish", key: "eleven-key" }))).toBe(false);
     expect(providerConfigured(cfg({ provider: "fish", fishKey: "fish-key" }))).toBe(true);
     expect(voiceConfigured(cfg({ provider: "fish", fishKey: "fish-key" }))).toBe(false);
     expect(voiceConfigured(cfg(ready))).toBe(true);
@@ -461,7 +286,7 @@ describe("Fish Audio", () => {
     expect(describeVoice(free)).toMatchObject({ provider: "fish", fishModel: "s2.1-pro-free" });
     await speak(free, "hello there");
     expect(seen.at(-1)!.headers.model).toBe("s2.1-pro-free");
-    expect(describeVoice(cfg({ ...ready, provider: "elevenlabs", fishModel: "s2.1-pro-free" })))
+    expect(describeVoice(cfg({ ...ready, provider: "system", fishModel: "s2.1-pro-free" })))
       .not.toHaveProperty("fishModel");
   });
 
@@ -681,76 +506,5 @@ describe("Chatterbox (local server)", () => {
       "Add the address of your Chatterbox server in Settings on the computer to turn on voice.",
     );
     expect(() => speak(cfg(chatCfg({ baseUrl: stubBase })), "hi")).toThrow("Pick a voice in the agent profile.");
-  });
-});
-
-describe("included voice", () => {
-  const INCLUDED = "omb_voice_included-relay-token";
-  const relayed = () => seen.filter((request) => request.url.startsWith("/relay/"));
-  const direct = () => seen.filter((request) => !request.url.startsWith("/relay/"));
-
-  afterEach(() => vi.unstubAllEnvs());
-  const include = () => {
-    refuse = null;
-    seen.length = 0;
-    vi.stubEnv("SANREMES_TTS_KEY", undefined);
-    vi.stubEnv("SANREMES_CLOUD_VOICE_URL", `${stubBase}/relay/v1`);
-    vi.stubEnv("SANREMES_CLOUD_VOICE_TOKEN", INCLUDED);
-  };
-
-  it("with no own key, lists voices and speaks with the included token, only through the relay", async () => {
-    include();
-    const { listVoices, speak, voiceConfigured } = await voice();
-    const settings = cfg({ voice: "v-1" });
-    expect(voiceConfigured(settings)).toBe(true);
-    expect((await listVoices(settings)).map((v) => v.id)).toEqual(["v-1"]);
-    expect((await speak(settings, "hello")).mime).toBe("audio/mpeg");
-    expect(relayed().map((request) => request.url.split("?")[0])).toEqual(["/relay/v1/voices", "/relay/v1/text-to-speech/v-1/stream"]);
-    expect(direct()).toEqual([]);
-    expect(seen.every((request) => request.headers["xi-api-key"] === INCLUDED)).toBe(true);
-  });
-
-  it("an own key saved in Settings wins and goes only to ElevenLabs; removing it falls back", async () => {
-    include();
-    const { speak } = await voice();
-    const settings = cfg({ key: "sk-own", voice: "v-1" });
-    await speak(settings, "hello");
-    expect(relayed()).toEqual([]);
-    expect(direct().map((request) => request.headers["xi-api-key"])).toEqual(["sk-own"]);
-    seen.length = 0;
-    settings.tts!.key = "";
-    await speak(settings, "hello");
-    expect(direct()).toEqual([]);
-    expect(relayed().map((request) => request.headers["xi-api-key"])).toEqual([INCLUDED]);
-  });
-
-  it("an own key from the environment (SANREMES_TTS_KEY) wins and goes only to ElevenLabs", async () => {
-    include();
-    vi.stubEnv("SANREMES_TTS_KEY", "sk-from-env");
-    const { loadConfig } = await import("../config.ts");
-    const { speak } = await voice();
-    await speak({ ...loadConfig(), tts: { ...loadConfig().tts, voice: "v-1" } }, "hello");
-    expect(relayed()).toEqual([]);
-    expect(direct().map((request) => request.headers["xi-api-key"])).toEqual(["sk-from-env"]);
-  });
-
-  it("verifies a key being saved against ElevenLabs only, never the relay", async () => {
-    include();
-    const { verifyKey } = await voice();
-    expect(await verifyKey("elevenlabs", "sk-new")).toEqual({ ok: true });
-    expect(seen.map((request) => [request.url, request.headers["xi-api-key"]])).toEqual([["/v1/voices", "sk-new"]]);
-  });
-
-  it("tells Settings the voice is included, and never the token", async () => {
-    include();
-    const { describeVoice } = await voice();
-    const described = describeVoice(cfg({ voice: "v-1" }));
-    expect(described).toEqual({ configured: true, ready: true, voice: "v-1", provider: "elevenlabs", baseUrl: "", model: "", included: true });
-    expect(JSON.stringify(described)).not.toContain(INCLUDED);
-    expect(describeVoice(cfg({ key: "sk-own", voice: "v-1" }))).not.toHaveProperty("included");
-    expect(describeVoice(cfg({ provider: "fish", voice: "v-1" }))).toMatchObject({ configured: false });
-    expect(describeVoice(cfg({ provider: "fish", voice: "v-1" }))).not.toHaveProperty("included");
-    vi.stubEnv("SANREMES_CLOUD_VOICE_TOKEN", undefined);
-    expect(describeVoice(cfg({ voice: "v-1" }))).toMatchObject({ configured: false, ready: false });
   });
 });

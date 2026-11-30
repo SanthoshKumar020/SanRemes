@@ -347,13 +347,12 @@ const appConfigSchema = z.object({
   vpsServers: vpsServersSchema.optional(),
   /** OpenCode key, plus `providerKeys` for its other providers by the env name OpenCode reads; both write-only and only for its child. */
   opencodeGo: z.object({ apiKey: optionalText, providerKeys: z.record(z.string(), z.string()).optional() }).optional(),
-  /** `provider`: "elevenlabs" (default, `key`), "fish" (`fishKey`, `fishModel`), "system", "xai" (`xai.key`), "gemini" (`geminiKey`, `model`), "openai" (`openai.key`), "deepseek" (`deepseek.key`; it also hears dictation) or "chatterbox" (local; `baseUrl`, `model`). */
+  /** `provider`: "system" (default, the computer's own voices, no key), "fish" (`fishKey`, `fishModel`), "xai" (`xai.key`), "gemini" (`geminiKey`, `model`), "openai" (`openai.key`), "deepseek" (`deepseek.key`; it also hears dictation) or "chatterbox" (local; `baseUrl`, `model`). */
   tts: z.object({
-    key: optionalText,
     fishKey: optionalText,
     geminiKey: optionalText,
     voice: optionalText,
-    provider: z.enum(["elevenlabs", "fish", "system", "chatterbox", "xai", "gemini", "openai", "deepseek"]).optional(),
+    provider: z.enum(["fish", "system", "chatterbox", "xai", "gemini", "openai", "deepseek"]).optional(),
     baseUrl: z
       .string()
       .trim()
@@ -456,7 +455,7 @@ export interface AppConfig extends HelperConfig {
   vps?: VpsConfig;
   vpsServers?: VpsServer[];
   opencodeGo?: { apiKey?: string; providerKeys?: Record<string, string> };
-  tts?: { key?: string; fishKey?: string; geminiKey?: string; voice?: string; provider?: "elevenlabs" | "fish" | "system" | "chatterbox" | "xai" | "gemini" | "openai" | "deepseek"; baseUrl?: string; model?: string; fishModel?: FishTtsModel; everyReply?: boolean; hearWith?: "device" | "elevenlabs" | "voicestudio"; hearLanguage?: string; voiceStudioBaseUrl?: string; voiceStudioModel?: string };
+  tts?: { fishKey?: string; geminiKey?: string; voice?: string; provider?: "fish" | "system" | "chatterbox" | "xai" | "gemini" | "openai" | "deepseek"; baseUrl?: string; model?: string; fishModel?: FishTtsModel; everyReply?: boolean; hearWith?: "device" | "voicestudio"; hearLanguage?: string; voiceStudioBaseUrl?: string; voiceStudioModel?: string };
   decider?: DeciderConfig;
   imageGen?: ImageGenerationConfig;
   live?: LiveConfig;
@@ -738,9 +737,6 @@ export function loadConfig(): AppConfig {
   cfg.opencodeGo = { ...cfg.opencodeGo };
   if (process.env.OPENCODE_API_KEY !== undefined) cfg.opencodeGo.apiKey = process.env.OPENCODE_API_KEY;
   cfg.tts = { ...cfg.tts };
-  if (process.env.SANREMES_TTS_KEY !== undefined) cfg.tts.key = process.env.SANREMES_TTS_KEY;
-  const presetVoice = process.env.SANREMES_TTS_DEFAULT_VOICE?.trim();
-  if (presetVoice && !cfg.tts.voice?.trim() && (cfg.tts.provider ?? "elevenlabs") === "elevenlabs") cfg.tts.voice = presetVoice;
   if (process.env.SANREMES_FISH_AUDIO_API_KEY !== undefined) cfg.tts.fishKey = process.env.SANREMES_FISH_AUDIO_API_KEY;
   if (process.env.SANREMES_GEMINI_API_KEY !== undefined) cfg.tts.geminiKey = process.env.SANREMES_GEMINI_API_KEY;
   cfg.decider = { ...cfg.decider };
@@ -785,7 +781,6 @@ export function syncCredentialEnv(patch: Partial<Omit<AppConfig, "threads" | "ne
     [patch.composio?.apiKey, "COMPOSIO_API_KEY"],
     [patch.box?.token, "BOX_TOKEN"],
     [patch.opencodeGo?.apiKey, "OPENCODE_API_KEY"],
-    [patch.tts?.key, "SANREMES_TTS_KEY"],
     [patch.tts?.fishKey, "SANREMES_FISH_AUDIO_API_KEY"],
     [patch.tts?.geminiKey, "SANREMES_GEMINI_API_KEY"],
     [patch.decider?.key, "SANREMES_JEV_API_KEY"], [patch.decider?.customKey, "SANREMES_CUSTOM_DECIDER_KEY"],

@@ -1,5 +1,5 @@
 import { z } from "zod";
-import type { Audio, Voice, VerifyResult } from "./elevenlabs.ts";
+import type { Audio, Voice, VerifyResult } from "./voice-types.ts";
 
 export const DEFAULT_GEMINI_MODEL = "gemini-3.8-flash-lite-tts";
 const API = (process.env.SANREMES_GEMINI_TTS_API || "https://generativelanguage.googleapis.com/v1beta").replace(/\/+$/, "");
