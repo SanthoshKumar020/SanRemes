@@ -197,4 +197,18 @@ describe("ResultsShelf", () => {
     expect(text()).toContain("Saved as a template");
     expect(rowButton("Sales by product", "Save as template")).toBeNull();
   });
+
+  it("saves the prompt actually sent for the run, not the built-in first step", () => {
+    const sent = "Clean my own sales file. Ask me to attach it, then show me what is messy.\n\n<attached-file path=\"/files/sales.csv\" name=\"sales.csv\" />";
+    fixture.state.bots[0]!.messages = [
+      message({ id: "m1", role: "user", at: 150, text: sent }),
+      ...fixture.state.bots[0]!.messages,
+    ];
+    render();
+    click(rowButton("Here is the tidy table:", "Save as template"));
+    const saved = listSavedTemplates()[0];
+    expect(saved?.sourceTemplateId).toBe("clean-csv");
+    expect(saved?.firstTask).toBe("Clean my own sales file. Ask me to attach it, then show me what is messy.");
+    expect(saved?.firstTask).not.toContain("attached-file");
+  });
 });

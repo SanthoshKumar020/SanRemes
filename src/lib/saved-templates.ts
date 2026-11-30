@@ -115,16 +115,32 @@ export function listSavedTemplates(): SavedTemplate[] {
   return cache ? [...cache] : [];
 }
 
+/** The prompt actually sent for a job: the thread's first user message, with the run's attachment
+ * references stripped so the saved copy re-runs cleanly against new inputs. */
+export function firstSentPrompt(messages: readonly { role: string; text?: string | null }[]): string | undefined {
+  const first = messages.find((message) => message.role === "user" && (message.text ?? "").trim());
+  if (!first?.text) return undefined;
+  const prompt = first.text
+    .replace(/<attached-(?:file|image)[^>]*\/>/g, "")
+    .replace(/<pasted-text[^>]*>[\s\S]*?<\/pasted-text>/g, "")
+    .replace(/\n{3,}/g, "\n\n")
+    .trim();
+  return prompt || undefined;
+}
+
 /** Saves a template as a repeatable job. A template whose first step names its bundled sample is saved
  * with the no-sample step instead, so the saved job asks for the person's own file. Saving the same
  * template again replaces the earlier copy. */
-export function saveTemplateFromOutcome(template: OutcomeTemplate): SavedTemplate {
+export function saveTemplateFromOutcome(
+  template: OutcomeTemplate,
+  overrides?: { firstTask?: string; name?: string },
+): SavedTemplate {
   const saved: SavedTemplate = {
     id: `saved-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`,
-    name: template.name,
+    name: overrides?.name?.trim() || template.name,
     kind: template.kind,
     targetId: template.targetId,
-    firstTask: template.firstTaskWithoutSample ?? template.firstTask,
+    firstTask: overrides?.firstTask?.trim() || (template.firstTaskWithoutSample ?? template.firstTask),
     does: template.does,
     outcome: template.outcome,
     inputs: (template.inputs ?? []).map((input) => ({ ...input })),
@@ -141,6 +157,25 @@ export function saveTemplateFromOutcome(template: OutcomeTemplate): SavedTemplat
     /* the request never left: same as a failed send */
   }
   return saved;
+}
+
+/** Edits a saved template's name and first message in place. Blank values leave the stored value alone. */
+export function updateSavedTemplate(id: string, patch: { name?: string; firstTask?: string }): SavedTemplate | undefined {
+  const list = listSavedTemplates();
+  const index = list.findIndex((entry) => entry.id === id);
+  if (index < 0) return undefined;
+  const current = list[index]!;
+  const name = patch.name?.trim();
+  const firstTask = patch.firstTask?.trim();
+  const updated: SavedTemplate = {
+    ...current,
+    ...(name ? { name } : {}),
+    ...(firstTask ? { firstTask } : {}),
+  };
+  list[index] = updated;
+  localStorage.setItem(KEY, JSON.stringify(list));
+  notify();
+  return updated;
 }
 
 export function deleteSavedTemplate(id: string): void {

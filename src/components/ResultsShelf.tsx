@@ -6,7 +6,7 @@ import { firstWinState } from "@/lib/first-win";
 import { t } from "@/lib/i18n";
 import { outcomeTemplate } from "@/lib/outcome-templates";
 import { shelfDownload, shelfEntries, type ShelfEntry } from "@/lib/results-shelf";
-import { saveTemplateFromOutcome } from "@/lib/saved-templates";
+import { firstSentPrompt, saveTemplateFromOutcome } from "@/lib/saved-templates";
 import { useShowThreads } from "@/lib/thread-preferences";
 import { api, openBot, useStore, type Action, type Bot } from "@/state/store";
 
@@ -90,7 +90,10 @@ export function ResultsShelf() {
   const saveAsTemplate = (entry: ShelfEntry) => {
     const template = entry.templateId ? outcomeTemplate(entry.templateId) : undefined;
     if (!template) return;
-    saveTemplateFromOutcome(template);
+    const owner = state.bots.find((bot) => bot.id === entry.botId)
+      ?? state.groups.find((group) => group.id === entry.botId);
+    const firstTask = owner ? firstSentPrompt(owner.messages ?? []) : undefined;
+    saveTemplateFromOutcome(template, firstTask ? { firstTask } : undefined);
     setSaved((prev) => new Set([...prev, entry.id]));
   };
 

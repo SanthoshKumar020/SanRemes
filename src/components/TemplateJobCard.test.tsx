@@ -163,4 +163,39 @@ describe("TemplateJobCard", () => {
     expect(text()).toContain("A project folder");
     expect(button("Choose folder")).not.toBeNull();
   });
+
+  it("edits a saved template's name and first message, and saves only on Save", () => {
+    const onSaveEdit = vi.fn();
+    flushSync(() => root.render(createElement(TemplateJobCard, { template: csv, onSaveEdit })));
+    const edit = [...host.querySelectorAll("button")].find((node) => node.getAttribute("aria-label") === "Edit") ?? null;
+    expect(edit).not.toBeNull();
+    click(edit);
+    const nameInput = host.querySelector("input") as HTMLInputElement | null;
+    const promptInput = host.querySelector("textarea") as HTMLTextAreaElement | null;
+    expect(nameInput?.value).toBe("Clean up a messy CSV");
+    expect(promptInput?.value).toContain("messy");
+    const setValue = (el: HTMLInputElement | HTMLTextAreaElement, value: string) => {
+      const setter = Object.getOwnPropertyDescriptor(el instanceof HTMLTextAreaElement
+        ? window.HTMLTextAreaElement.prototype : window.HTMLInputElement.prototype, "value")?.set;
+      setter?.call(el, value);
+      el.dispatchEvent(new Event("input", { bubbles: true }));
+    };
+    flushSync(() => {
+      setValue(nameInput!, "My CSV clean-up");
+      setValue(promptInput!, "Clean my file, my way.");
+    });
+    click(button("Save"));
+    expect(onSaveEdit).toHaveBeenCalledExactlyOnceWith({ name: "My CSV clean-up", firstTask: "Clean my file, my way." });
+    expect(host.querySelector("textarea")).toBeNull();
+  });
+
+  it("cancelling an edit leaves the saved template alone", () => {
+    const onSaveEdit = vi.fn();
+    flushSync(() => root.render(createElement(TemplateJobCard, { template: csv, onSaveEdit })));
+    const edit = [...host.querySelectorAll("button")].find((node) => node.getAttribute("aria-label") === "Edit") ?? null;
+    click(edit);
+    click(button("Cancel"));
+    expect(onSaveEdit).not.toHaveBeenCalled();
+    expect(host.querySelector("textarea")).toBeNull();
+  });
 });

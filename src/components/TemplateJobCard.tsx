@@ -1,5 +1,5 @@
 import { useRef, useState } from "react";
-import { Check, Circle, FileUp, FolderUp, Link2, Minus, Users, X } from "lucide-react";
+import { Check, Circle, FileUp, FolderUp, Link2, Minus, Pencil, Users, X } from "lucide-react";
 
 import { SanRemesAvatar } from "@/components/Avatar";
 import { fileAttachmentFromFile, type FileAttachment } from "@/lib/composer-attachments";
@@ -22,12 +22,14 @@ function statusIcon(status: InputStatus) {
 /** One complete job: its checklist (what it needs, what it does, what you get), the action that collects
  * each input right on the card, and a Start button that stays shut until the required inputs are in — or
  * the person explicitly starts without them, with the gap named in the opening message. */
-export function TemplateJobCard({ template, freshBot, onStarted, onDelete, primary }: {
+export function TemplateJobCard({ template, freshBot, onStarted, onDelete, onSaveEdit, primary }: {
   template: OutcomeTemplate;
   freshBot?: boolean;
   onStarted?: (started: StartedOutcome) => void;
   /** A saved template's remove action: only saved templates carry one. */
   onDelete?: () => void;
+  /** A saved template's edit action: only saved templates carry one. */
+  onSaveEdit?: (patch: { name: string; firstTask: string }) => void;
   primary?: boolean;
 }) {
   const { state, dispatch } = useStore();
@@ -40,6 +42,20 @@ export function TemplateJobCard({ template, freshBot, onStarted, onDelete, prima
   const [attachError, setAttachError] = useState<string | null>(null);
   const [activeFileInput, setActiveFileInput] = useState<string | null>(null);
   const [activeFolderInput, setActiveFolderInput] = useState<string | null>(null);
+  const [editing, setEditing] = useState(false);
+  const [editName, setEditName] = useState("");
+  const [editFirstTask, setEditFirstTask] = useState("");
+
+  const openEdit = () => {
+    setEditName(template.name);
+    setEditFirstTask(template.firstTask);
+    setEditing(true);
+  };
+  const saveEdit = () => {
+    if (!editName.trim() || !editFirstTask.trim()) return;
+    onSaveEdit?.({ name: editName.trim(), firstTask: editFirstTask.trim() });
+    setEditing(false);
+  };
   const fileRef = useRef<HTMLInputElement | null>(null);
   const folderRef = useRef<HTMLInputElement | null>(null);
 
@@ -178,6 +194,12 @@ export function TemplateJobCard({ template, freshBot, onStarted, onDelete, prima
           className="ui-button ui-button-sm shrink-0 touch:min-h-10">
           {busy ? t("clarity.systems.using") : t("outcomes.start")}
         </button>
+        {onSaveEdit && (
+          <button type="button" onClick={openEdit} aria-label={t("savedTemplates.edit")} title={t("savedTemplates.edit")}
+            className="flex size-7 shrink-0 items-center justify-center rounded-full text-ink-secondary transition-colors hover:bg-ink/[0.06] hover:text-ink">
+            <Pencil size={14} aria-hidden="true" />
+          </button>
+        )}
         {onDelete && (
           <button type="button" onClick={onDelete} aria-label={t("savedTemplates.delete")} title={t("savedTemplates.delete")}
             className="flex size-7 shrink-0 items-center justify-center rounded-full text-ink-secondary transition-colors hover:bg-ink/[0.06] hover:text-ink">
@@ -185,6 +207,30 @@ export function TemplateJobCard({ template, freshBot, onStarted, onDelete, prima
           </button>
         )}
       </div>
+      {editing ? (
+        <div className="mt-2 border-t border-hairline/40 pt-2">
+          <label className="block text-[12px] font-medium leading-5 text-ink">
+            {t("savedTemplates.editName")}
+            <input value={editName} onChange={(event) => setEditName(event.target.value)} dir="auto"
+              className="mt-1 w-full rounded-lg bg-inset px-2.5 py-2 text-[13px] font-normal text-ink focus:outline-none" />
+          </label>
+          <label className="mt-2 block text-[12px] font-medium leading-5 text-ink">
+            {t("savedTemplates.editPrompt")}
+            <textarea value={editFirstTask} onChange={(event) => setEditFirstTask(event.target.value)} rows={4} dir="auto"
+              className="mt-1 w-full resize-y rounded-lg bg-inset px-2.5 py-2 text-[13px] font-normal leading-5 text-ink focus:outline-none" />
+          </label>
+          <div className="mt-2 flex gap-2">
+            <button type="button" disabled={!editName.trim() || !editFirstTask.trim()} onClick={saveEdit}
+              className="ui-button ui-button-sm ui-button-primary touch:min-h-10">
+              {t("common.save")}
+            </button>
+            <button type="button" onClick={() => setEditing(false)}
+              className="ui-button ui-button-sm touch:min-h-10">
+              {t("common.cancel")}
+            </button>
+          </div>
+        </div>
+      ) : (
       <div className="mt-2 border-t border-hairline/40 pt-2 text-[12px] leading-5 text-ink-secondary">
         <p className="font-medium text-ink">{t("outcomes.needs")}</p>
         {(template.inputs ?? []).length === 0 && <p>{t("outcomes.needsNothing")}</p>}
@@ -206,6 +252,7 @@ export function TemplateJobCard({ template, freshBot, onStarted, onDelete, prima
           {template.outcome}
         </p>
       </div>
+      )}
       {blocked && <p className="mt-1.5 text-[12px] leading-4 text-ink-tertiary">{t(blocked)}</p>}
       {missing.length > 0 && !blocked && (
         <button type="button" onClick={skipMissing}

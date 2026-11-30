@@ -9,7 +9,7 @@ import { OUTCOME_TEMPLATES } from "@/lib/outcome-templates";
 import { readyBot, readyBotBestFor, readyBotCopy } from "@/lib/ready-bots";
 import { recommend, type Recommendation } from "@/lib/recommend";
 import { useStartOutcome } from "@/lib/start-outcome";
-import { deleteSavedTemplate, savedAsOutcomeTemplate, useSavedTemplates } from "@/lib/saved-templates";
+import { deleteSavedTemplate, savedAsOutcomeTemplate, updateSavedTemplate, useSavedTemplates } from "@/lib/saved-templates";
 import { useSystems } from "@/lib/systems";
 import { useStore } from "@/state/store";
 import { SanRemesAvatar } from "./Avatar";
@@ -81,7 +81,8 @@ export function RecommenderSection() {
           <ul className="mt-2 flex flex-col gap-2">
             {saved.map((entry) => (
               <TemplateJobCard key={entry.id} template={savedAsOutcomeTemplate(entry)}
-                onDelete={() => deleteSavedTemplate(entry.id)} />
+                onDelete={() => deleteSavedTemplate(entry.id)}
+                onSaveEdit={(patch) => updateSavedTemplate(entry.id, patch)} />
             ))}
           </ul>
         </>

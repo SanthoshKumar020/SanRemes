@@ -92,4 +92,45 @@ describe("saved templates", () => {
     await mod.refreshSavedTemplates();
     expect(mod.listSavedTemplates()).toEqual([saved]);
   });
+
+  it("saves the prompt actually sent, when the caller passes it", () => {
+    const saved = mod.saveTemplateFromOutcome(cleanCsv, { firstTask: "Clean my own file, my way.", name: "My CSV clean-up" });
+    expect(saved.firstTask).toBe("Clean my own file, my way.");
+    expect(saved.name).toBe("My CSV clean-up");
+  });
+
+  it("finds the thread's first user message and strips its attachment references", () => {
+    expect(mod.firstSentPrompt([])).toBeUndefined();
+    expect(mod.firstSentPrompt([{ role: "bot", text: "hello" }])).toBeUndefined();
+    expect(mod.firstSentPrompt([
+      { role: "user", text: "Clean my file.\n\n<attached-file path=\"/files/a.csv\" name=\"a.csv\" />" },
+      { role: "user", text: "a later message" },
+    ])).toBe("Clean my file.");
+    expect(mod.firstSentPrompt([
+      { role: "user", text: "   " },
+      { role: "user", text: "The real one." },
+    ])).toBe("The real one.");
+    expect(mod.firstSentPrompt([
+      { role: "user", text: "Do this.\n\n<pasted-text index=\"1\">\nnotes\n</pasted-text>" },
+    ])).toBe("Do this.");
+  });
+
+  it("updates a saved template's name and first message, ignoring blanks and unknown ids", () => {
+    const saved = mod.saveTemplateFromOutcome(finance);
+    const updated = mod.updateSavedTemplate(saved.id, { name: "  ", firstTask: "Ask for my budget, then review it." });
+    expect(updated?.name).toBe("Weekly finance review");
+    expect(updated?.firstTask).toBe("Ask for my budget, then review it.");
+    expect(mod.listSavedTemplates()[0]?.firstTask).toBe("Ask for my budget, then review it.");
+    expect(mod.updateSavedTemplate("missing", { name: "x" })).toBeUndefined();
+  });
+
+  it("deletes a saved template, and ignores stored junk", () => {
+    const saved = mod.saveTemplateFromOutcome(finance);
+    mod.deleteSavedTemplate(saved.id);
+    expect(mod.listSavedTemplates()).toEqual([]);
+    localStorage.setItem("sanremes.savedTemplates.v1", JSON.stringify([{ id: "junk" }, "nope", null]));
+    expect(mod.listSavedTemplates()).toEqual([]);
+    localStorage.setItem("sanremes.savedTemplates.v1", "not json");
+    expect(mod.listSavedTemplates()).toEqual([]);
+  });
 });

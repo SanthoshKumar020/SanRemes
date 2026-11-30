@@ -6,6 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { setLocale } from "@/lib/i18n";
 import { EMPTY_ONBOARDING, type OnboardingStatus } from "@/lib/onboarding";
+import { listSavedTemplates } from "@/lib/saved-templates";
 import type { Bot, Message } from "@/state/store";
 
 const mocks = vi.hoisted(() => ({
@@ -130,6 +131,23 @@ describe("FirstWinCard", () => {
     expect(text()).toContain("Here's your tidy table.");
     expect(button("Try your own CSV")).not.toBeNull();
     expect(button("Start another job")).not.toBeNull();
+  });
+
+  it("saves the prompt actually sent, not the built-in template's first step", () => {
+    mocks.state = {
+      ...mocks.state,
+      bots: [makeBot({
+        messages: [
+          makeMessage({ id: "m-user", role: "user", text: "Clean my own sales file, not the sample.", at: 1500 }),
+          makeMessage({ id: "m-done", role: "bot", text: TABLE_REPLY, at: 2000, turnCompletedAt: 2000 }),
+        ],
+      })],
+    };
+    render(record());
+    click(button("Save as template"));
+    expect(listSavedTemplates()).toHaveLength(1);
+    expect(listSavedTemplates()[0]?.firstTask).toBe("Clean my own sales file, not the sample.");
+    expect(button("Saved as a template")).not.toBeNull();
   });
 
   it("a ready job leads with seeing the result, in the success card", () => {

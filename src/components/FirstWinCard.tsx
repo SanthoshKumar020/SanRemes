@@ -6,7 +6,7 @@ import { firstWinState, firstWinTemplate, type FirstWinStatus } from "@/lib/firs
 import { t } from "@/lib/i18n";
 import type { OnboardingStatus } from "@/lib/onboarding";
 import { outcomeTemplate } from "@/lib/outcome-templates";
-import { saveTemplateFromOutcome } from "@/lib/saved-templates";
+import { firstSentPrompt, saveTemplateFromOutcome } from "@/lib/saved-templates";
 import { useStartOutcome } from "@/lib/start-outcome";
 import { useShowThreads } from "@/lib/thread-preferences";
 import { openBot, useStore } from "@/state/store";
@@ -128,7 +128,9 @@ export function FirstWinCard({ record, onDismiss }: { record: OnboardingStatus; 
   };
   const saveAsTemplate = () => {
     if (!template) return;
-    saveTemplateFromOutcome(template);
+    const bot = win.botId ? state.bots.find((candidate) => candidate.id === win.botId) : undefined;
+    const firstTask = bot ? firstSentPrompt(bot.messages ?? []) : undefined;
+    saveTemplateFromOutcome(template, firstTask ? { firstTask } : undefined);
     setTemplateSaved(true);
   };
   return (
