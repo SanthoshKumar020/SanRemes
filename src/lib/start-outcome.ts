@@ -99,7 +99,12 @@ export function useStartOutcome(options?: {
     if (!template.sampleFile) return Promise.resolve(null);
     const cached = samples.current.get(template.id);
     if (cached) return cached;
-    const ready = fetchSampleFile(template.sampleFile);
+    // A failed download must not stick: only a sample that really loaded is cached, so retrying the same card
+    // downloads it again instead of replaying the failure.
+    const ready = fetchSampleFile(template.sampleFile).then((attachment) => {
+      if (!attachment) samples.current.delete(template.id);
+      return attachment;
+    });
     samples.current.set(template.id, ready);
     return ready;
   };

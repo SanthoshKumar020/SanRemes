@@ -198,6 +198,49 @@ describe("useStartOutcome", () => {
     );
   });
 
+  it("retries the sample download after a failed one, instead of replaying the failure", async () => {
+    fetchMock.mockResolvedValue({ ok: false, headers: { get: () => "text/csv" }, text: async () => "" });
+    render();
+    await act(async () => {
+      api!.startTemplate(cleanCsv);
+      await ticks();
+    });
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    await act(async () => {
+      click(createButton());
+      await ticks();
+    });
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+    expect(dispatched.some((action) => action.type === "send")).toBe(false);
+    expect(onStartedMock).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({ template: cleanCsv, sampleExpected: true, sampleAttached: false }),
+    );
+    fetchMock.mockResolvedValue({
+      ok: true,
+      headers: { get: (name: string) => (name === "content-type" ? "text/csv" : null) },
+      text: async () => SAMPLE_CSV,
+    });
+    await act(async () => {
+      api!.startTemplate(cleanCsv);
+      await ticks();
+    });
+    expect(fetchMock).toHaveBeenCalledTimes(3);
+    await act(async () => {
+      click(createButton());
+      await ticks();
+    });
+    expect(fetchMock).toHaveBeenCalledTimes(3);
+    expect(fileAttachmentFromFileMock).toHaveBeenCalledTimes(1);
+    expect(dispatched).toContainEqual({
+      type: "send", botId: "bot-new",
+      text: "Here's a sample messy sales file I attached. Clean it up and give me back a tidy table, and tell me what was wrong with it.\n\n<attached-file path=\"/files/messy-sales.csv\" name=\"messy-sales.csv\" />",
+      threadId: "thread-new",
+    });
+    expect(onStartedMock).toHaveBeenLastCalledWith(
+      expect.objectContaining({ template: cleanCsv, sampleExpected: true, sampleAttached: true }),
+    );
+  });
+
   it("starts a person's own file with the ask, never the sample", async () => {
     render();
     await act(async () => {
