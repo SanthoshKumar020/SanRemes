@@ -48,7 +48,7 @@ const setSelect = (label: string, value: string) => {
   flushSync(() => { setter.call(node, value); node.dispatchEvent(new Event("change", { bubbles: true })); });
 };
 const settle = async () => {
-  await act(async () => { await new Promise((resolve) => setTimeout(resolve, 350)); });
+  await act(async () => { await new Promise((resolve) => setTimeout(resolve, 1500)); });
 };
 
 beforeEach(() => {
@@ -56,9 +56,19 @@ beforeEach(() => {
   fixture.api.mockReset();
   fixture.onLanded.mockReset();
   fixture.api.mockImplementation(async (path: string) => {
-    const url = new URL(path, "http://x");
-    const threadId = url.searchParams.get("threadId");
-    return { hits: threadId ? hits.filter((hit) => hit.threadId === threadId) : hits };
+    // Mirrors the server: filters narrow the whole history before the limit.
+    const params = new URL(path, "http://x").searchParams;
+    const threadId = params.get("threadId");
+    const chatId = params.get("chatId");
+    const since = Number(params.get("since") ?? 0);
+    const role = params.get("role");
+    const kind = params.get("kind");
+    return { hits: hits.filter((hit) =>
+      (!threadId || hit.threadId === threadId)
+      && (!chatId || hit.botId === chatId || (hit as { groupId?: string }).groupId === chatId)
+      && (!since || hit.at >= since)
+      && (!role || hit.role === role)
+      && (!kind || hit.kind === kind)) };
   });
   fixture.state = {
     ...initialState,
@@ -104,21 +114,27 @@ describe("SearchResults filters", () => {
     expect(text()).not.toContain("hello ran a step");
   });
 
-  it("narrows to one chat, to your messages, or to activity", async () => {
+  it("narrows to one chat, to your messages, or to activity on the server", async () => {
     render();
     await settle();
     setSelect("Bot", "bot-2");
+    await settle();
+    expect(fixture.api).toHaveBeenLastCalledWith(expect.stringContaining("chatId=bot-2"));
     expect(text()).not.toContain("hello world");
     expect(text()).toContain("hello ran a step");
     setSelect("Bot", "");
     setSelect("Type", "yours");
+    await settle();
+    expect(fixture.api).toHaveBeenLastCalledWith(expect.stringContaining("role=user"));
     expect(text()).toContain("hello world");
     expect(text()).not.toContain("hello back");
     expect(text()).not.toContain("hello ran a step");
     setSelect("Type", "activity");
+    await settle();
+    expect(fixture.api).toHaveBeenLastCalledWith(expect.stringContaining("kind=activity"));
     expect(text()).toContain("hello ran a step");
     expect(text()).not.toContain("hello world");
-  });
+  }, 60_000);
 
   it("keeps the search when the fetch fails", async () => {
     fixture.api.mockRejectedValue(new Error("down"));
@@ -127,5 +143,5 @@ describe("SearchResults filters", () => {
     expect(text()).toContain("couldn't search: down");
     expect(button("This chat")).not.toBeNull();
     expect(text()).not.toContain("hello world");
-  });
+  }, 60_000);
 });

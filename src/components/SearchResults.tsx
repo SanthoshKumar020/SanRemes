@@ -4,7 +4,7 @@ import { api, useStore, formatTime } from "@/state/store";
 import { BotAvatar } from "./Avatar";
 import { cn } from "@/lib/cn";
 import type { SearchHit } from "@/lib/search-hit";
-import { DEFAULT_SEARCH_FILTERS, filterSearchHits, searchHitChats, type SearchFilters } from "@/lib/search-filters";
+import { allSearchChats, DEFAULT_SEARCH_FILTERS, searchServerParams, type SearchFilters } from "@/lib/search-filters";
 import { t } from "@/lib/i18n";
 import { SearchHitPreviewDialog } from "./SearchHitPreview";
 
@@ -33,10 +33,11 @@ export function SearchResults({ query, onLanded }: { query: string; onLanded: ()
     setError(null);
     let alive = true;
     const timer = setTimeout(() => {
-      const scope = filters.scope === "this" && currentThreadId
-        ? `&threadId=${encodeURIComponent(currentThreadId)}`
-        : "";
-      api(`/api/search?q=${encodeURIComponent(q)}&limit=40${scope}`)
+      const params = new URLSearchParams({ q, limit: "40" });
+      if (filters.scope === "this" && currentThreadId) params.set("threadId", currentThreadId);
+      if (filters.scope === "all" && filters.chatId) params.set("chatId", filters.chatId);
+      for (const [key, value] of Object.entries(searchServerParams(filters))) params.set(key, String(value));
+      api(`/api/search?${params}`)
         .then((r: { hits: SearchHit[] }) => alive && (setHits(r.hits), setError(null)))
         .catch((e: unknown) => alive && setError(e instanceof Error ? e.message : String(e)));
     }, DEBOUNCE_MS);
@@ -44,13 +45,12 @@ export function SearchResults({ query, onLanded }: { query: string; onLanded: ()
       alive = false;
       clearTimeout(timer);
     };
-  }, [q, filters.scope, currentThreadId]);
+  }, [q, filters.scope, filters.chatId, filters.date, filters.type, currentThreadId]);
 
   if (q.length < MIN_QUERY) return null;
 
-  const chatOptions = searchHitChats(hits ?? []);
-  const chatId = filters.chatId && chatOptions.some((chat) => chat.id === filters.chatId) ? filters.chatId : null;
-  const shown = hits ? filterSearchHits(hits, { ...filters, chatId }) : null;
+  const chatOptions = allSearchChats(state.bots, state.groups);
+  const shown = hits;
   const setScope = (scope: SearchFilters["scope"]) => setFilters((prev) => ({ ...prev, scope, chatId: null }));
 
   return (
@@ -70,7 +70,7 @@ export function SearchResults({ query, onLanded }: { query: string; onLanded: ()
           ))}
         </div>
         {filters.scope === "all" && (
-          <select aria-label={t("search.filterBot")} value={chatId ?? ""}
+          <select aria-label={t("search.filterBot")} value={filters.chatId ?? ""}
             onChange={(event) => setFilters((prev) => ({ ...prev, chatId: event.target.value || null }))}
             className="min-w-0 max-w-[140px] truncate rounded-lg bg-inset px-2 py-1 text-[12px] leading-4 text-ink focus:outline-none">
             <option value="">{t("search.filterAllBots")}</option>

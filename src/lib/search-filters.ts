@@ -1,5 +1,3 @@
-import type { SearchHit } from "@/lib/search-hit";
-
 export type SearchScope = "all" | "this";
 export type SearchDateFilter = "any" | "today" | "week" | "month";
 export type SearchTypeFilter = "all" | "yours" | "replies" | "activity";
@@ -20,33 +18,29 @@ function startOfDay(now: number): number {
   return date.getTime();
 }
 
-/** The client-side filters over the hits the server returned. Scope is server-side (`?threadId=`); these
- * narrow the forty hits in hand, so they never hide a hit the server did not send. */
-export function filterSearchHits(hits: SearchHit[], filters: SearchFilters, now = Date.now()): SearchHit[] {
+/** Earliest message timestamp (ms) a date filter keeps, or 0 for any time. */
+export function searchDateCutoff(date: SearchDateFilter, now = Date.now()): number {
   const day = 24 * 60 * 60 * 1000;
-  const cutoff = filters.date === "today"
-    ? startOfDay(now)
-    : filters.date === "week"
-      ? now - 7 * day
-      : filters.date === "month"
-        ? now - 30 * day
-        : 0;
-  return hits.filter((hit) => {
-    if (filters.chatId && hit.botId !== filters.chatId && hit.groupId !== filters.chatId) return false;
-    if (filters.type === "yours" && hit.role !== "user") return false;
-    if (filters.type === "replies" && (hit.role !== "bot" || hit.kind !== "text")) return false;
-    if (filters.type === "activity" && hit.kind !== "activity") return false;
-    if (hit.at < cutoff) return false;
-    return true;
-  });
+  return date === "today" ? startOfDay(now) : date === "week" ? now - 7 * day : date === "month" ? now - 30 * day : 0;
 }
 
-/** The chats the hits came from, for the bot filter: each id with the name the hit carries. */
-export function searchHitChats(hits: SearchHit[]): Array<{ id: string; name: string }> {
-  const chats = new Map<string, string>();
-  for (const hit of hits) {
-    const id = hit.botId ?? hit.groupId;
-    if (id && !chats.has(id)) chats.set(id, hit.from ?? hit.name);
-  }
-  return [...chats].map(([id, name]) => ({ id, name })).sort((a, b) => a.name.localeCompare(b.name));
+/** The server query params for a filter set: the server narrows the whole history, not just the hits in hand. */
+export function searchServerParams(filters: SearchFilters, now = Date.now()): { since?: number; role?: "user" | "bot"; kind?: "text" | "activity" } {
+  const since = searchDateCutoff(filters.date, now);
+  return {
+    ...(since ? { since } : {}),
+    ...(filters.type === "yours" ? { role: "user" as const } : {}),
+    ...(filters.type === "replies" ? { role: "bot" as const, kind: "text" as const } : {}),
+    ...(filters.type === "activity" ? { kind: "activity" as const } : {}),
+  };
+}
+
+/** Every chat, for the bot filter: each id with its name, whether or not it has a hit yet. */
+export function allSearchChats(
+  bots: Array<{ id: string; name: string }>,
+  groups: Array<{ id: string; name: string }>,
+): Array<{ id: string; name: string }> {
+  return [...bots, ...groups]
+    .map((chat) => ({ id: chat.id, name: chat.name }))
+    .sort((a, b) => a.name.localeCompare(b.name));
 }

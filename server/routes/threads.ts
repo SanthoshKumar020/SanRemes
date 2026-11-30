@@ -517,6 +517,25 @@ export function createThreadRoutes(deps: ThreadRouteDeps): RouteHandler {
       const rawLimit = url.searchParams.get("limit");
       const limit = rawLimit ? Math.min(Math.max(Number(rawLimit) || 0, 1), 100) : 40;
       const threadId = url.searchParams.get("threadId")?.trim() || undefined;
+      const rawSince = url.searchParams.get("since");
+      const since = rawSince === null ? undefined : Number(rawSince);
+      const role = url.searchParams.get("role");
+      const kind = url.searchParams.get("kind");
+      if ((rawSince !== null && (!Number.isFinite(since) || (since as number) <= 0))
+        || (role !== null && role !== "user" && role !== "bot")
+        || (kind !== null && kind !== "text" && kind !== "activity")) {
+        return json(res, 400, { error: "invalid search filter" });
+      }
+      const chatId = url.searchParams.get("chatId")?.trim() || undefined;
+      let chatThreadIds: string[] | undefined;
+      if (chatId) {
+        const bot = store.bots.find((candidate) => candidate.id === chatId);
+        const group = bot ? undefined : store.groups.find((candidate) => candidate.id === chatId);
+        if (!bot && !group) return json(res, 404, { error: "no such conversation" });
+        chatThreadIds = bot
+          ? [bot.threadId, ...(bot.tasks ?? []).map((task) => task.threadId)]
+          : [group!.threadId, ...(group!.tasks ?? []).map((task) => task.threadId)];
+      }
       if (threadId && ((!store.botByThread(threadId) && !store.groupByThread(threadId)) || !visible.thread(threadId))) {
         return json(res, 404, { error: "no such conversation" });
       }
@@ -526,7 +545,9 @@ export function createThreadRoutes(deps: ThreadRouteDeps): RouteHandler {
         if (!ids) activePaths.set(threadId, (ids = new Set(store.activePath(threadId).map((m) => m.id))));
         return ids.has(messageId);
       };
-      const found = await searchMessagesAsync(q, visible.everything ? limit : Math.min(limit * 10, 1_000), threadId);
+      const found = await searchMessagesAsync(q, visible.everything ? limit : Math.min(limit * 10, 1_000), threadId,
+        { threadIds: chatThreadIds, since, role: role === "user" || role === "bot" ? role : undefined,
+          kind: kind === "text" || kind === "activity" ? kind : undefined });
       // A scan may outlive a revocation or audience edit: authorize again after the await.
       if (HOSTED_WORKSPACE && auth.kind === "session") {
         const failure = workspaceAccess ? await workspaceAccess.authorize(req, auth)

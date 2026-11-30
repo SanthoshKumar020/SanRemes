@@ -1,4 +1,4 @@
-import type { DatabaseSync } from "node:sqlite";
+import type { DatabaseSync, SQLInputValue } from "node:sqlite";
 
 export interface SearchHit {
   threadId: string;
@@ -29,22 +29,50 @@ function matchSpan(text: string, needle: string): { start: number; length: numbe
   return null;
 }
 
-export function searchMessagesInDatabase(database: DatabaseSync, query: string, limit = 40, threadId?: string): SearchHit[] {
+export interface MessageSearchFilters {
+  threadIds?: readonly string[];
+  /** Earliest message timestamp (ms) to include. */
+  since?: number;
+  role?: "user" | "bot";
+  kind?: "text" | "activity";
+}
+
+export function searchMessagesInDatabase(database: DatabaseSync, query: string, limit = 40, threadId?: string,
+  filters: MessageSearchFilters = {}): SearchHit[] {
   const needle = query.trim().toLowerCase();
   if (!needle) return [];
   // SQLite's built-in lower() folds ASCII only; match the query and snippet's Unicode lowercase rules.
   database.function("omb_search_lower", { deterministic: true }, (value) => typeof value === "string" ? value.toLowerCase() : null);
   const pattern = `%${needle.replace(/([\\%_])/g, "\\$1")}%`;
-  const scope = threadId ? "thread_id = ? AND " : "";
+  const conditions: string[] = [];
+  const params: SQLInputValue[] = [];
+  if (threadId) {
+    conditions.push("thread_id = ?");
+    params.push(threadId);
+  } else if (filters.threadIds?.length) {
+    conditions.push(`thread_id IN (${filters.threadIds.map(() => "?").join(", ")})`);
+    params.push(...filters.threadIds);
+  }
+  if (filters.since) {
+    conditions.push("at >= ?");
+    params.push(filters.since);
+  }
+  if (filters.role) {
+    conditions.push("role = ?");
+    params.push(filters.role);
+  }
+  if (filters.kind) {
+    conditions.push("kind = ?");
+    params.push(filters.kind);
+  }
+  const scope = conditions.length ? `${conditions.join(" AND ")} AND ` : "";
   const statement = database.prepare(
     "SELECT thread_id, id, at, role, kind, text, json_extract(json, '$.tool.name') AS tool_name, json_extract(json, '$.from.name') AS from_name FROM messages " +
       `WHERE ${scope}((kind = 'text' AND text IS NOT NULL AND omb_search_lower(text) LIKE ? ESCAPE '\\') ` +
       "   OR (kind = 'activity' AND tool_name IS NOT NULL AND omb_search_lower(tool_name) LIKE ? ESCAPE '\\')) " +
       "ORDER BY at DESC LIMIT ?",
   );
-  const rows = (threadId
-    ? statement.all(threadId, pattern, pattern, limit)
-    : statement.all(pattern, pattern, limit)) as Array<{
+  const rows = statement.all(...params, pattern, pattern, limit) as Array<{
     thread_id: string;
     id: string;
     at: number;

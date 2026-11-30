@@ -13,7 +13,7 @@ import { ensureMemoryIndex } from "./message-db-memory-index.ts";
 import { cjkSearchText, cjkTokenParts, ensureSearchIndex, ftsPhrase, hasCjk, withoutSearchMarks } from "./cjk-search.ts";
 import { attentionSelect } from "./message-db-attention.ts";
 import { MessageSearchWorker } from "./message-search-worker.ts";
-import { searchMessagesInDatabase, type SearchHit } from "./message-search-query.ts";
+import { searchMessagesInDatabase, type MessageSearchFilters, type SearchHit } from "./message-search-query.ts";
 import type { Notification, NotificationLogEntry } from "../shared/notification.ts";
 export type { SearchHit } from "./message-search-query.ts";
 
@@ -690,15 +690,15 @@ export function threadsReferencing(fragment: string): string[] {
   return rows.map((row) => row.thread_id);
 }
 
-export function searchMessages(query: string, limit = 40, threadId?: string): SearchHit[] {
-  return searchMessagesInDatabase(db(), query, limit, threadId);
+export function searchMessages(query: string, limit = 40, threadId?: string, filters: MessageSearchFilters = {}): SearchHit[] {
+  return searchMessagesInDatabase(db(), query, limit, threadId, filters);
 }
 
-export function searchMessagesAsync(query: string, limit = 40, threadId?: string): Promise<SearchHit[]> {
+export function searchMessagesAsync(query: string, limit = 40, threadId?: string, filters: MessageSearchFilters = {}): Promise<SearchHit[]> {
   if (!query.trim()) return Promise.resolve([]);
   db(); // The owner initializes/migrates the schema before any read-only scan.
   searchWorker ??= new MessageSearchWorker(DB_FILE());
-  return searchWorker.search(query, limit, threadId);
+  return searchWorker.search(query, limit, threadId, filters);
 }
 
 export interface RecallHit {

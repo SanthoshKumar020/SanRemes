@@ -1,6 +1,7 @@
 import { existsSync } from "node:fs";
 import { Worker } from "node:worker_threads";
-import type { SearchHit } from "./message-search-query.ts";
+import type { MessageSearchFilters, SearchHit } from "./message-search-query.ts";
+export type { MessageSearchFilters };
 
 export class SearchUnavailable extends Error {
   readonly status = 503;
@@ -23,7 +24,7 @@ export class MessageSearchWorker {
     this.timeoutMs = timeoutMs;
   }
 
-  search(query: string, limit: number, threadId?: string): Promise<SearchHit[]> {
+  search(query: string, limit: number, threadId?: string, filters?: MessageSearchFilters): Promise<SearchHit[]> {
     if (this.pending.size >= 8) return Promise.reject(new SearchUnavailable("Search is busy. Try again shortly."));
     if (!this.worker) {
       const source = new URL("./message-search.worker.ts", import.meta.url);
@@ -56,7 +57,7 @@ export class MessageSearchWorker {
     return new Promise((resolve, reject) => {
       const timer = setTimeout(() => { void this.close(); }, this.timeoutMs);
       this.pending.set(id, { resolve, reject, timer });
-      try { worker.postMessage({ id, query, limit, threadId }); }
+      try { worker.postMessage({ id, query, limit, threadId, filters }); }
       catch { void this.close(); }
     });
   }
