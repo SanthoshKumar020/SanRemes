@@ -5,6 +5,7 @@ import {
   AUTO_PICK_MIN_MARGIN,
   AUTO_PICK_MIN_SCORE,
   autoPickLine,
+  autoPickMark,
   autoPickNote,
   primaryFamily,
   readyBotCandidate,
@@ -12,6 +13,7 @@ import {
   scoreAutoPick,
   type AutoPickAttachment,
   type AutoPickCandidate,
+  type AutoPickResult,
 } from "./auto-pick.ts";
 
 const templates: AutoPickCandidate[] = autoPickCatalog.map(readyBotCandidate);
@@ -173,6 +175,36 @@ describe("runAutoPickForChiefTurn", () => {
     expect(note).toContain("agency-data-engineer");
     expect(note).toContain("coordinate_bots");
     expect(note).toContain("sales.csv");
+  });
+
+  it("hands the chat the structured pick next to the routing line", () => {
+    const posted: Array<{ text: string; pick: unknown }> = [];
+    runAutoPickForChiefTurn({
+      isChief: true,
+      canDelegate: true,
+      message: message() as never,
+      peers: [],
+      post: (text, pick) => { posted.push({ text, pick }); },
+    });
+    expect(posted).toHaveLength(1);
+    expect(posted[0].text).toMatch(/^Routing to Data Engineer — /);
+    expect(posted[0].pick).toEqual({
+      name: "Data Engineer",
+      reasons: expect.any(Array),
+      templateId: "agency-data-engineer",
+    });
+  });
+
+  it("marks an installed pick with the bot id and a template pick with the template id", () => {
+    const base: AutoPickResult = {
+      candidate: templates.find((bot) => bot.id === "agency-data-engineer")!,
+      score: 60, margin: 12, confidence: 0.8, explicit: false,
+      reasons: ["matched the CSV file"],
+    };
+    expect(autoPickMark({ ...base, candidate: { ...base.candidate, installed: true, id: "bot-1" } }))
+      .toEqual({ name: "Data Engineer", reasons: ["matched the CSV file"], botId: "bot-1" });
+    expect(autoPickMark(base))
+      .toEqual({ name: "Data Engineer", reasons: ["matched the CSV file"], templateId: "agency-data-engineer" });
   });
 
   it("stays silent when the bot is not a Chief, cannot delegate, or the line is not the person's own", () => {

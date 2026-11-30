@@ -468,13 +468,24 @@ export function autoPickNote(result: AutoPickResult, attachedNames: readonly str
   return lines.join("\n");
 }
 
+/** The pick as the chat shows it: the bot's name, why it matched, and whether it already exists (`botId`)
+ * or is a ready-made template to create (`templateId`). */
+export function autoPickMark(result: AutoPickResult): NonNullable<Message["autoPick"]> {
+  const candidate = result.candidate;
+  return {
+    name: candidate.name,
+    reasons: [...result.reasons],
+    ...(candidate.installed ? { botId: candidate.id } : { templateId: candidate.id }),
+  };
+}
+
 /** The hook the Chief's turn runs: score the person's own request, post the routing line, and return the prompt note. */
 export function runAutoPickForChiefTurn(args: {
   isChief: boolean;
   canDelegate: boolean;
   message: Message | undefined;
   peers: readonly InstalledBotInput[];
-  post: (text: string) => void;
+  post: (text: string, pick: NonNullable<Message["autoPick"]>) => void;
 }): string {
   if (!args.isChief || !args.canDelegate || !args.message) return "";
   if (workOrigin(args.message).kind !== "user") return "";
@@ -484,6 +495,6 @@ export function runAutoPickForChiefTurn(args: {
   const indexed = [...installedBotCandidates(args.peers), ...templateCandidates()];
   const result = scoreIndexed(text, attachments, indexed);
   if (!result) return "";
-  args.post(autoPickLine(result));
+  args.post(autoPickLine(result), autoPickMark(result));
   return autoPickNote(result, attachments.map((attachment) => attachment.name));
 }

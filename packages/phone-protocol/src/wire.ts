@@ -573,6 +573,10 @@ export interface WireMessage extends ServerTextLine, HelperIntroField, SetupCard
    * with how sure it was. Absent on every other message; clients that do
    * not know it ignore it. */
   routedBy?: { provider: "jev" | "workersai" | "openrouter" | "custom" | "gemini" | "cerebras" | "mistral"; probability: number };
+  /** A Chief auto-pick attached to the routing line it posts: which bot the request matches, why it matched,
+   * and whether that bot already exists (`botId`) or is a ready-made template to create (`templateId`).
+   * Clients that do not know it ignore it and show the routing line alone. */
+  autoPick?: { name: string; reasons: string[]; botId?: string; templateId?: string };
   /** On a conversational bot's user line: the picker label of the quick model its reply ran on. */
   quickModel?: string;
   /** On a "Sent to" hand-off row: the done_when the sender set, redacted, so the chip can show what counts as finished. */
