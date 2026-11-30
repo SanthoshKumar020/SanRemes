@@ -122,7 +122,7 @@ describe("templateBlocked", () => {
 
 describe("fetchSampleFile", () => {
   it("uploads the sample once the fetch really returned it", async () => {
-    const attachment = await fetchSampleFile({ name: "messy-sales.csv", url: "/samples/messy-sales.csv" });
+    const attachment = await fetchSampleFile(cleanCsv);
     expect(fetchMock).toHaveBeenCalledWith("/samples/messy-sales.csv");
     expect(fileAttachmentFromFileMock).toHaveBeenCalledOnce();
     const file = fileAttachmentFromFileMock.mock.calls[0]![0];
@@ -137,21 +137,49 @@ describe("fetchSampleFile", () => {
       headers: { get: () => "text/html" },
       text: async () => "<!doctype html><html></html>",
     });
-    expect(await fetchSampleFile({ name: "messy-sales.csv", url: "/samples/messy-sales.csv" })).toBeNull();
+    expect(await fetchSampleFile(cleanCsv)).toBeNull();
     expect(fileAttachmentFromFileMock).not.toHaveBeenCalled();
   });
 
   it("refuses a missing file, a wrong first line, and a failed fetch", async () => {
     fetchMock.mockResolvedValue({ ok: false, headers: { get: () => "text/csv" }, text: async () => "" });
-    expect(await fetchSampleFile({ name: "messy-sales.csv", url: "/samples/messy-sales.csv" })).toBeNull();
+    expect(await fetchSampleFile(cleanCsv)).toBeNull();
     fetchMock.mockResolvedValue({
       ok: true,
       headers: { get: () => "text/csv" },
       text: async () => "something,else\n1,2\n",
     });
-    expect(await fetchSampleFile({ name: "messy-sales.csv", url: "/samples/messy-sales.csv" })).toBeNull();
+    expect(await fetchSampleFile(cleanCsv)).toBeNull();
     fetchMock.mockRejectedValue(new Error("down"));
-    expect(await fetchSampleFile({ name: "messy-sales.csv", url: "/samples/messy-sales.csv" })).toBeNull();
+    expect(await fetchSampleFile(cleanCsv)).toBeNull();
+  });
+
+  it("checks each template's own header, and none at all when the template has none", async () => {
+    const other = {
+      ...cleanCsv,
+      id: "other-csv",
+      sampleFile: { name: "other.csv", url: "/samples/other.csv" },
+      sampleHeader: "id,",
+    };
+    fetchMock.mockResolvedValue({
+      ok: true,
+      headers: { get: () => "text/csv" },
+      text: async () => "id,name\n1,Ada\n",
+    });
+    expect(await fetchSampleFile(other)).not.toBeNull();
+    fetchMock.mockResolvedValue({
+      ok: true,
+      headers: { get: () => "text/csv" },
+      text: async () => "order_id,date\n1001,2026-11-02\n",
+    });
+    expect(await fetchSampleFile(other)).toBeNull();
+    const noHeader = { ...cleanCsv, id: "no-header-csv", sampleHeader: undefined };
+    fetchMock.mockResolvedValue({
+      ok: true,
+      headers: { get: () => "text/csv" },
+      text: async () => "something,else\n1,2\n",
+    });
+    expect(await fetchSampleFile(noHeader)).not.toBeNull();
   });
 });
 

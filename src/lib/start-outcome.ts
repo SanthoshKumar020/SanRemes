@@ -50,15 +50,18 @@ export function templateBlocked(
   return null;
 }
 
-/** A missing file comes back as the app page, so only a reply that is really the CSV counts. */
-export async function fetchSampleFile(sample: { name: string; url: string }): Promise<FileAttachment | null> {
+/** A missing file comes back as the app page, so only a reply that is really the CSV counts — and only one
+ * that starts with this template's own expected header. */
+export async function fetchSampleFile(template: OutcomeTemplate): Promise<FileAttachment | null> {
+  const sample = template.sampleFile;
+  if (!sample) return null;
   try {
     if (typeof fetch !== "function") return null;
     const response = await fetch(sample.url);
     if (!response.ok) return null;
     if (!(response.headers.get("content-type") ?? "").includes("csv")) return null;
     const text = await response.text();
-    if (!text.startsWith("order_id,")) return null;
+    if (template.sampleHeader && !text.startsWith(template.sampleHeader)) return null;
     return await fileAttachmentFromFile(new File([text], sample.name, { type: "text/csv" }));
   } catch {
     return null;
@@ -101,7 +104,7 @@ export function useStartOutcome(options?: {
     if (cached) return cached;
     // A failed download must not stick: only a sample that really loaded is cached, so retrying the same card
     // downloads it again instead of replaying the failure.
-    const ready = fetchSampleFile(template.sampleFile).then((attachment) => {
+    const ready = fetchSampleFile(template).then((attachment) => {
       if (!attachment) samples.current.delete(template.id);
       return attachment;
     });
