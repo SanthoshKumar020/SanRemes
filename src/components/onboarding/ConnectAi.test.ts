@@ -101,6 +101,20 @@ describe("connecting an AI on the first screen", () => {
     expect(text()).not.toContain("Couldn't check your AI connections");
   });
 
+  it("says plainly when no AI is available, and Check again re-checks instead of spinning forever", async () => {
+    f.instances = [];
+    await show();
+    await otherWays();
+    expect(text()).not.toContain("Checking…");
+    expect(text()).toContain("No AI to connect yet");
+    const dispatched = f.dispatch.mock.calls.length;
+    const retry = [...host.querySelectorAll("button")].find((node) => node.textContent === "Check again")!;
+    await act(async () => { retry.click(); });
+    await otherWays();
+    expect(f.dispatch.mock.calls.length).toBeGreaterThan(dispatched);
+    expect(text()).toContain("No AI to connect yet");
+  });
+
   it("leads with Copilot, then Groq's free key, Claude's, ChatGPT's and OpenCode's own setups, then lists every other way, with no status list and no engine talk", async () => {
     f.instances = [engine("grok", "grokAgent", "Grok", false), engine("copilot", "copilotAgent", "GitHub Copilot", false),
       engine("groq", "groq", "Groq", false), engine("claude", "claudeAgent", "Claude", false), engine("codex", "codex", "Codex", false), openCode()];

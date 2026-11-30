@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Check, ChevronDown, LoaderCircle, RefreshCw, X } from "lucide-react";
+import { Bot, Check, ChevronDown, LoaderCircle, RefreshCw, X } from "lucide-react";
+import { EmptyState } from "@/components/EmptyState";
 import { EngineSetup } from "@/components/EngineSetup";
 import { engineReady } from "@/components/EngineLibrary";
 import { InstanceProviderMark } from "@/components/ProviderIcons";
@@ -52,7 +53,7 @@ export function ConnectAi({ hosted = false, tested, onChoose }: { hosted?: boole
   const { state, dispatch } = useStore();
   const organisation = organisationSignIn(window.ogb, { hosted });
   const [failed, setFailed] = useState(false);
-  const [checking, setChecking] = useState(false);
+  const [checking, setChecking] = useState(true);
   const [open, setOpen] = useState<string | null>(null);
   const latestRequest = useRef(0);
   const step = useConnectAiSteps(useConnectAiPlace());
@@ -137,7 +138,16 @@ export function ConnectAi({ hosted = false, tested, onChoose }: { hosted?: boole
               ))}
             </div>
           ) : !tested && !backup && !failed ? (
-            <p className="text-[13px] text-ink-secondary" aria-live="polite">{t("common.checking")}</p>
+            checking ? (
+              <p className="text-[13px] text-ink-secondary" aria-live="polite">{t("common.checking")}</p>
+            ) : (
+              <EmptyState
+                icon={Bot}
+                title={t("onboarding.engines.emptyTitle")}
+                body={t("onboarding.engines.emptyBody")}
+                action={{ label: t("common.checkAgain"), onClick: () => void refresh() }}
+              />
+            )
           ) : null}
         </>
       )}
