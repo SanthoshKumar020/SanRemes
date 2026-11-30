@@ -40,6 +40,15 @@ next to this guide, builds a small sample document: run it with
 then loads it back and checks the pages and text are really there. With no out-dir it uses a fresh
 temporary folder and prints the path.
 
+## Reading a file back
+
+When the person hands you an existing `.pdf`, `.docx` or `.pptx` and asks what is in it, read it with
+`filegen_extract_text`. It takes a `path` inside the bot's working folder or the person's Downloads
+and returns the text, the format, and the page count. Files up to 10 MB can be read; a file with no
+readable text (a scanned PDF, for example) is refused rather than read as empty. The same read is
+available to code as `extractDocumentText(buffer, filename)` in `server/filegen/index.ts`. A
+spreadsheet is read a different way: the `excel` skill's `read_xlsx` loads a `.xlsx` as a table.
+
 ## Input shape
 
 A document is `{ title, author?, blocks }`. Each block is one of:

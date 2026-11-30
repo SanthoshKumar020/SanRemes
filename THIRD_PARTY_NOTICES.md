@@ -77,6 +77,22 @@ entry says so.
   TypeScript (`server/jobs-scoring.ts`, the Job Bot run driver and the
   Jobs page tracker); no upstream file is included. Licence verified live
   on the repo page 2026-11-30.
+- **anthropics/skills** — <https://github.com/anthropics/skills> — Apache
+  License, Version 2.0 — Copyright Anthropic, PBC. The repository's README
+  states the skills are open source (Apache 2.0), including the `docx`,
+  `pdf`, `pptx` and `xlsx` document skills (relicensed from proprietary
+  terms on 2026-11-06; verified live 2026-11-30). No upstream file is
+  included unmodified. Adapted: the document-skill pattern that scripts do
+  the format work and prose only instructs, realised here with SanRemes's
+  own TypeScript in `server/filegen/` (`docx`, `pdf-lib`, `pptxgenjs`,
+  DuckDB `read_xlsx`, plus the new `filegen_extract_text` read path) rather
+  than the upstream Python scripts — the packaged app cannot rely on a
+  system Python with `pypdf` or `python-pptx` installed; the `skill-creator`
+  authoring skill, adapted from the upstream `skill-creator` skill; and the
+  SKILL.md format itself (one folder per skill, `name` + `description`
+  frontmatter, progressive disclosure), which the loader in
+  `shared/skill-md.ts` and the validator in `shared/skill-validate.ts`
+  accept natively. The full licence text lives upstream.
 
 ## 3. Creative-suite patterns (studied, not copied — no Rust code)
 

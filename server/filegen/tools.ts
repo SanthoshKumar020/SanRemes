@@ -1,13 +1,14 @@
 // File generation tools: real .pptx/.docx/.pdf files from structured content.
 // Paths are confined to the bot's export roots by the same resolver data
 // exports use; a generated file never leaves those folders.
-import { statSync, writeFileSync } from "node:fs";
+import { readFileSync, statSync, writeFileSync } from "node:fs";
 import { PDFDocument } from "pdf-lib";
 
 import { resolveExportPath } from "../data/tools.ts";
 import { DataFailure } from "../data/types.ts";
 import { compileToolSchema, schemaProblems } from "../mcp-schema-validator.ts";
 import { generateDocument } from "./docx.ts";
+import { extractDocumentText, resolveExtractPath } from "./extract.ts";
 import { generatePdf } from "./pdf.ts";
 import { generatePresentation } from "./pptx.ts";
 import {
@@ -118,6 +119,14 @@ export const FILEGEN_TOOLS = [
     },
     ["title", "blocks"],
   ),
+  tool(
+    "filegen_extract_text",
+    "Read the text out of a .pdf, .docx or .pptx the person already has: returns the text, the format, and the page or slide count. The path must stay inside the bot's working folder or the person's Downloads.",
+    {
+      path: { type: "string", minLength: 1, maxLength: 4000, description: "The file to read; inside the bot's working folder or the person's Downloads." },
+    },
+    ["path"],
+  ),
 ];
 
 export const FILEGEN_TOOL_NAMES = FILEGEN_TOOLS.map((entry) => entry.name);
@@ -205,6 +214,11 @@ export async function runFilegenTool(ctx: FilegenContext, name: string, args: Re
       case "filegen_presentation": return ok({ ...(await generateFile(ctx, "pptx", args)) });
       case "filegen_document": return ok({ ...(await generateFile(ctx, "docx", args)) });
       case "filegen_pdf": return ok({ ...(await generateFile(ctx, "pdf", args)) });
+      case "filegen_extract_text": {
+        const path = resolveExtractPath(ctx.exportRoots(), args.path as string);
+        const extracted = await extractDocumentText(readFileSync(path), path);
+        return ok({ kind: extracted.kind, path, chars: extracted.text.length, pages: extracted.pages, text: extracted.text });
+      }
       default: return errorResult("invalid_input", "Unknown file generation tool.");
     }
   } catch (error) {

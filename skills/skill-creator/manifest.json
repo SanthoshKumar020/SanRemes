@@ -1,0 +1,16 @@
+{
+  "defaultEnabled": true,
+  "description": "Turn a repeated job into a reusable skill for the System gallery, then validate it.",
+  "id": "skill-creator",
+  "name": "Skill Creator",
+  "requiredCapabilities": [],
+  "triggerTerms": [
+    "make a skill",
+    "create a skill",
+    "new skill",
+    "skill creator",
+    "turn into a skill",
+    "fix my skill"
+  ],
+  "version": "1.0.0"
+}

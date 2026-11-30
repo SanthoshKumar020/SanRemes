@@ -155,9 +155,11 @@ describe("generatePdf", () => {
 });
 
 describe("runFilegenTool", () => {
-  it("exposes three tools with the expected names", () => {
-    expect(FILEGEN_TOOLS.map((entry) => entry.name)).toEqual(["filegen_presentation", "filegen_document", "filegen_pdf"]);
+  it("exposes four tools with the expected names", () => {
+    expect(FILEGEN_TOOLS.map((entry) => entry.name)).toEqual(["filegen_presentation", "filegen_document", "filegen_pdf", "filegen_extract_text"]);
     expect(filegenToolCallProblem("filegen_pdf", { title: "T", blocks: [{ type: "paragraph", text: "x" }] })).toBeNull();
+    expect(filegenToolCallProblem("filegen_extract_text", { path: "report.pdf" })).toBeNull();
+    expect(filegenToolCallProblem("filegen_extract_text", {})).toContain("input schema");
     expect(filegenToolCallProblem("filegen_pdf", { title: "T" })).toContain("input schema");
     expect(filegenToolCallProblem("filegen_nope", {})).toContain("Unknown");
   });
@@ -209,7 +211,7 @@ describe("filegenRpc", () => {
     const { ctx, dir } = context();
     const deps = { ...ctx, assertActive: () => {} };
     const listed = await filegenRpc({ method: "tools/list" }, deps);
-    expect((listed as { tools: unknown[] }).tools).toHaveLength(3);
+    expect((listed as { tools: unknown[] }).tools).toHaveLength(4);
     const called = await filegenRpc(
       { method: "tools/call", params: { name: "filegen_document", arguments: DOC } },
       deps,
