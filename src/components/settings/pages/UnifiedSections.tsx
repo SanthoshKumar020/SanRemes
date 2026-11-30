@@ -22,6 +22,7 @@ import { useDesktopCapabilities } from "../../DesktopCapabilities";
 import { ConnectedWorkspacesSettings } from "../../ConnectedWorkspacesSettings";
 import { CustomDomainSettings } from "../../CustomDomainSettings";
 import { DiagnosticsRow } from "../../DiagnosticsRow";
+import { SetupHealthCheck } from "../../SetupHealthCheck";
 import { LendComputerSwitch } from "../../LendComputerSwitch";
 import { ServerUpdateRow } from "../../ServerUpdateRow";
 import { TalkShortcutRow } from "../../TalkShortcutRow";
@@ -311,6 +312,7 @@ export function AdvancedSettingsSection() {
       <SettingsRows>{window.ogb?.exportDiagnostics ? <DiagnosticsRow simple /> : <InertRow title={t("settings.app.diagnostics")}
         control={<button type="button" className="ui-button" tabIndex={-1}>{t("settings.diagnostics.export")}</button>} />}</SettingsRows>
     </SettingsGroup></PowerSection>}
+    {place.kind === "server" && !ctx.client && <PowerSection anchor="setup-health"><SetupHealthCheck /></PowerSection>}
     {place.kind === "server" && !ctx.client && <PowerSection anchor="address"><CustomDomainSettings /></PowerSection>}
     <SettingsGroup label={t("settings.advanced.developer")} block="developer">
       <SettingsRows>

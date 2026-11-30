@@ -278,6 +278,7 @@ export const SETTINGS_INDEX: readonly SettingsIndexEntry[] = [
   { id: "skill-burger-switch", page: "features", anchor: "features", labelKey: "settings.features.skillBurger", topFor: ["skill burger", "skill burgers"], synonyms: ["burger", "saved runs", "workflows"] },
   { id: "thread-tabs", page: "features", anchor: "features", labelKey: "settings.features.threadTabs", synonyms: ["tabs", "threads"] },
   { id: "room-feed", page: "features", anchor: "features", labelKey: "settings.features.roomFeed", synonyms: ["feed", "room threads", "rooms"] },
+  { id: "setup-health", page: "advanced", anchor: "setup-health", labelKey: "settings.health.title", synonyms: ["health check", "setup health", "server health", "doctor", "fix"] },
   { id: "mcp-server", page: "advanced", anchor: "mcp-server", labelKey: "settings.advanced.mcpServer", synonyms: ["mcp server", "mcp", "model context protocol"] },
   { id: "internal-endpoints", page: "advanced", anchor: "internal-endpoints", labelKey: "settings.advanced.internalEndpoints", synonyms: ["internal endpoints", "endpoints", "internal api"] },
   { id: "reset-options", page: "advanced", anchor: "reset-options", labelKey: "settings.advanced.resetOptions", synonyms: ["reset", "reset settings", "factory reset", "start over"] },
