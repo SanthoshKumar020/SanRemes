@@ -264,5 +264,4 @@ describe("ResultsShelf", () => {
     expect(text()).toContain("Repeating weekly");
     expect(rowButton("Sales by product", "Repeat weekly")).toBeNull();
   });
-  });
 });
