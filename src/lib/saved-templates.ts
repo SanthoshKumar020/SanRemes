@@ -172,9 +172,15 @@ export function updateSavedTemplate(id: string, patch: { name?: string; firstTas
     ...(name ? { name } : {}),
     ...(firstTask ? { firstTask } : {}),
   };
-  list[index] = updated;
-  localStorage.setItem(KEY, JSON.stringify(list));
+  cache = list.map((entry, i) => (i === index ? updated : entry));
   notify();
+  try {
+    void api("/api/saved-templates", { method: "POST", body: JSON.stringify(updated) }).catch(() => {
+      /* the server is down: the edit stays for this session, and the next load refetches */
+    });
+  } catch {
+    /* the request never left: same as a failed send */
+  }
   return updated;
 }
 
