@@ -124,6 +124,7 @@ export function searchPrompt(settings: { search: { keywords: string[]; locations
   if (settings.companyPages.length) lines.push(`Also check these company career pages: ${settings.companyPages.join(", ")}.`);
   if (settings.search.minSalary) lines.push(`Minimum salary: ${settings.search.minSalary}.`);
   lines.push(`Apply to nothing yet: an application goes out only from a queue item the person approved, and at most ${settings.dailyCap} applications a day.`);
+  lines.push("Each match is scored 1–5 against the stored profile first: only scores of 3 or higher are applied on their own, and lower matches stay listed for approval.");
   lines.push(searchReportInstructions());
   return lines.join(" ");
 }

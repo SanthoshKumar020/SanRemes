@@ -6,9 +6,11 @@ import { randomUUID } from "node:crypto";
 import { mkdirSync } from "node:fs";
 import { join } from "node:path";
 
-import type { JobRun, JobRunApplied, JobRunSkipped, JobsJob, JobsQueueItem } from "../shared/jobs.ts";
+import type { JobRun, JobRunApplied, JobRunSkipped, JobsJob, JobsProfile, JobsQueueItem } from "../shared/jobs.ts";
 import type { JobsStore, SubmitGate } from "./jobs-store.ts";
 import { applyPrompt, HUMAN_CHECK_MARKER, parseSearchReport, searchPrompt, tailorResumeText } from "./jobs-resume.ts";
+import { buildCoverLetterText, buildInterviewPrep } from "./jobs-documents.ts";
+import { MIN_APPLY_SCORE } from "./jobs-scoring.ts";
 import { createCompanyResearchCache, type CompanyResearchOutcome } from "./jobs-company-research.ts";
 import { layoutFingerprint, parseLayoutChange, parseLayoutReport } from "./jobs-layout-guard.ts";
 import { reportDeliveryLine, type ReportDeliveryOutcome } from "./jobs-report-delivery.ts";
@@ -141,7 +143,7 @@ export class JobRunDriver {
         return;
       }
       const ranked = this.rankedJobs(runId);
-      this.deps.store.autoDecideQueue(ranked.map((job) => job.id));
+      this.deps.store.autoDecideQueue(ranked.filter((job) => (job.roleScore ?? MIN_APPLY_SCORE) >= MIN_APPLY_SCORE).map((job) => job.id));
       const rankedIds = new Set(ranked.map((job) => job.id));
       const seen = new Set<string>();
       const approved = this.deps.store.snapshot().queue.filter((item) => {
@@ -199,13 +201,13 @@ export class JobRunDriver {
     return false;
   }
 
-  /** Best match first; already applied jobs and jobs this run already applied to stay out. */
+  /** Best match first: the 1–5 score against the CV, then the keyword match; already applied jobs and jobs this run already applied to stay out. */
   private rankedJobs(runId: string): JobsJob[] {
     const store = this.deps.store;
     const done = new Set(store.getRun(runId)?.applied.map((entry) => entry.jobId) ?? []);
     return store.snapshot().jobs
       .filter((job) => job.status === "new" && !done.has(job.id))
-      .sort((a, b) => (b.matchScore ?? 0) - (a.matchScore ?? 0));
+      .sort((a, b) => ((b.roleScore ?? MIN_APPLY_SCORE) - (a.roleScore ?? MIN_APPLY_SCORE)) || ((b.matchScore ?? 0) - (a.matchScore ?? 0)));
   }
 
   private async tailorRanked(runId: string, researchCache: ReturnType<typeof createCompanyResearchCache>): Promise<void> {
@@ -232,6 +234,10 @@ export class JobRunDriver {
         this.addSkipped(runId, { jobId: job.id, company: job.company, title: job.title, reason: "Resume Bot is not set up" });
         continue;
       }
+      if (data.settings.autoApply && (job.roleScore ?? MIN_APPLY_SCORE) < MIN_APPLY_SCORE) {
+        this.addSkipped(runId, { jobId: job.id, company: job.company, title: job.title, reason: `low match (score ${job.roleScore ?? MIN_APPLY_SCORE} of 5)` });
+        continue;
+      }
       if (this.deps.researchCompany) {
         store.recordCompanyResearch(job.id, await this.researchJob(researchCache, job));
       }
@@ -254,7 +260,43 @@ export class JobRunDriver {
       const resume = store.addResume({ id, jobId: job.id, kind: "tailored", path, text, note: `Tailored for ${job.title} at ${job.company}` });
       store.setJobTailoredResume(job.id, resume.id);
       if (store.enqueue(job.id, resume.id)) queuedIds.add(job.id);
+      this.addCoverLetter(job, profile, cwd);
       tailored++;
+    }
+  }
+
+  /** A cover letter rides with every tailored resume; a failure to write it never blocks the application. */
+  private addCoverLetter(job: JobsJob, profile: JobsProfile, cwd: string): void {
+    try {
+      const text = buildCoverLetterText(profile, job);
+      const id = randomUUID();
+      const path = join(cwd, "resumes", `${id}.txt`);
+      mkdirSync(join(cwd, "resumes"), { recursive: true });
+      writeFileAtomic(path, text);
+      const resume = this.deps.store.addResume({ id, jobId: job.id, kind: "cover-letter", path, text, note: `Cover letter for ${job.title} at ${job.company}` });
+      this.deps.store.setCoverLetter(job.id, resume.id);
+    } catch {
+      // The tailored resume is already queued; the cover letter stays missing.
+    }
+  }
+
+  /** Interview prep is written once a submission lands, from the profile and the job; a failure to write it never changes the outcome. */
+  private addInterviewPrep(job: JobsJob): void {
+    const data = this.deps.store.snapshot();
+    const profile = data.profile;
+    const resumeBotId = data.settings.resumeBotId;
+    const cwd = resumeBotId ? this.deps.resumeCwd?.(resumeBotId) ?? null : null;
+    if (!profile || !cwd) return;
+    try {
+      const prep = buildInterviewPrep(profile, job, job.companyResearch?.summary);
+      const id = randomUUID();
+      const path = join(cwd, "resumes", `${id}.txt`);
+      mkdirSync(join(cwd, "resumes"), { recursive: true });
+      writeFileAtomic(path, prep.text);
+      const resume = this.deps.store.addResume({ id, jobId: job.id, kind: "interview-prep", path, text: prep.text, note: `Interview prep for ${job.title} at ${job.company}` });
+      this.deps.store.setInterviewPrep(job.id, resume.id);
+    } catch {
+      // The submission already landed; the prep stays missing.
     }
   }
 
@@ -340,6 +382,7 @@ export class JobRunDriver {
       }
       store.recordQueueAttempt(item.id, applied ? "submitted" : "not submitted");
       if (applied) store.setJobStatus(job.id, "applied");
+      if (applied) this.addInterviewPrep(job);
       this.addApplied(runId, {
         jobId: job.id, company: job.company, title: job.title,
         ...(job.location ? { location: job.location } : {}),

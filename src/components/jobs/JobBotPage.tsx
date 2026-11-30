@@ -582,6 +582,16 @@ export function JobBotPage() {
                         ))}
                       </ul>
                     )}
+                    {tracker.scores !== undefined && tracker.scores.length > 0 && (
+                      <>
+                        <h3 className="mt-3 text-[13px] font-medium text-ink">{t("jobs.tracker.scores")}</h3>
+                        <ul className="mt-1 flex flex-col gap-1 text-[13px] text-ink-secondary">
+                          {tracker.scores.map((row) => (
+                            <li key={row.score}>{t("jobs.tracker.scoreRow", { score: row.score, count: row.count })}</li>
+                          ))}
+                        </ul>
+                      </>
+                    )}
                     <h3 className="mt-3 text-[13px] font-medium text-ink">{t("jobs.tracker.followUps")}</h3>
                     {tracker.followUpsDue.length === 0 ? (
                       <p className="mt-1 text-[13px] text-ink-secondary">{t("jobs.tracker.followUpsEmpty")}</p>
@@ -726,6 +736,9 @@ export function JobBotPage() {
                           <p className="text-[13px] font-medium text-ink">{job.title} · {job.company}</p>
                           <p className="mt-0.5 text-[12px] text-ink-secondary">
                             {job.platform}{job.location ? ` · ${job.location}` : ""} · {t("jobs.matches.matchScore", { score: job.matchScore ?? 0 })}
+                            {job.roleScore !== undefined && (
+                              <span title={job.roleScoreReasons?.join(" ")}>{` · ${t("jobs.matches.roleScore", { score: job.roleScore })}`}</span>
+                            )}
                           </p>
                           <p className="mt-0.5 text-[12px] text-ink-secondary">
                             {job.salaryText ? `${t("jobs.matches.salaryPosted", { salary: job.salaryText })} · ` : ""}{profile?.salaryExpected ? t("jobs.matches.salaryExpected", { salary: profile.salaryExpected }) : ""}
@@ -787,7 +800,7 @@ export function JobBotPage() {
                         <li key={item.id} className="rounded-lg border border-hairline/60 p-3">
                           <p className="text-[13px] font-medium text-ink">{job.title} · {job.company}</p>
                           <p className="mt-0.5 text-[12px] text-ink-secondary">
-                            {job.platform} · {t("jobs.matches.matchScore", { score: job.matchScore ?? 0 })} · {item.state === "pending" ? t("jobs.status.queued") : item.state === "approved" ? t("jobs.status.approved") : t("jobs.status.rejected")}
+                            {job.platform} · {t("jobs.matches.matchScore", { score: job.matchScore ?? 0 })}{job.roleScore !== undefined ? ` · ${t("jobs.matches.roleScore", { score: job.roleScore })}` : ""} · {item.state === "pending" ? t("jobs.status.queued") : item.state === "approved" ? t("jobs.status.approved") : t("jobs.status.rejected")}
                           </p>
                           <div className="mt-2 flex gap-2">
                             {item.state === "pending" && (

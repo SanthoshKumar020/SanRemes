@@ -150,12 +150,13 @@ export async function fetchTracker(request: Request = api): Promise<{ tracker: T
   return request<{ tracker: TrackerSummary }>("/api/jobs/tracker");
 }
 
-/** The Jobs page tracker: status totals, per-platform results, follow-ups due now, outcome counts. */
+/** The Jobs page tracker: status totals, per-platform results, follow-ups due now, outcome counts, and the 1–5 score spread when the server reports it. */
 export interface TrackerSummary {
   totals: Record<JobStatus, number>;
   perPlatform: { platform: string; applied: number; interview: number; rejected: number; offer: number; conversion: number }[];
   followUpsDue: JobsJob[];
   outcomes: { interview: number; rejected: number; offer: number; noReply: number };
+  scores?: { score: number; count: number }[];
 }
 
 export type JobOutcomeKind = "interview" | "rejected" | "offer" | "no-reply";
@@ -212,9 +213,9 @@ export async function updateJobStatus(id: string, status: JobStatus, request: Re
   return request<{ job: JobsJob }>(`/api/jobs/${id}/status`, { method: "PATCH", body: JSON.stringify({ status }) });
 }
 
-/** Found jobs ranked best match first; ties keep the order they were found in. */
+/** Found jobs ranked best match first: the 1–5 score against the CV, then the keyword match; a job scored before scoring existed ranks as a middle 3, and ties keep the order they were found in. */
 export function sortedJobs(jobs: readonly JobsJob[]): JobsJob[] {
-  return [...jobs].sort((a, b) => (b.matchScore ?? 0) - (a.matchScore ?? 0));
+  return [...jobs].sort((a, b) => ((b.roleScore ?? 3) - (a.roleScore ?? 3)) || ((b.matchScore ?? 0) - (a.matchScore ?? 0)));
 }
 
 /** Line-level diff between the base resume and a tailored one, so invented lines stand out. */
