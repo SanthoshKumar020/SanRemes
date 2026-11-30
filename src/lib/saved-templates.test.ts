@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi, type Mock } from "vitest";
 
 import { OUTCOME_TEMPLATES } from "./outcome-templates";
 import type { SavedTemplate } from "./saved-templates";
@@ -8,7 +8,8 @@ const cleanCsv = OUTCOME_TEMPLATES.find((template) => template.id === "clean-csv
 const finance = OUTCOME_TEMPLATES.find((template) => template.id === "weekly-finance-review")!;
 
 type SavedTemplatesModule = typeof import("./saved-templates");
-let apiMock: ReturnType<typeof vi.fn>;
+type SavedTemplatesApi = (path: string, init?: { method?: string; body?: string }) => Promise<unknown>;
+let apiMock: Mock<SavedTemplatesApi>;
 let getResponse: unknown = { templates: [] };
 let mod: SavedTemplatesModule;
 
@@ -16,16 +17,16 @@ beforeEach(async () => {
   vi.resetModules();
   localStorage.clear();
   getResponse = { templates: [] };
-  apiMock = vi.fn(async (path: string, init?: { method?: string }) => {
+  apiMock = vi.fn(async (path: string, init?: { method?: string; body?: string }) => {
     if (path === "/api/saved-templates" && (init?.method ?? "GET") === "GET") return getResponse;
     return {};
   });
-  vi.doMock("@/state/store", () => ({ api: (...args: unknown[]) => apiMock(...args) }));
+  vi.doMock("@/state/store", () => ({ api: (...args: Parameters<SavedTemplatesApi>) => apiMock(...args) }));
   mod = await import("./saved-templates");
 });
 
 const posted = () => apiMock.mock.calls
-  .filter(([path, init]: [string, { method?: string } | undefined]) => path === "/api/saved-templates" && init?.method === "POST")
+  .filter(([path, init]) => path === "/api/saved-templates" && init?.method === "POST")
   .map(([, init]) => JSON.parse(String(init?.body)) as SavedTemplate);
 
 describe("saved templates", () => {
