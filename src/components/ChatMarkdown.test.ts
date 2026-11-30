@@ -735,7 +735,7 @@ describe("message-scoped file targets", () => {
   });
 
   it("preserves supported local file spellings without widening unsafe protocols", () => {
-    expect(chatUrlTransform("file:///Users/milind/report.md")).toBe("file:///Users/milind/report.md");
+    expect(chatUrlTransform("file:///Users/alex/report.md")).toBe("file:///Users/alex/report.md");
     expect(chatUrlTransform("C:/Users/SanRemes/report.md")).toBe("C:/Users/SanRemes/report.md");
     expect(chatUrlTransform("\\\\server\\share\\report.md")).toBe("\\\\server\\share\\report.md");
     expect(chatUrlTransform("C:%5CUsers%5CMaus%5Crelease%20notes.md")).toBe("C:\\Users\\SanRemes\\release%20notes.md");
@@ -767,11 +767,11 @@ describe("ChatMarkdown attachments", () => {
 
   it("keeps host paths private while routing them through the scoped file handler", () => {
     const html = renderToStaticMarkup(createElement(ChatMarkdown, {
-      text: "[macOS](file:///Users/milind/report.md) [Windows](C:/Users/SanRemes/report.md)",
+      text: "[macOS](file:///Users/alex/report.md) [Windows](C:/Users/SanRemes/report.md)",
       message: { threadId: "thread-1", messageId: "message-1" },
     }));
     expect(html).toContain('title="Preview: report.md"');
-    expect(html).not.toContain("/Users/milind/report.md");
+    expect(html).not.toContain("/Users/alex/report.md");
     expect(html).not.toContain("C:/Users/SanRemes/report.md");
   });
 

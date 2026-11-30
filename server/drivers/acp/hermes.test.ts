@@ -24,7 +24,7 @@ import {
   resolveHermesModels,
 } from "./hermes.ts";
 
-describe("Hermes OpenMaus screenshot compatibility binding", () => {
+describe("Hermes SanRemes screenshot compatibility binding", () => {
   it("binds the exact leaf model for an injected local picker model", () => {
     const env = {
       [HERMES_SANREMES_SCREENSHOT_COMPAT]: undefined,

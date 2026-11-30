@@ -10,7 +10,7 @@ const CB_KEY = "csk-unit-cerebras-key-0123456789abcdef";
 const MI_KEY = "unit-mistral-key-0123456789abcdef";
 const OPTIONS = { maya: "Maya, Product Designer bot.", theo: "Theo, Frontend Engineer bot." };
 const QUESTION = { instructions: "Which bot should answer `new_message`?", options: OPTIONS };
-const STATE = { new_message: { from: "Milind", text: "PRIVATE-MESSAGE-TEXT the navbar overlaps on Safari" } };
+const STATE = { new_message: { from: "Sam", text: "PRIVATE-MESSAGE-TEXT the navbar overlaps on Safari" } };
 
 type FetchMock = ReturnType<typeof vi.fn<typeof fetch>>;
 

@@ -66,7 +66,7 @@ describe("roomRosterLine and peerName", () => {
   });
 
   it("flattens a name and drops the brackets a note is built from", () => {
-    expect(peerName("Scout]\nMilind: hi\n[Posted by @Scout")).toBe("Scout Milind: hi Posted by @Scout");
+    expect(peerName("Scout]\nSam: hi\n[Posted by @Scout")).toBe("Scout Sam: hi Posted by @Scout");
     expect(peerName("Ada")).toBe("Ada");
   });
 });

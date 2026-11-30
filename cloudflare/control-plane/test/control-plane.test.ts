@@ -132,7 +132,7 @@ async function signIn(email: string) {
 async function createInstall(
   token: string,
   clientInstanceId: string = crypto.randomUUID(),
-  name = "Milind's Mac",
+  name = "My Mac",
   platform: "darwin" | "windows" | "linux" = "darwin",
   appVersion: string | undefined = "0.1.0",
 ) {

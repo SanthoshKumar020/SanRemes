@@ -428,7 +428,7 @@ const fields = execFileSync(
 for (const expected of [
   "Package: sanremes",
   "Architecture: amd64",
-  "Maintainer: Milind Soni",
+  "Maintainer: Santhoshkumar Karthikeyan",
   "Section: utils",
   "Priority: optional",
 ]) {

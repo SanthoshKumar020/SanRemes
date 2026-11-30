@@ -32,7 +32,7 @@ const state = (patch: Partial<UpdaterState>): UpdaterState => ({ status: "idle",
 
 describe("profileInitials", () => {
   it("takes the first letter of the first two words", () => {
-    expect(profileInitials({ name: "Milind Soni" })).toBe("MS");
+    expect(profileInitials({ name: "Maya Singh" })).toBe("MS");
     expect(profileInitials({ name: "Ada Byron Lovelace" })).toBe("AB");
   });
 
@@ -49,7 +49,7 @@ describe("profileInitials", () => {
 
 describe("profileLabel", () => {
   it("prefers the name, then the email, then You", () => {
-    expect(profileLabel({ name: "Omkar", email: "o@x.dev" })).toBe("Omkar");
+    expect(profileLabel({ name: "Owen", email: "o@x.dev" })).toBe("Owen");
     expect(profileLabel({ email: "o@x.dev" })).toBe("o@x.dev");
     expect(profileLabel(undefined)).toBe("You");
   });
@@ -356,14 +356,14 @@ describe("Default's account menu", () => {
   });
 
   it("adds the move to My Cloud: a short warning once failing, shared with automations, and a quiet segment on its way", () => {
-    expect(accountLabel("Omkar", { automationsNeedYou: false, update: null, move: "failed" })).toBe("Omkar · My Cloud move needs you");
-    expect(accountLabel("Omkar", { automationsNeedYou: true, update: null, move: "failed" })).toBe("Omkar · My Cloud move and automations need you");
-    expect(accountLabel("Omkar", { automationsNeedYou: true, update: "Update ready", move: "failed" })).toBe("Omkar · My Cloud move and automations need you · Update ready");
-    expect(accountLabel("Omkar", { automationsNeedYou: false, update: null, move: "sending" })).toBe("Omkar · Moving to My Cloud…");
-    expect(accountLabel("Omkar", { automationsNeedYou: true, update: null, move: "sending" })).toBe("Omkar · Automations need you · Moving to My Cloud…");
-    expect(accountLabel("Omkar", { automationsNeedYou: false, update: null, move: "done" })).toBe("Omkar");
-    expect(accountLabel("Omkar", { automationsNeedYou: true, update: null, move: "done" })).toBe("Omkar · Automations need you");
-    expect(accountLabel("Omkar", { automationsNeedYou: false, update: null, move: null })).toBe("Omkar");
+    expect(accountLabel("Owen", { automationsNeedYou: false, update: null, move: "failed" })).toBe("Owen · My Cloud move needs you");
+    expect(accountLabel("Owen", { automationsNeedYou: true, update: null, move: "failed" })).toBe("Owen · My Cloud move and automations need you");
+    expect(accountLabel("Owen", { automationsNeedYou: true, update: "Update ready", move: "failed" })).toBe("Owen · My Cloud move and automations need you · Update ready");
+    expect(accountLabel("Owen", { automationsNeedYou: false, update: null, move: "sending" })).toBe("Owen · Moving to My Cloud…");
+    expect(accountLabel("Owen", { automationsNeedYou: true, update: null, move: "sending" })).toBe("Owen · Automations need you · Moving to My Cloud…");
+    expect(accountLabel("Owen", { automationsNeedYou: false, update: null, move: "done" })).toBe("Owen");
+    expect(accountLabel("Owen", { automationsNeedYou: true, update: null, move: "done" })).toBe("Owen · Automations need you");
+    expect(accountLabel("Owen", { automationsNeedYou: false, update: null, move: null })).toBe("Owen");
   });
 
   it("raises the avatar's dot red for a failing move like automations, and none on its way or once done", () => {
