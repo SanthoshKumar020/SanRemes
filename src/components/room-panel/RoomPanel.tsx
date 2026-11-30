@@ -1,10 +1,10 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
 import { createPortal } from "react-dom";
-import { ChevronRight, FileText, Folder, MessagesSquare, Users, X } from "lucide-react";
+import { ChevronRight, FileText, Folder, MessagesSquare, Users, Video, X } from "lucide-react";
 
 import { cn } from "@/lib/cn";
 import { t } from "@/lib/i18n";
-import { closeRoomPanel } from "@/lib/room-panel";
+import { closeRoomPanel, openTeamMeeting } from "@/lib/room-panel";
 import { responderShortLabel } from "@/lib/room-responder";
 import type { LocaleKey } from "@/locales";
 import { useStore, type Bot, type Group } from "@/state/store";
@@ -206,6 +206,16 @@ export function RoomPanel({ group, overlay = false }: { group: Group; overlay?: 
                   value={folder?.name ?? t("room.panel.folder.own")}
                   tooltip={folder?.path}
                   onClick={() => openPage("folder")}
+                />
+                <NavRow
+                  data-panel-row="team-meeting"
+                  icon={Video}
+                  title={t("teamMeeting.open")}
+                  hint={t("teamMeeting.openHint")}
+                  onClick={() => {
+                    openTeamMeeting(group.id);
+                    closeRoomPanel();
+                  }}
                 />
                 <InstructionsRow group={group} />
                 <NavRow
