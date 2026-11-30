@@ -5,8 +5,8 @@ import { OUTCOME_TEMPLATES, outcomeTemplate } from "./outcome-templates";
 import { readyBot } from "./ready-bots";
 
 describe("OUTCOME_TEMPLATES", () => {
-  it("ships seven finished jobs, each with a team or bot and its first step", () => {
-    expect(OUTCOME_TEMPLATES).toHaveLength(7);
+  it("ships eleven finished jobs, each with a team or bot and its first step", () => {
+    expect(OUTCOME_TEMPLATES).toHaveLength(11);
     const ids = new Set<string>();
     for (const template of OUTCOME_TEMPLATES) {
       expect(template.id.length).toBeGreaterThan(0);
@@ -33,6 +33,10 @@ describe("OUTCOME_TEMPLATES", () => {
     expect(outcomeTemplate("weekly-review")?.targetId).toBe("ops");
     expect(outcomeTemplate("weekly-posts")?.targetId).toBe("social");
     expect(outcomeTemplate("review-code")?.targetId).toBe("system-code-review");
+    expect(outcomeTemplate("review-resume")?.targetId).toBe("writer");
+    expect(outcomeTemplate("make-invoice")?.targetId).toBe("writer");
+    expect(outcomeTemplate("study-plan")?.targetId).toBe("study");
+    expect(outcomeTemplate("write-social-posts")?.targetId).toBe("writer");
     expect(outcomeTemplate("no-such-job")).toBeUndefined();
   });
 
@@ -50,3 +54,11 @@ describe("OUTCOME_TEMPLATES", () => {
     expect(text).not.toMatch(/swache|karthikeyan|santhosh|vaniyambadi|2\.3\s*(yrs|years)|3\.6\s*lpa|6\s*lpa/i);
   });
 });
+
+  it("ships the student and small-business packs without duplicating an existing job", () => {
+    expect(outcomeTemplate("review-resume")?.inputs).toEqual([{ id: "resume", kind: "file", label: "A resume file" }]);
+    expect(outcomeTemplate("make-invoice")?.firstTask).toContain("Ask me for my business name");
+    expect(outcomeTemplate("study-plan")?.firstTask).toContain("quiz me at the end");
+    expect(outcomeTemplate("write-social-posts")?.requires).toBeUndefined();
+    expect(outcomeTemplate("weekly-posts")?.requires).toBe("postiz");
+  });
