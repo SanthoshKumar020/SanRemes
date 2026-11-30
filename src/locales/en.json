@@ -3166,6 +3166,7 @@
   "burst.error.action": "That didn't work. Try again in a moment.",
   "composer.command.skillTag": "skill",
   "composer.busy.team": "The team",
+  "composer.limit.switchAi": "Switch AI",
   "composer.busy.aBot": "A bot",
   "composer.busy.theBot": "The bot",
   "composer.error.noImages": "The selected responder does not support image attachments.",
