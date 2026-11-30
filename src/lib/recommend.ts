@@ -28,6 +28,7 @@ const SYSTEM_KEYWORDS: Record<string, string[]> = {
   "system-seo-growth": ["search", "ranking", "traffic", "keywords", "google"],
   "system-game-dev-team": ["godot", "unity", "sprite"],
   "system-tamil-reel-script": ["reel", "script", "video", "short"],
+  "system-local-video": ["mp4", "captions", "slideshow", "explainer", "title card"],
   "system-job-application": ["apply", "application", "cover"],
   "system-interview-prep": ["interview", "prepare", "mock", "questions", "databricks"],
   "system-freelance-proposal": ["client", "quote", "project"],

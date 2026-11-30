@@ -1,3 +1,6 @@
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 
 import {
@@ -7,7 +10,34 @@ import {
   createHyperframesMotionProvider,
   hyperframesStatus,
   nodeVersionOk,
+  resolveHyperframesCli,
 } from "./motion-hyperframes.ts";
+
+describe("resolveHyperframesCli", () => {
+  it("prefers the explicit env path over PATH", () => {
+    expect(resolveHyperframesCli({ SANREMES_HYPERFRAMES_CLI: "/opt/hyperframes/bin/hyperframes" })).toBe(
+      "/opt/hyperframes/bin/hyperframes",
+    );
+  });
+
+  it("falls back to the hyperframes command on PATH", () => {
+    expect(resolveHyperframesCli({})).toBe("hyperframes");
+  });
+
+  it("uses a bundled binary staged under the resources path", () => {
+    const resources = mkdtempSync(join(tmpdir(), "sanremes-resources-"));
+    try {
+      const dir = join(resources, "hyperframes");
+      mkdirSync(dir, { recursive: true });
+      const bundled = join(dir, "hyperframes");
+      writeFileSync(bundled, "#!/bin/sh\n");
+      expect(resolveHyperframesCli({ SANREMES_RESOURCES_PATH: resources })).toBe(bundled);
+      expect(resolveHyperframesCli({ SANREMES_RESOURCES_PATH: join(tmpdir(), "no-such-resources") })).toBe("hyperframes");
+    } finally {
+      rmSync(resources, { recursive: true, force: true });
+    }
+  });
+});
 
 describe("nodeVersionOk", () => {
   it("accepts Node 22 and newer, refuses older", () => {

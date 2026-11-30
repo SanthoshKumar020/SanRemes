@@ -56,6 +56,16 @@ describe("SystemsStore", () => {
     expect(new Set(systems.map((system) => system.id)).size).toBe(systems.length);
   });
 
+  it("seeds the Local Video system for HyperFrames renders", () => {
+    const systems = store().list();
+    const system = systems.find((candidate) => candidate.id === "system-local-video");
+    expect(system?.name).toBe("Local Video");
+    expect(system?.builtin).toBe(true);
+    expect(system?.instructions).toContain("HyperFrames");
+    expect(system?.instructions).toContain("1080x1920");
+    expect(system?.instructions).toContain("ffmpeg");
+  });
+
   it("creates, updates with a version bump, and removes a System", () => {
     const shop = store();
     const created = shop.create(draft);
