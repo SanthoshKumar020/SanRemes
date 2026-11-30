@@ -97,6 +97,19 @@ describe("scoreAutoPick: asking instead of guessing", () => {
     expect(scoreAutoPick("You do it yourself, don't hand this off", [csv], templates)).toBeNull();
     expect(scoreAutoPick("Answer yourself, no handoff", [csv], templates)).toBeNull();
   });
+
+  it("routes a question that only sounds like keeping the work", () => {
+    const asked = scoreAutoPick("Can you answer why my Python script crashes", [], templates);
+    expect(asked).not.toBeNull();
+    expect(primaryFamily(asked!.candidate)).toBe("dev");
+    const method = scoreAutoPick("How would you do it? Fix this error", [], templates);
+    expect(method).not.toBeNull();
+    expect(primaryFamily(method!.candidate)).toBe("dev");
+  });
+
+  it("still suppresses a direct command after a question", () => {
+    expect(scoreAutoPick("How would you do it? Do it yourself.", [], templates)).toBeNull();
+  });
 });
 
 describe("scoreAutoPick: explicit mentions and overrides", () => {

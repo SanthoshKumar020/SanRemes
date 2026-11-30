@@ -29,8 +29,10 @@ export interface AutoPickResult {
   reasons: string[];
 }
 
-/** A pick needs at least this score, and at least this lead over the best bot of a different kind, before the router acts on it. */
-export const AUTO_PICK_MIN_SCORE = 35;
+/** A pick needs at least this score, and at least this lead over the best bot of a different kind, before the router acts on it.
+ * Plain-text code questions score 28–32 — a file or fenced block pays more, but a question is still a question — while
+ * vague requests top out near 15, so the bar sits between the two clusters. */
+export const AUTO_PICK_MIN_SCORE = 28;
 export const AUTO_PICK_MIN_MARGIN = 8;
 
 export type AutoPickFamily = "data-pipeline" | "data" | "dev" | "design" | "write" | "other";
@@ -73,6 +75,23 @@ const SUPPRESS_PATTERNS = [
   /you answer/i,
   /handle it yourself/i,
 ];
+
+/** A question's opening words: "can you", "how would you", "why does it". */
+const QUESTION_OPENERS = /^(can|could|would|should|will|shall|may|might|do|does|did|is|are|was|were|how|why|what|when|where|who|whom|whose|which)\b/i;
+
+/** A suppress phrase only counts as a direct command: "Can you answer why my script crashes" asks a
+ * question, it does not tell the Chief to keep the work — and "How would you do it?" is a question about
+ * the method, not an order to do it. Each sentence is judged on its own, so a question followed by
+ * "Fix this error" still routes. */
+function suppressesRouting(text: string): boolean {
+  for (const sentence of text.split(/(?<=[.!?])\s+|\n+/)) {
+    const trimmed = sentence.trim();
+    if (!trimmed) continue;
+    if (trimmed.endsWith("?") || QUESTION_OPENERS.test(trimmed)) continue;
+    if (SUPPRESS_PATTERNS.some((pattern) => pattern.test(trimmed))) return true;
+  }
+  return false;
+}
 
 /** The platform words that mark a data bot; the rest of the data words mark a data-adjacent bot. */
 const PLATFORM_MARKERS = ["pipeline", "lakehouse", "etl", "elt", "databricks", "pyspark", "delta", "airflow", "warehouse", "medallion"];
@@ -413,7 +432,7 @@ function scoreIndexed(
   attachments: readonly AutoPickAttachment[],
   indexed: readonly IndexedCandidate[],
 ): AutoPickResult | null {
-  if (SUPPRESS_PATTERNS.some((pattern) => pattern.test(text))) return null;
+  if (suppressesRouting(text)) return null;
   const mentioned = explicitMention(text, indexed);
   if (mentioned.length === 1) {
     const pick = mentioned[0];
