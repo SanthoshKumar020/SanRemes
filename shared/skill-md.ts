@@ -22,6 +22,36 @@ export interface ParsedSkill {
   /** Optional comma-separated frontmatter tags, normalized for browsing. */
   tags?: string[];
   body: string;
+  /** SanRemes-only frontmatter, optional and ignored by the spec: the model
+   * tools this skill needs, as `filegen_pdf`-style slugs. */
+  tools?: string[];
+  /** SanRemes-only frontmatter: the permissions this skill needs, as slugs
+   * such as `read-files` or `write-files`. */
+  permissions?: string[];
+  /** SanRemes-only frontmatter: `free`, `low`, `medium` or `high`. */
+  costTier?: CostTier;
+}
+
+export type CostTier = "free" | "low" | "medium" | "high";
+export const COST_TIERS: readonly CostTier[] = ["free", "low", "medium", "high"];
+
+/** Tool and permission slugs: lowercase words joined by `-` or `_`, as in the
+ * model tool names (`filegen_pdf`, `data_export`). */
+const SLUG_PATTERN = /^[a-z0-9]+(?:[-_][a-z0-9]+)*$/;
+export const SKILL_FIELD_LIST_MAX = 16;
+
+export function parseSkillFieldList(raw: string | undefined): string[] | undefined {
+  if (!raw) return undefined;
+  const items = [...new Set(
+    raw.split(",").map((item) => item.trim().toLowerCase()).filter((item) => SLUG_PATTERN.test(item)),
+  )].slice(0, SKILL_FIELD_LIST_MAX);
+  return items.length > 0 ? items : undefined;
+}
+
+export function parseCostTier(raw: string | undefined): CostTier | undefined {
+  if (!raw) return undefined;
+  const value = raw.trim().toLowerCase();
+  return (COST_TIERS as readonly string[]).includes(value) ? (value as CostTier) : undefined;
 }
 
 /** Browsing tags: lowercase slug-ish words, short enough for chip rows. */
@@ -104,6 +134,12 @@ export function parseSkillMd(raw: string): ParsedSkill | { error: string } {
     compatibility: fields.compatibility || undefined,
     tags: parseSkillTags(fields.tags),
     body: frontmatter.body,
+    // Optional SanRemes fields: a value the spec does not define, or one in
+    // the wrong shape, is dropped rather than rejecting a skill written for
+    // another host. Unknown frontmatter keys are ignored the same way.
+    tools: parseSkillFieldList(fields.tools),
+    permissions: parseSkillFieldList(fields.permissions),
+    costTier: parseCostTier(fields["cost-tier"]),
   };
 }
 

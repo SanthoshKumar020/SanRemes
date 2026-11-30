@@ -36,6 +36,14 @@ The same generation is available to code through `server/filegen/index.ts`:
 then reads it back with mammoth and checks the text is really there. With no out-dir it uses a fresh
 temporary folder and prints the path.
 
+## Reading a file back
+
+When the person hands you an existing `.pdf`, `.docx` or `.pptx` and asks what is in it, read it with
+`filegen_extract_text`. It takes a `path` inside the bot's working folder or the person's Downloads
+and returns the text, the format, and the page or slide count. Files up to 10 MB can be read; a file
+with no readable text is refused rather than read as empty. The same read is available to code as
+`extractDocumentText(buffer, filename)` in `server/filegen/index.ts`.
+
 ## Input shape
 
 A document is `{ title, author?, blocks }`. Each block is one of:
