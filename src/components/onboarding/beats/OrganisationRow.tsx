@@ -6,15 +6,11 @@ import { t } from "@/lib/i18n";
 import { companyModelCount, DEFAULT_ADMIN_ORIGIN } from "@/lib/onboarding";
 import { staggerIndex } from "./shared";
 
-const linkClass = "w-fit text-[12px] text-ink-secondary underline-offset-2 transition-colors hover:text-ink hover:underline";
-
 export function OrganisationRow({
   bridge,
-  onOpenSettings,
   onConnected,
 }: {
   bridge: ManagedDesktopBridge;
-  onOpenSettings: () => void;
   onConnected?: () => void;
 }) {
   const [connection, setConnection] = useState<ManagedDesktopState | null>(null);
@@ -85,15 +81,10 @@ export function OrganisationRow({
   let action: React.ReactNode = null;
   if (connection.status === "signed-out") {
     body = (
-      <>
-        <p className="text-[13px] leading-snug text-ink-secondary">
-          <span className="font-medium text-ink">{t("onboarding.org.title", { app: productName() })}</span>{" "}
-          {t("onboarding.org.body")}
-        </p>
-        <button type="button" onClick={onOpenSettings} className={linkClass}>
-          {t("onboarding.org.otherAddress")}
-        </button>
-      </>
+      <p className="text-[13px] leading-snug text-ink-secondary">
+        <span className="font-medium text-ink">{t("onboarding.org.title", { app: productName() })}</span>{" "}
+        {t("onboarding.org.body")}
+      </p>
     );
     action = (
       <button
@@ -140,14 +131,7 @@ export function OrganisationRow({
     );
     action = count > 0 ? <Check size={16} strokeWidth={2.5} className="shrink-0 text-success" aria-hidden="true" /> : null;
   } else {
-    body = (
-      <>
-        {name && <p className="truncate text-[13px] font-medium text-ink">{name}</p>}
-        <button type="button" onClick={onOpenSettings} className={linkClass}>
-          {t("onboarding.org.manage")}
-        </button>
-      </>
-    );
+    body = name ? <p className="truncate text-[13px] font-medium text-ink">{name}</p> : null;
   }
 
   return (

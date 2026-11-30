@@ -40,7 +40,6 @@ function text(value: ReactNode): string {
 let bridge: ManagedDesktopBridge;
 let push: (state: ManagedDesktopState) => void;
 let unsubscribe = vi.fn<() => void>();
-const onOpenSettings = vi.fn();
 const onConnected = vi.fn();
 
 function render() {
@@ -48,7 +47,7 @@ function render() {
   fixture.effects = [];
   let tree: ReactNode = null;
   function Capture() {
-    tree = OrganisationRow({ bridge, onOpenSettings, onConnected });
+    tree = OrganisationRow({ bridge, onConnected });
     return tree;
   }
   const html = renderToStaticMarkup(createElement(Capture));
@@ -87,7 +86,6 @@ beforeEach(() => {
   fixture.effects = [];
   unsubscribe = vi.fn();
   push = () => {};
-  onOpenSettings.mockReset();
   onConnected.mockReset();
   bridge = {
     settingsOpened: vi.fn().mockResolvedValue(true),
@@ -116,7 +114,7 @@ describe("organisation sign-in row in the welcome flow", () => {
     const html = render().html;
     expect(html).toContain("Using SanRemes at work?");
     expect(html).toContain("Sign in with your organization.");
-    expect(html).toContain("Other Admin address");
+    expect(button("Other Admin address")).toBeUndefined();
     expect(bridge.begin).not.toHaveBeenCalled();
     expect(bridge.settingsOpened).not.toHaveBeenCalled();
     expect(fetch).not.toHaveBeenCalled();
@@ -155,11 +153,11 @@ describe("organisation sign-in row in the welcome flow", () => {
     expect(render().html).toContain("Using SanRemes at work?");
   });
 
-  it("sends another Admin address to Settings instead of asking here", async () => {
+  it("offers only the standard Admin sign-in, with no other-address link", async () => {
     await mount();
-    button("Other Admin address")!.props.onClick!();
-    expect(onOpenSettings).toHaveBeenCalledOnce();
-    expect(bridge.begin).not.toHaveBeenCalled();
+    expect(button("Other Admin address")).toBeUndefined();
+    button("Sign in")!.props.onClick!();
+    expect(bridge.begin).toHaveBeenCalledOnce();
   });
 
   it("says when the organisation has approved no models yet", async () => {
@@ -170,14 +168,13 @@ describe("organisation sign-in row in the welcome flow", () => {
     expect(onConnected).not.toHaveBeenCalled();
   });
 
-  it("points any other state to Settings with no sign-in button", async () => {
+  it("shows any other state with no sign-in button and no Settings link", async () => {
     await mount({ ...connected, status: "reauth-required", message: "Fixture reason" });
     const html = render().html;
     expect(html).toContain("Fixture Company");
     expect(html).toContain("Fixture reason");
     expect(button("Sign in")).toBeUndefined();
-    button("Organization settings")!.props.onClick!();
-    expect(onOpenSettings).toHaveBeenCalledOnce();
+    expect(button("Organization settings")).toBeUndefined();
   });
 
   it("shows product copy for a failed action, never the IPC error", async () => {

@@ -25,9 +25,6 @@ export interface SettingsContext {
   admin: boolean;
   /** the window has a rail, or the app knows two places or more */
   places: boolean;
-  /** Plan & billing can be read here: the desktop's plan bridge, or a personal Cloud's owner in a browser */
-  plan: boolean;
-  organization: boolean;
   environments: boolean;
   installations: boolean;
   skills: boolean;
@@ -75,7 +72,7 @@ export const POWER_PAGES: readonly SettingsPageId[] = [];
 
 export const SETTINGS_PAGES: readonly SettingsPage[] = [
   { id: "general", owner: "app", labelKey: "settings.section.general", icon: SlidersHorizontal, when: () => true,
-    synonyms: ["general", "language", "typing", "send", "enter", "notifications", "sounds", "startup", "login", "analytics", "privacy", "talk", "account", "sign in", "log in", "log out", "sign out", "email", "organization", "plan", "billing", "subscription", "landing page", "start page"] },
+    synonyms: ["general", "language", "typing", "send", "enter", "notifications", "sounds", "startup", "login", "analytics", "privacy", "talk", "account", "sign in", "log in", "log out", "sign out", "email", "landing page", "start page"] },
   { id: "appearance", owner: "app", labelKey: "settings.section.appearance", icon: Palette, when: () => true,
     synonyms: ["appearance", "theme", "skin", "looks", "dark mode", "light mode", "font", "font size", "text size", "chat width", "layout", "threads", "pins", "density", "compact", "comfortable"] },
   { id: "ai-models", owner: "place", labelKey: "settings.section.aiModels", icon: Sparkles, when: adminPage,
@@ -116,8 +113,8 @@ export interface SettingsTarget {
 /** Every older page name, as notices, links and the native menu still send them, and where it now lives. */
 export const LEGACY_SETTINGS: Record<Exclude<AppSettingsSection, SettingsPageId>, (ctx: SettingsContext) => SettingsTarget> = {
   desktopWorkspaces: () => ({ page: "computers", anchor: "your-computers" }),
-  organization: () => ({ page: "general", anchor: "organization" }),
-  cloudAccount: (ctx) => (ctx.plan ? { page: "general", anchor: "plan" } : { page: "general" }),
+  organization: () => ({ page: "general" }),
+  cloudAccount: () => ({ page: "general" }),
   experimental: () => ({ page: "features", anchor: "early" }),
   connections: () => ({ page: "ai-models", anchor: "ai-keys" }),
   decisionModel: () => ({ page: "ai-models", anchor: "routing" }),
@@ -149,7 +146,7 @@ export const LEGACY_SETTINGS: Record<Exclude<AppSettingsSection, SettingsPageId>
   people: () => ({ page: "team-defaults" }),
   installations: () => ({ page: "computers" }),
   account: () => ({ page: "general", anchor: "you" }),
-  plan: () => ({ page: "general", anchor: "plan" }),
+  plan: () => ({ page: "general" }),
   app: () => ({ page: "general" }),
 };
 
@@ -174,8 +171,8 @@ export function resolveSettingsTarget(requested: AppSettingsSection, ctx: Settin
 
 /** A context with every page showing (Power mode), for tests and previews to narrow down. */
 export const fullContext = (over: Partial<SettingsContext> = {}): SettingsContext => ({
-  desktop: true, here: true, home: true, cloud: false, team: false, client: false, admin: true, places: false, plan: true,
-  organization: false, environments: true, installations: false, skills: false, power: true, savedSteps: true, ...over,
+  desktop: true, here: true, home: true, cloud: false, team: false, client: false, admin: true, places: false,
+  environments: true, installations: false, skills: false, power: true, savedSteps: true, ...over,
 });
 
 /** One row, section or page search can open. `label` beats `labelKey` where the name is not a string of the app's. */
@@ -258,11 +255,7 @@ export const SETTINGS_INDEX: readonly SettingsIndexEntry[] = [
   { id: "members", page: "team-defaults", anchor: "members", labelKey: "settings.people.members", synonyms: ["invite", "roles", "admins"] },
   { id: "bot-access", page: "team-defaults", anchor: "bot-access", labelKey: "settings.section.botAccess", synonyms: ["who can", "share", "permissions"] },
   { id: "account", page: "general", anchor: "you", labelKey: "settings.page.account", topFor: ["sign in", "log in", "log out", "sign out", "email"], synonyms: ["account", "sanremes cloud"] },
-  { id: "organization", page: "general", anchor: "organization", labelKey: "settings.section.organization", when: (ctx) => ctx.organization, synonyms: ["company", "organisation", "managed"] },
   { id: "emails", page: "general", anchor: "emails", labelKey: "settings.account.emails", when: desk, synonyms: ["newsletter", "product updates", "email updates"] },
-  { id: "plan", page: "general", anchor: "plan", labelKey: "settings.page.plan", topFor: ["billing", "subscription", "invoice", "receipt", "payment", "card", "upgrade", "plan", "trial", "cancel", "cancel plan", "cancel subscription", "cancel trial", "unsubscribe", "refund"], synonyms: ["usage & billing", "manage subscription"] },
-  { id: "together", page: "general", anchor: "together", labelKey: "together.switch.title", sectionKey: "settings.page.plan", synonyms: ["together", "one list", "both places", "cloud bots", "sidebar"] },
-  { id: "this-week", page: "general", anchor: "this-week", labelKey: "settings.plan.thisWeek", sectionKey: "settings.page.plan", synonyms: ["usage", "weekly", "limits", "cloud desktop hours", "voice replies"] },
   { id: "updates", page: "about", anchor: "updates", labelKey: "settings.updates.title", when: desk, synonyms: ["update", "version", "check for updates", "release"] },
   { id: "your-computers", page: "computers", anchor: "your-computers", labelKey: "settings.app.computers", when: desk, synonyms: ["servers", "connect to another computer", "connect to a server", "environments", "switch"] },
   { id: "help", page: "about", anchor: "help", labelKey: "sidebar.menu.helpShort", synonyms: ["help center", "feedback", "diagnostics", "logs", "tour", "welcome tour"] },

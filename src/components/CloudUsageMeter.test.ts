@@ -15,7 +15,7 @@ vi.mock("react", async original => ({ ...await original<typeof import("react")>(
   // Walked by hand outside a render, so the Settings look (a context) reads as unset.
   useContext: () => false,
 }));
-import { CloudUsageCardView, CloudUsageSettingsView, confirmUpgrade, previewUpgrade, useUpgrade } from "./CloudUsageMeter";
+import { CloudUsageCardView, confirmUpgrade, previewUpgrade, useUpgrade } from "./CloudUsageMeter";
 
 type Node = ReactElement<Record<string, any>>;
 const nodes = (value: ReactNode): Node[] => {
@@ -63,25 +63,6 @@ describe("the sidebar card", () => {
     expect(button(browser.tree, "Upgrade")).toBeTruthy(); expect(browser.html).not.toContain("Upgrade to");
     const top = card({ usage: usage({ tier: "max", upgrades: [] }) });
     expect(top.html).not.toContain(">Upgrade"); expect(top.html).toContain("See all usage");
-  });
-});
-
-describe("Settings → General", () => {
-  const section = (current: CloudUsage) => {
-    const onUpgrade = vi.fn(), all = { usage: current, upgrade: { busy: null, note: null, onUpgrade } };
-    return { html: renderToStaticMarkup(createElement(CloudUsageSettingsView, all)), tree: nodes(CloudUsageSettingsView(all)), onUpgrade };
-  };
-  it("lists every allowance with its meter and the plan, and offers each bigger plan", () => {
-    const { html, tree, onUpgrade } = section(usage({ tier: "starter", upgrades: [{ tier: "max", amount: 9900 }, { tier: "pro", amount: 4900 }] }));
-    for (const text of ["SanRemes Cloud usage", "What your Starter plan includes this month", "285 of 300 hours", "12,000 of 60,000 characters", "41.2 of 100 GB",
-      "Resets on Nov 1.", "Upgrade to Pro · $49/month", "Upgrade to Max · $99/month"]) expect(html).toContain(text);
-    expect(html.match(/role="progressbar"/g)).toHaveLength(3);
-    button(tree, "Upgrade to Max")!.props.onClick();
-    expect(onUpgrade).toHaveBeenCalledWith("max");
-  });
-  it("on Max says it is the top plan, and a team's plan changes by writing to us", () => {
-    expect(section(usage({ tier: "max", upgrades: [] })).html).toContain("You&#x27;re on the top plan.");
-    expect(section(usage({ tier: "team", upgrades: [] })).html).toContain("To change your team&#x27;s plan, write to us.");
   });
 });
 

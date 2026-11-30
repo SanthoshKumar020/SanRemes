@@ -5,20 +5,19 @@ import type { CloudPlanBridge, CloudPlanSnapshot, CloudUpgradePreview, CloudUpgr
 import type { CloudUsage, CloudUsageMeter } from "../../electron/cloud-home.mjs";
 import { cloudPlanChanged, useCloudPlanSnapshot } from "./CloudTrialNotice";
 import { ConfirmDialog } from "./ConfirmDialog";
-import { Card, SettingsLook, SIMPLE_CARD } from "./SettingsPrimitives";
+import { SettingsLook, SIMPLE_CARD } from "./SettingsPrimitives";
 import { localDesktopPage } from "./onboarding/WelcomeGate";
 import { cloudPlanLabel } from "@/lib/cloud-plan";
 import { cn } from "@/lib/cn";
 import { t } from "@/lib/i18n";
 import { usePowerMode } from "@/lib/interface-mode";
 import {
-  includedUsePercent, meterAmounts, meterBand, meterLabel, meterPercent, nextPlan, readUsageCardDismissed, rememberUsageCardDismissed, resetLine,
+  meterAmounts, meterBand, meterLabel, meterPercent, nextPlan, readUsageCardDismissed, rememberUsageCardDismissed, resetLine,
   upgradeConfirmBody, upgradeLabel, upgradePath, usageCardView, type MeterBand,
 } from "@/lib/usage-meter";
 import type { LocaleKey } from "@/locales";
 import { useStore } from "@/state/store";
 
-const TEAM_TIERS: readonly string[] = ["team", "business"];
 export type UpgradeSource = "app_usage" | "app_settings" | "app_room";
 
 export function usageBridge(cloudHome: boolean): CloudPlanBridge | undefined {
@@ -194,53 +193,6 @@ export function CloudUsageCard() {
   );
 }
 
-function MeterList({ usage }: { usage: CloudUsage }) {
-  return usage.meters.length ? <div className="divide-y divide-hairline/30">{usage.meters.map((meter) => <MeterRow key={meter.kind} meter={meter} />)}</div>
-    : <p className="text-[13px] text-ink-secondary">{t("usageMeter.empty")}</p>;
-}
-
-function TopPlanNote({ usage }: { usage: CloudUsage }) {
-  return <p className="text-[13px] text-ink-secondary">{t(TEAM_TIERS.includes(usage.tier) ? "usageMeter.teamPlan" : "usageMeter.topPlan")}</p>;
-}
-
-function OtherPlans({ usage, upgrade }: { usage: CloudUsage; upgrade: UpgradeUi }) {
-  if (upgradePath(usage) !== "app") return null;
-  return <>{[...usage.upgrades].sort((a, b) => a.amount - b.amount).slice(1).map((other) => (
-    <button key={other.tier} type="button" disabled={upgrade.busy !== null} onClick={() => upgrade.onUpgrade(other.tier)}
-      className="cursor-pointer text-[13px] text-ink-secondary underline underline-offset-2 hover:text-ink disabled:opacity-50">{upgradeLabel(other)}</button>
-  ))}</>;
-}
-
-export function CloudUsageSettingsView({ usage, upgrade, children }: { usage: CloudUsage; upgrade: UpgradeUi; children?: ReactNode }) {
-  return (
-    <Card title={t("usageMeter.title")} subtitle={t("usageMeter.subtitle", { plan: cloudPlanLabel(usage.tier) })}>
-      <div data-cloud-usage={usage.tier}>
-        <MeterList usage={usage} />
-        <p className="mt-2 text-[12px] text-ink-secondary">{resetLine(usage)}</p>
-        <div className="mt-4 flex flex-wrap items-center gap-x-4 gap-y-2">
-          {upgradePath(usage) === "top" ? <TopPlanNote usage={usage} /> : <UpgradeButton usage={usage} upgrade={upgrade} />}
-          <OtherPlans usage={usage} upgrade={upgrade} />
-        </div>
-        {upgrade.note && <div className="mt-2"><NoteLine note={upgrade.note} /></div>}
-      </div>
-      {children}
-    </Card>
-  );
-}
-
-export function useCloudUsageSettings(): { usage: CloudUsage | null; upgrade: UpgradeUi; dialog: ReactNode } {
-  const { usage, bridge, teamHome } = useCloudUsage();
-  const upgrade = useUpgrade(bridge, usage, "app_settings");
-  const shown = usage && !(teamHome && !TEAM_TIERS.includes(usage.tier)) ? usage : null;
-  return { usage: shown, upgrade: { busy: upgrade.busy, note: upgrade.note, onUpgrade: upgrade.start }, dialog: upgrade.dialog };
-}
-
-export function CloudUsageSettings() {
-  const { usage, upgrade, dialog } = useCloudUsageSettings();
-  if (!usage) return null;
-  return <CloudUsageSettingsView usage={usage} upgrade={upgrade}>{dialog}</CloudUsageSettingsView>;
-}
-
 export function UpgradeButton({ usage, upgrade, className, secondary = false }: { usage: CloudUsage; upgrade: UpgradeUi; className?: string; secondary?: boolean }) {
   const path = upgradePath(usage), target = nextPlan(usage);
   if (path === "top") return null;
@@ -277,30 +229,5 @@ export function UsageSummaryCard({ kind, title, percent, label, note, children }
       <p className="mt-2 text-[12px] leading-4 text-ink-secondary">{note}</p>
       {children}
     </section>
-  );
-}
-
-export function CloudUsageSummaryView({ usage, upgrade, children }: { usage: CloudUsage; upgrade: UpgradeUi; children?: ReactNode }) {
-  const percent = includedUsePercent(usage);
-  return (
-    <UsageSummaryCard kind="cloud" title={t("settings.simple.billing.included")} percent={percent} label={t("settings.simple.billing.summary", { percent: String(percent) })} note={resetLine(usage)}>
-      <UpgradeButton usage={usage} upgrade={upgrade} className="mt-3.5" />
-      {upgrade.note && <div className="mt-2"><NoteLine note={upgrade.note} /></div>}
-      {children}
-    </UsageSummaryCard>
-  );
-}
-
-export function CloudUsageDetails({ usage, upgrade }: { usage: CloudUsage; upgrade: UpgradeUi }) {
-  return (
-    <Card title={t("usageMeter.title")} subtitle={t("usageMeter.subtitle", { plan: cloudPlanLabel(usage.tier) })}>
-      <div data-cloud-usage={usage.tier}>
-        <MeterList usage={usage} />
-        <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-2 empty:hidden">
-          {upgradePath(usage) === "top" && <TopPlanNote usage={usage} />}
-          <OtherPlans usage={usage} upgrade={upgrade} />
-        </div>
-      </div>
-    </Card>
   );
 }

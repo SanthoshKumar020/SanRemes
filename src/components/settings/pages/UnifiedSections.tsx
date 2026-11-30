@@ -3,7 +3,7 @@ import { Plus, Search } from "lucide-react";
 import { t } from "@/lib/i18n";
 import {
   APP_NAME, APP_REPOSITORY, DOCS_URL, FEEDBACK_URL, HELP_CENTER_URL, LICENSE_URL, RELEASES_URL,
-  appVersion, desktopAppVersion, openExternalLink, platformLabel,
+  appVersion, desktopAppVersion, openExternalLink, platformLabel, teamPeoplePage,
 } from "@/lib/app-links";
 import { aboutVersionLines } from "@/lib/about-version";
 import { productName } from "@/lib/brand";
@@ -19,7 +19,6 @@ import { listensHere, missingListenKey, speechBridge } from "@/lib/speech";
 import { useStoreDispatch, useStoreSelector } from "@/state/store-select";
 import { useTeamPeople } from "@/state/team-people";
 import { useDesktopCapabilities } from "../../DesktopCapabilities";
-import { TeamPeopleCard } from "../../CloudAccountSettings";
 import { ConnectedWorkspacesSettings } from "../../ConnectedWorkspacesSettings";
 import { CustomDomainSettings } from "../../CustomDomainSettings";
 import { DiagnosticsRow } from "../../DiagnosticsRow";
@@ -33,7 +32,7 @@ import { DeviceNotificationsRow, NotificationFeedRow, NotificationSoundsRow } fr
 import { FollowUpRow, LanguageRow, ReplayTourRow, SendKeyRow, UpdatesRow } from "../../AppSettingsRows";
 import { openBotSettings } from "../../bot-panel/panel-link";
 import { Select } from "../../Select";
-import { SettingRow, SettingsGroup, SettingsLinkRow, SettingsRows, Switch } from "../../SettingsPrimitives";
+import { Card, SettingRow, SettingsGroup, SettingsLinkRow, SettingsRows, Switch } from "../../SettingsPrimitives";
 import { AppIcon, PlaceBadge } from "../SettingsNav";
 import { InertRow, useSwitchToComputer } from "../inert";
 import { PowerSection } from "../PowerSection";
@@ -44,7 +43,7 @@ import {
 } from "../settings-index";
 import { LandingPageRow, UnavailableRow } from "../section-rows";
 import { AppearancePage } from "./AppPages";
-import { AccountPage, PlanPage } from "./AccountPages";
+import { AccountPage } from "./AccountPages";
 import { DevicesPage } from "./DevicesPage";
 import { FeaturesPage } from "./FeaturesPage";
 import { StoragePage } from "./StoragePage";
@@ -84,8 +83,22 @@ export function GeneralSection() {
       <SettingsRows><AnalyticsRow simple /></SettingsRows>
     </SettingsGroup></PowerSection>
     <AccountPage />
-    {ctx.plan && <PlanPage />}
   </>;
+}
+
+/** A team's people, on the team's Cloud page: who can invite, and the owner's seat count. */
+function TeamPeopleCard({ team, admin, owner = false }: { team: { id: string; name: string; cloudPage?: string }; admin: boolean; owner?: boolean }) {
+  const invite = admin || owner ? teamPeoplePage(team, "invite") : null, seats = owner ? teamPeoplePage(team, "seats") : null;
+  const body = owner ? "cloudAccount.teamPeopleOwner" : admin ? "cloudAccount.teamPeopleAdmin" : "cloudAccount.teamPeopleAsk";
+  return <Card title={t("cloudAccount.teamPeopleTitle")}>
+    <div data-cloud-plan="team" className="flex flex-col items-start gap-3">
+      <p className="text-[13px] text-ink-secondary">{t(body, { team: team.name })}</p>
+      {invite && <div className="flex flex-wrap gap-2">
+        <a className="ui-button" href={invite} target="_blank" rel="noreferrer" data-team-invite="">{t("cloudAccount.teamPeopleInvite")}</a>
+        {seats && <a className="ui-button" href={seats} target="_blank" rel="noreferrer" data-team-seats="">{t("cloudAccount.teamPeopleSeats")}</a>}
+      </div>}
+    </div>
+  </Card>;
 }
 
 export function AppearanceSection() {
