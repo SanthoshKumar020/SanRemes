@@ -60,6 +60,8 @@ describe("UsageInsights", () => {
     expect(text()).toContain("3.5k");
     expect(text()).toContain("$0.02");
     expect(text()).toContain("3 turns");
+    expect(text()).toContain("Latest run");
+    expect(text()).toContain("2k");
   });
 
   it("shows the tokens context compression saved, when any were saved", async () => {
@@ -97,5 +99,6 @@ describe("UsageInsights", () => {
     state = { ...initialState, bots: [makeBot("bot-a", "Ada", [])] } as AppState;
     await act(async () => { root.render(createElement(UsageInsights)); });
     expect(text()).toContain("No usage yet");
+    expect(text()).not.toContain("Latest run");
   });
 });

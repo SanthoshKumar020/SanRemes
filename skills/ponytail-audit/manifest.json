@@ -1,0 +1,1 @@
+{"defaultEnabled":true,"description":"Quality audit of the whole repo: bugs, security, load, tests, speed, bloat","id":"ponytail-audit","name":"Ponytail Audit","requiredCapabilities":[],"triggerTerms":["ponytail audit","audit the repo","audit this repo","audit the whole repo"],"version":"1.0.0"}

@@ -8452,6 +8452,7 @@
   "growth.usage.compressionSaved": "Context compression saved {tokens}",
   "growth.usage.empty": "No usage yet. Once a bot runs, its turns, tokens and any reported cost show here.",
   "growth.usage.details": "Full usage in Settings",
+  "growth.usage.latestRun": "Latest run",
   "growth.usage.runsOne": "1 run",
   "growth.usage.runsMany": "{count} runs",
   "growth.usage.turnsOne": "1 turn",

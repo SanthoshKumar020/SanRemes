@@ -61,6 +61,14 @@ entry says so.
   restated in SanRemes's own words in `server/default-behaviour.ts`,
   after the guidelines derived from Andrej Karpathy's observations on LLM
   coding pitfalls.
+- **ponytail** — <https://github.com/DietrichGebert/ponytail> — MIT
+  License — Copyright (c) 2026 DietrichGebert — full text in
+  `third_party/ponytail/LICENSE` (attribution in
+  `third_party/ponytail/README.md`). The `ponytail`, `ponytail-review`
+  and `ponytail-audit` skills in `skills/` adapt its SKILL.md and
+  command prompts, keeping the upstream rules and finding format and
+  adding SanRemes's own paths and checks; the cost-band idea is adapted
+  into the usage-insights view as a latest-run strip.
 
 ## 3. Creative-suite patterns (studied, not copied — no Rust code)
 
