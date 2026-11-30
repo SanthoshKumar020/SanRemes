@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import type { DevsReportPayload } from "./devs-report.ts";
-import { askReportStatus, bugReportEndpoint, bugReportsHomeSignature, bugReportStatusEndpoint, devsStatusAsker, sendDevsReport } from "./devs-report-send.ts";
+import { askReportStatus, bugReportTarget, bugReportsHomeSignature, bugReportStatusEndpoint, devsReportAsk, devsReportSend, devsStatusAsker, sendDevsReport } from "./devs-report-send.ts";
 
 const PAYLOAD: DevsReportPayload = {
   installId: "4b7c1f2e-0a9d-4c2b-9f1e-6d5a4b3c2d1e", source: "bot", description: "it broke", appVersion: "0.1.128", platform: "darwin arm64, desktop app",
@@ -58,13 +58,18 @@ describe("sending a @devs report", () => {
 });
 
 describe("where reports go", () => {
-  it("is a fixture's loopback or https address, else a Cloud home's own origin, else the staging or production Cloud", () => {
-    expect(bugReportEndpoint({ SANREMES_BUG_REPORT_URL: "http://127.0.0.1:4400/api/bug-reports" })).toBe("http://127.0.0.1:4400/api/bug-reports");
-    expect(bugReportEndpoint({ SANREMES_BUG_REPORT_URL: "http://192.0.2.1/api/bug-reports" })).toBe("https://cloud.sanremes.invalid/api/bug-reports");
-    expect(bugReportEndpoint({ SANREMES_BUG_REPORT_URL: "https://user:pw@evil.example/x" })).toBe("https://cloud.sanremes.invalid/api/bug-reports");
-    expect(bugReportEndpoint({}, "https://cloud.sanremes.invalid")).toBe("https://cloud.sanremes.invalid/api/bug-reports");
-    expect(bugReportEndpoint({ SANREMES_CLOUD_STAGING: "1" })).toBe("https://sanremes-cloud-staging.fly.dev/api/bug-reports");
-    expect(bugReportEndpoint({})).toBe("https://cloud.sanremes.invalid/api/bug-reports");
+  it("is a fixture's loopback or https address, else a Cloud home's own origin, else the staging Cloud, else GitHub Issues", () => {
+    expect(bugReportTarget({ SANREMES_BUG_REPORT_URL: "http://127.0.0.1:4400/api/bug-reports" })).toEqual({ kind: "endpoint", endpoint: "http://127.0.0.1:4400/api/bug-reports" });
+    expect(bugReportTarget({ SANREMES_BUG_REPORT_URL: "http://192.0.2.1/api/bug-reports" })).toEqual({ kind: "github" });
+    expect(bugReportTarget({ SANREMES_BUG_REPORT_URL: "https://user:pw@evil.example/x" })).toEqual({ kind: "github" });
+    expect(bugReportTarget({}, "https://cloud.example")).toEqual({ kind: "endpoint", endpoint: "https://cloud.example/api/bug-reports" });
+    expect(bugReportTarget({ SANREMES_CLOUD_STAGING: "1" })).toEqual({ kind: "endpoint", endpoint: "https://sanremes-cloud-staging.fly.dev/api/bug-reports" });
+    expect(bugReportTarget({})).toEqual({ kind: "github" });
+  });
+
+  it("sends nowhere and asks nothing when reports go to GitHub Issues", async () => {
+    expect(await devsReportSend({})(PAYLOAD)).toEqual({ ok: false, retry: false, why: "github" });
+    expect(await devsReportAsk({}, null, null)({ installId: "4b7c1f2e-0a9d-4c2b-9f1e-6d5a4b3c2d1e", ids: ["r1"] })).toBeNull();
   });
 });
 

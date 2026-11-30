@@ -428,6 +428,18 @@ describe("a report that cannot go yet", () => {
     fx.stop();
   });
 
+  it("points at GitHub Issues instead of queuing when no bug-report server exists, and the person is told so", async () => {
+    const fx = fixture({ outcomes: [{ ok: false, retry: false, why: "github" }] });
+    fx.person("scout-main", "@devs github");
+    fx.advance(NO_ANSWER_MS);
+    await fx.settle();
+    expect(fx.notices("scout-main")).toEqual(["notice: There is no bug-report server yet, so nothing was sent. File it on GitHub Issues: https://github.com/SanthoshKumar020/SanRemes/issues."]);
+    fx.advance(RETRY_MS.at(-1)! * 2);
+    await fx.settle();
+    expect(fx.sent).toHaveLength(1);
+    fx.stop();
+  });
+
   it("still goes after a restart, without waiting for a bot that is no longer working", async () => {
     const first = fixture();
     first.person("scout-main", "@devs before the restart");

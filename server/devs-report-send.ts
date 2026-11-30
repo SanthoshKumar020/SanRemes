@@ -10,6 +10,8 @@ import { DEVS_REPORT_LIMITS, withoutContact, type DevsReportPayload } from "./de
 export const BUG_REPORT_PATH = "/api/bug-reports";
 export const PRODUCTION_CLOUD_ORIGIN = "https://cloud.sanremes.invalid";
 export const STAGING_CLOUD_ORIGIN = "https://sanremes-cloud-staging.fly.dev";
+/** Bug reports go to GitHub Issues until a bug-report server exists: the Issues page for this repo. */
+export const GITHUB_ISSUES_URL = "https://github.com/SanthoshKumar020/SanRemes/issues";
 const SEND_TIMEOUT_MS = 20_000;
 const ANSWER_MAX_BYTES = 16 * 1024;
 
@@ -18,21 +20,49 @@ export type SendOutcome =
   /** Worth sending again later: offline, a server error, or the endpoint's hourly limit. */
   | { ok: false; retry: true; why: "offline" | "server" | "limited"; retryAfterMs?: number }
   /** The endpoint refused this report; sending it again would be refused again. */
-  | { ok: false; retry: false; why: "refused"; detail: string };
+  | { ok: false; retry: false; why: "refused"; detail: string }
+  /** No bug-report server exists: nothing was sent, and the person files the report on GitHub Issues instead. */
+  | { ok: false; retry: false; why: "github" };
 
-/** SANREMES_BUG_REPORT_URL (an https address, or http on this machine's loopback, for fixtures), else a Cloud home's own
- * Admin origin, else the staging or production Cloud. */
-export function bugReportEndpoint(env: NodeJS.ProcessEnv, cloudOrigin?: string | null): string {
+/** The explicit bug-report address, when SANREMES_BUG_REPORT_URL names a usable one (an https address, or http on this
+ * machine's loopback, for fixtures); null otherwise. */
+function explicitBugReportUrl(env: NodeJS.ProcessEnv): string | null {
   const explicit = env.SANREMES_BUG_REPORT_URL?.trim();
-  if (explicit) {
-    try {
-      const url = new URL(explicit);
-      const loopback = url.protocol === "http:" && ["127.0.0.1", "[::1]", "localhost"].includes(url.hostname);
-      if ((url.protocol === "https:" || loopback) && !url.username && !url.password) return url.href;
-    } catch { /* not an address: the default below */ }
-  }
-  const origin = cloudOrigin ?? (env.SANREMES_CLOUD_STAGING === "1" ? STAGING_CLOUD_ORIGIN : PRODUCTION_CLOUD_ORIGIN);
-  return `${origin.replace(/\/+$/, "")}${BUG_REPORT_PATH}`;
+  if (!explicit) return null;
+  try {
+    const url = new URL(explicit);
+    const loopback = url.protocol === "http:" && ["127.0.0.1", "[::1]", "localhost"].includes(url.hostname);
+    if ((url.protocol === "https:" || loopback) && !url.username && !url.password) return url.href;
+  } catch { /* not an address: the default below */ }
+  return null;
+}
+
+/** Where a @devs report goes: an explicit SANREMES_BUG_REPORT_URL, a Cloud home's own Admin origin, the staging Cloud,
+ * or GitHub Issues when none of those exists — the production Cloud address can never resolve, so a report sent there
+ * would only wait a week in the outbox and be dropped. */
+export type BugReportTarget = { kind: "endpoint"; endpoint: string } | { kind: "github" };
+export function bugReportTarget(env: NodeJS.ProcessEnv, cloudOrigin?: string | null): BugReportTarget {
+  const explicit = explicitBugReportUrl(env);
+  if (explicit) return { kind: "endpoint", endpoint: explicit };
+  if (cloudOrigin) return { kind: "endpoint", endpoint: `${cloudOrigin.replace(/\/+$/, "")}${BUG_REPORT_PATH}` };
+  if (env.SANREMES_CLOUD_STAGING === "1") return { kind: "endpoint", endpoint: `${STAGING_CLOUD_ORIGIN}${BUG_REPORT_PATH}` };
+  return { kind: "github" };
+}
+
+/** The send for this server's reports: GitHub Issues when no bug-report server exists — refused at once with no
+ * queue, so the person is told where to file it instead of waiting a week for a retry that cannot arrive. */
+export function devsReportSend(env: NodeJS.ProcessEnv, cloudOrigin?: string | null): (payload: DevsReportPayload) => Promise<SendOutcome> {
+  const target = bugReportTarget(env, cloudOrigin);
+  if (target.kind === "github") return async (): Promise<SendOutcome> => ({ ok: false, retry: false, why: "github" });
+  return devsReportSender(target.endpoint);
+}
+
+/** The status question for this server's reports: none when reports go to GitHub Issues. */
+export function devsReportAsk(env: NodeJS.ProcessEnv, cloudOrigin?: string | null, home: ReportStatusHome | null = null):
+  (question: ReportStatusQuestion) => Promise<ReportStatusAnswer | null> {
+  const target = bugReportTarget(env, cloudOrigin);
+  if (target.kind === "github") return async (): Promise<ReportStatusAnswer | null> => null;
+  return devsStatusAsker(target.endpoint, home);
 }
 
 async function boundedJson(response: Response): Promise<Record<string, unknown>> {

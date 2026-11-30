@@ -1,5 +1,5 @@
 import { serverLine } from "../server-lines.ts";
-import type { SendOutcome } from "../devs-report-send.ts";
+import { GITHUB_ISSUES_URL, type SendOutcome } from "../devs-report-send.ts";
 
 export const sentLine = (reportId: string, contact?: string, language?: string) => contact
   ? serverLine(language, "server.reports.sentReply", { report: reportId, contact }) : serverLine(language, "server.reports.sent", { report: reportId });
@@ -13,5 +13,11 @@ export function notYetLine(outcome: Extract<SendOutcome, { retry: true }>, langu
   return serverLine(language, "server.reports.notYet", { why, when });
 }
 export const refusedLine = (detail: string, language: string | undefined) => serverLine(language, "server.reports.refused", { detail: detail.replace(/[.\s]+$/, "") });
+/** No bug-report server exists: nothing was sent, and the person files it on GitHub Issues instead. */
+export const githubLine = (language: string | undefined) => serverLine(language, "server.reports.github", { url: GITHUB_ISSUES_URL });
+/** The line for a report that will not go: refused by its endpoint, or with nowhere to go but GitHub Issues. */
+export function notSentLine(outcome: Extract<SendOutcome, { retry: false }>, language: string | undefined): string {
+  return outcome.why === "github" ? githubLine(language) : refusedLine(outcome.detail, language);
+}
 export const fullLine = (count: number, language: string | undefined) => serverLine(language, "server.reports.full", { count });
 export const droppedLine = (language: string | undefined) => serverLine(language, "server.reports.dropped");
