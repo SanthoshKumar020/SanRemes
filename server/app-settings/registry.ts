@@ -331,8 +331,6 @@ export function createSettingsRegistry(deps: RegistryDeps): SettingEntry[] {
       ["keep here", "move to cloud", "move back", "bring back"], () => "managed in Settings"),
     ownerOnly("appearance.sidebarPicture", "Sidebar picture", "The picture at the top of the sidebar; it is a file the person picks or removes.", "sidebar-picture",
       ["wallpaper", "background", "banner", "sidebar image", "picture"], () => "managed in Settings"),
-    ownerOnly("account.organization", "Organization", "Joining or leaving a company's managed SanRemes; it signs in through the company's portal.", "organization",
-      ["organization", "organisation", "company", "managed"], () => "managed in Settings"),
     ownerOnly("people.signIn", "Who may sign in", "On a self-hosted server, the emails or @domains that may sign in, as admins or members. A change could lock someone out, or hand every setting to someone new.",
       "members", ["people", "members", "invite", "roles", "admins", "sign in access"], () => "managed in Settings"),
     ownerOnly("remote.domain", "Custom domain", "The web address this self-hosted server answers on. Changing it can cut off the address the person is using right now.", "domain",
