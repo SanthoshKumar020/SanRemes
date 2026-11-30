@@ -1,0 +1,1 @@
+{"defaultEnabled":true,"description":"Check a local web application in a real browser: load it, look at what actually rendered, act on it, and read the console.","id":"webapp-testing","name":"Web App Testing","requiredCapabilities":[],"triggerTerms":["test a web app","check the app in a browser","verify the page","browser test","screenshot the page"],"version":"1.0.0"}

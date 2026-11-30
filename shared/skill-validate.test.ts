@@ -78,8 +78,8 @@ describe("findTriggerOverlaps", () => {
 });
 
 describe("validateInstalledSkills", () => {
-  it("passes the bundled document skills and the skill creator with no overlaps", () => {
-    const names = ["pdf", "word", "excel", "powerpoint", "skill-creator"];
+  it("passes the bundled document skills, the skill creator and the anthropics skills with no overlaps", () => {
+    const names = ["pdf", "word", "excel", "powerpoint", "skill-creator", "mcp-builder", "webapp-testing", "frontend-design", "canvas-design", "theme-factory"];
     const skills = names.map((name) => ({
       name,
       raw: readFileSync(join(process.cwd(), "skills", name, "SKILL.md"), "utf8"),
