@@ -235,6 +235,66 @@ describe("TemplateJobCard", () => {
     );
   });
 
+  it("removes an attached file, and Start shuts again", async () => {
+    render(finance);
+    const input = host.querySelector('input[type="file"]') as HTMLInputElement;
+    const file = new File(["a,b\n1,2\n"], "budget.csv", { type: "text/csv" });
+    Object.defineProperty(input, "files", { value: [file] });
+    await act(async () => {
+      click(button("Attach file"));
+      input.dispatchEvent(new Event("change", { bubbles: true }));
+      await ticks();
+    });
+    expect(text()).toContain("Attached: budget.csv");
+    expect(button("Start")?.disabled).toBe(false);
+    const remove = host.querySelector('button[aria-label="Remove budget.csv"]') as HTMLButtonElement | null;
+    expect(remove).not.toBeNull();
+    click(remove);
+    expect(text()).not.toContain("Attached: budget.csv");
+    expect(button("Start")?.disabled).toBe(true);
+  });
+
+  it("removing the file from the CSV job brings the sample back", async () => {
+    render(csv);
+    expect(text()).toContain("Sample: messy-sales.csv");
+    const input = host.querySelector('input[type="file"]') as HTMLInputElement;
+    const file = new File(["a,b\n1,2\n"], "mine.csv", { type: "text/csv" });
+    Object.defineProperty(input, "files", { value: [file] });
+    await act(async () => {
+      click(button("Attach file"));
+      input.dispatchEvent(new Event("change", { bubbles: true }));
+      await ticks();
+    });
+    expect(text()).toContain("Attached: mine.csv");
+    expect(text()).not.toContain("Sample: messy-sales.csv");
+    click(host.querySelector('button[aria-label="Remove mine.csv"]'));
+    expect(text()).toContain("Sample: messy-sales.csv");
+    expect(button("Start")?.disabled).toBe(false);
+  });
+
+  it("removes a picked folder, and Start shuts again", async () => {
+    render(review);
+    const fileWithPath = (contents: string, path: string) => {
+      const file = new File([contents], path.split("/").at(-1)!, { type: "text/plain" });
+      Object.defineProperty(file, "webkitRelativePath", { value: path });
+      return file;
+    };
+    const inputs = host.querySelectorAll('input[type="file"]');
+    const folderInput = inputs[1] as HTMLInputElement;
+    Object.defineProperty(folderInput, "files", { value: [fileWithPath("code", "project/src/a.ts")] });
+    await act(async () => {
+      click(button("Choose folder"));
+      await ticks();
+      folderInput.dispatchEvent(new Event("change", { bubbles: true }));
+      await ticks();
+    });
+    expect(text()).toContain("Folder: project (1 files)");
+    expect(button("Start")?.disabled).toBe(false);
+    click(host.querySelector('button[aria-label="Remove project"]'));
+    expect(text()).not.toContain("Folder: project");
+    expect(button("Start")?.disabled).toBe(true);
+  });
+
   it("keeps Start shut when a picked folder has nothing to send", async () => {
     render(review);
     const fileWithPath = (contents: string, path: string, type = "text/plain") => {

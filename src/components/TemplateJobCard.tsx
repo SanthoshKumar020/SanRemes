@@ -157,6 +157,19 @@ export function TemplateJobCard({ template, freshBot, onStarted, onDelete, onSav
     }
   };
 
+  const removeFile = (inputId: string) => {
+    setFilesByInput((prev) => {
+      const next = { ...prev };
+      delete next[inputId];
+      return next;
+    });
+    if (template.sampleFile) setUseSample(true);
+  };
+
+  const removeFolder = () => {
+    setFolder(null);
+  };
+
   const chooseFolder = async (inputId: string) => {
     // The active input is known the moment the person taps: record it before the desktop picker
     // resolves, so the folder input's change handler can always tell which input it came from.
@@ -221,6 +234,13 @@ export function TemplateJobCard({ template, freshBot, onStarted, onDelete, onSav
       return (
         <>
           {current === "ready" && attached && <span className="text-ink-secondary">{t("outcomes.attached", { name: attached.name })}</span>}
+          {current === "ready" && attached && (
+            <button type="button" aria-label={t("outcomes.removeAttachment", { name: attached.name })} title={t("outcomes.removeAttachment", { name: attached.name })}
+              onClick={() => removeFile(input.id)}
+              className="flex size-6 shrink-0 items-center justify-center rounded-full text-ink-secondary hover:bg-ink/[0.06] hover:text-ink focus-visible:outline focus-visible:outline-2 focus-visible:outline-focus">
+              <X size={12} aria-hidden="true" />
+            </button>
+          )}
           {current === "ready" && !attached && template.sampleFile && (
             <span className="text-ink-secondary">{t("outcomes.sampleFile", { name: template.sampleFile.name })}</span>
           )}
@@ -241,6 +261,13 @@ export function TemplateJobCard({ template, freshBot, onStarted, onDelete, onSav
                 ? t("outcomes.folderPickedNoCount", { name: folder.name })
                 : t("outcomes.folderPicked", { name: folder.name, count: folder.files.length })}
             </span>
+          )}
+          {current === "ready" && folder && (
+            <button type="button" aria-label={t("outcomes.removeAttachment", { name: folder.name })} title={t("outcomes.removeAttachment", { name: folder.name })}
+              onClick={removeFolder}
+              className="flex size-6 shrink-0 items-center justify-center rounded-full text-ink-secondary hover:bg-ink/[0.06] hover:text-ink focus-visible:outline focus-visible:outline-2 focus-visible:outline-focus">
+              <X size={12} aria-hidden="true" />
+            </button>
           )}
           {current === "skipped" && <span className="text-ink-tertiary">{t("outcomes.skipped")}</span>}
           <button type="button" className="shrink-0 rounded text-[12px] font-medium text-accent hover:underline"
