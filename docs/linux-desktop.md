@@ -169,7 +169,13 @@ configuration directory (`~/.config/sanremes` unless the environment overrides i
 
 ## Develop the desktop shell
 
-Development mode uses three processes. Keep each command running in its own terminal:
+Development mode uses three processes, started together with one command:
+
+```sh
+pnpm dev:all
+```
+
+They also run separately, each in its own terminal:
 
 ```sh
 pnpm dev:server

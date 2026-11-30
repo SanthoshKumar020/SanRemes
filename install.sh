@@ -4,7 +4,7 @@
 #   curl -fsSL https://raw.githubusercontent.com/SanthoshKumar020/SanRemes/main/install.sh | bash
 #
 # Checks for Node 24+ and pnpm, clones the repo when run outside a checkout,
-# installs dependencies, and starts the desktop app. On first run SanRemes offers
+# installs dependencies, and starts the server, the page and the desktop shell together. On first run SanRemes offers
 # GitHub Copilot first (sign in with GitHub in the app, free plan, no card); a free
 # Groq API key (console.groq.com, free tier, no card) works too — no Claude,
 # Codex or Grok subscription is needed.
@@ -60,5 +60,5 @@ pnpm install
 echo
 echo "Starting SanRemes..."
 echo "First run: sign in with GitHub for Copilot's free plan when asked (no card) — or paste a free Groq API key from https://console.groq.com (free tier, no card)."
-echo "To start it again later: cd $(pwd) && pnpm dev:desktop"
-pnpm dev:desktop
+echo "To start it again later: cd $(pwd) && pnpm dev:all"
+pnpm dev:all

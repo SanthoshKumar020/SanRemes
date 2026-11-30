@@ -314,6 +314,12 @@ subscription is needed.
 git clone https://github.com/SanthoshKumar020/SanRemes && cd SanRemes
 pnpm install
 
+pnpm dev:all      # server → 127.0.0.1:8799, app → http://127.0.0.1:5199, Electron shell
+```
+
+The three parts also run separately, each in its own terminal:
+
+```sh
 pnpm dev:server    # harness server → 127.0.0.1:8799
 pnpm dev           # app → http://127.0.0.1:5199
 pnpm dev:desktop   # Electron shell; keep the two commands above running
