@@ -2,7 +2,6 @@
 // become scenes, each a title card that fades in and out over an alternating background with a sliding accent bar.
 // It is animation, not AI-generated footage: no model, no key, no network. It needs ffmpeg and a TrueType font on
 // the machine; without either it refuses in plain words and the paid stub stands.
-import { spawnSync } from "node:child_process";
 import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -10,6 +9,7 @@ import { randomUUID } from "node:crypto";
 
 import { execFileInGroupAsync } from "./group-exec.ts";
 import { LOCAL_MOTION_ID, type MotionProvider, type MotionResult } from "./motion.ts";
+import { resolveFfmpegPath } from "./video/ffmpeg-path.ts";
 const MAX_SCENES = 8;
 const MAX_SCENE_CHARS = 120;
 const WRAP_WIDTH = 34;
@@ -67,11 +67,7 @@ export function resolveMotionFont(): string | null {
 }
 
 function findFfmpeg(): boolean {
-  try {
-    return spawnSync("ffmpeg", ["-version"], { timeout: 5000, stdio: "ignore", windowsHide: true }).status === 0;
-  } catch {
-    return false;
-  }
+  return resolveFfmpegPath().path !== null;
 }
 
 /** Whether the local provider can render on this machine, and why not when it cannot. */

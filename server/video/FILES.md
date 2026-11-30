@@ -16,6 +16,11 @@ Every file created by this piece. No existing file was edited.
 - `server/video/keyframes.test.ts` — tests for the above.
 - `server/motion-hyperframes.ts` — optional HyperFrames `MotionProvider`: Node 22+ and CLI availability checks, HTML composition builder, render via the CLI.
 - `server/motion-hyperframes.test.ts` — tests for the above.
+- `server/video/ffmpeg-path.ts` — the one ffmpeg resolution shared by Motion's local provider and the HyperFrames path: `SANREMES_FFMPEG_PATH` first, then ffmpeg on PATH. FFmpeg is not bundled.
+- `server/video/ffmpeg-path.test.ts` — tests for the above, including the env-to-PATH fallback.
+- `server/video/hyperframes-project.ts` — HyperFrames render jobs: a video brief (title cards, kinetic captions, explainer, slideshow; landscape or vertical 1080x1920) becomes a project directory plus render args. Pure construction, no CLI or ffmpeg run.
+- `server/video/hyperframes-project.test.ts` — tests for the above.
+- `server/systems/prebuilt.ts` — the Local Video System (`system-local-video`): the HyperFrames brief rules, seeded like every prebuilt System.
 - `server/video/WIRING.md` — release wiring steps (this file's sibling).
 - `server/video/FILES.md` — this list.
 

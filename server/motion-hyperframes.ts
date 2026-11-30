@@ -5,14 +5,15 @@
 // refuses in plain words. The prompt's sentences become title cards in a plain
 // animated HTML page, which the CLI renders; it is animation, not AI footage.
 import { spawnSync } from "node:child_process";
-import { randomUUID } from "node:crypto";
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 import { execFileInGroupAsync } from "./group-exec.ts";
 import { type MotionProvider, type MotionResult } from "./motion.ts";
 import { scenesFor } from "./motion-local.ts";
+import { resolveFfmpegPath } from "./video/ffmpeg-path.ts";
+import { buildHyperframesProject, writeHyperframesProject } from "./video/hyperframes-project.ts";
 
 export const HYPERFRAMES_ID = "hyperframes";
 export const HYPERFRAMES_MIN_NODE_MAJOR = 22;
@@ -45,6 +46,22 @@ function defaultProbe(command: string, args: readonly string[]): CliProbeResult 
 export function nodeVersionOk(version = process.versions.node): boolean {
   const major = Number(version.split(".")[0]);
   return Number.isFinite(major) && major >= HYPERFRAMES_MIN_NODE_MAJOR;
+}
+
+export const HYPERFRAMES_CLI_ENV = "SANREMES_HYPERFRAMES_CLI";
+
+/** Where the CLI comes from: an explicit path first, then a binary bundled
+ * beside the packaged app, then the `hyperframes` command on PATH. No CLI
+ * is bundled today, so the bundled slot is empty and PATH is what answers. */
+export function resolveHyperframesCli(env: NodeJS.ProcessEnv = process.env): string {
+  const fromEnv = env[HYPERFRAMES_CLI_ENV]?.trim();
+  if (fromEnv) return fromEnv;
+  const resourcesPath = env.SANREMES_RESOURCES_PATH?.trim();
+  if (resourcesPath) {
+    const bundled = join(resourcesPath, "hyperframes", process.platform === "win32" ? "hyperframes.cmd" : "hyperframes");
+    if (existsSync(bundled)) return bundled;
+  }
+  return "hyperframes";
 }
 
 export interface HyperframesStatus {
@@ -94,7 +111,7 @@ export interface HyperframesMotionProviderOptions {
 }
 
 export function createHyperframesMotionProvider(options: HyperframesMotionProviderOptions): MotionProvider {
-  const cliCommand = options.cliCommand ?? "hyperframes";
+  const cliCommand = options.cliCommand ?? resolveHyperframesCli();
   const seconds = options.secondsPerScene ?? 3;
   const now = options.now ?? Date.now;
   return {
@@ -104,14 +121,16 @@ export function createHyperframesMotionProvider(options: HyperframesMotionProvid
       if (!prompt.trim()) return { ok: false, reason: "Say what the video should show." };
       const status = hyperframesStatus(cliCommand);
       if (!status.available) return { ok: false, reason: status.reason };
+      if (!resolveFfmpegPath().path) return { ok: false, reason: "ffmpeg was not found on this machine, so no local video can be rendered." };
       const scenes = scenesFor(prompt);
       if (!scenes.length) return { ok: false, reason: "Say what the video should show." };
       mkdirSync(options.outDir, { recursive: true });
       const projectDir = mkdtempSync(join(tmpdir(), "sanremes-hyperframes-"));
-      const outFile = join(options.outDir, `hyperframes-${now()}-${randomUUID().slice(0, 8)}.mp4`);
       try {
-        writeFileSync(join(projectDir, "index.html"), compositionHtml(scenes, seconds));
-        await execFileInGroupAsync(cliCommand, buildRenderArgs(projectDir, outFile), { timeout: RENDER_TIMEOUT_MS, maxBuffer: 10 * 1024 * 1024 });
+        const spec = buildHyperframesProject({ kind: "title-cards", lines: scenes, secondsPerScene: seconds }, now);
+        writeHyperframesProject(projectDir, spec);
+        const outFile = join(options.outDir, spec.outFileName);
+        await execFileInGroupAsync(cliCommand, spec.renderArgs(projectDir, outFile), { timeout: RENDER_TIMEOUT_MS, maxBuffer: 10 * 1024 * 1024 });
         return { ok: true, file: outFile };
       } catch (error) {
         const detail = error instanceof Error ? error.message : "the render failed.";

@@ -94,6 +94,13 @@ entry says so.
   Apache-2.0 (dual licence, at the licensee's option) — ArtCraft Team and
   the EffectCraft contributors — attribution in
   `third_party/effectcraft/README.md`. Keyframes/easings are SanRemes's own TypeScript.
+- **HyperFrames** — <https://github.com/heygen-com/hyperframes> —
+  Apache License 2.0 — Copyright 2026 HeyGen, Inc. — full text in
+  `third_party/hyperframes/LICENSE` (attribution in
+  `third_party/hyperframes/README.md`). Optional local video path: the
+  CLI is resolved, never bundled, and the render-job builder plus the
+  Local Video System are SanRemes's own TypeScript. Verified live
+  2026-11-30.
 - **OpenWhispr** — <https://github.com/OpenWhispr/openwhispr> — MIT —
   Copyright (c) 2025 OpenWhispr. Dictation patterns only, studied from its
   public docs and repository: a global hotkey that dictates into any app,

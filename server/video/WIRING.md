@@ -39,7 +39,13 @@ Files: `server/motion-hyperframes.ts`, `server/motion.ts`, `server/motion-local.
    a temporary HTML composition from the prompt's sentences, renders it with
    `hyperframes render <projectDir> -o <outFile>`, and returns the mp4 path.
 5. Do not add HyperFrames to `package.json` and do not install it. It is never
-   a hard dependency.
+   a hard dependency. The CLI resolves from `SANREMES_HYPERFRAMES_CLI`, a
+   bundled binary beside the packaged app when one is staged there, or
+   `hyperframes` on PATH (`resolveHyperframesCli`); ffmpeg resolves the same
+   way Motion's local provider finds it (`server/video/ffmpeg-path.ts`) and
+   is not bundled either. The provider refuses in plain words when either is
+   missing, and the Local Video System (`system-local-video`) carries the
+   brief rules for the four render kinds.
 6. Verify against the installed CLI before release: run
    `hyperframes render` on a project directory written by `compositionHtml`
    and confirm the mp4 plays. The composition is a plain animated HTML page;
