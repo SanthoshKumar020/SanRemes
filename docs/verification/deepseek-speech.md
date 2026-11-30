@@ -23,7 +23,7 @@ text. A synthetic 16 kHz PCM WAV posted to `/api/tts/transcribe` reaches
 and a non-WAV body are refused before any provider request. Removing the key
 turns transcription into a 409 asking for a DeepSeek key, with no fallback to
 another provider; saving it again recovers. Switching to Fish Audio clears the
-voice and returns transcription to the Fish/ElevenLabs order. The server log
+voice and returns transcription to the Fish Audio order. The server log
 never contains the key.
 
 The unit suites cover cancellation, bounded and truncated audio, malformed

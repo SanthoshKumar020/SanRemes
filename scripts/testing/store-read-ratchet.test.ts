@@ -150,7 +150,6 @@ const READS: Record<string, number> = {
   "src/components/UsageCaps.tsx": 1,
   "src/components/UsageSection.tsx": 4,
   "src/components/VoiceEveryReplySetting.tsx": 1,
-  "src/components/VoiceHearingSetting.tsx": 1,
   "src/components/VoiceSettings.tsx": 1,
   "src/components/VoiceSetupDialog.tsx": 1,
   "src/components/WatchScreenButton.tsx": 1,

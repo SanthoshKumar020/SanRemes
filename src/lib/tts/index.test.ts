@@ -658,7 +658,6 @@ describe("local system voice stream", () => {
     synth = makeSynth();
     spoken = [];
     vi.stubGlobal("window", {
-      ogb: { remoteClient: { active: true }, platform: "darwin" },
       speechSynthesis: synth,
       SpeechSynthesisUtterance: FakeUtterance,
     });

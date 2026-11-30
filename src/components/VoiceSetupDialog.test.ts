@@ -10,7 +10,7 @@ const fixture = vi.hoisted(() => ({
   dispatch: vi.fn(),
   selectedId: "pepper" as string | null,
   showThreads: true,
-  config: { tts: { configured: false, provider: "elevenlabs" } } as Record<string, unknown> | null,
+  config: { tts: { configured: false, provider: "fish" } } as Record<string, unknown> | null,
   voiceSettings: [] as Array<{ bot: { id: string }; onPatch: (patch: Record<string, unknown>) => void }>,
 }));
 vi.mock("react", async (original) => ({
@@ -94,7 +94,7 @@ beforeEach(() => {
   fixture.voiceSettings = [];
   fixture.selectedId = "pepper";
   fixture.showThreads = true;
-  fixture.config = { tts: { configured: false, provider: "elevenlabs" } };
+  fixture.config = { tts: { configured: false, provider: "fish" } };
   fixture.dispatch.mockClear();
   vi.stubGlobal("window", {});
   vi.stubGlobal("document", { body: {} });
@@ -223,15 +223,15 @@ describe("voice set-up pop-up", () => {
   it("finds the voice picker where VoiceSettings draws it, which is only once the engine is set up", async () => {
     const actual = await vi.importActual<typeof import("./VoiceSettings")>("./VoiceSettings");
     const card = () => renderToStaticMarkup(createElement(actual.VoiceSettings, { bot: pepper, onPatch: () => {} }));
-    const key = 'aria-label="ElevenLabs key"';
+    const key = 'aria-label="Fish Audio key"';
     const pickerTag = (html: string) => html.match(/<\w+\b[^>]*>/g)?.find((tag) => tag.includes("data-voice-picker"));
 
-    fixture.config = { tts: { configured: false, provider: "elevenlabs" } };
+    fixture.config = { tts: { configured: false, provider: "fish" } };
     const needsKey = card();
     expect(needsKey).toContain(key);
     expect(pickerTag(needsKey)).toBeUndefined();
 
-    fixture.config = { tts: { configured: true, provider: "elevenlabs" } };
+    fixture.config = { tts: { configured: true, provider: "fish" } };
     const needsVoice = card();
     const tag = pickerTag(needsVoice);
     expect(tag).toContain('aria-label="Pepper&#x27;s voice"');

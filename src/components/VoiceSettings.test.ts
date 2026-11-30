@@ -6,7 +6,7 @@ import type { Bot } from "@/state/store";
 
 const fixture = vi.hoisted(() => ({
   api: vi.fn(),
-  config: { tts: { configured: true, provider: "elevenlabs", voice: "" } } as Record<string, unknown>,
+  config: { tts: { configured: true, provider: "fish", voice: "" } } as Record<string, unknown>,
 }));
 vi.mock("@/state/store", async (importOriginal) => ({
   ...await importOriginal<typeof import("@/state/store")>(),
@@ -27,7 +27,7 @@ const bot = (id: string): Bot => ({
 let host: HTMLDivElement;
 let root: Root;
 beforeEach(() => {
-  fixture.config = { tts: { configured: true, provider: "elevenlabs", voice: "" } };
+  fixture.config = { tts: { configured: true, provider: "fish", voice: "" } };
   document.documentElement.dataset.reducedMotion = "true";
   host = document.createElement("div");
   document.body.append(host);
@@ -58,7 +58,7 @@ async function pickLibraryVoice() {
 }
 
 describe("VoiceSettings", () => {
-  it("sets a library voice once ElevenLabs has added it, and says it is adding meanwhile", async () => {
+  it("sets a library voice once the service has added it, and says it is adding meanwhile", async () => {
     const resolve = addLater();
     const onPatch = vi.fn();
     await render(bot("pepper"), onPatch);
@@ -83,13 +83,13 @@ describe("VoiceSettings", () => {
     expect(onPatch).not.toHaveBeenCalled();
   });
 
-  it("lays the eight voice services out four to a row, OpenAI beside the other online services", async () => {
+  it("lays the seven voice services out four to a row, OpenAI beside the other online services", async () => {
     fixture.api.mockResolvedValue({ voices: [] });
     await render(bot("pepper"), vi.fn());
     const radios = [...host.querySelectorAll<HTMLElement>('[role="radiogroup"] [role="radio"]')];
-    expect(radios.map((radio) => radio.textContent)).toEqual(["ElevenLabs", "Fish Audio", "OpenAI", "Grok (xAI)", "Gemini", "Built-in Mac voices", "Chatterbox (local)", "DeepSeek"]);
+    expect(radios.map((radio) => radio.textContent)).toEqual(["Fish Audio", "OpenAI", "Grok (xAI)", "Gemini", "Built-in Mac voices", "Chatterbox (local)", "DeepSeek"]);
     expect(radios.map((radio) => radio.className.match(/col-span-\d/)?.[0])).toEqual([
-      "col-span-1", "col-span-1", "col-span-1", "col-span-1", "col-span-1", "col-span-1", "col-span-1", "col-span-1",
+      "col-span-1", "col-span-1", "col-span-1", "col-span-1", "col-span-1", "col-span-1", "col-span-1",
     ]);
   });
 });
@@ -100,7 +100,7 @@ describe("OpenAI voice settings", () => {
   it("selects marin only after the person chooses OpenAI, without enabling readout", async () => {
     fixture.api.mockResolvedValue({ tts: { provider: "openai", configured: true }, voices: [] });
     const onPatch = vi.fn();
-    await render({ ...bot("pepper"), voice: "elevenlabs-voice" }, onPatch);
+    await render({ ...bot("pepper"), voice: "fish-voice" }, onPatch);
     expect(onPatch).not.toHaveBeenCalled();
     await act(async () => openaiRadio().click());
     expect(fixture.api).toHaveBeenCalledWith("/api/config", { method: "PUT", body: JSON.stringify({ tts: { provider: "openai" } }) });
@@ -144,7 +144,7 @@ describe("DeepSeek voice settings", () => {
   it("chooses Stella for a bot whose voice belongs to another service", async () => {
     fixture.api.mockResolvedValue({ tts: { provider: "deepseek", configured: true }, voices: [] });
     const onPatch = vi.fn();
-    await render({ ...bot("pepper"), voice: "elevenlabs-voice" }, onPatch);
+    await render({ ...bot("pepper"), voice: "fish-voice" }, onPatch);
     await act(async () => deepseekRadio().click());
     expect(fixture.api).toHaveBeenCalledWith("/api/config", { method: "PUT", body: JSON.stringify({ tts: { provider: "deepseek" } }) });
     expect(onPatch).toHaveBeenCalledExactlyOnceWith({ voice: "stella" });

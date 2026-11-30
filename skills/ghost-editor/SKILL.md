@@ -20,7 +20,7 @@ is SanRemes's own.
 - About 4 GB of disk. The install sets up ffmpeg, Node, Python, Whisper and OpenCV.
 - A free Gemini API key, only for the B-roll check (the frames it checks go to Google).
   Without it, that check is skipped.
-- An ElevenLabs key, only for the explainer style's narrator.
+- This computer's built-in voices, only for the explainer style's narrator — no key needed.
 - Time: a 60-second reel takes about 15 to 25 minutes of machine time on an M3 MacBook Air.
   Say that before starting, not after.
 

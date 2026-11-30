@@ -1,4 +1,4 @@
-// The searchable voice list for Fish Audio and ElevenLabs. The list floats in a portal so the settings panel's scroll
+// The searchable voice list for Fish Audio. The list floats in a portal so the settings panel's scroll
 // area never clips it, and the focus stays in the search box while the arrow keys walk the rows.
 import { useEffect, useId, useLayoutEffect, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import { createPortal } from "react-dom";
@@ -50,7 +50,7 @@ export function voiceListPlace(anchor: Box, viewport: Size, rtl = false): VoiceL
     : { left, width, maxHeight, bottom: viewport.height - anchor.top + GAP };
 }
 
-/** Your own voices first, then the ElevenLabs library ones that picking adds to the account. */
+/** Your own voices first, then the shared library ones that picking adds to the account. */
 export function voiceRows(voices: PickerVoice[], defaultLabel: string, searching: boolean) {
   const mine = voices.filter((voice) => !voice.publicOwnerId);
   const library = voices.filter((voice) => voice.publicOwnerId);
