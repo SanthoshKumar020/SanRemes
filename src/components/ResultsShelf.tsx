@@ -1,11 +1,11 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Download, ExternalLink, FileText, MessageSquare, Table2 } from "lucide-react";
 
 import { DATA_ROUTES } from "../../shared/data-surface";
 import { firstWinState } from "@/lib/first-win";
 import { t } from "@/lib/i18n";
 import { outcomeTemplate } from "@/lib/outcome-templates";
-import { shelfDownload, shelfEntries, type ShelfEntry } from "@/lib/results-shelf";
+import { SHELF_LIMIT, shelfDownload, shelfEntries, type ShelfEntry } from "@/lib/results-shelf";
 import { firstSentPrompt, saveTemplateFromOutcome } from "@/lib/saved-templates";
 import { useShowThreads } from "@/lib/thread-preferences";
 import { api, openBot, useStore, type Action, type Bot } from "@/state/store";
@@ -39,12 +39,13 @@ export function openShelfEntry(entry: ShelfEntry, state: { bots: readonly Bot[] 
 }
 
 /** The completed tables, reports, and draft files in one place: open the result, download it, or go to
- * the chat it came from. The shelf stays hidden until a first result lands. */
+ * the chat it came from. The shelf stays hidden until a first result lands. The server lists results
+ * across every thread; the loaded chats below fill in until that fetch lands, and anything it misses. */
 export function ResultsShelf() {
   const { state, dispatch } = useStore();
   const showThreads = useShowThreads();
   const firstWin = firstWinState(state.bots, state.config?.onboarding);
-  const entries = useMemo(
+  const clientEntries = useMemo(
     () => shelfEntries(
       state.bots,
       state.groups,
@@ -52,6 +53,27 @@ export function ResultsShelf() {
     ),
     [state.bots, state.groups, firstWin],
   );
+  const [serverEntries, setServerEntries] = useState<ShelfEntry[] | null>(null);
+  const clientKey = clientEntries.map((entry) => entry.id).join(",");
+  useEffect(() => {
+    let alive = true;
+    api<{ entries: ShelfEntry[] }>("/api/results")
+      .then((r) => { if (alive && Array.isArray(r?.entries)) setServerEntries(r.entries); })
+      .catch(() => {});
+    return () => { alive = false; };
+  }, [clientKey]);
+  const entries = useMemo(() => {
+    if (!serverEntries) return clientEntries;
+    const templateId = firstWin.status === "ready" ? firstWin.templateId : null;
+    const resultMessageId = firstWin.status === "ready" ? firstWin.resultMessageId : null;
+    const withTemplate = (list: ShelfEntry[]) => templateId && resultMessageId
+      ? list.map((entry) => entry.messageId === resultMessageId ? { ...entry, templateId } : entry)
+      : list;
+    const seen = new Set(serverEntries.map((entry) => entry.id));
+    return withTemplate([...serverEntries, ...clientEntries.filter((entry) => !seen.has(entry.id))])
+      .sort((a, b) => b.at - a.at)
+      .slice(0, SHELF_LIMIT);
+  }, [serverEntries, clientEntries, firstWin]);
   const [saved, setSaved] = useState<ReadonlySet<string>>(new Set());
   const [exported, setExported] = useState<Record<string, string>>({});
   const [exportError, setExportError] = useState<string | null>(null);

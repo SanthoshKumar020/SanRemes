@@ -186,6 +186,28 @@ describe("ResultsShelf", () => {
     expect(fixture.openBot).toHaveBeenCalled();
   });
 
+  it("shows results from threads the client never opened, once the server answers", async () => {
+    fixture.api.mockImplementation(async (path: string) => path === "/api/results"
+      ? { entries: [{ id: "data:m9", kind: "data", title: "Elsewhere sales", detail: "Zed", botId: "bot-9", threadId: "t9", messageId: "m9", at: 900, cardId: "c9" }] }
+      : { path: "/home/user/Downloads/sales.csv" });
+    render();
+    expect(text()).not.toContain("Elsewhere sales");
+    await act(async () => { await ticks(50); });
+    expect(text()).toContain("Elsewhere sales");
+    expect(text()).toContain("Sales by product");
+  });
+
+  it("keeps the loaded chats' results when the server fetch fails", async () => {
+    fixture.api.mockImplementation(async (path: string) => {
+      if (path === "/api/results") throw new Error("down");
+      return { path: "/home/user/Downloads/sales.csv" };
+    });
+    render();
+    await act(async () => { await ticks(50); });
+    expect(text()).toContain("Sales by product");
+    expect(text()).toContain("report.pdf");
+  });
+
   it("saves the first-win result as a reusable template, without its file", () => {
     render();
     const save = rowButton("Here is the tidy table:", "Save as template");

@@ -701,6 +701,56 @@ export function searchMessagesAsync(query: string, limit = 40, threadId?: string
   return searchWorker.search(query, limit, threadId, filters);
 }
 
+/** One bot message that may carry a shelf result: a data card, a file or image attachment, or a text reply
+ * that mentions a table. The table check itself lives with the entry builder; the scan only narrows by `|`. */
+export interface ResultMessageRow {
+  threadId: string;
+  messageId: string;
+  at: number;
+  kind: string;
+  text: string | null;
+  dataResult: { botId: string; cardId: string; title: string } | null;
+  attachments: Array<{ kind: string; path: string; name?: string }>;
+  fromBotId: string | null;
+}
+
+const parseResultJson = <T>(value: string | null, fallback: T): T => {
+  if (value === null) return fallback;
+  try {
+    return JSON.parse(value) as T;
+  } catch {
+    return fallback;
+  }
+};
+
+/** Bot messages carrying a result, newest first, across every thread — not just the loaded ones. */
+export function listResultMessages(limit = 100): ResultMessageRow[] {
+  const rows = db().prepare(
+    "SELECT thread_id AS threadId, id AS messageId, at, kind, text, " +
+    "json_extract(json, '$.dataResult') AS dataResult, json_extract(json, '$.attachments') AS attachments, " +
+    "json_extract(json, '$.from.botId') AS fromBotId FROM messages " +
+    "WHERE role = 'bot' AND (json_extract(json, '$.dataResult') IS NOT NULL " +
+    // A table-valued function's arguments cannot see the outer query's columns, so the attachment
+    // check is a row-value IN over a self-join instead of an EXISTS over json_each.
+    "OR (thread_id, id) IN (SELECT m.thread_id, m.id FROM messages m, json_each(m.json, '$.attachments') j " +
+    "WHERE json_extract(j.value, '$.kind') IN ('file', 'image')) " +
+    "OR (kind = 'text' AND text IS NOT NULL AND text LIKE '%|%')) ORDER BY at DESC LIMIT ?",
+  ).all(limit) as Array<{
+    threadId: string; messageId: string; at: number; kind: string; text: string | null;
+    dataResult: string | null; attachments: string | null; fromBotId: string | null;
+  }>;
+  return rows.map((row) => ({
+    threadId: row.threadId,
+    messageId: row.messageId,
+    at: row.at,
+    kind: row.kind,
+    text: row.text,
+    dataResult: parseResultJson<{ botId: string; cardId: string; title: string } | null>(row.dataResult, null),
+    attachments: parseResultJson<Array<{ kind: string; path: string; name?: string }>>(row.attachments, []),
+    fromBotId: row.fromBotId,
+  }));
+}
+
 export interface RecallHit {
   threadId: string;
   messageId: string;

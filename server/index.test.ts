@@ -3121,6 +3121,12 @@ describe("harness HTTP API", () => {
     expect(after.body.hits.find((h: { botId?: string }) => h.botId === bot.id)).toBeUndefined();
   });
 
+  it("lists results across threads from the server", async () => {
+    const { status, body } = await api("GET", "/api/results");
+    expect(status).toBe(200);
+    expect(Array.isArray(body.entries)).toBe(true);
+  });
+
   it("stores a room reply as a flat reference and rejects foreign targets", async () => {
     const bot = (await api("POST", "/api/bots")).body.bot;
     const foreign = (await api("POST", "/api/bots")).body.bot;
