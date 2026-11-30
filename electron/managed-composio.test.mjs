@@ -22,13 +22,12 @@ describe("managed Composio desktop registration", () => {
     expect(managedComposioAccess("", { composioBrokerToken: TOKEN })).toBeNull();
   });
 
-  it("uses the default service only in a shipped build (the packaged app, a Cloud home's image); an explicit URL wins", () => {
-    expect(DEFAULT_MANAGED_COMPOSIO_BROKER_URL).toMatch(/^https:\/\//);
-    expect(managedComposioBrokerUrl(undefined, true)).toBe(DEFAULT_MANAGED_COMPOSIO_BROKER_URL);
-    expect(managedComposioBrokerUrl("  ", true)).toBe(DEFAULT_MANAGED_COMPOSIO_BROKER_URL);
-    expect(managedComposioBrokerUrl(undefined, false)).toBe("");
-    expect(managedComposioBrokerUrl(" http://127.0.0.1:8787/ ", false)).toBe("http://127.0.0.1:8787");
-    expect(managedComposioBrokerUrl("http://broker.example", true)).toBe("");
+  it("has no default service: only an explicitly configured broker URL is used", () => {
+    expect(DEFAULT_MANAGED_COMPOSIO_BROKER_URL).toBe("");
+    expect(managedComposioBrokerUrl(undefined)).toBe("");
+    expect(managedComposioBrokerUrl("  ")).toBe("");
+    expect(managedComposioBrokerUrl(" http://127.0.0.1:8787/ ")).toBe("http://127.0.0.1:8787");
+    expect(managedComposioBrokerUrl("http://broker.example")).toBe("");
   });
 
   it("accepts HTTPS and loopback development brokers but rejects insecure remote URLs", async () => {
@@ -191,8 +190,8 @@ describe("keeping the desktop app off the managed service", () => {
   it("SANREMES_COMPOSIO_BROKER=off stops registration, check-in and the token handed to the server, with or without a key", async () => {
     vi.stubEnv("SANREMES_COMPOSIO_BROKER", " Off ");
     vi.stubEnv("COMPOSIO_API_KEY", "");
-    expect(managedComposioBrokerUrl(undefined, true)).toBe("");
-    expect(managedComposioBrokerUrl("https://broker.example", true)).toBe("");
+    expect(managedComposioBrokerUrl(undefined)).toBe("");
+    expect(managedComposioBrokerUrl("https://broker.example")).toBe("");
     expect(managedComposioAccess("https://broker.example", { composioBrokerToken: TOKEN })).toBeNull();
     expect(managedComposioChildEnvironment("https://broker.example", { composioBrokerToken: TOKEN }, {
       PATH: "/usr/bin", SANREMES_COMPOSIO_BROKER: "off", SANREMES_COMPOSIO_BROKER_URL: "https://broker.example", SANREMES_COMPOSIO_BROKER_TOKEN: TOKEN,
@@ -201,11 +200,12 @@ describe("keeping the desktop app off the managed service", () => {
     expect(await launch({ composioBrokerToken: TOKEN })).not.toHaveBeenCalled();
     expect(await launch({})).not.toHaveBeenCalled();
     expect(await launch({ composioApiKey: "ak_owner" })).not.toHaveBeenCalled();
-    await expect(registerManagedComposio({ brokerUrl: managedComposioBrokerUrl(undefined, true), updateCredentials: vi.fn() })).resolves.toBeUndefined();
+    await expect(registerManagedComposio({ brokerUrl: managedComposioBrokerUrl(undefined), updateCredentials: vi.fn() })).resolves.toBeUndefined();
   });
 
-  it("any other value of the switch leaves the service on", () => {
+  it("any other value of the switch leaves an explicit broker URL in place", () => {
     vi.stubEnv("SANREMES_COMPOSIO_BROKER", "on");
-    expect(managedComposioBrokerUrl(undefined, true)).toBe(DEFAULT_MANAGED_COMPOSIO_BROKER_URL);
+    expect(managedComposioBrokerUrl(undefined)).toBe("");
+    expect(managedComposioBrokerUrl("https://broker.example")).toBe("https://broker.example");
   });
 });

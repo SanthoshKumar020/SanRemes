@@ -16,15 +16,15 @@ The desktop app validates the key before saving it. The key is encrypted using E
 
 ## SanRemes Cloud
 
-A SanRemes Cloud plan includes connected apps: there is no key to add. At every start a Cloud home's server makes sure it has its own installation on SanRemes's managed connection service, the same one the packaged desktop app registers with (`server/cloud-connected-apps.ts`, sharing `electron/managed-composio.mjs` with the app):
+A SanRemes Cloud home's connected apps need either the owner's own Composio project key (saved under **Self-host connected apps** in Settings → API keys, as on the desktop) or a broker named by `SANREMES_COMPOSIO_BROKER_URL`. There is no broker built in: with neither configured, Connected apps shows the setup message. When a broker is configured, at every start the Cloud home's server makes sure it has its own installation on it (`server/cloud-connected-apps.ts`, sharing `electron/managed-composio.mjs` with the app):
 
 - The first start registers the installation (`POST /v1/installations`) and keeps its token in `connected-apps-installation.json` in the data folder (`/data/.sanremes`), owner-only (0600). The token is never written to `config.json`, sent to a client or logged.
 - Every later start serves that token at once and checks it with `GET /v1/me`. Only a refusal (401) registers a new installation; an outage or a rate limit keeps the token, so the Cloud's connected accounts are never stranded.
 - While the Cloud has no token (the service is down or refuses new registrations), the server keeps booting and serving, Connected apps says the service is temporarily unavailable, and it tries again after 30 seconds, then 1, 2, 5, 10 and every 30 minutes, with some jitter.
 - The file never goes into a backup or a move to another computer, and a restore keeps the Cloud's own (`server/workspace-backup-policy.ts`): its connected accounts belong to that installation.
-- A Composio project key the owner saves under **Self-host connected apps** still wins, and while it is saved the server sends the service nothing, not even its start-up check. Clearing it returns to the included service, within about a minute.
+- A Composio project key the owner saves under **Self-host connected apps** still wins, and while it is saved the server sends the service nothing, not even its start-up check. Clearing it returns to the configured service, within about a minute.
 
-The built image uses the default service; `SANREMES_COMPOSIO_BROKER_URL` names another (a staging service, or a closed port in CI). The server run from source registers only with an explicitly named service, so development and tests never create installations on the real one.
+The server registers only with an explicitly named service, so development and tests never create installations on a real one.
 
 ## App events
 
@@ -60,7 +60,7 @@ schedule that checks the app, or a webhook, does the job instead.
 
 **With your own project key saved**, the desktop app and a Cloud home do not register or check in with SanRemes's managed service, and connected apps go to Composio directly. An app-event automation made before the key was saved can still be paused, deleted or restored, but only here: its copy on the service is left alone and removed if you later go back to the service.
 
-**`SANREMES_COMPOSIO_BROKER=off`** in the environment of the desktop app, a server or a Cloud home turns the service off whether or not a key is saved: no registration, check-in, tool calls or app events. Connected apps then need your own key, and show the setup message until there is one. A saved installation is kept for if the switch is removed. `SANREMES_COMPOSIO_BROKER_URL` is not a switch: left blank it means the default service.
+**`SANREMES_COMPOSIO_BROKER=off`** in the environment of the desktop app, a server or a Cloud home turns the service off whether or not a key is saved: no registration, check-in, tool calls or app events. Connected apps then need your own key, and show the setup message until there is one. A saved installation is kept for if the switch is removed. `SANREMES_COMPOSIO_BROKER_URL` is not a switch: left blank it means no service.
 
 A Team Cloud's per-person apps (**each person connects their own**) follow the same rule. With the team's key saved, each member is their own Composio user in the team's project (`omb_member_…`, made from the team's id and a hash of the person, never their address), and their connect links, connections, tool calls and disconnects go to Composio with the team's key. A member who leaves has that user's connections removed from the project; if Composio can't be reached then, it is tried again at the next start. App events are not available for them, as for the team's own apps with a key.
 
@@ -144,7 +144,7 @@ To grant the permission:
 
 SanRemes uses your project's own auth config for an app automatically, in place of the Composio-managed one. If there are several enabled ones for the same app, it uses the most recently created, and it skips disabled ones. Google may require your OAuth app to list the added permissions on its consent screen, and to be verified before people outside your organization can grant them.
 
-On a SanRemes Cloud plan, connected apps run through SanRemes's managed connection service rather than your own Composio project, so you cannot add permissions yourself; ask SanRemes support instead.
+Where a broker is configured, connected apps run through that managed connection service rather than your own Composio project, so you cannot add permissions yourself; ask whoever runs that service instead.
 
 ## Files a tool takes
 
@@ -173,7 +173,7 @@ An account you connected in the Composio dashboard belongs to a different Compos
 
 A bot can also name one auth config for an app: `COMPOSIO_MANAGE_CONNECTIONS` with `"auth_config_id": "ac_…"` next to a single toolkit, or `toolkits: [{ "name": "xero", "action": "add", "auth_config_id": "ac_…" }]` (`auth_config_override` is read as well). SanRemes adds `auth_config_id` to the tool's description so bots can see it. It checks the id in your project before it shows the Connect card (it must exist, belong to that app and be enabled) and keeps the choice in `composio-auth-configs.json` in the data folder, so later Sessions use it while it stays usable.
 
-SanRemes's managed connection service (the desktop default and SanRemes Cloud) runs on SanRemes's own Composio project, which cannot use an auth config in yours. For such an app it says so in one line: add your own Composio project key in **Settings → API keys**; SanRemes then uses your auth config for that app from that project.
+A configured managed connection service runs on its operator's own Composio project, which cannot use an auth config in yours. For such an app it says so in one line: add your own Composio project key in **Settings → API keys**; SanRemes then uses your auth config for that app from that project.
 
 ## Browser authorization recovery
 

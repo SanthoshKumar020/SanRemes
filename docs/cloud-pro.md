@@ -1569,18 +1569,20 @@ computers belong to this machine on every request.
   does what it would without it (its lead answers). Only **Test** shows it,
   as a fixed sentence.
 
-### Included connected apps
+### Connected apps
 
 Connected apps (Gmail, Outlook, Slack, LinkedIn, Calendly and the rest of the
-catalog) come with the plan through SanRemes's managed connection service,
-the same one the packaged desktop app uses. The Admin sets nothing for it: at
-every start the server registers the Cloud's own installation if it has none,
-keeps the token owner-only in `/data/.sanremes/connected-apps-installation.json`
+catalog) need either the owner's own Composio project key or a broker named by
+`SANREMES_COMPOSIO_BROKER_URL` (env, not secret, optional). There is no broker
+built in: with neither configured, Connected apps shows the setup message. When
+a broker is configured, at every start the server registers the Cloud's own
+installation if it has none, keeps the token owner-only in
+`/data/.sanremes/connected-apps-installation.json`
 (never in a backup, a move or `config.json`), checks it with the service, and
 retries with backoff while the service is down, without holding up the start.
 An owner's own Composio project key still wins. The details are in
-[composio.md](composio.md#sanremes-cloud). `SANREMES_COMPOSIO_BROKER_URL` (env, not
-secret, optional) points a Cloud at another service, such as a staging one.
+[composio.md](composio.md#sanremes-cloud). `SANREMES_COMPOSIO_BROKER_URL` names the
+service, such as a staging one or one the operator deploys themselves.
 
 For a paid plan the Admin also sets `SANREMES_CLOUD_CONNECTED_APPS_GRANT` (secret):
 a grant it signs for the machine id, which the server presents to the service

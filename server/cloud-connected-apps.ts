@@ -202,11 +202,11 @@ export function startCloudConnectedApps(options: CloudConnectedAppsOptions): Clo
 }
 
 let cloudHome: CloudConnectedApps | null = null;
-/** The connected-apps service a Cloud home and a Team Cloud's members register with: the built server uses SanRemes's;
- * from source (development, tests) only an explicit SANREMES_COMPOSIO_BROKER_URL. "" for none. */
-export const cloudConnectedAppsBrokerUrl = (): string => managedComposioBrokerUrl(process.env.SANREMES_COMPOSIO_BROKER_URL, !import.meta.url.endsWith(".ts"));
+/** The connected-apps service a Cloud home and a Team Cloud's members register with: only an explicitly configured
+ * SANREMES_COMPOSIO_BROKER_URL. "" for none. */
+export const cloudConnectedAppsBrokerUrl = (): string => managedComposioBrokerUrl(process.env.SANREMES_COMPOSIO_BROKER_URL);
 
-/** A Cloud home's plan includes the connected-apps service, so it registers itself. */
+/** A Cloud home registers with the connected-apps service only when one is configured for it. */
 export function startCloudHomeConnectedApps(input: { cloudHome: boolean; dataDir: string; apply: CloudConnectedAppsOptions["apply"]; cloudGrant?: string; ownKey?: () => boolean }): void {
   if (!input.cloudHome || cloudHome) return;
   if (managedComposioBrokerOff()) {

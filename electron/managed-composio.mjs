@@ -1,7 +1,8 @@
 const TOKEN = /^[0-9a-f]{64}$/;
 
-/** SanRemes's connected-apps service (cloudflare/composio-broker): the packaged desktop app and a Cloud home use it. */
-export const DEFAULT_MANAGED_COMPOSIO_BROKER_URL = "https://sanremes-composio.milindsoni201.workers.dev";
+/** The connected-apps service (cloudflare/composio-broker): only an explicitly configured broker URL is ever used;
+ * the app ships with no broker of its own, so nothing reaches a managed service until one is named. */
+export const DEFAULT_MANAGED_COMPOSIO_BROKER_URL = "";
 
 /** SANREMES_COMPOSIO_BROKER=off: nothing reaches the managed service, whatever else is set. */
 export function managedComposioBrokerOff(environment = process.env) {
@@ -13,11 +14,11 @@ export function ownComposioKey(credentials, environment = process.env) {
   return Boolean((typeof saved === "string" && saved.trim()) || environment.COMPOSIO_API_KEY?.trim());
 }
 
-/** An explicit URL wins; otherwise the default, only for a shipped build, so development and tests never register. */
-export function managedComposioBrokerUrl(configured, shipped) {
+/** Only an explicitly configured broker URL is used; with none configured there is no managed service. */
+export function managedComposioBrokerUrl(configured) {
   if (managedComposioBrokerOff()) return "";
   const explicit = typeof configured === "string" ? configured.trim() : "";
-  return normalizeManagedComposioBrokerUrl(explicit || (shipped ? DEFAULT_MANAGED_COMPOSIO_BROKER_URL : ""));
+  return normalizeManagedComposioBrokerUrl(explicit);
 }
 
 export function normalizeManagedComposioBrokerUrl(value) {
