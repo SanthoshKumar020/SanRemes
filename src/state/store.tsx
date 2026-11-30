@@ -270,6 +270,8 @@ export interface TaskUsage {
   cachedInput?: number;
   costUsd: number | null;
   turns: number;
+  /** Input tokens context compression saved on this thread's turns. */
+  tokensSaved?: number;
   lastTurn?: { input: number; output: number; cachedInput?: number; costUsd: number | null };
   context?: { tokens: number; window?: number };
 }

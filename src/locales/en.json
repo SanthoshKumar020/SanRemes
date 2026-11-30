@@ -8449,6 +8449,7 @@
   "growth.usage.noCost": "No run reported a cost, so there is no total to show.",
   "growth.usage.byBot": "By bot",
   "growth.usage.byDay": "By day",
+  "growth.usage.compressionSaved": "Context compression saved {tokens}",
   "growth.usage.empty": "No usage yet. Once a bot runs, its turns, tokens and any reported cost show here.",
   "growth.usage.details": "Full usage in Settings",
   "growth.usage.runsOne": "1 run",

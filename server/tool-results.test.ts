@@ -75,4 +75,31 @@ describe("temporary agent tool results", () => {
     for (let i = 0; i < 43; i++) results.save({ botId: "global", threadId: String(i) }, text);
     expect(results.read({ botId: "global", threadId: "old" }, oldest.id, 0)).toBeNull();
   });
+
+  it("hands the model a compressed preview and records the saving, keeping paging on the original", async () => {
+    const saved: Array<{ botId: string; threadId: string; tokensSaved: number }> = [];
+    const results = new ToolResults(Date.now, (saving) => { saved.push(saving); });
+    const text = JSON.stringify(Array.from({ length: 500 }, (_, i) => ({ id: i, status: "ok" })));
+    const stored = results.save(owner, text);
+    const compressed = JSON.stringify([{ id: 0, status: "ok" }]);
+    const page = await results.readCompressed(owner, stored.id, 0, async () => ({
+      text: compressed, tokensBefore: 1000, tokensAfter: 200, tokensSaved: 800, compressed: true,
+    }));
+    expect(page?.text).toBe(compressed);
+    expect(page?.nextOffset).toBe(stored.length);
+    expect(page?.length).toBe(stored.length);
+    expect(saved).toEqual([{ botId: "a", threadId: "chat", tokensSaved: 800 }]);
+  });
+
+  it("returns the original preview when compression fails, and records nothing", async () => {
+    const saved: Array<{ tokensSaved: number }> = [];
+    const results = new ToolResults(Date.now, (saving) => { saved.push(saving); });
+    const stored = results.save(owner, "x".repeat(3_000));
+    const page = await results.readCompressed(owner, stored.id, 0, async () => ({
+      text: "x".repeat(3_000), tokensBefore: 750, tokensAfter: 750, tokensSaved: 0, compressed: false,
+    }));
+    expect(page?.text).toBe("x".repeat(3_000));
+    expect(saved).toEqual([]);
+    expect(await results.readCompressed(owner, "r-00000000-0000-0000-0000-000000000000", 0)).toBeNull();
+  });
 });

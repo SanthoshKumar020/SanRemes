@@ -16,6 +16,7 @@ export function sumUsage(items: Array<TaskUsage | undefined>): TaskUsage {
     out.output += u.output;
     out.turns += u.turns;
     if (hasFiniteCost(u.cachedInput)) out.cachedInput = (out.cachedInput ?? 0) + u.cachedInput;
+    if (hasFiniteCost(u.tokensSaved)) out.tokensSaved = (out.tokensSaved ?? 0) + u.tokensSaved;
     if (hasFiniteCost(u.costUsd)) out.costUsd = (out.costUsd ?? 0) + u.costUsd;
   }
   if (items.some((u) => u && u.input > 0 && !cachedKnown(u))) delete out.cachedInput;

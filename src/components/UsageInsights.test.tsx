@@ -62,6 +62,19 @@ describe("UsageInsights", () => {
     expect(text()).toContain("3 turns");
   });
 
+  it("shows the tokens context compression saved, when any were saved", async () => {
+    state = {
+      ...initialState,
+      bots: [
+        makeBot("bot-a", "Ada", [
+          { threadId: "t1", title: "One", createdAt: Date.now(), usage: { input: 10000, output: 0, costUsd: null, turns: 1, tokensSaved: 1500 } },
+        ]),
+      ],
+    } as AppState;
+    await act(async () => { root.render(createElement(UsageInsights)); });
+    expect(text()).toContain("Context compression saved 1.5k");
+  });
+
   it("says plainly when no run reported a cost, and links to full usage", async () => {
     state = {
       ...initialState,
@@ -73,6 +86,7 @@ describe("UsageInsights", () => {
     } as AppState;
     await act(async () => { root.render(createElement(UsageInsights)); });
     expect(text()).toContain("No run reported a cost");
+    expect(text()).not.toContain("Context compression saved");
     const details = [...host.querySelectorAll("button")].find((one) => one.textContent?.includes("Full usage in Settings")) ?? null;
     expect(details).not.toBeNull();
     await act(async () => { details!.click(); });
