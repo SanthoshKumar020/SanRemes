@@ -88,6 +88,7 @@ export function shelfEntries(
   bots: readonly Bot[],
   groups: readonly Group[],
   firstWin?: { templateId: string | null; resultMessageId: string | null },
+  limit: number = SHELF_LIMIT,
 ): ShelfEntry[] {
   const entries: ShelfEntry[] = [];
   for (const owner of [...bots, ...groups]) {
@@ -97,7 +98,7 @@ export function shelfEntries(
     }
   }
   entries.sort((a, b) => b.at - a.at);
-  return entries.slice(0, SHELF_LIMIT);
+  return entries.slice(0, limit);
 }
 
 function csvCell(cell: string): string {

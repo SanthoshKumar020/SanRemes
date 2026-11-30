@@ -8,6 +8,7 @@ import { outcomeTemplate } from "@/lib/outcome-templates";
 import { promptForShelfEntry, weeklyRoutineInput } from "@/lib/repeat-weekly";
 import { SHELF_LIMIT, shelfDownload, shelfEntries, type ShelfEntry } from "@/lib/results-shelf";
 import { firstSentPrompt, saveTemplateFromOutcome } from "@/lib/saved-templates";
+import { ResultsLibrary } from "./ResultsLibrary";
 import { useShowThreads } from "@/lib/thread-preferences";
 import { api, openBot, useStore, type Action, type Bot } from "@/state/store";
 
@@ -77,6 +78,7 @@ export function ResultsShelf() {
   }, [serverEntries, clientEntries, firstWin]);
   const [saved, setSaved] = useState<ReadonlySet<string>>(new Set());
   const [repeated, setRepeated] = useState<ReadonlySet<string>>(new Set());
+  const [showLibrary, setShowLibrary] = useState(false);
   const [exported, setExported] = useState<Record<string, string>>({});
   const [exportError, setExportError] = useState<string | null>(null);
   const [busyExport, setBusyExport] = useState<string | null>(null);
@@ -173,6 +175,12 @@ export function ResultsShelf() {
         })}
       </ul>
       {exportError && <p role="alert" className="mt-2 text-[13px] leading-[18px] text-danger">{exportError}</p>}
+      <div className="mt-2">
+        <button type="button" onClick={() => setShowLibrary((prev) => !prev)} className="ui-button ui-button-sm touch:min-h-10">
+          {t("results.viewAll")}
+        </button>
+      </div>
+      {showLibrary && <ResultsLibrary />}
     </section>
   );
 }
