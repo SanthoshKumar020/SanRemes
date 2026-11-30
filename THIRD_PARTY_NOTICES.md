@@ -88,7 +88,16 @@ entry says so.
   DuckDB `read_xlsx`, plus the new `filegen_extract_text` read path) rather
   than the upstream Python scripts — the packaged app cannot rely on a
   system Python with `pypdf` or `python-pptx` installed; the `skill-creator`
-  authoring skill, adapted from the upstream `skill-creator` skill; and the
+  authoring skill, adapted from the upstream `skill-creator` skill; the
+  `mcp-builder` skill (TypeScript-first, SanRemes's own MCP server as the
+  house example), the `webapp-testing` skill (the reconnaissance-then-action
+  pattern rewritten for SanRemes's fixture and doctor verification surface,
+  with no Python Playwright scripts bundled), the `frontend-design` skill
+  (design-lead guidance plus SanRemes's DESIGN.md constraints), the
+  `canvas-design` skill (philosophy-first posters, rendered through the
+  `pdf` and image-generation skills), and the `theme-factory` skill (the ten
+  theme palettes and font pairings restated as data in
+  `skills/theme-factory/themes/`); and the
   SKILL.md format itself (one folder per skill, `name` + `description`
   frontmatter, progressive disclosure), which the loader in
   `shared/skill-md.ts` and the validator in `shared/skill-validate.ts`

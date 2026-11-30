@@ -1,0 +1,1 @@
+{"defaultEnabled":true,"description":"Build a high-quality MCP server that lets a model use an external service through well-designed tools, in TypeScript with the MCP SDK.","id":"mcp-builder","name":"MCP Builder","requiredCapabilities":[],"triggerTerms":["mcp server","build an mcp server","model context protocol","mcp tool","expose an api as tools"],"version":"1.0.0"}
