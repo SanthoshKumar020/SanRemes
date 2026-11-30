@@ -1,4 +1,5 @@
 import { messageHasTable } from "@/lib/first-win";
+import { isCsvFormula } from "@/lib/table-data";
 import type { Bot, Group, Message } from "@/state/store";
 
 export type ShelfKind = "table" | "data" | "file";
@@ -102,7 +103,7 @@ export function shelfEntries(
 }
 
 function csvCell(cell: string): string {
-  const value = cell.trim();
+  const value = isCsvFormula(cell) ? `'${cell.trim()}` : cell.trim();
   return /[",\n]/.test(value) ? `"${value.replace(/"/g, '""')}"` : value;
 }
 

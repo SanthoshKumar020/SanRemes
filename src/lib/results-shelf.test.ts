@@ -19,6 +19,12 @@ describe("tableToCsv", () => {
   it("returns nothing without a table", () => {
     expect(tableToCsv("Just a reply, no table here.")).toBe("");
   });
+
+  it("prefixes formula cells with a single quote and keeps real numbers bare", () => {
+    expect(tableToCsv("| item | value |\n| --- | --- |\n| =2+2 | -12.50 |\n| @x | +5 |\n| -foo | =HYPERLINK(\"https://example.com\",\"x\") |")).toBe(
+      "item,value\n'=2+2,-12.50\n'@x,+5\n'-foo,\"'=HYPERLINK(\"\"https://example.com\"\",\"\"x\"\")\"",
+    );
+  });
 });
 
 describe("shelfEntries", () => {

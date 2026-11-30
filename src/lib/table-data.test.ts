@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { isTableAmount, parseTableFile, tableCsv, tableDelimiter, tableRowOrder } from "./table-data";
+import { isCsvFormula, isTableAmount, parseTableFile, tableCsv, tableDelimiter, tableRowOrder } from "./table-data";
 
 describe("table data", () => {
   it("parses quoted CSV, embedded newlines, escaped quotes, BOM, CRLF and leading zeroes", () => {
@@ -44,6 +44,13 @@ describe("table data", () => {
     expect(tableDelimiter("report.tsv")).toBe("\t");
     expect(tableDelimiter("report.csv.exe")).toBeNull();
     expect(tableDelimiter("report.xlsx")).toBeNull();
+  });
+});
+
+describe("isCsvFormula", () => {
+  it("flags formula-leading cells and spares plain numbers", () => {
+    for (const formula of ["=2+2", "+A1", "-1+1", "@SUM(A1)", "=HYPERLINK(\"x\")"]) expect(isCsvFormula(formula), formula).toBe(true);
+    for (const plain of ["-12.50", "+3", "-1e3", "12", "hello", ""]) expect(isCsvFormula(plain), plain).toBe(false);
   });
 });
 
