@@ -3,8 +3,9 @@
 #   irm https://raw.githubusercontent.com/SanthoshKumar020/SanRemes/main/install.ps1 | iex
 #
 # Checks for Node 24+ and pnpm, clones the repo when run outside a checkout,
-# installs dependencies, and starts the desktop app. On first run SanRemes asks
-# for a free Groq API key (console.groq.com, free tier, no card) — no Claude,
+# installs dependencies, and starts the desktop app. On first run SanRemes offers
+# GitHub Copilot first (sign in with GitHub in the app, free plan, no card); a free
+# Groq API key (console.groq.com, free tier, no card) works too — no Claude,
 # Codex or Grok subscription is needed.
 $ErrorActionPreference = "Stop"
 
@@ -63,6 +64,6 @@ pnpm install
 
 Write-Host ""
 Write-Host "Starting SanRemes..."
-Write-Host "First run: paste a free Groq API key when asked — get one at https://console.groq.com (free tier, no card)."
+Write-Host "First run: sign in with GitHub for Copilot's free plan when asked (no card) — or paste a free Groq API key from https://console.groq.com (free tier, no card)."
 Write-Host "To start it again later: cd $(Get-Location); pnpm dev:desktop"
 pnpm dev:desktop

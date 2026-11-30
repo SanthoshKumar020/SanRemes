@@ -8,12 +8,12 @@
 
 ## Origin
 
-SanRemes started as a fork of [OpenMausBot](https://github.com/milind-soni/OpenMausBot) by Milind Soni, open source under the [Apache License 2.0](LICENSE); upstream copyright and third-party attributions are kept in [NOTICE](NOTICE). It is now built by [Santo Square Automation](https://santo-square-automation.vercel.app) as the open-source edition: free model first (a free Groq API key at [console.groq.com](https://console.groq.com) gets you started — no Claude, Codex or Grok subscription needed), no enterprise layer, and one-click install via `install.sh` (macOS/Linux/WSL) or `install.ps1` (Windows). The upstream names and mascot are trademarks of Supamaus Software Private Limited and are not used in this project's branding.
+SanRemes started as a fork of [OpenMausBot](https://github.com/milind-soni/OpenMausBot) by Milind Soni, open source under the [Apache License 2.0](LICENSE); upstream copyright and third-party attributions are kept in [NOTICE](NOTICE). It is now built by [Santo Square Automation](https://santo-square-automation.vercel.app) as the open-source edition: free model first (GitHub Copilot's free plan — sign in with GitHub in the app, no card — gets you started; a free Groq API key at [console.groq.com](https://console.groq.com) works too — no Claude, Codex or Grok subscription needed), no enterprise layer, and one-click install via `install.sh` (macOS/Linux/WSL) or `install.ps1` (Windows). The upstream names and mascot are trademarks of Supamaus Software Private Limited and are not used in this project's branding.
 
 ![TypeScript](https://img.shields.io/badge/TypeScript-strict-3178C6?logo=typescript&logoColor=white)
 ![React](https://img.shields.io/badge/React-19-61DAFB?logo=react&logoColor=black)
 ![Electron](https://img.shields.io/badge/Electron-macOS%20%C2%B7%20Windows%20%C2%B7%20Ubuntu-2B2E3A?logo=electron&logoColor=9FEAF9)
-![Agents](https://img.shields.io/badge/agents-Groq%20%C2%B7%20Claude%20%C2%B7%20Codex-d97757)
+![Agents](https://img.shields.io/badge/agents-Copilot%20%C2%B7%20Groq%20%C2%B7%20Claude%20%C2%B7%20Codex-d97757)
 [![Release](https://img.shields.io/github/v/release/SanthoshKumar020/SanRemes?label=release&color=1084fe&cacheSeconds=300)](https://github.com/SanthoshKumar020/SanRemes/releases/latest)
 ![PRs](https://img.shields.io/badge/PRs-welcome-38d591)
 
@@ -34,8 +34,9 @@ independent, open-source project inspired by **Grok Bot** — it keeps the idea 
 a roster of bots you chat with, each with its own personality, memory of its thread, model, computer,
 and apps) and rebuilds it open, local-first, and on the agents you already have:
 
-- **Bring your own agents — or start free.** Bots run on a free Groq API key by default (gpt-oss-120b,
-  free tier, no card, no subscription), or on the `claude`, `codex`, and `grok` CLIs installed on your
+- **Bring your own agents — or start free.** Bots run on GitHub Copilot's free plan by default (sign in
+  with GitHub in the app, no card, no subscription), or on a free Groq API key (gpt-oss-120b,
+  free tier, no card), or on the `claude`, `codex`, and `grok` CLIs installed on your
   own machine — your existing logins and subscriptions, no new accounts, no proxy in the middle. Point
   any engine at a custom CLI binary (a versioned build or wrapper) in **Settings → Engines**.
 - **Local first.** One small harness server on `127.0.0.1` owns every agent process. Transcripts, keys, and
@@ -302,7 +303,8 @@ irm https://raw.githubusercontent.com/SanthoshKumar020/SanRemes/main/install.ps1
 ```
 
 The installer checks for Node 24+ and pnpm, installs dependencies, and starts the desktop app.
-On first run it asks for a free Groq API key — get one at
+On first run it offers GitHub Copilot first — sign in with GitHub in the app (free plan, no card).
+A free Groq API key works too — get one at
 [console.groq.com](https://console.groq.com) (free tier, no card). No Claude, Codex or Grok
 subscription is needed.
 
@@ -317,8 +319,8 @@ pnpm dev           # app → http://127.0.0.1:5199
 pnpm dev:desktop   # Electron shell; keep the two commands above running
 ```
 
-Requirements: **macOS, Windows, or Ubuntu 24.04 x64**, **Node 24+**, **pnpm**, and a free Groq API
-key — or at least one agent CLI ([`claude`](https://claude.com/claude-code),
+Requirements: **macOS, Windows, or Ubuntu 24.04 x64**, **Node 24+**, **pnpm**, and GitHub Copilot
+(free plan — sign in with GitHub in the app), a free Groq API key, or at least one agent CLI ([`claude`](https://claude.com/claude-code),
 [`codex`](https://github.com/openai/codex), or [`grok`](https://x.ai/cli)) installed and logged in.
 They appear in the model picker automatically.
 
