@@ -46,6 +46,19 @@ jobs:
         run: dbus-run-session -- xvfb-run -a pnpm smoke:cua-x11-input
       - name: Package from the verified offline CUA stage
         run: pnpm package:linux:offline
+      - name: "Gate: release hygiene (no maps, no plaintext secrets, fuses set)"
+        run: node scripts/check-release-hygiene.mjs --app release/linux-unpacked --platform linux
+      - name: Verify the packaged updater target
+        run: |
+          update=release/linux-unpacked/resources/app-update.yml
+          test -f "$update" || { echo "::error::missing $update"; exit 1; }
+          grep -Eq '^owner: SanthoshKumar020$' "$update" || { echo "::error::wrong update owner"; exit 1; }
+          grep -Eq '^repo: SanRemes$' "$update" || { echo "::error::wrong update repo"; exit 1; }
+          # while the build is unsigned, a publisherName makes
+          # electron-updater reject every update as untrusted
+          if grep -q "publisherName" "$update"; then
+            echo "::error::$update carries publisherName on an unsigned build"; exit 1
+          fi
       - name: Verify package contents and metadata
         run: node scripts/verify-linux-package.mjs
       - name: Match a normal Ubuntu package parent on the ephemeral runner
