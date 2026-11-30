@@ -67,7 +67,7 @@ export function VoiceSettings({
   const [deviceProvider, setDeviceProvider] = useState<RemoteVoiceProvider>(() => remoteVoiceProvider());
   const [deviceVoice, setDeviceVoice] = useState(() => remoteSystemVoice(bot.id));
   const usesLocalSystem = localSystemClient && deviceProvider === "system";
-  const provider = tts?.provider ?? "fish";
+  const provider = tts?.provider ?? "system";
   const searchable = (provider === "fish" || provider === "gemini") && !usesLocalSystem;
   const voiceSearch = searchable && provider !== "gemini" ? searchedQuery : "";
   const pickedVoice = searchable && provider !== "gemini" ? (bot.voice ?? "") : "";

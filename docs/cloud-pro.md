@@ -1481,8 +1481,8 @@ computers belong to this machine on every request.
 
 - **The person's own key always wins.** An included token is a fallback, used
   only while the person has no key of their own: none saved in Settings
-  (`box.token`, `tts.key`, `decider.key`, `decider.workersAiToken`) and no
-  `BOX_TOKEN`, `SANREMES_TTS_KEY`, `SANREMES_JEV_API_KEY` or `SANREMES_WORKERS_AI_TOKEN` in
+  (`box.token`, `decider.key`, `decider.workersAiToken`) and no
+  `BOX_TOKEN`, `SANREMES_JEV_API_KEY` or `SANREMES_WORKERS_AI_TOKEN` in
   the environment (for extraction, only a Workers AI token with its account ID
   counts: a Jev key does not read). Adding a key switches to it at
   once; removing it falls back to the included service again (for Boat, once
