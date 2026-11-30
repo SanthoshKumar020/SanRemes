@@ -10,10 +10,10 @@ function setup(overrides: Partial<ConnectorRoutesDeps["composio"]> = {}, refusal
     connectorAvailability: vi.fn(() => "configured" as const),
     listConnectorTools: vi.fn(async () => ({ gmail: [{ name: "GMAIL_SEND", description: "Send" }] })),
     connectionStatus: vi.fn(async () => ({ gmail: { connected: true, accounts: [] } })),
-    CURATED_SLUGS: ["gmail"],
-    authorizeService: vi.fn(async () => ({ started: true })),
-    removeAccount: vi.fn(async () => ({ removed: true })),
-    removeService: vi.fn(async () => ({ removed: true })),
+    CURATED_SLUGS: ["gmail"] as "gmail"[],
+    authorizeService: vi.fn(async () => ({ url: "https://example.invalid/auth" })),
+    removeAccount: vi.fn(async () => ({ removed: 1 })),
+    removeService: vi.fn(async () => ({ removed: 1 })),
     ...overrides,
   };
   const noteConnection = vi.fn();
@@ -91,7 +91,7 @@ describe("the Apps page's connector routes", () => {
     const { composio, noteConnection, connectionAdded, call } = setup();
     const { answer } = await call("POST", "/api/connectors/gmail/authorize", { alias: "work" });
     expect(answer![1]).toBe(200);
-    expect(answer![2]).toEqual({ started: true });
+    expect(answer![2]).toEqual({ url: "https://example.invalid/auth" });
     expect(composio.authorizeService).toHaveBeenCalledWith({}, "gmail", "work");
     expect(noteConnection).toHaveBeenCalledWith("added");
     expect(connectionAdded).toHaveBeenCalledWith("gmail", null);
