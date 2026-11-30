@@ -79,16 +79,19 @@ export function undoAllCsvDiff(): CsvDiffDecisions {
  * an accepted added row stays, an accepted removed row goes. A column the cleaning added and the person
  * did not accept leaves no trailing empty cell behind. */
 export function buildCsvTable(before: TextTable, after: TextTable, diff: CsvDiff, decisions: CsvDiffDecisions): TextTable {
-  const trim = (values: string[], cells: readonly CsvDiffCell[]): string[] => {
+  const trim = (values: string[], cells: readonly CsvDiffCell[], beforeRow: readonly string[], afterRow: readonly string[]): string[] => {
     const kept = [...values];
     while (kept.length > 0) {
-      const cell = cells[kept.length - 1]!;
-      if (cell.status === "changed" && !decisions.acceptedCells.has(cell.key)) kept.pop();
-      else break;
+      const column = kept.length - 1;
+      const cell = cells[column]!;
+      if (cell.status !== "changed") break;
+      const keptSide = decisions.acceptedCells.has(cell.key) ? afterRow : beforeRow;
+      if (column < keptSide.length) break;
+      kept.pop();
     }
     return kept;
   };
-  const headers = trim(diff.headers.map((cell) => (cell.status === "changed" && decisions.acceptedCells.has(cell.key) ? cell.after : cell.before)), diff.headers);
+  const headers = trim(diff.headers.map((cell) => (cell.status === "changed" && decisions.acceptedCells.has(cell.key) ? cell.after : cell.before)), diff.headers, before.headers, after.headers);
   const rows: string[][] = [];
   for (const row of diff.rows) {
     const index = row[0]!.row;
@@ -101,7 +104,7 @@ export function buildCsvTable(before: TextTable, after: TextTable, diff: CsvDiff
       if (!decisions.acceptedRemovedRows.has(index)) rows.push(row.map((cell) => cell.before));
       continue;
     }
-    rows.push(trim(row.map((cell) => (cell.status === "changed" && decisions.acceptedCells.has(cell.key) ? cell.after : cell.before)), row));
+    rows.push(trim(row.map((cell) => (cell.status === "changed" && decisions.acceptedCells.has(cell.key) ? cell.after : cell.before)), row, before.rows[index]!, after.rows[index]!));
   }
   return { headers, rows };
 }
