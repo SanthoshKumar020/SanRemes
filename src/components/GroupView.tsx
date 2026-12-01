@@ -86,6 +86,8 @@ import { RoomBulletin } from "./RoomBulletin";
 import { RoomHeader } from "./RoomHeader";
 import { useChatFindRequests, useChatFindShortcut } from "@/lib/chat-find";
 import { simpleRoomHeader } from "@/lib/room-panel";
+import { useTeamMeetingOpen } from "@/lib/room-panel";
+import { TeamMeetingView } from "./team-meeting/TeamMeetingView";
 
 export const RoomToolChip = memo(function RoomToolChip({ message, roomId, threadId, live = false }: { message: Message; roomId?: string; threadId?: string; live?: boolean; /** Drawn again in a new language. */ locale?: string }) {
   const bots = useStoreSelector((s) => s.bots), instances = useStoreSelector((s) => s.instances), dispatch = useStoreDispatch(), store = useStoreRef();
@@ -710,6 +712,7 @@ export function GroupView({ group, inForkPanel = false, bare = false }: { group:
   const threadSpeaker = threadSpeakerId ? members.find((b) => b.id === threadSpeakerId) : undefined;
   const setupPending = !remoteClient && roomNeedsSetup(group);
   const powerMode = usePowerMode();
+  const meetingOpen = useTeamMeetingOpen() === group.id;
   const simpleHeader = simpleRoomHeader({ power: powerMode, remoteClient, group, setupPending });
 
   const lastGroupMessage = group.messages.at(-1);
@@ -793,6 +796,8 @@ export function GroupView({ group, inForkPanel = false, bare = false }: { group:
 
   useEffect(() => setFolderOpen(false), [group.id]);
   useEffect(() => setMembersOpen(false), [group.id]);
+
+  if (meetingOpen) return <TeamMeetingView group={group} members={members} />;
 
   return (
     <main data-look="chat" className="relative flex h-full min-w-0 flex-1 flex-col bg-app">

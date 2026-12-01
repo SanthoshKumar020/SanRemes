@@ -33,7 +33,7 @@ export const SETTINGS_PLACES = [
   {"id":"sidebar-picture","path":"Settings → Appearance → In the sidebar → Sidebar picture","words":["wallpaper","background","sidebar image","picture","banner","image"]},
   {"id":"show-helper","path":"Settings → Appearance → In the sidebar → Show the helper in the sidebar","words":["helper","starter","default bot"]},
   {"id":"providers","path":"Settings → AI & models → Providers","words":["ollama","lm studio","local model","model providers","models","engines","claude","codex","sign in","subscription","cli","kimi","cursor","hidden providers","unhide"]},
-  {"id":"keys","path":"Settings → AI & models → Other services","words":["api keys","api key","keys","key","openai","anthropic","xai","openrouter","router","base url","mistral","groq","cerebras","deepseek","opencode","composio","elevenlabs"]},
+  {"id":"keys","path":"Settings → AI & models → Other services","words":["api keys","api key","keys","key","openai","anthropic","xai","openrouter","router","base url","mistral","groq","cerebras","deepseek","opencode","composio"]},
   {"id":"backup-model","path":"Settings → AI & models → Backup model → Automatic recovery","words":["backup model","fallback","recovery"],"power":true},
   {"id":"routing","path":"Settings → AI & models → Routing and extraction","words":["decision and extraction","decision","extraction","routing","who answers","jev","typesafe","cloudflare","workers ai"],"power":true},
   {"id":"images","path":"Settings → AI & models → Images","words":["image generation","images","generate","picture"],"power":true},

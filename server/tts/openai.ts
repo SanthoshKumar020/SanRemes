@@ -2,7 +2,7 @@ import WebSocket from "ws";
 import http from "node:http";
 import https from "node:https";
 import { OPENAI_VOICES, OPENAI_VOICE_ERRORS, type OpenAiVoiceErrorCode } from "../../shared/openai-voice.ts";
-import type { Audio, Voice } from "./elevenlabs.ts";
+import type { Audio, Voice } from "./voice-types.ts";
 
 export const OPENAI_VOICE_MODEL = "gpt-realtime-2.1-mini";
 const API = `wss://api.openai.com/v1/realtime?model=${OPENAI_VOICE_MODEL}`;

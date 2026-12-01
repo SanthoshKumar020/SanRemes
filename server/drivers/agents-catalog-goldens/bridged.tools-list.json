@@ -292,7 +292,6 @@
               "xaiApiKey",
               "boxToken",
               "opencodeGoApiKey",
-              "ttsKey",
               "geminiTtsKey",
               "fishAudioKey",
               "openaiImageApiKey",

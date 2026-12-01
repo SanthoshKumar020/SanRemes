@@ -33,7 +33,6 @@ const voices = [
 beforeEach(() => {
   vi.stubGlobal("localStorage", memoryStorage());
   vi.stubGlobal("window", {
-    ogb: { platform: "darwin", remoteClient: { active: true } },
     SpeechSynthesisUtterance: class {},
     speechSynthesis: { getVoices: () => voices },
   });
@@ -42,7 +41,7 @@ beforeEach(() => {
 afterEach(() => vi.unstubAllGlobals());
 
 describe("paired desktop voice preferences", () => {
-  it("defaults a paired Mac to its local installed voices", () => {
+  it("defaults to this computer's installed voices wherever speech synthesis exists", () => {
     expect(localSystemVoicesAvailable()).toBe(true);
     expect(remoteVoiceProvider()).toBe("system");
     expect(localSystemVoiceActive()).toBe(true);
@@ -63,13 +62,23 @@ describe("paired desktop voice preferences", () => {
     expect(remoteSystemVoice("bot-1")).toBe("com.apple.voice.samantha");
   });
 
-  it("never offers Mac voices on a Windows client", () => {
+  it("offers system voices on a Windows client too, with no remote client involved", () => {
     vi.stubGlobal("window", {
       ogb: { platform: "win32", remoteClient: { active: true } },
       SpeechSynthesisUtterance: class {},
       speechSynthesis: { getVoices: () => voices },
     });
+    expect(localSystemVoicesAvailable()).toBe(true);
+    expect(listLocalSystemVoices()).toEqual([
+      { id: "com.apple.voice.samantha", label: "Samantha", description: "en-US" },
+      { id: "com.apple.voice.daniel", label: "Daniel", description: "en-GB" },
+    ]);
+  });
+
+  it("offers nothing where speech synthesis is absent", () => {
+    vi.stubGlobal("window", {});
     expect(localSystemVoicesAvailable()).toBe(false);
     expect(listLocalSystemVoices()).toEqual([]);
+    expect(localSystemVoiceActive()).toBe(false);
   });
 });

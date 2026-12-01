@@ -101,14 +101,14 @@ describe("the keys page", () => {
     expect(expanded("ai")).toBe("true");
     expect(expanded("voice")).toBe("false");
     expect(rowsShown()).toContain("openai");
-    expect(rowsShown()).not.toContain("elevenlabs");
+    expect(rowsShown()).not.toContain("fishAudio");
   });
 
-  it("offers the Live calls service, OpenAI, Azure OpenAI, Fish Audio, Gemini, ElevenLabs or a custom endpoint, on the separate live key row", () => {
+  it("offers the Live calls service, OpenAI, Azure OpenAI, Fish Audio, Gemini or a custom endpoint, on the separate live key row", () => {
     setConfig({ ...fx.config, live: { configured: false, provider: "azure", voice: "", readTypedReplies: true, idleMinutes: 5 } });
     page();
     const select = row("liveKey")!.querySelector<HTMLSelectElement>("select")!;
-    expect([...select.options].map((option) => option.value)).toEqual(["openai", "azure", "fish", "gemini", "elevenlabs", "custom"]);
+    expect([...select.options].map((option) => option.value)).toEqual(["openai", "azure", "fish", "gemini", "custom"]);
     expect(select.value).toBe("azure");
     expect(row("liveKey")!.querySelector('input[type="url"]')).not.toBeNull();
   });
@@ -170,8 +170,8 @@ describe("the keys page", () => {
     type(field(), "typed-for-fish-audio");
     expect(field().value).toBe("typed-for-fish-audio");
 
-    flushSync(() => setConfig({ ...fx.config, live: { ...live, provider: "elevenlabs" } }));
-    expect(row("liveKey")!.textContent).toContain("ElevenLabs");
+    flushSync(() => setConfig({ ...fx.config, live: { ...live, provider: "gemini" } }));
+    expect(row("liveKey")!.textContent).toContain("Gemini");
     expect(field().value).toBe("");
   });
 
@@ -185,9 +185,9 @@ describe("the keys page", () => {
     paste(field(), "typed-for-fish-audio");
     expect(fx.api).toHaveBeenCalledWith("/api/config", expect.objectContaining({ body: JSON.stringify({ tts: { fishKey: "typed-for-fish-audio" } }) }));
 
-    flushSync(() => setConfig({ ...fx.config, live: { ...live, provider: "elevenlabs" } }));
+    flushSync(() => setConfig({ ...fx.config, live: { ...live, provider: "gemini" } }));
     await answered(() => answer({ ...fx.config }));
-    expect(row("liveKey")!.textContent).toContain("ElevenLabs");
+    expect(row("liveKey")!.textContent).toContain("Gemini");
     expect(row("liveKey")!.textContent).not.toContain("didn't stay saved");
     expect(fx.api).toHaveBeenCalledTimes(1);
   });

@@ -14,7 +14,6 @@ export const WORKSPACE_CREDENTIALS = [
   { section: "openaiCompat", field: "key", name: "openaiCompatApiKey", env: "OPENAI_COMPAT_API_KEY" },
   { section: "xai", field: "key", name: "xaiApiKey", env: "XAI_API_KEY" },
   { section: "box", field: "token", name: "boxToken", env: "BOX_TOKEN" },
-  { section: "tts", field: "key", name: "ttsKey", env: "SANREMES_TTS_KEY" },
   { section: "tts", field: "fishKey", name: "fishAudioKey", env: "SANREMES_FISH_AUDIO_API_KEY" },
   { section: "tts", field: "geminiKey", name: "geminiTtsKey", env: "SANREMES_GEMINI_API_KEY" },
   { section: "decider", field: "key", name: "jevApiKey", env: "SANREMES_JEV_API_KEY" },

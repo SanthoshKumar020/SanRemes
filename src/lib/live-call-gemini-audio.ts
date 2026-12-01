@@ -1,5 +1,5 @@
-// The microphone and speaker of a Gemini or ElevenLabs Live call: both take 16 kHz 16-bit PCM; Gemini answers with 24 kHz
-// 16-bit PCM, ElevenLabs at the rate its agent is set up for.
+// The microphone and speaker of a Gemini Live call: it takes 16 kHz 16-bit PCM; Gemini answers with 24 kHz
+// 16-bit PCM.
 const MIC_RATE = 16_000;
 const SPEAKER_RATE = 24_000;
 /** About 100 ms of microphone audio per message. */

@@ -1,5 +1,5 @@
 // The server address and model id are settings, not secrets (the server is the user's own machine): shown in full.
-import type { Audio, Voice } from "./elevenlabs.ts";
+import type { Audio, Voice } from "./voice-types.ts";
 
 export const DEFAULT_MODEL = "chatterbox-turbo";
 

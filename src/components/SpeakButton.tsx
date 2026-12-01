@@ -28,7 +28,7 @@ export function useSpeakAction({ text, botId, messageId, voiceId, tts, localVoic
   const mine = speech.messageId === messageId && speech.status !== "idle";
   const preparing = mine && speech.status === "preparing";
   const label = !configured
-    ? t((tts?.provider ?? "elevenlabs") === "elevenlabs" ? "chat.speak.needsKey" : "chat.speak.needsSetup")
+    ? t("chat.speak.needsSetup")
     : !ready
       ? t("chat.speak.needsVoice")
     : mine

@@ -263,7 +263,7 @@ describe("calling a bot off the Mac", () => {
   it("on This computer in the linux app with no Fish Audio key, the call is Live, Take turns asks for the key, and Live points to API keys", async () => {
     open(desktopApp("linux", "this-computer"));
     chat(THIS_COMPUTER);
-    expectTurnsDisabled("Add a Fish Audio or ElevenLabs key to take turns on calls. On this computer, Take turns hears you through Fish Audio or ElevenLabs speech-to-text. Add either key in Settings → AI & models → Other services.");
+    expectTurnsDisabled("Add a Fish Audio key to take turns on calls. On this computer, Take turns hears you through Fish Audio speech-to-text. Add the key in Settings → AI & models → Other services.");
     await firstLiveCall();
   });
 
@@ -284,7 +284,7 @@ describe("calling a bot off the Mac", () => {
     press(container.querySelector('[aria-label="Call mode"]'));
     const [turns] = menuItems();
     expect(turns?.hasAttribute("aria-disabled")).toBe(false);
-    expect(turns?.textContent).toContain("Fish Audio (or ElevenLabs, if that's the key you saved) turns what you say into text, so your voice goes there.");
+    expect(turns?.textContent).toContain("Fish Audio turns what you say into text, so your voice goes there.");
   });
 
   it.each([
@@ -351,7 +351,7 @@ describe("calling a bot off the Mac", () => {
       flushSync(() => root.render(null));
       roomHeader(THIS_COMPUTER);
       expect(callButton()?.getAttribute("aria-label"), `${platform} on This computer`)
-        .toBe(platform === "win32" ? "Call Standup" : "Add a Fish Audio or ElevenLabs key to take turns on calls");
+        .toBe(platform === "win32" ? "Call Standup" : "Add a Fish Audio key to take turns on calls");
       flushSync(() => root.render(null));
       roomHeader({ ...THIS_COMPUTER, savedKeys: { fishAudioKey: { configured: true } } } as AppState["config"]);
       expect(callButton()?.getAttribute("aria-label"), `${platform} with a key`).toBe("Call Standup");

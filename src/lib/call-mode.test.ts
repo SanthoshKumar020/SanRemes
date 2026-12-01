@@ -26,16 +26,6 @@ describe("call mode", () => {
     expect(callModeHint("turns")).toBe("You talk, then the bot answers in its own voice. Listening stays on this computer.");
   });
 
-  it("says the voice leaves this computer in Take turns once the person picked ElevenLabs to hear them", () => {
-    const chosen = { tts: { hearWith: "elevenlabs" }, savedKeys: { ttsKey: { configured: true } } } as unknown as ConfigStatus;
-    const dictation = { available: true, engine: "apple-speech", onDevice: true } as const;
-    cacheDesktopCapabilities({ ...initialDesktopCapabilities(), dictation });
-    expect(callModeHint("turns", { config: chosen })).toBe("You talk, then the bot answers in its own voice. ElevenLabs turns what you say into text, so your voice goes there.");
-    expect(callModeHint("turns", { config: { tts: {} } as unknown as ConfigStatus })).toBe(t("call.mode.turnsHint"));
-    cacheDesktopCapabilities({ ...initialDesktopCapabilities(), dictation: { ...dictation, available: false } });
-    expect(callModeHint("turns", { config: chosen })).toBe(t("call.mode.turnsHint"));
-  });
-
   it("says listening stays on a Windows computer unless a saved Fish Audio key does the hearing", () => {
     const dictation = { available: true, engine: "windows-speech", onDevice: true } as const;
     cacheDesktopCapabilities({ ...initialDesktopCapabilities(), dictation });

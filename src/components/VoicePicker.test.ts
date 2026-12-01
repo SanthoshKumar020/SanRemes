@@ -164,14 +164,14 @@ describe("VoicePicker", () => {
     expect(sheet()!.textContent).toContain("Try another name, or paste a link to the voice.");
   });
 
-  it("puts your own voices above the ElevenLabs library and says once what picking a library voice does", async () => {
+  it("puts your own voices above the shared library and says once what picking a library voice does", async () => {
     await mount({ voices: [LIBRARY, STUDIO], query: "ra" });
     await open();
 
     expect(options().map((row) => row.querySelector("span > span")!.textContent)).toEqual(["Studio Voice", "Library Rachel"]);
     const text = sheet()!.querySelector('[role="listbox"]')!.textContent!;
     expect(text.indexOf("Your voices")).toBeLessThan(text.indexOf("Studio Voice"));
-    expect(text.indexOf("ElevenLabs Voice Library")).toBeLessThan(text.indexOf("Library Rachel"));
+    expect(text.indexOf("Voice library")).toBeLessThan(text.indexOf("Library Rachel"));
     expect(text.match(/Picking one adds it to your voices\./g)).toHaveLength(1);
 
     await mount({ voices: [STUDIO], query: "stu" });

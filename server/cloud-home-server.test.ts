@@ -158,11 +158,11 @@ it.skipIf(process.platform === "win32")("rewrites the data folder of the compute
   expect(JSON.parse(readFileSync(join(dataDir, ".backups", "last-restore.json"), "utf8")).pathsRewritten).toBe(true);
 });
 
-it("offers the included computers, voice and decisions with no key, and never shows or saves their tokens", async () => {
+it("offers the included computers and decisions with no key, and never shows or saves their tokens", async () => {
   const status = await api("GET", "/api/config");
   expect(status.status).toBe(200);
   expect(status.body.box).toEqual({ configured: true, included: true });
-  expect(status.body.tts).toMatchObject({ configured: true, ready: true, provider: "elevenlabs", voice: "preset0voice0id", included: true });
+  expect(status.body.tts).toMatchObject({ configured: false, ready: false, provider: "system", voice: "" });
   expect(status.body.decider).toEqual({ provider: "jev", configured: true, included: true, enabled: true, jobs: { roomRouting: true } });
   const saved = readFileSync(join(home, ".sanremes", "config.json"), "utf8");
   for (const includedToken of includedTokens) {

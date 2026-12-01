@@ -1,6 +1,5 @@
 // One relay URL + token pair per included service:
 //   SANREMES_CLOUD_BOAT_URL    + SANREMES_CLOUD_BOAT_TOKEN     the Boat relay, ending in /api/box/v1
-//   SANREMES_CLOUD_VOICE_URL   + SANREMES_CLOUD_VOICE_TOKEN    the ElevenLabs relay, ending in /v1
 //   SANREMES_CLOUD_DECIDER_URL + SANREMES_CLOUD_DECIDER_TOKEN  the Jev relay, a Jev base URL
 //   SANREMES_CLOUD_AI_URL      + SANREMES_CLOUD_AI_TOKEN       the trial's Claude credit, an OpenAI-compatible base URL
 //   SANREMES_CLOUD_X_URL       + SANREMES_CLOUD_X_TOKEN        the X research relay (a desktop gets its own over the parent port)
@@ -10,8 +9,8 @@
 import { JEV_DEFAULT_BASE_URL } from "./decider/jev.ts";
 
 export const BOAT_API_DEFAULT = "https://boat.dev/api/v1";
-export const ELEVENLABS_API_DEFAULT = "https://api.elevenlabs.io/v1";
-/** Must also be on WORKSPACE_CREDENTIAL_ENV. */
+/** Must also be on WORKSPACE_CREDENTIAL_ENV. SANREMES_CLOUD_VOICE_TOKEN stays listed so startup still drops it from
+ * the environment, even though no included voice service reads it any more. */
 export const INCLUDED_TOKEN_ENV = ["SANREMES_CLOUD_BOAT_TOKEN", "SANREMES_CLOUD_VOICE_TOKEN", "SANREMES_CLOUD_DECIDER_TOKEN", "SANREMES_CLOUD_AI_TOKEN", "SANREMES_CLOUD_X_TOKEN", "SANREMES_CLOUD_HOSTING_TOKEN"] as const;
 
 export interface ServiceCredential {
@@ -23,7 +22,6 @@ export interface ServiceCredential {
 
 interface Included {
   boat: ServiceCredential | null;
-  voice: ServiceCredential | null;
   decider: ServiceCredential | null;
   ai: ServiceCredential | null;
   x: ServiceCredential | null;
@@ -38,7 +36,6 @@ function includedService(url: string | undefined, token: string | undefined): Se
 
 const includedFrom = (env: NodeJS.ProcessEnv): Included => ({
   boat: includedService(env.SANREMES_CLOUD_BOAT_URL, env.SANREMES_CLOUD_BOAT_TOKEN),
-  voice: includedService(env.SANREMES_CLOUD_VOICE_URL, env.SANREMES_CLOUD_VOICE_TOKEN),
   decider: includedService(env.SANREMES_CLOUD_DECIDER_URL, env.SANREMES_CLOUD_DECIDER_TOKEN),
   ai: trialCreditService(env.SANREMES_CLOUD_AI_URL, env.SANREMES_CLOUD_AI_TOKEN),
   x: includedService(env.SANREMES_CLOUD_X_URL, env.SANREMES_CLOUD_X_TOKEN),
@@ -82,15 +79,9 @@ function resolve(own: string | undefined, providerApi: string, included: Service
 }
 
 export const boatProviderApi = (env: NodeJS.ProcessEnv = process.env): string => env.SANREMES_BOAT_API || BOAT_API_DEFAULT;
-export const elevenLabsProviderApi = (env: NodeJS.ProcessEnv = process.env): string =>
-  env.SANREMES_ELEVENLABS_API || ELEVENLABS_API_DEFAULT;
 
 export function boatCredential(own: string | undefined, env: NodeJS.ProcessEnv = process.env): ServiceCredential | null {
   return resolve(own, boatProviderApi(env), (held ?? includedFrom(env)).boat);
-}
-
-export function voiceCredential(own: string | undefined, env: NodeJS.ProcessEnv = process.env): ServiceCredential | null {
-  return resolve(own, elevenLabsProviderApi(env), (held ?? includedFrom(env)).voice);
 }
 
 export function trialCreditCredential(env: NodeJS.ProcessEnv = process.env): ServiceCredential | null {

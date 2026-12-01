@@ -23,7 +23,7 @@ SanRemes. Do not copy that project's wording, file names or prompts into this sk
 - Your brand: colours, type, logo, and the words that must appear. Without a brand, the
   edit uses plain type and says so.
 - ffmpeg and ffprobe on the machine. HyperFrames where the composition is authored as HTML.
-- An ElevenLabs key, only when the edit needs generated sound effects or music. The edit
+- Free local sound only, when the edit needs generated sound effects or music — this computer's built-in voices or a local engine (VoiceStudio). The edit
   itself never needs a key.
 
 ## When to use this skill
