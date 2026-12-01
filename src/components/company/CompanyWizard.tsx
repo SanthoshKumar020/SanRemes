@@ -1,0 +1,339 @@
+import { useEffect, useRef, useState, type MouseEvent as ReactMouseEvent } from "react";
+import { createPortal } from "react-dom";
+import { Building2, Check, ChevronRight, ExternalLink, Users, X } from "lucide-react";
+import type { CompanyPackId, CompanyProposal, CompanyRecord } from "../../../shared/company";
+import { COMPANY_PACKS, buildProposal, companyDefaultName, companyPack, matchPack, toolRoles } from "@/lib/company";
+import { openTeamMeeting } from "@/lib/company-meeting";
+import { acceptCompany, activateCompany, connectAppUrl, createCompany } from "@/lib/company-client";
+import { preloadConnectedApps } from "@/lib/connected-apps";
+import { t } from "@/lib/i18n";
+import { openThread, useStore, api } from "@/state/store";
+import { useShowThreads } from "@/lib/thread-preferences";
+import { useModalDialog } from "@/hooks/use-modal-dialog";
+
+type Step = "goal" | "proposal" | "connect" | "done";
+
+/** Start a company: the goal, the Coordinator's proposal, the tools, then the
+ * room. Nothing starts before the person accepts the proposal. */
+export function CompanyWizard({ onClose, onStarted }: { onClose: () => void; onStarted?: (company: CompanyRecord) => void }) {
+  const { state, dispatch } = useStore();
+  const showThreads = useShowThreads();
+  const dialog = useRef<HTMLDivElement>(null);
+  useModalDialog(dialog, onClose);
+  const [step, setStep] = useState<Step>("goal");
+  const [goal, setGoal] = useState("");
+  const [name, setName] = useState("");
+  const [packId, setPackId] = useState<CompanyPackId | null>(null);
+  const [proposal, setProposal] = useState<CompanyProposal | null>(null);
+  const [company, setCompany] = useState<CompanyRecord | null>(null);
+  const [connected, setConnected] = useState<Record<string, boolean>>({});
+  const [connecting, setConnecting] = useState<string | null>(null);
+  const [starting, setStarting] = useState(false);
+  const [progress, setProgress] = useState("");
+  const [error, setError] = useState("");
+  const [doneGroupId, setDoneGroupId] = useState<string | null>(null);
+  const [doneThreadId, setDoneThreadId] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (step !== "connect" || !proposal) return;
+    let cancelled = false;
+    void preloadConnectedApps(true).then((inventory) => {
+      if (cancelled) return;
+      const next: Record<string, boolean> = {};
+      for (const entry of proposal.tools) next[entry.slug] = inventory.services[entry.slug]?.connected === true;
+      setConnected(next);
+    }).catch(() => {});
+    return () => { cancelled = true; };
+  }, [step, proposal]);
+
+  const pack = packId ? companyPack(packId) : null;
+  const toProposal = () => {
+    const trimmed = goal.trim();
+    if (!trimmed) {
+      setError(t("company.goalRequired"));
+      return;
+    }
+    const chosen = packId ?? matchPack(trimmed) ?? "software";
+    setPackId(chosen);
+    setProposal(buildProposal(trimmed, chosen));
+    setError("");
+    setStep("proposal");
+  };
+
+  const accept = async () => {
+    if (!proposal || !packId) return;
+    setStarting(true);
+    setError("");
+    try {
+      const created = await createCompany({ goal: goal.trim(), name: name.trim() || companyDefaultName(goal.trim(), packId), packId, proposal });
+      const accepted = await acceptCompany(created.id);
+      setCompany(accepted);
+      setStep("connect");
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : String(cause));
+    } finally {
+      setStarting(false);
+    }
+  };
+
+  const connect = async (slug: string) => {
+    setConnecting(slug);
+    setError("");
+    try {
+      const url = await connectAppUrl(slug);
+      window.open(url, "_blank", "noopener");
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : String(cause));
+    } finally {
+      setConnecting(null);
+    }
+  };
+
+  const refreshConnections = async () => {
+    if (!proposal) return;
+    try {
+      const inventory = await preloadConnectedApps(true);
+      const next: Record<string, boolean> = {};
+      for (const entry of proposal.tools) next[entry.slug] = inventory.services[entry.slug]?.connected === true;
+      setConnected(next);
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : String(cause));
+    }
+  };
+
+  /** Create the role bots and the room, then activate the company with the
+   * connections already made as grants for the roles that use each tool. */
+  const startTeam = async () => {
+    if (!company || !proposal || !pack) return;
+    setStarting(true);
+    setError("");
+    try {
+      const bots: Array<{ role: string; botId: string }> = [];
+      for (const role of proposal.roles) {
+        setProgress(t("company.startingRole", { role: role.role }));
+        const created = await api<{ bot?: { id: string } }>("/api/bots", {
+          method: "POST",
+          body: JSON.stringify({ name: role.role, title: role.focus, description: t("company.botDescription", { company: company.name, role: role.role }) }),
+        });
+        if (!created.bot?.id) throw new Error(t("company.botCreateFailed", { role: role.role }));
+        bots.push({ role: role.role, botId: created.bot.id });
+      }
+      setProgress(t("company.startingRoom"));
+      const room = await api<{ group?: { id: string; threadId: string } }>("/api/groups", {
+        method: "POST",
+        body: JSON.stringify({ name: company.name, memberIds: bots.map((entry) => entry.botId) }),
+      });
+      if (!room.group?.id) throw new Error(t("company.roomCreateFailed"));
+      const grants = proposal.tools
+        .filter((entry) => connected[entry.slug])
+        .map((entry) => ({ app: entry.slug, appLabel: entry.label, allowedRoles: toolRoles(pack, entry.slug) }));
+      const active = await activateCompany(company.id, { groupId: room.group.id, bots, connections: grants });
+      setCompany(active);
+      setDoneGroupId(room.group.id);
+      setDoneThreadId(room.group.threadId);
+      setStep("done");
+      onStarted?.(active);
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : String(cause));
+    } finally {
+      setStarting(false);
+      setProgress("");
+    }
+  };
+
+  const openRoom = () => {
+    if (!doneGroupId || !doneThreadId) return;
+    const firstBot = company?.bots[0]?.botId ?? "";
+    openThread(dispatch, { botId: firstBot, threadId: doneThreadId }, state, showThreads);
+    onClose();
+  };
+
+  const meetTeam = (event: ReactMouseEvent<HTMLElement>) => {
+    if (!doneGroupId) return;
+    openTeamMeeting(doneGroupId, event.currentTarget);
+    onClose();
+  };
+
+  return createPortal(
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4" onMouseDown={(event) => {
+      if (event.target === event.currentTarget && !starting) onClose();
+    }}>
+      <div ref={dialog} role="dialog" aria-modal="true" aria-labelledby="company-wizard-title" tabIndex={-1}
+        className="max-h-[90vh] w-full max-w-[520px] overflow-y-auto rounded-2xl border border-hairline/50 bg-panel p-5 text-ink shadow-2xl">
+        <div className="flex items-start justify-between gap-3">
+          <h2 id="company-wizard-title" className="flex items-center gap-2 text-[20px] font-semibold leading-7 tracking-[-0.01em]">
+            <Building2 size={18} aria-hidden="true" />
+            {t("company.startTitle")}
+          </h2>
+          <button type="button" aria-label={t("botSettings.simple.close")} onClick={onClose} disabled={starting}
+            className="flex size-8 shrink-0 items-center justify-center rounded-full text-ink-secondary hover:bg-ink/[0.06] hover:text-ink focus-visible:outline focus-visible:outline-2 focus-visible:outline-focus disabled:opacity-50">
+            <X size={16} aria-hidden="true" />
+          </button>
+        </div>
+
+        {error && (
+          <p role="alert" className="mt-3 rounded-lg border border-danger/40 bg-danger/5 px-3 py-2 text-[13px] leading-[18px] text-danger">{error}</p>
+        )}
+
+        {step === "goal" && (
+          <div className="mt-4 flex flex-col gap-4">
+            <div>
+              <label htmlFor="company-goal" className="text-[13px] font-medium leading-[18px] text-ink">{t("company.goalLabel")}</label>
+              <textarea id="company-goal" dir="auto" value={goal} rows={3} onChange={(event) => setGoal(event.target.value)}
+                placeholder={t("company.goalPlaceholder")}
+                className="mt-1 w-full rounded-lg border border-hairline bg-inset px-3 py-2 text-[15px] leading-[22px] text-ink placeholder:text-ink-tertiary focus-visible:outline focus-visible:outline-2 focus-visible:outline-focus" />
+            </div>
+            <div>
+              <label htmlFor="company-name" className="text-[13px] font-medium leading-[18px] text-ink">{t("company.nameLabel")}</label>
+              <input id="company-name" dir="auto" value={name} onChange={(event) => setName(event.target.value)}
+                placeholder={t("company.namePlaceholder")}
+                className="mt-1 w-full rounded-lg border border-hairline bg-inset px-3 py-2 text-[15px] leading-[22px] text-ink placeholder:text-ink-tertiary focus-visible:outline focus-visible:outline-2 focus-visible:outline-focus" />
+            </div>
+            <fieldset>
+              <legend className="text-[13px] font-medium leading-[18px] text-ink">{t("company.packLabel")}</legend>
+              <p className="mt-0.5 text-[12px] leading-4 text-ink-tertiary">{t("company.packHint")}</p>
+              <div className="mt-2 flex flex-col gap-2">
+                {COMPANY_PACKS.map((candidate) => {
+                  const matched = !packId && matchPack(goal) === candidate.id;
+                  const selected = (packId ?? matchPack(goal) ?? null) === candidate.id;
+                  return (
+                    <button key={candidate.id} type="button" aria-pressed={selected} onClick={() => setPackId(candidate.id)}
+                      className={`flex w-full items-start gap-3 rounded-xl border px-3 py-2 text-left focus-visible:outline focus-visible:outline-2 focus-visible:outline-focus ${selected ? "border-accent/50 bg-accent/5" : "border-hairline bg-card hover:bg-ink/[0.03]"}`}>
+                      <span className="min-w-0 flex-1">
+                        <span className="block text-[13px] font-medium leading-[18px] text-ink">
+                          {candidate.label}{matched ? ` · ${t("company.packMatched")}` : ""}
+                        </span>
+                        <span className="block text-[12px] leading-4 text-ink-secondary">{candidate.blurb}</span>
+                        <span className="mt-0.5 block text-[12px] leading-4 text-ink-tertiary">
+                          {candidate.roles.map((role) => role.role).join(" · ")}
+                        </span>
+                      </span>
+                      {selected && <Check size={16} aria-hidden="true" className="mt-0.5 shrink-0 text-accent" />}
+                    </button>
+                  );
+                })}
+              </div>
+            </fieldset>
+            <div className="flex justify-end">
+              <button type="button" className="ui-button ui-button-primary touch:min-h-10" onClick={toProposal} disabled={!goal.trim()}>
+                {t("company.seeProposal")}
+                <ChevronRight size={16} aria-hidden="true" />
+              </button>
+            </div>
+          </div>
+        )}
+
+        {step === "proposal" && proposal && pack && (
+          <div className="mt-4 flex flex-col gap-4">
+            <p className="text-[13px] leading-[18px] text-ink-secondary">{t("company.proposalIntro", { pack: pack.label })}</p>
+            <div>
+              <label htmlFor="company-mission" className="text-[13px] font-medium leading-[18px] text-ink">{t("company.missionLabel")}</label>
+              <textarea id="company-mission" dir="auto" value={proposal.mission} rows={2}
+                onChange={(event) => setProposal({ ...proposal, mission: event.target.value })}
+                className="mt-1 w-full rounded-lg border border-hairline bg-inset px-3 py-2 text-[15px] leading-[22px] text-ink focus-visible:outline focus-visible:outline-2 focus-visible:outline-focus" />
+            </div>
+            <div>
+              <p className="text-[13px] font-medium leading-[18px] text-ink">{t("company.teamLabel")}</p>
+              <ul className="mt-2 flex flex-col gap-1.5">
+                {proposal.roles.map((role, index) => (
+                  <li key={role.role} className="flex items-start gap-2 rounded-lg border border-hairline bg-card px-3 py-2">
+                    <Users size={15} aria-hidden="true" className="mt-0.5 shrink-0 text-ink-secondary" />
+                    <span className="min-w-0 flex-1">
+                      <span className="block text-[13px] font-medium leading-[18px] text-ink">{role.role}</span>
+                      <span className="block text-[12px] leading-4 text-ink-secondary">{role.focus}</span>
+                    </span>
+                    <button type="button" aria-label={t("company.removeRole", { role: role.role })} disabled={proposal.roles.length <= 1}
+                      onClick={() => setProposal({ ...proposal, roles: proposal.roles.filter((_, i) => i !== index) })}
+                      className="flex size-7 shrink-0 items-center justify-center rounded-full text-ink-secondary hover:bg-ink/[0.06] hover:text-ink focus-visible:outline focus-visible:outline-2 focus-visible:outline-focus disabled:opacity-50">
+                      <X size={14} aria-hidden="true" />
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            </div>
+            <div>
+              <p className="text-[13px] font-medium leading-[18px] text-ink">{t("company.toolsLabel")}</p>
+              <ul className="mt-2 flex flex-col gap-1.5">
+                {proposal.tools.map((entry) => (
+                  <li key={entry.slug} className="flex items-center gap-2 rounded-lg border border-hairline bg-card px-3 py-2">
+                    <span className="min-w-0 flex-1 text-[13px] leading-[18px] text-ink">{entry.label}</span>
+                    <span className="shrink-0 text-[12px] leading-4 text-ink-tertiary">{t(entry.required ? "company.toolRequired" : "company.toolOptional")}</span>
+                  </li>
+                ))}
+              </ul>
+            </div>
+            <div>
+              <label htmlFor="company-milestone" className="text-[13px] font-medium leading-[18px] text-ink">{t("company.milestoneLabel")}</label>
+              <input id="company-milestone" dir="auto" value={proposal.firstMilestone}
+                onChange={(event) => setProposal({ ...proposal, firstMilestone: event.target.value })}
+                className="mt-1 w-full rounded-lg border border-hairline bg-inset px-3 py-2 text-[15px] leading-[22px] text-ink focus-visible:outline focus-visible:outline-2 focus-visible:outline-focus" />
+            </div>
+            <div className="flex justify-between gap-2">
+              <button type="button" className="ui-button touch:min-h-10" onClick={() => setStep("goal")} disabled={starting}>{t("company.back")}</button>
+              <button type="button" className="ui-button ui-button-primary touch:min-h-10" onClick={() => void accept()} disabled={starting || !proposal.mission.trim() || !proposal.firstMilestone.trim()}>
+                {starting ? t("company.accepting") : t("company.acceptProposal")}
+              </button>
+            </div>
+          </div>
+        )}
+
+        {step === "connect" && proposal && company && (
+          <div className="mt-4 flex flex-col gap-4">
+            <p className="text-[13px] leading-[18px] text-ink-secondary">{t("company.connectIntro")}</p>
+            <ul className="flex flex-col gap-1.5">
+              {proposal.tools.map((entry) => {
+                const isConnected = connected[entry.slug] === true;
+                return (
+                  <li key={entry.slug} className="flex items-center gap-2 rounded-lg border border-hairline bg-card px-3 py-2">
+                    <span className="min-w-0 flex-1">
+                      <span className="block text-[13px] font-medium leading-[18px] text-ink">{entry.label}</span>
+                      <span className="block text-[12px] leading-4 text-ink-secondary">{t(entry.required ? "company.toolRequired" : "company.toolOptional")}</span>
+                    </span>
+                    {isConnected ? (
+                      <span className="flex shrink-0 items-center gap-1 text-[12px] font-medium leading-4 text-success">
+                        <Check size={14} aria-hidden="true" />{t("company.connected")}
+                      </span>
+                    ) : (
+                      <button type="button" className="ui-button ui-button-sm shrink-0 touch:min-h-10" disabled={connecting === entry.slug}
+                        onClick={() => void connect(entry.slug)}>
+                        {connecting === entry.slug ? t("company.connecting") : t("company.connectTool", { app: entry.label })}
+                        <ExternalLink size={14} aria-hidden="true" />
+                      </button>
+                    )}
+                  </li>
+                );
+              })}
+            </ul>
+            <p className="text-[12px] leading-4 text-ink-tertiary">{t("company.connectNote")}</p>
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <button type="button" className="ui-button ui-button-sm touch:min-h-10" onClick={() => void refreshConnections()}>{t("company.refreshConnections")}</button>
+              <button type="button" className="ui-button ui-button-primary touch:min-h-10" onClick={() => void startTeam()} disabled={starting}>
+                {starting ? (progress || t("company.starting")) : t("company.continueLimited")}
+              </button>
+            </div>
+          </div>
+        )}
+
+        {step === "done" && company && (
+          <div className="mt-4 flex flex-col gap-4">
+            <p className="text-[13px] leading-[18px] text-ink-secondary">{t("company.doneBody", { name: company.name })}</p>
+            <ul className="flex flex-col gap-1.5">
+              {company.bots.map((entry) => (
+                <li key={entry.botId} className="flex items-center gap-2 rounded-lg border border-hairline bg-card px-3 py-2">
+                  <Users size={15} aria-hidden="true" className="shrink-0 text-ink-secondary" />
+                  <span className="text-[13px] leading-[18px] text-ink">{entry.role}</span>
+                </li>
+              ))}
+            </ul>
+            <div className="flex flex-wrap gap-2">
+              <button type="button" className="ui-button ui-button-primary touch:min-h-10" onClick={openRoom}>{t("company.openRoom")}</button>
+              <button type="button" className="ui-button touch:min-h-10" onClick={meetTeam}>{t("company.meetTeam")}</button>
+              <button type="button" className="ui-button touch:min-h-10" onClick={onClose}>{t("company.close")}</button>
+            </div>
+          </div>
+        )}
+      </div>
+    </div>,
+    document.body,
+  );
+}

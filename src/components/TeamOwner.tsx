@@ -133,7 +133,8 @@ export function NeedsYouLine({ item, onOpened }: { item: NeedsYouItem; onOpened?
   const showThreads = useShowThreads();
   const botName = (botId: string) => state.bots.find((bot) => bot.id === botId)?.name ?? t("needsYou.aBot");
   const botId = "botId" in item ? item.botId : item.botIds[0]!;
-  const title = item.kind === "message" ? t("needsYou.message", { name: item.from })
+  const title = item.kind === "tool-request" ? t("company.toolRequestTitle", { app: item.appLabel, company: item.companyName })
+    : item.kind === "message" ? t("needsYou.message", { name: item.from })
     : item.kind === "question" ? t("needsYou.asking", { bot: botName(botId) }) : t("needsYou.fix", { bot: botName(botId) });
   const text = "text" in item ? item.text : "";
   return <button type="button" role="menuitem"
