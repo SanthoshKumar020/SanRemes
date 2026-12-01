@@ -68,9 +68,9 @@ export function AgentReachSettings() {
       <SettingRow title={t("settings.agentReach.statusTitle")}
         subtitle={reach?.available
           ? reach.version ? t("settings.agentReach.installed", { version: reach.version }) : t("settings.agentReach.installedNoVersion")
-          : t("settings.agentReach.notInstalled")} />
-      <SettingRow title={t("settings.agentReach.freeTitle")} subtitle={FREE_CHANNELS.map((channel) => channel.name).join(", ")} />
-      <SettingRow title={t("settings.agentReach.loginTitle")} subtitle={t("settings.agentReach.loginLine")} />
+          : t("settings.agentReach.notInstalled")}>{null}</SettingRow>
+      <SettingRow title={t("settings.agentReach.freeTitle")} subtitle={FREE_CHANNELS.map((channel) => channel.name).join(", ")}>{null}</SettingRow>
+      <SettingRow title={t("settings.agentReach.loginTitle")} subtitle={t("settings.agentReach.loginLine")}>{null}</SettingRow>
       {LOGIN_CHANNELS.map((channel) => (
         <SettingRow key={channel.id} title={channel.name}>
           <Switch
@@ -82,9 +82,9 @@ export function AgentReachSettings() {
           />
         </SettingRow>
       ))}
-      <SettingRow title={t("settings.agentReach.warnTitle")} subtitle={t("settings.agentReach.warnCookies")} />
-      <SettingRow title={t("settings.agentReach.warnUntrustedTitle")} subtitle={t("settings.agentReach.warnUntrusted")} />
-      <SettingRow title={t("settings.agentReach.warnReadOnlyTitle")} subtitle={t("settings.agentReach.warnReadOnly")} message={status} />
+      <SettingRow title={t("settings.agentReach.warnTitle")} subtitle={t("settings.agentReach.warnCookies")}>{null}</SettingRow>
+      <SettingRow title={t("settings.agentReach.warnUntrustedTitle")} subtitle={t("settings.agentReach.warnUntrusted")}>{null}</SettingRow>
+      <SettingRow title={t("settings.agentReach.warnReadOnlyTitle")} subtitle={t("settings.agentReach.warnReadOnly")} message={status}>{null}</SettingRow>
     </SettingsRows>
   );
 }
