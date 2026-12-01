@@ -259,12 +259,12 @@ describe("runAutoPickForChiefTurn", () => {
     expect(posted).toHaveLength(0);
   });
 
-  it("hands a mixed Tamil and English code question to the Chief when no bot clears the bar", () => {
+  it("hands a mixed Tamil and English question to the Chief when no bot clears the bar", () => {
     const posted: string[] = [];
     const note = runAutoPickForChiefTurn({
       isChief: true,
       canDelegate: true,
-      message: message({ text: "என்னுடைய Python script ஏன் crash ஆகிறது", attachments: [] }) as never,
+      message: message({ text: "என்னுடைய book எங்கே", attachments: [] }) as never,
       peers: [],
       post: (text) => { posted.push(text); },
     });

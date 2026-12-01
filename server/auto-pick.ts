@@ -496,6 +496,7 @@ export function autoPickMark(result: AutoPickResult): NonNullable<Message["autoP
     reasons: [...result.reasons],
     ...(candidate.installed ? { botId: candidate.id } : { templateId: candidate.id }),
   };
+}
 
 /** The instruction added to the Chief's prompt when the request is written in a language the keyword router cannot read: the Chief decides which bot fits it, or handles it directly. */
 export function autoPickLanguageNote(): string {
