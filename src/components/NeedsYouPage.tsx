@@ -13,6 +13,7 @@ import { useInboxActions, useInboxJump } from "./inbox/use-inbox-actions";
 import { InboxRowItem } from "./inbox/InboxRow";
 import { AttentionThreadRows, type AttentionThread } from "./SidebarBotActivity";
 import { NeedsYouLine } from "./TeamOwner";
+import { CompanyToolRequestCard } from "./company/CompanyToolRequestCard";
 
 export interface NeedsYouPageItems {
   rows: InboxRow[];
@@ -97,7 +98,9 @@ export function NeedsYouPage() {
               <section aria-label={t("needsYou.title")}>
                 <div role="list" aria-live="polite" data-needs-you-list className="flex flex-col gap-0.5">
                   {rest.map((row) => <InboxRowItem key={row.id} row={row} now={now} onOpen={open} onAction={run} />)}
-                  {fixes.map((item) => <NeedsYouLine key={`${item.kind}:${item.id}`} item={item} />)}
+                  {fixes.map((item) => item.kind === "tool-request"
+                    ? <CompanyToolRequestCard key={`${item.kind}:${item.id}`} item={item} />
+                    : <NeedsYouLine key={`${item.kind}:${item.id}`} item={item} />)}
                 </div>
               </section>
             )}

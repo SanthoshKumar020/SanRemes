@@ -41,7 +41,11 @@ export type NeedsYouItem =
   /** On a Team Cloud: a teammate tagged this person, or a bot passed them a message. `from` names who, and `fromEmail`
    * is that teammate's address when a person (not a bot) sent it; `messageId` is the line to open. It goes once they
    * open that conversation or write in it. */
-  | { kind: "message"; id: string; at: number; botId: string; threadId: string; messageId?: string; from: string; fromEmail?: string; text: string };
+  | { kind: "message"; id: string; at: number; botId: string; threadId: string; messageId?: string; from: string; fromEmail?: string; text: string }
+  /** A company bot blocked mid-work on a tool it does not have: the app, and
+   * what it was trying to do with it. Answered in Needs you with Connect,
+   * another way, or Skip — never a password. */
+  | { kind: "tool-request"; id: string; at: number; companyId: string; companyName: string; app: string; appLabel: string; botId: string; botIds: string[]; threadId: string; text: string; purpose: string };
 
 export interface TodayReport {
   since: number;
