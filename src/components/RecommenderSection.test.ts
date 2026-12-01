@@ -112,21 +112,20 @@ describe("RecommenderSection", () => {
     }
   });
 
-  it("Start is the one primary action and stays disabled with nothing to match", () => {
+  it("Start is a secondary action and stays disabled with nothing to match", () => {
     render();
-    const primary = host.querySelectorAll(".ui-button-primary");
-    expect(primary).toHaveLength(1);
-    const start = primary[0] as HTMLButtonElement;
+    expect(host.querySelectorAll(".ui-button-primary")).toHaveLength(0);
+    const start = host.querySelector("form button[type=submit]") as HTMLButtonElement;
     expect(start.textContent).toContain("Start");
     expect(start.disabled).toBe(true);
     typeQuery("zxqv jklm");
-    expect((host.querySelector(".ui-button-primary") as HTMLButtonElement).disabled).toBe(true);
+    expect((host.querySelector("form button[type=submit]") as HTMLButtonElement).disabled).toBe(true);
   });
 
   it("Start begins the top suggestion in a new chat", async () => {
     render();
     typeQuery("review my spending");
-    const start = host.querySelector(".ui-button-primary") as HTMLButtonElement;
+    const start = host.querySelector("form button[type=submit]") as HTMLButtonElement;
     expect(start.disabled).toBe(false);
     await act(async () => {
       click(start);

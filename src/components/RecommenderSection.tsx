@@ -54,7 +54,7 @@ export function RecommenderSection() {
               className="min-w-0 flex-1 bg-transparent text-[15px] text-ink placeholder:text-ink-tertiary focus:outline-none" />
           </div>
           <button type="submit" disabled={!top || systemBusyId === top.id}
-            className="ui-button ui-button-primary touch:min-h-12">
+            className="ui-button touch:min-h-12">
             {t("clarity.recommend.start")}
           </button>
         </form>

@@ -318,22 +318,36 @@ describe("HomeDashboard", () => {
     expect(sections.indexOf("recommender")).toBeLessThan(sections.indexOf("actions"));
   });
 
-  it("one primary action lives in the outcome box, the rest smaller and grouped under More actions", () => {
+  it("one primary action lives in the flagship, the rest smaller and grouped under More actions", () => {
     state = { ...state, bots: [makeBot()], selectedId: "bot-1" };
     render();
+    const sections = [...host.querySelectorAll("main [data-home-section]")].map((section) => section.getAttribute("data-home-section"));
+    expect(sections.indexOf("flagship")).toBeGreaterThanOrEqual(0);
+    expect(sections.indexOf("flagship")).toBeLessThan(sections.indexOf("recommender"));
+    expect(sections.indexOf("flagship")).toBeLessThan(sections.indexOf("actions"));
     const primary = host.querySelectorAll(".ui-button-primary");
     expect(primary).toHaveLength(1);
-    expect(primary[0]?.textContent).toContain("Start");
-    expect(primary[0]?.closest('[data-home-section="recommender"]')).not.toBeNull();
+    expect(primary[0]?.textContent).toContain("Start a company");
+    expect(primary[0]?.closest('[data-home-section="flagship"]')).not.toBeNull();
+    const flagship = host.querySelector('[data-home-section="flagship"]')!;
+    expect(flagship.textContent).toContain("Hire your team, connect their tools, put them to work, then meet the team.");
+    const recommender = host.querySelector('[data-home-section="recommender"]')!;
+    expect(recommender.querySelectorAll(".ui-button-primary")).toHaveLength(0);
     const actions = host.querySelector('[data-home-section="actions"]')!;
     expect(actions.querySelectorAll(".ui-button-primary")).toHaveLength(0);
     expect(actions.getAttribute("aria-label")).toBe("More actions");
-    expect(actions.querySelectorAll(".ui-button-sm")).toHaveLength(8);
+    expect(actions.querySelectorAll(".ui-button-sm")).toHaveLength(7);
     expect(actions.textContent).toContain("New chat");
     expect(actions.textContent).toContain("Find a bot");
     expect(actions.textContent).toContain("Install a team");
-    expect(actions.textContent).toContain("Start a company");
     expect(actions.textContent).toContain("Check approvals");
+    expect(actions.textContent).not.toContain("Start a company");
+  });
+
+  it("the flagship Start a company opens the company wizard", () => {
+    render();
+    click(button("Start a company"));
+    expect(document.body.textContent).toContain("What should this company do?");
   });
 
   it("explains the product in one line under the greeting", () => {

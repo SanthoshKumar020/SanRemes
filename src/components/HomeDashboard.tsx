@@ -316,6 +316,15 @@ export function HomeDashboard() {
           </section>
         )}
 
+        <section data-home-section="flagship" aria-label={t("company.startCompany")} className="rounded-xl border border-hairline bg-card p-5">
+          <h2 className="text-[17px] font-semibold leading-6 text-ink">{t("company.startCompany")}</h2>
+          <p className="mt-1 text-[13px] leading-[18px] text-ink-secondary">{t("home.flagship.body")}</p>
+          <button type="button" className="ui-button ui-button-lg ui-button-primary mt-4 w-full touch:min-h-12" onClick={() => setCompanyWizardOpen(true)}>
+            <Building2 size={16} aria-hidden="true" />
+            {t("company.startCompany")}
+          </button>
+        </section>
+
         <RecommenderSection />
 
         <section data-home-section="actions" aria-label={t("home.moreActions")}>
@@ -336,10 +345,6 @@ export function HomeDashboard() {
             <button type="button" className="ui-button ui-button-sm ui-button-pill touch:min-h-10" onClick={() => startChoice("create")}>
               <PenLine size={16} aria-hidden="true" />
               {t("clarity.home.createSomething")}
-            </button>
-            <button type="button" className="ui-button ui-button-sm ui-button-pill touch:min-h-10" onClick={() => setCompanyWizardOpen(true)}>
-              <Building2 size={16} aria-hidden="true" />
-              {t("company.startCompany")}
             </button>
             <button type="button" className="ui-button ui-button-sm ui-button-pill touch:min-h-10" onClick={() => dispatch({ type: "newBot" })}>
               <Plus size={16} aria-hidden="true" />
