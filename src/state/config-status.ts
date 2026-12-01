@@ -27,6 +27,8 @@ export interface ConfigStatus {
   /** X research comes with SanRemes Cloud plans: `included` while this server holds the plan's relay credential;
    * `unavailable` when the Admin said no to this desktop's paid sign-in. */
   xResearch?: { included: boolean; unavailable?: boolean };
+  /** Agent Reach, the free local research CLI: whether it is installed and which login channels the person opted in to. */
+  agentReach?: { available: boolean; version?: string; channels?: Record<string, boolean> };
   /** The built-in tool groups this workspace has, the ones a bot's Settings offer to turn off. */
   toolGroups?: ToolGroup[];
   /** The person's own treg key for research: configured or not, never the key. */

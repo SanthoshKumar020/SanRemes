@@ -20,7 +20,7 @@ import { HOSTING_TOOL_DEFINITIONS, HOSTING_TOOL_NAMES } from "./agents-hosting-t
 import { MEETING_TOOL_DEFINITIONS, MEETING_TOOL_NAMES } from "./agents-meeting-tools.ts";
 import { SANREMES_TOOL_DEFINITIONS } from "./agents-sanremes-tools.ts";
 import { PERSON_TOOL_DEFINITIONS } from "./agents-person-tools.ts";
-import { FREE_RESEARCH_TOOL_NAMES, RESEARCH_TOOL_DEFINITIONS, RESEARCH_TOOL_NAMES, X_TOOL_NAMES } from "./agents-research-tools.ts";
+import { AGENT_REACH_TOOL_DEFINITIONS, AGENT_REACH_TOOL_NAMES, FREE_RESEARCH_TOOL_NAMES, RESEARCH_TOOL_DEFINITIONS, RESEARCH_TOOL_NAMES, X_TOOL_NAMES } from "./agents-research-tools.ts";
 import { BATCH_RUNNER_TOOL } from "../batch-runner/batch-runner.ts";
 import { RUN_PYTHON_TOOL_DEFINITION } from "../python-sandbox/tool.ts";
 import { SHARE_TOOL_DEFINITIONS } from "./agents-share-tool.ts";
@@ -524,7 +524,7 @@ const TOOL_DEFINITIONS = [
       required: ["text"],
     },
   },
-  ...RESEARCH_TOOL_DEFINITIONS, ...HELPER_TOOL_DEFINITIONS, WHAT_CHANGED_TOOL_DEFINITION, BATCH_RUNNER_TOOL, RUN_PYTHON_TOOL_DEFINITION, ...IMAGE_TOOL_DEFINITIONS, ...MEETING_TOOL_DEFINITIONS, ...PERSON_TOOL_DEFINITIONS, ...DEVS_TOOL_DEFINITIONS, ...HOSTING_TOOL_DEFINITIONS, ...SHARE_TOOL_DEFINITIONS,
+  ...RESEARCH_TOOL_DEFINITIONS, ...AGENT_REACH_TOOL_DEFINITIONS, ...HELPER_TOOL_DEFINITIONS, WHAT_CHANGED_TOOL_DEFINITION, BATCH_RUNNER_TOOL, RUN_PYTHON_TOOL_DEFINITION, ...IMAGE_TOOL_DEFINITIONS, ...MEETING_TOOL_DEFINITIONS, ...PERSON_TOOL_DEFINITIONS, ...DEVS_TOOL_DEFINITIONS, ...HOSTING_TOOL_DEFINITIONS, ...SHARE_TOOL_DEFINITIONS,
   {
     name: "memory_update",
     description:
@@ -875,9 +875,10 @@ function catalogTools(profile: CatalogProfile) {
   const VOICE_READY_TOOLS = profile.voiceNotes
     ? SHAREABLE_TOOLS
     : SHAREABLE_TOOLS.filter((tool) => !VOICE_TOOL_NAMES.has(tool.name));
-  const RESEARCH_READY_TOOLS = VOICE_READY_TOOLS.filter((tool) => !RESEARCH_TOOL_NAMES.has(tool.name) ||
+  const RESEARCH_READY_TOOLS = VOICE_READY_TOOLS.filter((tool) => (!RESEARCH_TOOL_NAMES.has(tool.name) && !AGENT_REACH_TOOL_NAMES.has(tool.name)) ||
     FREE_RESEARCH_TOOL_NAMES.has(tool.name) ||
-    (profile.xResearch === true && (profile.research === true || X_TOOL_NAMES.has(tool.name))));
+    (profile.xResearch === true && (profile.research === true || X_TOOL_NAMES.has(tool.name))) ||
+    (profile.agentReach === true && AGENT_REACH_TOOL_NAMES.has(tool.name)));
   const ROLE_TOOLS = profile.chief
     ? RESEARCH_READY_TOOLS
     : RESEARCH_READY_TOOLS.filter((tool) => !CHIEF_ONLY_TOOL_NAMES.has(tool.name)).map((tool) => {

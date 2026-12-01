@@ -4,6 +4,7 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { AppConfig } from "./config.ts";
+import type { SkillSpectorScan } from "./skillspector.ts";
 
 // config.ts resolves DATA_DIR at import time, so point this suite at a scratch dir before any module loads.
 process.env.SANREMES_DATA_DIR = mkdtempSync(join(tmpdir(), "sanremes-skills-library-"));
@@ -257,5 +258,42 @@ describe("assignment resolution", () => {
     expect(withLibrary).toContain("library-skill");
     expect(withLibrary).toContain(JSON.stringify(join(library.skillsLibraryRoot(), "skills", "library-skill", "SKILL.md")));
     expect(withLibrary).toContain("own-skill");
+  });
+});
+
+describe("SkillSpector gate", () => {
+  const scan = (recommendation: "SAFE" | "CAUTION" | "DO_NOT_INSTALL"): SkillSpectorScan => ({
+    state: recommendation === "SAFE" ? "clean" : "findings",
+    scannedAt: "2026-12-01T00:00:00.000Z",
+    recommendation,
+    severity: "HIGH",
+    score: recommendation === "SAFE" ? 0 : recommendation === "CAUTION" ? 40 : 80,
+    blocking: recommendation === "DO_NOT_INSTALL",
+    findings: recommendation === "SAFE" ? [] : [{ severity: "HIGH", rule: "injection", message: "hidden instruction" }],
+    detail: "test scan",
+  });
+
+  it("refuses to approve a library skill whose scan says DO_NOT_INSTALL", () => {
+    const installed = library.installLibrarySkill({ name: "gate", instructions: SKILL("gate"), source: "local-test" });
+    expect("error" in installed).toBe(false);
+    const recorded = library.recordLibrarySkillScan("gate", scan("DO_NOT_INSTALL"));
+    expect("error" in recorded).toBe(false);
+    if (!("error" in recorded)) {
+      expect(recorded.skillspector?.state).toBe("findings");
+      expect(recorded.skillspector?.blocking).toBe(true);
+      expect(recorded.warnings.some((warning) => warning.startsWith("SkillSpector: "))).toBe(true);
+    }
+    expect(library.setLibrarySkillReviewState("gate", "approved")).toMatchObject({ error: expect.stringContaining("DO_NOT_INSTALL") });
+    expect(library.readSkillLibraryIndex()["gate"]?.reviewState).toBe("disabled");
+  });
+
+  it("approves a CAUTION scan with the warning kept", () => {
+    const installed = library.installLibrarySkill({ name: "gate-caution", instructions: SKILL("gate-caution"), source: "local-test" });
+    expect("error" in installed).toBe(false);
+    const recorded = library.recordLibrarySkillScan("gate-caution", scan("CAUTION"));
+    expect("error" in recorded).toBe(false);
+    if (!("error" in recorded)) expect(recorded.warnings.some((warning) => warning.includes("CAUTION"))).toBe(true);
+    expect(library.setLibrarySkillReviewState("gate-caution", "approved")).not.toHaveProperty("error");
+    expect(library.readSkillLibraryIndex()["gate-caution"]?.reviewState).toBe("approved");
   });
 });

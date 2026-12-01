@@ -1,4 +1,5 @@
 import { createHash } from "node:crypto";
+import { spawnSync } from "node:child_process";
 import { describe, expect, it, beforeEach, afterEach, vi } from "vitest";
 import {
   existsSync,
@@ -28,8 +29,10 @@ import {
   parseSkillMd,
   readSkillFile,
   readSkillReferences,
+  recordSkillScan,
   rejectStagedSkillWrite,
   removeSkill,
+  scanInstalledSkill,
   scanSkillText,
   setSkillEnabled,
   skillsSystemPrompt,
@@ -37,6 +40,7 @@ import {
   syncSkillLinks,
   undoSkillWrite,
 } from "./skills.ts";
+import type { SkillSpectorScan } from "./skillspector.ts";
 import { parseSkillSource } from "./skill-fetch.ts";
 import { ensureTaskWorkspaceWithSkills, syncTaskSkillLinks } from "./skill-task-links.ts";
 import { buildSystemPrompt } from "./system-prompt.ts";
@@ -1550,4 +1554,62 @@ describe("undo of a skill a bot wrote without a person", () => {
     expect(undoSkillWrite(bot, created)).toEqual({ stale: true });
     expect(readSkillFile(bot, "own-skill")).toContain("Second version.");
   });
+});
+
+describe("SkillSpector gate", () => {
+  const scan = (recommendation: "SAFE" | "CAUTION" | "DO_NOT_INSTALL"): SkillSpectorScan => ({
+    state: recommendation === "SAFE" ? "clean" : "findings",
+    scannedAt: "2026-12-01T00:00:00.000Z",
+    recommendation,
+    severity: "HIGH",
+    score: recommendation === "SAFE" ? 0 : recommendation === "CAUTION" ? 40 : 80,
+    blocking: recommendation === "DO_NOT_INSTALL",
+    findings: recommendation === "SAFE" ? [] : [{ severity: "HIGH", rule: "injection", message: "hidden instruction" }],
+    detail: "test scan",
+  });
+  const installGateSkill = () => installSkill(bot, "local-test", [{ path: "SKILL.md", content: SKILL("gate-skill") }]);
+
+  it("refuses to enable a skill whose scan says DO_NOT_INSTALL", () => {
+    expect("error" in installGateSkill()).toBe(false);
+    const recorded = recordSkillScan(bot, "gate-skill", scan("DO_NOT_INSTALL"));
+    expect("error" in recorded).toBe(false);
+    if (!("error" in recorded)) {
+      expect(recorded.skillspector?.state).toBe("findings");
+      expect(recorded.skillspector?.blocking).toBe(true);
+      expect(recorded.warnings.some((warning) => warning.startsWith("SkillSpector: "))).toBe(true);
+    }
+    expect(setSkillEnabled(bot, "gate-skill", true)).toMatchObject({ error: expect.stringContaining("DO_NOT_INSTALL") });
+    expect(listSkills(bot).find((skill) => skill.name === "gate-skill")?.enabled).toBe(false);
+  });
+
+  it("enables a skill whose scan says CAUTION, with the warning kept", () => {
+    expect("error" in installGateSkill()).toBe(false);
+    const recorded = recordSkillScan(bot, "gate-skill", scan("CAUTION"));
+    expect("error" in recorded).toBe(false);
+    if (!("error" in recorded)) {
+      expect(recorded.skillspector?.blocking).toBeUndefined();
+      expect(recorded.warnings.some((warning) => warning.includes("CAUTION"))).toBe(true);
+    }
+    expect(setSkillEnabled(bot, "gate-skill", true)).not.toHaveProperty("error");
+    expect(listSkills(bot).find((skill) => skill.name === "gate-skill")?.enabled).toBe(true);
+  });
+
+  it("enables an unscanned skill: a missing scanner never blocks", () => {
+    expect("error" in installGateSkill()).toBe(false);
+    const recorded = recordSkillScan(bot, "gate-skill", { state: "unscanned", scannedAt: "2026-12-01T00:00:00.000Z", blocking: false, findings: [], detail: "skillspector is not installed" });
+    expect("error" in recorded).toBe(false);
+    if (!("error" in recorded)) expect(recorded.skillspector?.state).toBe("unscanned");
+    expect(setSkillEnabled(bot, "gate-skill", true)).not.toHaveProperty("error");
+  });
+
+  it.skipIf(spawnSync("skillspector", ["--version"], { timeout: 5000 }).error === undefined)(
+    "records a skill as unscanned when the scanner is absent on this computer",
+    async () => {
+      expect("error" in installGateSkill()).toBe(false);
+      const result = await scanInstalledSkill(bot, "gate-skill");
+      expect(result.state).toBe("unscanned");
+      expect(listSkills(bot).find((skill) => skill.name === "gate-skill")?.skillspector?.state).toBe("unscanned");
+      expect(setSkillEnabled(bot, "gate-skill", true)).not.toHaveProperty("error");
+    },
+  );
 });

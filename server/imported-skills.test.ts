@@ -8,11 +8,12 @@ import { DATA_DIR, type AppConfig } from "./config.ts";
 import { createSkillsLibraryHost } from "./host/skills-library.ts";
 import {
   FIT_MAX_SKILLS, IMPORTED_CHANGED_WARNING, IMPORTED_SKILLS_DIR, importedSkillListings, importedSkillsFor, importedSkillsPrompt,
-  listedImportedSkills, nativeSkillFolders, readImportedSkillFile, setImportedSkillEnabled, storeImportedSkills, syncImportedSkillLinks, type ImportedSkillInput,
+  listedImportedSkills, nativeSkillFolders, readImportedSkillFile, readImportedSkills, recordImportedSkillScan, setImportedSkillEnabled, storeImportedSkills, syncImportedSkillLinks, type ImportedSkillInput,
 } from "./imported-skills.ts";
 import { skillCommandTurnText } from "../shared/skill-command.ts";
 import { ensureTaskWorkspaceWithSkills } from "./skill-task-links.ts";
 import { installSkill, setSkillEnabled } from "./skills.ts";
+import type { SkillSpectorScan } from "./skillspector.ts";
 import type { BotRecord, Store } from "./store.ts";
 import { noteTypedSend } from "./typed-sends.ts";
 import { ensureTaskWorkspace } from "./workspace.ts";
@@ -256,5 +257,38 @@ describe("skills brought in from this computer", () => {
     expect(listedImportedSkills(older, importedSkillsFor(older, new Set()), "sales")).toHaveLength(20);
     setImportedSkillEnabled(older, "tool-02", false);
     expect(listedImportedSkills(older, importedSkillsFor(older, new Set()), "sales")).toHaveLength(19);
+  });
+});
+
+describe("SkillSpector gate", () => {
+  const scan = (recommendation: "SAFE" | "CAUTION" | "DO_NOT_INSTALL"): SkillSpectorScan => ({
+    state: recommendation === "SAFE" ? "clean" : "findings",
+    scannedAt: "2026-12-01T00:00:00.000Z",
+    recommendation,
+    severity: "HIGH",
+    score: recommendation === "SAFE" ? 0 : recommendation === "CAUTION" ? 40 : 80,
+    blocking: recommendation === "DO_NOT_INSTALL",
+    findings: recommendation === "SAFE" ? [] : [{ severity: "HIGH", rule: "injection", message: "hidden instruction" }],
+    detail: "test scan",
+  });
+
+  it("records the scan beside an imported skill and shows its warning", () => {
+    const name = "gate-skill";
+    storeImportedSkills([input(name)]);
+    expect(recordImportedSkillScan(name, scan("DO_NOT_INSTALL"))).toBe(true);
+    const entry = readImportedSkills()[name];
+    expect(entry?.skillspector?.state).toBe("findings");
+    expect(entry?.skillspector?.blocking).toBe(true);
+    expect(entry?.warnings.some((warning) => warning.startsWith("SkillSpector: "))).toBe(true);
+    const listing = importedSkillListings(newBot(), new Set()).find((skill) => skill.name === name);
+    expect(listing?.skillspector?.blocking).toBe(true);
+    expect(listing?.warnings.some((warning) => warning.includes("DO_NOT_INSTALL"))).toBe(true);
+  });
+
+  it("records an unscanned skill without blocking it", () => {
+    const name = "gate-unscanned";
+    storeImportedSkills([input(name)]);
+    expect(recordImportedSkillScan(name, { state: "unscanned", scannedAt: "2026-12-01T00:00:00.000Z", blocking: false, findings: [], detail: "skillspector is not installed" })).toBe(true);
+    expect(readImportedSkills()[name]?.skillspector?.state).toBe("unscanned");
   });
 });

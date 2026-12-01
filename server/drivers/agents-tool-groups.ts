@@ -6,6 +6,7 @@ import { IMAGE_TOOL_NAMES } from "./agents-image-tools.ts";
 import { MEETING_TOOL_NAMES } from "./agents-meeting-tools.ts";
 import { PAGE_TOOL_NAMES } from "./agents-pages-tools.ts";
 import { RESEARCH_TOOL_NAMES } from "./agents-research-tools.ts";
+import { AGENT_REACH_TOOL_NAMES } from "./agents-research-tools.ts";
 import { SHARE_TOOL_NAMES } from "./agents-share-tool.ts";
 
 /** Each group's tools on the agents server, and the whole MCP servers (turn integrations) it stands for. */
@@ -21,7 +22,7 @@ export const TOOL_GROUP_MEMBERS: Readonly<Record<ToolGroup, { tools: ReadonlySet
  * Connected apps (`composio`) and the built-in browser (`browser`), which are whole servers. */
 export const OWN_SWITCH_TOOLS: Readonly<Record<"memory" | "research", ReadonlySet<string>>> = {
   memory: new Set(["memory_update", "memory_log"]),
-  research: RESEARCH_TOOL_NAMES,
+  research: new Set([...RESEARCH_TOOL_NAMES, ...AGENT_REACH_TOOL_NAMES]),
 };
 
 /** What every bot keeps: talking to the person and its team, its own setup, routines and waits, and its computer. */

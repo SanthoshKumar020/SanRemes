@@ -35,6 +35,7 @@ import {
 } from "./skill-storage.ts";
 import { workspaceDir } from "./workspace.ts";
 import { isSkillName, parseSkillMd, scanSkillText, SKILL_FILE_MAX_BYTES, type ParsedSkill } from "../shared/skill-md.ts";
+import { scanSkillWithSkillSpector, skillSpectorRecordSchema, skillspectorRecord, skillspectorWarning, type SkillSpectorRecord, type SkillSpectorScan } from "./skillspector.ts";
 
 export {
   DESCRIPTION_MAX,
@@ -63,6 +64,8 @@ export interface SkillManifestEntry {
   warnings: string[];
   skippedFiles: string[];
   referencesSha256?: string;
+  /** SkillSpector's pre-install gate: the last scan of this skill, when it ran. */
+  skillspector?: SkillSpectorRecord;
   /** An import's files beside SKILL.md, and skillFolderDigest over them. */
   files?: string[];
   filesSha256?: string;
@@ -97,6 +100,7 @@ const skillManifestEntrySchema = z.object({
   warnings: z.array(z.string()),
   skippedFiles: z.array(z.string()),
   referencesSha256: z.string().regex(/^[a-f0-9]{64}$/).optional(),
+  skillspector: skillSpectorRecordSchema.optional(),
   ...skillFolderRecordSchema,
   github: githubSkillOriginSchema.optional(),
   appliedStageId: z.string().optional(),
@@ -466,6 +470,7 @@ export interface SkillListing {
   skippedFiles: string[];
   files?: string[];
   github?: GitHubSkillOrigin;
+  skillspector?: SkillSpectorRecord;
 }
 
 function skillContentMatches(botId: string, name: string, entry: SkillManifestEntry): boolean {
@@ -574,10 +579,40 @@ export function setSkillEnabled(botId: string, name: string, enabled: boolean): 
   if (enabled && !skillContentMatches(botId, name, entry)) {
     return { error: "stored skill files changed after review — remove and import or learn it again" };
   }
+  if (enabled && entry.skillspector?.state === "findings" && entry.skillspector.blocking) {
+    return { error: "SkillSpector blocked this skill (DO_NOT_INSTALL) — fix the findings and import it again before enabling" };
+  }
   entry.enabled = enabled;
   writeManifest(botId, manifest);
   syncSkillLinks(botId);
   return skillListing(botId, name, entry);
+}
+
+/** The SkillSpector gate's verdict, written into the manifest beside the skill: its warnings carry the one-line
+ * outcome, so Bot Settings → Skills shows it without a new surface. */
+export function recordSkillScan(botId: string, name: string, scan: SkillSpectorScan): SkillListing | { error: string } {
+  if (!isSkillName(name)) return { error: "invalid skill name" };
+  const manifest = readManifest(botId);
+  const entry = manifest[name];
+  if (!entry) return { error: `no imported skill named "${name}"` };
+  entry.skillspector = skillspectorRecord(scan);
+  const line = skillspectorWarning(scan);
+  entry.warnings = [...entry.warnings.filter((warning) => !warning.startsWith("SkillSpector: ")), line];
+  writeManifest(botId, manifest);
+  return skillListing(botId, name, entry);
+}
+
+/** Scan an installed skill's folder and record the verdict, for the install and enable routes. A skill with no
+ * folder on disk reports the scan as failed without touching the manifest. */
+export async function scanInstalledSkill(botId: string, name: string): Promise<SkillSpectorScan> {
+  const entry = readManifest(botId)[name];
+  const directory = entry ? skillDirectory(botId, name, entry) : null;
+  if (!directory) {
+    return { state: "error", scannedAt: new Date().toISOString(), blocking: false, findings: [], detail: "the skill's folder could not be found." };
+  }
+  const scan = await scanSkillWithSkillSpector(directory);
+  recordSkillScan(botId, name, scan);
+  return scan;
 }
 
 function removeReviewedRevision(botId: string, revision: string, sha256: string, referencesSha256?: string): void {
