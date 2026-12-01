@@ -1,5 +1,5 @@
 import type { RefObject } from "react";
-import { ChevronRight, Pause, Plus, Search } from "lucide-react";
+import { ChevronRight, Pause, Plus, Search, Video } from "lucide-react";
 
 import { cn } from "@/lib/cn";
 import { roomContextWarnings } from "@/lib/context-warning";
@@ -7,7 +7,7 @@ import { effectiveDefaultResponder, jevRoomRoutingOn } from "@/lib/group-routing
 import { t } from "@/lib/i18n";
 import { normalizeState } from "@/lib/mascot";
 import { effectivePlace, placeLabelKey } from "@/lib/place";
-import { openRoomPanel } from "@/lib/room-panel";
+import { openRoomPanel, openTeamMeeting } from "@/lib/room-panel";
 import { chosenResponder, responderChoice, responderTitle } from "@/lib/room-responder";
 import { busyPlaceOf, roomSpeakerIds } from "@/lib/room-threads";
 import { formatTokens } from "@/lib/usage";
@@ -259,6 +259,17 @@ export function RoomHeader({
             isGroup
           />}
           {!setupPending && !feed && <ConversationTurnLimit group={group} />}
+          {!remoteClient && !setupPending && !group.dm && (
+            <button
+              type="button"
+              onClick={() => openTeamMeeting(group.id)}
+              title={t("teamMeeting.open")}
+              aria-label={t("teamMeeting.open")}
+              className="flex size-9 items-center justify-center rounded-full text-ink-secondary transition-colors hover:bg-ink/[0.06] hover:text-ink"
+            >
+              <Video size={16} aria-hidden="true" />
+            </button>
+          )}
           <RoomHeaderCallButton group={group} members={members} />
           <GroupUsageChip usage={group.usage} />
           {!remoteClient && !setupPending && !group.dm && <RoomWorkingFolderChip group={group} onToggle={onToggleFolder} />}

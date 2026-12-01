@@ -25,7 +25,7 @@ vi.mock("@/lib/analytics", () => ({ track: vi.fn() }));
 const { GroupView } = await import("./GroupView");
 const { RoomHeader } = await import("./RoomHeader");
 const { captionChrome } = await import("./DesktopCapabilities");
-const { closeRoomPanel, useRoomPanel } = await import("@/lib/room-panel");
+const { closeRoomPanel, closeTeamMeeting, useRoomPanel, useTeamMeetingOpen } = await import("@/lib/room-panel");
 
 const NAMES = ["Desk Manager", "Vendor Bench", "Job Board Sourcer", "Paperwork", "Phone Screener", "Matcher", "Interview Coordinator", "Submission Writer", "Timesheets"];
 const bots: Bot[] = NAMES.map((name, index) => ({
@@ -57,6 +57,7 @@ const CONTROLS = {
   find: 'aria-label="Find in conversation"',
   export: 'aria-label="Export conversation"',
   turnLimit: 'data-testid="conversation-turn-limit"',
+  meeting: 'aria-label="Team meeting"',
   usage: 'data-testid="group-usage-chip"',
   folder: 'title="Group working folder"',
   responder: 'aria-label="Default responder"',
@@ -166,5 +167,41 @@ describe("the Simple header's buttons", () => {
     const buttons = markup.match(/<button[^>]*>/g)!;
     expect(buttons).toHaveLength(2);
     for (const button of buttons) expect(button).toContain('style="-webkit-app-region:no-drag"');
+  });
+});
+
+describe("the Power header's Team meeting button", () => {
+  let host: HTMLDivElement;
+  let root: Root;
+  const opened = { id: null as string | null };
+  function MeetingProbe() {
+    opened.id = useTeamMeetingOpen();
+    return null;
+  }
+  const onOpenMembers = vi.fn();
+  const draw = () => flushSync(() => root.render([
+    createElement(RoomHeader, {
+      key: "header", group: room(), members: bots, simple: false, setupPending: false, remoteClient: false, findOpen: false,
+      onToggleFind: vi.fn(), onToggleFolder: vi.fn(), onOpenMembers, membersTriggerRef: { current: null },
+    }),
+    createElement(MeetingProbe, { key: "probe" }),
+  ]));
+  beforeEach(() => {
+    host = document.createElement("div");
+    document.body.append(host);
+    root = createRoot(host);
+  });
+  afterEach(() => {
+    flushSync(() => root.unmount());
+    host.remove();
+    closeTeamMeeting();
+  });
+
+  it("opens the team meeting from the header, without the Room panel", () => {
+    draw();
+    const button = host.querySelector<HTMLButtonElement>('[aria-label="Team meeting"]');
+    expect(button).not.toBeNull();
+    flushSync(() => button!.click());
+    expect(opened.id).toBe("desk");
   });
 });
