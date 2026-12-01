@@ -13,7 +13,7 @@ const bot = { id: "b1", name: "Ada", color: "blue" } as unknown as OutboundHoldB
 function record(over: Partial<MeetingRecord> = {}): MeetingRecord {
   return {
     id: "m-1", botId: "b1", botName: "Ada", threadId: "t1", owner: "b1", boxId: "bx", platform: "jitsi", url: "https://meet.jit.si/x", createdAt: 0,
-    phase: "in_meeting", joinedAt: 60_000, others: 2, attendees: ["Alice", "Bob"], lines: 1, seq: 4, speech: "eleven", questions: 0, ...over,
+    phase: "in_meeting", joinedAt: 60_000, others: 2, attendees: ["Alice", "Bob"], lines: 1, seq: 4, speech: "whisper", questions: 0, ...over,
   };
 }
 

@@ -69,8 +69,6 @@ describe("a bot's Live call voice in its voice settings", () => {
     expect(card()).toBeNull();
     render({ ...openAiLive, provider: "fish" });
     expect(card()).toBeNull();
-    render({ ...openAiLive, provider: "elevenlabs" });
-    expect(card()).toBeNull();
   });
 
   it("is not on a bot being created, whose defaults keep no call voice", () => {

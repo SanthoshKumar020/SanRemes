@@ -77,7 +77,7 @@ afterAll(async () => {
 
 describe("OpenAI readout", () => {
   it("uses only openai.key, leaves the default provider unchanged, and exposes no credentials", async () => {
-    const missing = { live: { key: "not-for-readout" }, tts: { provider: "openai" as const, key: "eleven", fishKey: "fish", voice: "marin" } };
+    const missing = { live: { key: "not-for-readout" }, tts: { provider: "openai" as const, fishKey: "fish", voice: "marin" } };
     expect(providerConfigured(missing)).toBe(false);
     expect(voiceReady(missing)).toBe(false);
     await expect(speak(missing, TEXT)).rejects.toMatchObject({ errorKey: "voice.openai.error.key" });
@@ -87,7 +87,7 @@ describe("OpenAI readout", () => {
     expect(voiceReady(cfg)).toBe(true);
     expect(await listVoices(cfg)).toEqual(OPENAI_VOICES.map((id) => ({ id, label: id[0]!.toUpperCase() + id.slice(1) })));
     expect(JSON.stringify(describeVoice(cfg))).not.toContain(KEY);
-    expect(describeVoice({}).provider).toBe("elevenlabs");
+    expect(describeVoice({}).provider).toBe("system");
   });
 
   it("sends only the exact segment, disables tools and microphone turns, and returns 24 kHz mono PCM WAV", async () => {

@@ -357,12 +357,12 @@ export class Speaker {
       utterance.onend = () => finish(true);
       utterance.onerror = (event) => {
         const interrupted = event.error === "canceled" || event.error === "interrupted";
-        finish(false, interrupted ? undefined : t("voice.error.macPlay"));
+        finish(false, interrupted ? undefined : t("voice.error.systemPlay"));
       };
       try {
         synth.speak(utterance);
       } catch {
-        finish(false, t("voice.error.macStart"));
+        finish(false, t("voice.error.systemStart"));
       }
     });
   }

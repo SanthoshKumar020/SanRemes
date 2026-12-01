@@ -23,12 +23,6 @@ export const CREDENTIAL_TARGETS = {
     placeholder: "Paste your OpenCode API key",
     helpUrl: "https://opencode.ai/docs/providers/",
   },
-  ttsKey: {
-    label: "ElevenLabs API key",
-    description: "Enables text-to-speech voices in calls.",
-    placeholder: "Paste your ElevenLabs API key",
-    helpUrl: "https://elevenlabs.io/app/settings/api-keys",
-  },
   geminiTtsKey: {
     label: "Gemini speech API key",
     description: "Generates spoken replies, voice notes and call speech with Gemini.",
@@ -134,7 +128,7 @@ export type CredentialConfig = {
   xai?: { key?: string };
   box?: { token?: string };
   opencodeGo?: { apiKey?: string };
-  tts?: { key?: string; fishKey?: string; geminiKey?: string };
+  tts?: { fishKey?: string; geminiKey?: string };
   imageGen?: { key?: string };
   composio?: { apiKey?: string };
   openai?: { key?: string };
@@ -190,8 +184,6 @@ export function credentialConfigPatch(id: ConfigCredentialTargetId, value: strin
       return { box: { token: value } };
     case "opencodeGoApiKey":
       return { opencodeGo: { apiKey: value } };
-    case "ttsKey":
-      return { tts: { key: value } };
     case "geminiTtsKey":
       return { tts: { geminiKey: value } };
     case "fishAudioKey":
@@ -232,8 +224,6 @@ export function credentialIsConfigured(config: CredentialConfig, id: CredentialT
       return Boolean(config.box?.token);
     case "opencodeGoApiKey":
       return Boolean(config.opencodeGo?.apiKey);
-    case "ttsKey":
-      return Boolean(config.tts?.key);
     case "geminiTtsKey":
       return Boolean(config.tts?.geminiKey);
     case "fishAudioKey":

@@ -6,7 +6,7 @@ import {
 } from "../shared/live-approval.ts";
 import { botCallVoice, clampAppend, commentaryChunks, geminiLiveVoice, LiveTranscript, SpokenLines } from "../shared/live-call.ts";
 import { signInWaits } from "../shared/sign-in-request.ts";
-import type { LiveCallRecord, LiveCallState, LiveClient, LiveElevenLabsTransport, LiveEndReason, LiveFishTransport, LiveGeminiTransport, LiveProvider } from "../shared/wire.ts";
+import type { LiveCallRecord, LiveCallState, LiveClient, LiveEndReason, LiveFishTransport, LiveGeminiTransport, LiveProvider } from "../shared/wire.ts";
 import { FISH_AGENT_VOICE } from "./live-fish.ts";
 import { LIVE_NEEDS_KEY, liveAuthHeaders, liveCallSummaryLine, liveProviderName, LiveSessionError, liveVoice, spokenHangUp, type LiveEndpoint } from "./live-call.ts";
 import { LIVE_CUSTOM_REFUSAL } from "./live-access.ts";
@@ -42,20 +42,17 @@ export interface LiveSocket {
 }
 
 export type LiveActivity = "idle" | "working" | "waiting";
-export type LiveSessionAnswer = { sessionId: string; sdp: string } | { sessionId: string; fish: LiveFishTransport } | { sessionId: string; gemini: LiveGeminiTransport }
-  | { sessionId: string; elevenlabs: LiveElevenLabsTransport };
+export type LiveSessionAnswer = { sessionId: string; sdp: string } | { sessionId: string; fish: LiveFishTransport } | { sessionId: string; gemini: LiveGeminiTransport };
 export type LiveCallStarted =
-  | { call: LiveCallState; sdp: string; fish?: undefined; gemini?: undefined; elevenlabs?: undefined }
-  | { call: LiveCallState; sdp?: undefined; fish: LiveFishTransport; gemini?: undefined; elevenlabs?: undefined }
-  | { call: LiveCallState; sdp?: undefined; fish?: undefined; gemini: LiveGeminiTransport; elevenlabs?: undefined }
-  | { call: LiveCallState; sdp?: undefined; fish?: undefined; gemini?: undefined; elevenlabs: LiveElevenLabsTransport };
+  | { call: LiveCallState; sdp: string; fish?: undefined; gemini?: undefined }
+  | { call: LiveCallState; sdp?: undefined; fish: LiveFishTransport; gemini?: undefined }
+  | { call: LiveCallState; sdp?: undefined; fish?: undefined; gemini: LiveGeminiTransport };
 export const LIVE_FISH_NEEDS_APP = "Live calls through Fish Audio work in the desktop app or a web browser, not in the phone app yet.";
 export const LIVE_GEMINI_NEEDS_APP = "Live calls through Gemini work in the desktop app or a web browser, not in the phone app yet.";
-export const LIVE_ELEVENLABS_NEEDS_APP = "Live calls through ElevenLabs work in the desktop app or a web browser, not in the phone app yet.";
 
-/** Fish Audio, Gemini and ElevenLabs calls are relayed: the client holds the provider's session and reports what it heard. */
-export function relayedProvider(provider: LiveProvider | undefined): "fish" | "gemini" | "elevenlabs" | null {
-  return provider === "fish" || provider === "gemini" || provider === "elevenlabs" ? provider : null;
+/** Fish Audio and Gemini calls are relayed: the client holds the provider's session and reports what it heard. */
+export function relayedProvider(provider: LiveProvider | undefined): "fish" | "gemini" | null {
+  return provider === "fish" || provider === "gemini" ? provider : null;
 }
 export type LiveSendResult = { kind: "started" | "steered"; messageId: string } | { kind: "queued"; queueId: string };
 export type LiveRespondResult = { ok: true } | { ok: false; error: string };
@@ -78,8 +75,7 @@ export interface LiveCallDeps {
   /** The same for the relayed providers, where the harness hears the call only through its client's reports. Required too. */
   fishRefusal(auth: RequestAuth): string | null;
   geminiRefusal(auth: RequestAuth): string | null;
-  elevenlabsRefusal(auth: RequestAuth): string | null;
-  /** `sdp` is "" on relayed calls, which answer with `fish`, `gemini` or `elevenlabs` instead of an SDP answer. */
+  /** `sdp` is "" on relayed calls, which answer with `fish` or `gemini` instead of an SDP answer. */
   createSession(input: { key: string; endpoint: LiveEndpoint; sdp: string; botId: string; threadId: string; voice: string }): Promise<LiveSessionAnswer>;
   openSocket(url: string, key: string, endpoint: LiveEndpoint): LiveSocket;
   attachUrl(sessionId: string, endpoint: LiveEndpoint): string;
@@ -196,14 +192,14 @@ export class LiveCallController {
     if (limited) {
       const refusal = limited === "azure" ? this.deps.azureRefusal(input.auth) : limited === "custom" ? this.deps.azureRefusal(input.auth) && LIVE_CUSTOM_REFUSAL
         : limited === "fish" ? this.deps.fishRefusal(input.auth)
-        : limited === "gemini" ? this.deps.geminiRefusal(input.auth) : this.deps.elevenlabsRefusal(input.auth);
+        : this.deps.geminiRefusal(input.auth);
       if (refusal) {
         this.deps.log(`[live] call refused bot=${input.botId} client=${input.client} provider=${limited}`);
         throw new LiveSessionError(refusal, 403);
       }
     }
     const relayed = limited === "azure" || limited === "custom" ? null : limited;
-    if (relayed && (input.client === "ios" || input.client === "android")) throw new LiveSessionError(relayed === "fish" ? LIVE_FISH_NEEDS_APP : relayed === "gemini" ? LIVE_GEMINI_NEEDS_APP : LIVE_ELEVENLABS_NEEDS_APP, 400);
+    if (relayed && (input.client === "ios" || input.client === "android")) throw new LiveSessionError(relayed === "fish" ? LIVE_FISH_NEEDS_APP : LIVE_GEMINI_NEEDS_APP, 400);
     if (!relayed && !input.sdp) throw new LiveSessionError("The call request was not valid.", 400);
     if (this.call && this.call.state.status !== "ended") throw new LiveCallBusyError({ ...this.call.state });
     if (input.device && this.revokedDevices.has(input.device)) throw new LiveCallSignedOutError();
@@ -251,7 +247,6 @@ export class LiveCallController {
     const state = { ...call.state };
     if ("fish" in session) return { call: state, fish: session.fish };
     if ("gemini" in session) return { call: state, gemini: session.gemini };
-    if ("elevenlabs" in session) return { call: state, elevenlabs: session.elevenlabs };
     return { call: state, sdp: session.sdp };
   }
 

@@ -1,7 +1,8 @@
 # Voice in SanRemes
 
-Historical decision doc, 2026-08-14. It records the original ElevenLabs-only
-shape; the current product also supports Fish Audio, built-in Mac voices, and
+Historical decision doc, 2026-08-14. It records the original hosted-voice-only
+shape; the current product reads replies aloud free with this computer's built-in
+voices, and also supports Fish Audio, built-in system voices, and
 local Chatterbox. See the current [voice guide](../apps/docs/content/docs/features/voice-and-memory.mdx).
 
 ## Shape
@@ -9,19 +10,19 @@ local Chatterbox. See the current [voice guide](../apps/docs/content/docs/featur
 ```
 Renderer (src/)                        Harness (server/)
 ├── lib/tts/index.ts   the speaker     ├── tts/speech-text.ts  markdown → speakable
-│     queue · prefetch · interrupt     └── tts/elevenlabs.ts   verify · voices · synthesize
+│     queue · prefetch · interrupt     └── tts/   verify · voices · synthesize
 └── components/CallView.tsx
       Apple STT endpointing            POST /api/tts/prepare → utterances
                                        POST /api/tts/speak   → mp3 bytes
 ```
 
-One voice provider: **ElevenLabs, bring your own key**. No local model, no
-second provider, no fallback ladder — if there is no key, voice is off and the
-buttons say so.
+Reading aloud is free: this computer's built-in voices speak replies with no key,
+no account, and no server round trip. Hosted voices stay bring-your-own-key — no
+key, no hosted voice, and the buttons say so.
 
 ## Why the key stays on the harness
 
-The renderer never talks to ElevenLabs. `GET /api/config` reports
+The renderer never talks to a hosted voice service. `GET /api/config` reports
 configured-or-not booleans and nothing else, which is the same rule every other
 credential follows, and it is worth more than a saved round trip. So the app
 asks the harness for audio and the harness holds the key.
@@ -89,7 +90,7 @@ hand real work to specialists with `coordinate_bots` — no new machinery requir
 | Piper | Same complaint, one tier up |
 | Kokoro-82M in the renderer | Genuinely good and free, but it is a second provider, a 2.2MB chunk, an ONNX runtime and a first-run model download. Simplicity won. |
 | Cartesia | Cheaper and faster to first byte, but a second provider earns its keep only once one is not enough |
-| ElevenLabs Agents | Its custom-LLM `cascade_timeout_seconds` maxes at 15s and agent turns exceed that; it also wants to own turn-taking and tool calls, which is what the harness owns |
+| A hosted agent runtime | Its custom-LLM `cascade_timeout_seconds` maxes at 15s and agent turns exceed that; it also wants to own turn-taking and tool calls, which is what the harness owns |
 | OpenAI Realtime / Gemini Live (speech-to-speech) | They replace the brain, and the brain being Claude Code on your own machine *is* the product. (Later: GPT-Live's *client delegation* keeps the bot as the brain, so it became the optional Live call mode — see `server/live-call.ts`.) |
 
 ## Known gaps
@@ -105,7 +106,7 @@ hand real work to specialists with `coordinate_bots` — no new machinery requir
   or the desktop app, runs the same code, but no Live call has been made end
   to end on a real Cloud yet.
 - **Rooms don't speak yet**, though per-bot voices already exist (`bot.voice`).
-- **No spend meter.** ElevenLabs bills per character. Auto-speak is off by
+- **No spend meter.** Hosted voices bill per character; the built-in system voices cost nothing. Auto-speak is off by
   default partly for that reason, but the app should eventually show usage.
 - **No voice barge-in** — see half-duplex above.
 

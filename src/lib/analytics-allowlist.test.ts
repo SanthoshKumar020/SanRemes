@@ -77,21 +77,22 @@ describe("app, role and key lists", () => {
     expect(rows).toEqual({
       openai: "openai", anthropic: "anthropic", xai: "xai", openrouter: "openrouter", mistral: "mistral", cerebras: "cerebras", groq: "groq",
       greenference: "greenference", modelgo: "modelgo", meta: "meta", deepseek: "deepseek", opencodeGo: "opencode_go", openaiCompat: "openai_compat", liveKey: "openai_live",
-      elevenlabs: "elevenlabs", fishAudio: "fish_audio", geminiTts: "gemini_tts", box: "boat", composio: "composio", treg: "treg", jev: "jev",
+      fishAudio: "fish_audio", geminiTts: "gemini_tts", box: "boat", composio: "composio", treg: "treg", jev: "jev",
       openrouterHelper: "openrouter_decider", imageOpenai: "openai_image", postiz: "postiz",
     });
     for (const provider of Object.values(rows)) expect(KEY_PROVIDER).toContain(provider);
   });
 
   it("names a provider for every credential a bot can ask for in chat, and nothing else", () => {
+    // ttsKey has no provider word: the desktop still stores it, but the client no longer offers its key.
     const expected = {
-      boxToken: "boat", xaiApiKey: "xai", opencodeGoApiKey: "opencode_go", ttsKey: "elevenlabs", fishAudioKey: "fish_audio", geminiTtsKey: "gemini_tts",
+      boxToken: "boat", xaiApiKey: "xai", opencodeGoApiKey: "opencode_go", fishAudioKey: "fish_audio", geminiTtsKey: "gemini_tts",
       openaiImageApiKey: "openai_image",
       onePasswordToken: "onepassword", composioApiKey: "composio", openaiApiKey: "openai", anthropicApiKey: "anthropic",
       openrouterApiKey: "openrouter", mistralApiKey: "mistral", cerebrasApiKey: "cerebras", groqApiKey: "groq", greenferenceApiKey: "greenference", modelgoApiKey: "modelgo", metaApiKey: "meta",
       deepseekApiKey: "deepseek",
     };
-    expect(Object.keys(expected).sort()).toEqual(Object.keys(CREDENTIAL_TARGETS).sort());
+    expect(Object.keys(expected).sort()).toEqual(Object.keys(CREDENTIAL_TARGETS).filter((key) => key !== "ttsKey").sort());
     for (const [target, provider] of Object.entries(expected)) expect(credentialProvider(target)).toBe(provider);
     for (const value of HOSTILE) expect(credentialProvider(value)).toBe("other");
   });

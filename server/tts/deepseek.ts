@@ -1,7 +1,7 @@
 // DeepSeek speech, per https://api-docs.deepseek.com/guides/tts/ and https://api-docs.deepseek.com/guides/asr/.
 import { z } from "zod";
 import { DEEPSEEK_VOICES, type DeepSeekVoice } from "../../shared/deepseek-voice.ts";
-import type { Audio, Voice } from "./elevenlabs.ts";
+import type { Audio, Voice } from "./voice-types.ts";
 
 const API = (process.env.SANREMES_DEEPSEEK_SPEECH_API || "https://api.deepseek.com/v1").replace(/\/+$/, "");
 /** DeepSeek TTS takes at most 10,000 characters; at four UTF-8 bytes each that stays under its 64 KiB body limit. */

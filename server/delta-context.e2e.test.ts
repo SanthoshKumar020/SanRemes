@@ -499,11 +499,11 @@ it("keeps the person's request on work handed on after a card answer, on the roo
   // Round one settles first: a line sent into that owed resume would be folded into it.
   await f.wait();
 
-  f.plan[f.chief.id] = ask("late-card", "CARD_TWO_BRIEF check the team", "ttsKey");
+  f.plan[f.chief.id] = ask("late-card", "CARD_TWO_BRIEF check the team", "fishAudioKey");
   await f.send("PERSON_CARD_TWO please tidy the team again");
   const late = await card();
   await f.idle();
-  f.plan[f.chief.id] = { reply: "Hi", byPrompt: ask("late-card", "CARD_TWO_BRIEF check the team", "ttsKey").byPrompt };
+  f.plan[f.chief.id] = { reply: "Hi", byPrompt: ask("late-card", "CARD_TWO_BRIEF check the team", "fishAudioKey").byPrompt };
   await f.send("PERSON_LATER just say hi");
   await f.idle();
   await answer(late, "dismiss");

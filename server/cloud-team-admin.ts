@@ -47,9 +47,8 @@ export interface TeamAdminSummary {
   apps: { available: boolean; services: ({ slug: string; status: string; accounts: { id: string; alias: string | null; status: string; health?: ConnectionHealthWord }[] } & ConnectionStatus)[] };
   /** `expiresAt`: when the server's sign-in ends for good, for a sign-in that expires and that nothing can refresh. */
   mcp: ({ name: string; transport: "http" | "sse" | "stdio"; host: string | null; enabled: boolean; signedIn: boolean | null; secrets: string[]; expiresAt?: string } & ConnectionStatus)[];
-  /** The team's own service keys, set or not: treg (X research) and voice (ElevenLabs). `included`: the Cloud's own voice
-   * serves the team while no key of its own is set. */
-  keys: { id: "treg" | "voice"; configured: boolean; included?: true }[];
+  /** The team's own service keys, set or not: treg (X research). */
+  keys: { id: "treg"; configured: boolean }[];
   ai: {
     keys: { id: "anthropic" | "openai" | "openrouter"; configured: boolean }[];
     engines: { id: string; name: string; authenticated: boolean; account: { email: string | null; organization: string | null; method: "login" | "api-key" | null } | null }[];
@@ -71,7 +70,6 @@ export function teamAdminSummary(input: {
   apps: Record<string, ConnectorServiceState> | null;
   mcp: readonly ListedMcp[];
   status: Record<string, unknown>;
-  voice: { key: boolean; included: boolean };
   engines: readonly { instanceId: string; name: string; snapshot: ProviderSnapshot | undefined | null }[];
 }): TeamAdminSummary {
   const configured = (id: string) => Boolean((input.status[id] as { configured?: unknown } | undefined)?.configured);
@@ -94,7 +92,7 @@ export function teamAdminSummary(input: {
       signedIn: server.auth === undefined ? null : server.auth === "signed-in",
       secrets: [...(server.headerKeys ?? []), ...(server.envKeys ?? [])],
     })),
-    keys: [{ id: "treg", configured: configured("treg") }, { id: "voice", configured: input.voice.key, ...(input.voice.included ? { included: true as const } : {}) }],
+    keys: [{ id: "treg", configured: configured("treg") }],
     ai: {
       keys: (["anthropic", "openai", "openrouter"] as const).map((id) => ({ id, configured: configured(id) })),
       engines: input.engines.filter((engine) => engine.snapshot?.state === "available").map((engine) => {

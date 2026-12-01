@@ -72,8 +72,8 @@ describe("a saved key", () => {
   });
 
   it("reads the keys kept inside other settings back from savedKeys", () => {
-    fixture.config = { savedKeys: { ttsKey: { configured: true, last4: "11aa" }, openaiLiveKey: { configured: true, last4: "22bb" } } };
-    expect(render({ id: "elevenlabs" })).toContain("••••••••11aa");
+    fixture.config = { savedKeys: { fishAudioKey: { configured: true, last4: "11aa" }, openaiLiveKey: { configured: true, last4: "22bb" } } };
+    expect(render({ id: "fishAudio" })).toContain("••••••••11aa");
     expect(render({ id: "liveKey" })).toContain("••••••••22bb");
     expect(render({ id: "jev" })).toContain("<input");
   });

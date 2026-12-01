@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { promisify } from "node:util";
 
-import type { Audio, Voice } from "./elevenlabs.ts";
+import type { Audio, Voice } from "./voice-types.ts";
 
 const SAY = "/usr/bin/say";
 const execFileAsync = promisify(execFile);
