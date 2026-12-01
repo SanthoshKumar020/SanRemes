@@ -148,7 +148,7 @@ describe("TeamMeetingView", () => {
 
     render(room(), members.map((member) => ({ ...member, computer: "local" as const })));
     expect(document.body.textContent).toContain("3 of 3 bots can use this computer");
-    const grant = [...$$("button")].find((button) => button.textContent?.includes("Give this computer to the team"));
+    const grant = [...$$("button")].find((button) => button.textContent?.includes("Give this computer to the team")) as HTMLButtonElement | undefined;
     expect(grant?.disabled).toBe(true);
   });
 });
