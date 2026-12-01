@@ -169,6 +169,8 @@ function needsYouItem(item: NeedsYouItem): DuetItem | null {
       return { id: `needs-you:${item.id}`, kind: "needs-you", title: "Trial credit ran out", detail: "Top up the account to keep going.", at, source: "engine" };
     case "connection":
       return { id: `needs-you:${item.id}`, kind: "needs-you", title: `${item.app} needs reconnecting`, detail: clip(item.text, 160), at, source: item.app };
+    case "tool-request":
+      return { id: `needs-you:${item.id}`, kind: "needs-you", title: `${item.appLabel} is needed`, detail: clip(item.text, 160), at, source: item.app };
     case "place":
       return { id: `needs-you:${item.id}`, kind: "needs-you", title: "A place could not be reached", detail: "Choose another place.", at, source: "place" };
   }
