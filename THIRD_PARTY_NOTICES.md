@@ -111,6 +111,19 @@ entry says so.
   scenes, and Three.js export — documented in
   `docs/blender-studio.md`. The image-to-3d workflows were left out
   entirely (they need a paid Meshy key).
+- **100x-engineer-skill** — <https://github.com/DeadInternetStudios/100x-engineer-skill>
+  — MIT License — Copyright (c) 2026 DeadInternetStudios — the full
+  licence text lives upstream. The Verified Build skill in
+  `skills/verified-build/` and the helpers in
+  `server/verified-build/` adapt its method (six properties per work
+  block, the explicit-state checker shape, the verification ledger
+  with code hashes, the "must fail once on a planted bug" rule, the
+  finish gate, the build / mockup / overnight / judge / grind / solo
+  modes) in SanRemes's own words and SanRemes-native TypeScript; no
+  upstream file is included, and the upstream command-line tool was
+  not imported. See `skills/verified-build/NOTICE.md` and
+  `docs/verified-build.md`. The upstream project is in beta (v0.1.4)
+  and its production-volume claims are the author's own.
 
 ## 3. Creative-suite patterns (studied, not copied — no Rust code)
 
