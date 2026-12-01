@@ -1,0 +1,17 @@
+{
+  "defaultEnabled": true,
+  "description": "Swap the material on a Blender object for a free Poly Haven material: find it by category, preview it, download it, apply it without destroying the original, and tune scale and roughness.",
+  "id": "blender-polyhaven-material",
+  "name": "Poly Haven Material Swap",
+  "requiredCapabilities": [],
+  "triggerTerms": [
+    "swap material",
+    "Poly Haven material",
+    "change material",
+    "PBR material",
+    "material swap",
+    "apply material",
+    "replace material"
+  ],
+  "version": "1.0.0"
+}

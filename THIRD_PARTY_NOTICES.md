@@ -102,6 +102,15 @@ entry says so.
   frontmatter, progressive disclosure), which the loader in
   `shared/skill-md.ts` and the validator in `shared/skill-validate.ts`
   accept natively. The full licence text lives upstream.
+- **blender-skills** — <https://github.com/kevinbadi/blender-skills> —
+  NO licence file ships in that repository, so no upstream file is
+  included and nothing was adapted from its text: the fourteen Blender
+  Studio skills in `skills/blender-*` were written fresh in SanRemes's
+  own words. What was taken is the workflow idea only — driving
+  Blender through its MCP addon, camera-move skills, Poly Haven
+  scenes, and Three.js export — documented in
+  `docs/blender-studio.md`. The image-to-3d workflows were left out
+  entirely (they need a paid Meshy key).
 
 ## 3. Creative-suite patterns (studied, not copied — no Rust code)
 
@@ -330,6 +339,13 @@ entry says so.
 - **Pillow** (image-edit sidecar) — installed by the user via pip; never
   bundled. `server/image/edit.ts` reports plainly when Python has no
   Pillow installed; its licence is the Pillow project's own.
+- **MCP for Blender** — <https://github.com/ahujasid/mcp-for-blender> —
+  GNU General Public License v3.0 (from v2.4.0; MIT up to v2.3.4) —
+  installed by the user on their own laptop (`uvx mcp-for-blender`)
+  and never bundled: SanRemes only talks to it over a local socket,
+  which does not link GPL code into the Apache-2.0 product. The
+  Blender Studio skills in `skills/blender-*` drive it; see
+  `docs/blender-studio.md`. Poly Haven assets it fetches are CC0.
 
 ## 8. Deliberately NOT in the product
 

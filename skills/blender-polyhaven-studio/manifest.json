@@ -1,0 +1,16 @@
+{
+  "defaultEnabled": true,
+  "description": "Build a reusable Blender product-studio scene from free Poly Haven assets: backdrop and ground, three-point lighting, an HDRI for reflections, and a neutral ground texture, with the product placed on a mark.",
+  "id": "blender-polyhaven-studio",
+  "name": "Poly Haven Studio Setup",
+  "requiredCapabilities": [],
+  "triggerTerms": [
+    "studio setup",
+    "product studio",
+    "product shot",
+    "three-point lighting",
+    "studio lighting",
+    "product render"
+  ],
+  "version": "1.0.0"
+}

@@ -1,0 +1,17 @@
+{
+  "defaultEnabled": true,
+  "description": "Build a whole Blender scene from free Poly Haven models: pick a setting, search by category, download and place models at real-world scale on a ground plane with HDRI light, and hand the shot to a camera skill.",
+  "id": "blender-polyhaven-scene",
+  "name": "Poly Haven Scene Builder",
+  "requiredCapabilities": [],
+  "triggerTerms": [
+    "build a scene",
+    "Poly Haven models",
+    "scene builder",
+    "kitbash scene",
+    "download models",
+    "place models",
+    "build a set"
+  ],
+  "version": "1.0.0"
+}

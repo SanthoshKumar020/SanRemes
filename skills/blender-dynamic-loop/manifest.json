@@ -1,0 +1,17 @@
+{
+  "defaultEnabled": true,
+  "description": "Loop a clip in which the subject itself moves, matching the subject's motion cycle and the camera move to one shared period so the clip repeats without a jump.",
+  "id": "blender-dynamic-loop",
+  "name": "Blender Dynamic Loop",
+  "requiredCapabilities": [],
+  "triggerTerms": [
+    "dynamic loop",
+    "moving subject loop",
+    "spinning product loop",
+    "bobbing loop",
+    "walk cycle loop",
+    "animated loop",
+    "looping animation"
+  ],
+  "version": "1.0.0"
+}

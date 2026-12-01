@@ -1,0 +1,17 @@
+{
+  "defaultEnabled": true,
+  "description": "Light a product with a three-point studio setup, clean up its materials and edges, and set a plain studio backdrop and contact shadow so the shot looks like an advert before any camera move is added.",
+  "id": "blender-product-polish",
+  "name": "Blender Product Polish",
+  "requiredCapabilities": [],
+  "triggerTerms": [
+    "product polish",
+    "studio lighting",
+    "three-point lighting",
+    "product shot",
+    "advert look",
+    "studio backdrop",
+    "product render"
+  ],
+  "version": "1.0.0"
+}

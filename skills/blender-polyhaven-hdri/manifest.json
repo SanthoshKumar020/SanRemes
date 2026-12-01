@@ -1,0 +1,17 @@
+{
+  "defaultEnabled": true,
+  "description": "Light a Blender scene with a free Poly Haven HDRI: browse categories, preview thumbnails, download at a sensible resolution, set it as the world environment, and render a still or turntable that shows the lighting off.",
+  "id": "blender-polyhaven-hdri",
+  "name": "Poly Haven HDRI Showcase",
+  "requiredCapabilities": [],
+  "triggerTerms": [
+    "HDRI lighting",
+    "Poly Haven HDRI",
+    "light scene with HDRI",
+    "environment lighting",
+    "HDRI showcase",
+    "world environment",
+    "rotate HDRI"
+  ],
+  "version": "1.0.0"
+}

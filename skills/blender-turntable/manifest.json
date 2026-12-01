@@ -1,0 +1,17 @@
+{
+  "defaultEnabled": true,
+  "description": "Orbit a product or object a full 360 degrees on a level circular camera path, one even revolution over the clip, so the first and last frames match and the clip loops.",
+  "id": "blender-turntable",
+  "name": "Blender Turntable",
+  "requiredCapabilities": [],
+  "triggerTerms": [
+    "turntable",
+    "360 spin",
+    "product orbit",
+    "orbit around object",
+    "rotate product",
+    "showcase spin",
+    "looping product shot"
+  ],
+  "version": "1.0.0"
+}

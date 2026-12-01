@@ -1,0 +1,17 @@
+{
+  "defaultEnabled": true,
+  "description": "Apply a free Poly Haven texture to a Blender surface properly: pick the right resolution for the object's real-world size, apply it with correct UV mapping and scale, and verify in the viewport before rendering.",
+  "id": "blender-polyhaven-texture",
+  "name": "Poly Haven Texture Apply",
+  "requiredCapabilities": [],
+  "triggerTerms": [
+    "apply texture",
+    "Poly Haven texture",
+    "texture mapping",
+    "UV mapping",
+    "texture scale",
+    "stretched texture",
+    "texture resolution"
+  ],
+  "version": "1.0.0"
+}
