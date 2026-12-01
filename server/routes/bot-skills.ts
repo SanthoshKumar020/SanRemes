@@ -2,14 +2,14 @@ import { z } from "zod";
 
 import type { SkillsLibrarySkillWire } from "../../shared/wire.ts";
 import type { AppConfig } from "../config.ts";
-import { setImportedSkillEnabled } from "../imported-skills.ts";
+import { setImportedSkillEnabled, scanImportedSkill } from "../imported-skills.ts";
 import { setNativeSkillEnabled } from "../native-skill-choices.ts";
 import { botSkillTemplateSchema } from "../new-bot-defaults.ts";
 import { fetchSkillFromSource } from "../skill-fetch.ts";
 import { skillImportSummary } from "../skill-folder.ts";
-import { installLibrarySkill, librarySkillOptOuts, listLibrarySkills, readLibrarySkillFile, readSkillLibraryIndex, setLibrarySkillEveryBot, setLibrarySkillOptOut, setLibrarySkillReviewState, skillsLibraryEnabled, unassignLibrarySkill } from "../skill-library.ts";
+import { installLibrarySkill, librarySkillOptOuts, listLibrarySkills, readLibrarySkillFile, readSkillLibraryIndex, scanInstalledLibrarySkill, setLibrarySkillEveryBot, setLibrarySkillOptOut, setLibrarySkillReviewState, skillsLibraryEnabled, unassignLibrarySkill } from "../skill-library.ts";
 import {
-  installSkill, listBotSkillsWithOrigin, listSkills, listStagedSkillWrites, parseSkillMd, removeSkill, scanSkillText, setSkillEnabled,
+  installSkill, listBotSkillsWithOrigin, listSkills, listStagedSkillWrites, parseSkillMd, removeSkill, scanInstalledSkill, scanSkillText, setSkillEnabled,
   type SkillListing, type StagedSkillWrite,
 } from "../skills.ts";
 import type { BotRecord, Store } from "../store.ts";
@@ -38,11 +38,12 @@ export function createBotSkillsRoutes(deps: BotSkillsRouteDeps): RouteHandler {
       if ("error" in parsed || parsed.name !== input.name) return json(res, 400, { error: "Skill name does not match its contents" });
       const installed = installSkill(m[1], input.source, [{ path: "SKILL.md", content: input.text }]);
       if ("error" in installed) return json(res, 422, { error: installed.error });
+      const scan = await scanInstalledSkill(m[1], input.name);
       if (input.enabled) {
         const enabled = setSkillEnabled(m[1], input.name, true);
-        if ("error" in enabled) return json(res, 422, { error: enabled.error });
+        if ("error" in enabled) return json(res, 422, { error: enabled.error, skillspector: scan });
       }
-      return json(res, 201, { installed });
+      return json(res, 201, { installed, skillspector: scan });
     }
     m = path.match(/^\/api\/bots\/([\w-]+)\/skills$/);
     if (m && method === "GET") {
@@ -77,7 +78,9 @@ export function createBotSkillsRoutes(deps: BotSkillsRouteDeps): RouteHandler {
       const done = results.flatMap(({ skill, result }) => ("error" in result ? [] : [{ skill, installed: result }]));
       if (!done.length) return json(res, 422, { error: errors.join("; ") || "nothing importable found" });
       const imported = done.map(({ skill, installed }) => skillImportSummary(installed.name, skill.files, skill.skipped));
-      return json(res, 201, { installed: done.map(({ installed }) => installed), imported, errors });
+      const scans = [];
+      for (const { installed } of done) scans.push(await scanInstalledSkill(m![1]!, installed.name));
+      return json(res, 201, { installed: done.map(({ installed }) => installed), imported, errors, skillspector: scans });
     }
     m = path.match(/^\/api\/bots\/([\w-]+)\/skills\/([a-z0-9-]+)$/);
     if (m && method === "GET") {
@@ -90,6 +93,14 @@ export function createBotSkillsRoutes(deps: BotSkillsRouteDeps): RouteHandler {
       const parsed = z.object({ enabled: z.boolean() }).safeParse(await readBody(req));
       if (!parsed.success) return json(res, 400, { error: "enabled must be true or false" });
       const bot = store.bot(m[1]);
+      if (parsed.data.enabled && bot) {
+        const listing = listBotSkills(bot).find((skill) => skill.name === m![2]);
+        const scanState = (listing as { skillspector?: { state?: string } } | undefined)?.skillspector?.state;
+        if (scanState === "findings" || scanState === "unscanned") {
+          if ((listing as { origin?: string } | undefined)?.origin === "imported") await scanImportedSkill(m[2]!);
+          else await scanInstalledSkill(m[1]!, m[2]!);
+        }
+      }
       // A skill from this computer that none of the bot's own or library skills shadows: this bot's switch for it.
       if (bot && listBotSkills(bot).some((skill) => skill.name === m![2] && (skill as { origin?: string }).origin === "imported")) {
         const result = setImportedSkillEnabled(bot.id, m[2]!, parsed.data.enabled);
@@ -168,7 +179,8 @@ export function createBotSkillsRoutes(deps: BotSkillsRouteDeps): RouteHandler {
         reviewState: "disabled",
       });
       if ("error" in installed) return json(res, 422, { error: installed.error });
-      return json(res, 201, { skill: installed });
+      const scan = await scanInstalledLibrarySkill(installed.name);
+      return json(res, 201, { skill: installed, skillspector: scan });
     }
     m = path.match(/^\/api\/skills-library\/([a-z0-9-]+)$/);
     if (m && method === "GET") {
@@ -182,6 +194,12 @@ export function createBotSkillsRoutes(deps: BotSkillsRouteDeps): RouteHandler {
       const parsed = z.object({ enabled: z.boolean().optional(), everyBot: z.boolean().optional() })
         .refine((body) => (body.enabled !== undefined) !== (body.everyBot !== undefined)).safeParse(await readBody(req));
       if (!parsed.success) return json(res, 400, { error: "enabled or everyBot must be true or false" });
+      if (parsed.data.enabled === true) {
+        const listing = listLibrarySkills().find((skill) => skill.name === m![1]!);
+        if (listing?.skillspector && (listing.skillspector.state === "findings" || listing.skillspector.state === "unscanned")) {
+          await scanInstalledLibrarySkill(m[1]!);
+        }
+      }
       const result = parsed.data.enabled !== undefined
         ? setLibrarySkillReviewState(m[1]!, parsed.data.enabled ? "approved" : "disabled")
         : setLibrarySkillEveryBot(m[1]!, parsed.data.everyBot!);

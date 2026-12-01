@@ -57,6 +57,11 @@ For each skill:
 - **No stale instructions** — references to tools, commands, or services
   that no longer exist are findings. A skill pointing at a dead command
   misleads every bot that loads it.
+- **SkillSpector gate recorded** — a skill installed or enabled after
+  v0.1.28 carries a `skillspector` record in its manifest: clean, findings,
+  or unscanned. A skill with blocking findings (DO_NOT_INSTALL) that is
+  enabled anyway is a finding; a skill with no record at all is reported as
+  unscanned, never assumed clean.
 
 ## Reporting
 

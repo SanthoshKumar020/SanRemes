@@ -11,9 +11,10 @@ import { createSanRemesNotificationRoutes, type LiveNotificationsDeps } from "./
 import { PASS } from "./table.ts";
 import { createWhatChangedRoutes, type WhatChangedDeps } from "./what-changed.ts";
 import { createXResearchInternalRoutes, type XResearchDeps } from "./x-research.ts";
+import { createAgentReachInternalRoutes, type AgentReachRouteDeps } from "./agent-reach.ts";
 
-export function createInternalToolRoutes(deps: { helpers: HelperToolDeps; xResearch: XResearchDeps; notifications: LiveNotificationsDeps; engineLimits: EngineLimitsDeps; botUsage: Parameters<typeof createBotUsageRoute>[0]; appPublisher: AppPublisher; whatChanged: WhatChangedDeps }) {
-  const routes = [createXResearchInternalRoutes(deps.xResearch), createHelperToolRoutes(deps.helpers), createWhatChangedRoutes(deps.whatChanged), createSanRemesNotificationRoutes(deps.notifications), createBotUsageRoute(deps.botUsage), createEngineLimitsRoutes(deps.engineLimits), createAppHostingInternalRoutes(deps.appPublisher)];
+export function createInternalToolRoutes(deps: { helpers: HelperToolDeps; xResearch: XResearchDeps; agentReach: AgentReachRouteDeps; notifications: LiveNotificationsDeps; engineLimits: EngineLimitsDeps; botUsage: Parameters<typeof createBotUsageRoute>[0]; appPublisher: AppPublisher; whatChanged: WhatChangedDeps }) {
+  const routes = [createXResearchInternalRoutes(deps.xResearch), createAgentReachInternalRoutes(deps.agentReach), createHelperToolRoutes(deps.helpers), createWhatChangedRoutes(deps.whatChanged), createSanRemesNotificationRoutes(deps.notifications), createBotUsageRoute(deps.botUsage), createEngineLimitsRoutes(deps.engineLimits), createAppHostingInternalRoutes(deps.appPublisher)];
   return async (ctx: HelperToolContext & { threadId: string; url: URL; requireActive(): void }): Promise<typeof PASS | void> => {
     for (const route of routes) if (await route(ctx) !== PASS) return;
     return PASS;

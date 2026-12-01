@@ -16,6 +16,9 @@ export interface CatalogProfile {
   /** As xResearch, and research works for that credential (the person's treg key, or a plan whose relay has research
    * on): research_search, research_endpoint and research_call are mounted too. Absent means off. */
   research?: boolean;
+  /** The agent-reach CLI is installed on this computer and this bot's research switch is on: agent_reach is mounted.
+   * Absent means off. */
+  agentReach?: boolean;
   cloudHome: boolean;
   memoryEnabled?: boolean;
   /** The section's Chief of Staff; the server refuses Chief-only tools to every other bot. */
@@ -52,6 +55,7 @@ export function catalogProfileFromEnv(env: NodeJS.ProcessEnv): CatalogProfile {
     voiceNotes: env.SANREMES_VOICE_NOTES === "1",
     xResearch: env.SANREMES_X_RESEARCH === "1",
     research: env.SANREMES_RESEARCH === "1",
+    agentReach: env.SANREMES_AGENT_REACH === "1",
     cloudHome: env.SANREMES_CLOUD_HOME === "1",
     memoryEnabled: env.SANREMES_MEMORY_ENABLED !== "0",
     chief: env.SANREMES_CHIEF_OF_STAFF === "1",

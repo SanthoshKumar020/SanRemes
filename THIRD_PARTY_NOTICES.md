@@ -124,6 +124,21 @@ entry says so.
   not imported. See `skills/verified-build/NOTICE.md` and
   `docs/verified-build.md`. The upstream project is in beta (v0.1.4)
   and its production-volume claims are the author's own.
+- **agent-reach** — <https://github.com/Panniantong/agent-reach> —
+  MIT License — the full licence text lives upstream. SanRemes's
+  `agent_reach` tool (`server/agent-reach.ts`,
+  `server/routes/agent-reach.ts`,
+  `server/drivers/agents-research-tools.ts`) and the `agent-reach` skill
+  in `skills/agent-reach/` invoke the installed Agent Reach CLI as a
+  subprocess; no upstream code is included, and the CLI is never
+  embedded or installed by SanRemes. See
+  `skills/agent-reach/NOTICE.md` and `docs/agent-reach.md`.
+- **skillspector** — <https://github.com/NVIDIA/skillspector> —
+  Apache License, Version 2.0 — the full licence text lives upstream.
+  SanRemes's pre-install skill gate (`server/skillspector.ts`) runs the
+  installed `skillspector` scanner as a subprocess with `--no-llm` and
+  reads its JSON report; no upstream code is included, and the scanner
+  is never installed by SanRemes. See `docs/skillspector.md`.
 
 ## 3. Creative-suite patterns (studied, not copied — no Rust code)
 

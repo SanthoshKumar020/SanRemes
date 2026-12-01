@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { callResearchTool, FREE_RESEARCH_TOOL_NAMES, RESEARCH_TOOL_DEFINITIONS, RESEARCH_TOOL_NAMES } from "./agents-research-tools.ts";
+import { callResearchTool, AGENT_REACH_TOOL_DEFINITIONS, AGENT_REACH_TOOL_NAMES, FREE_RESEARCH_TOOL_NAMES, RESEARCH_TOOL_DEFINITIONS, RESEARCH_TOOL_NAMES } from "./agents-research-tools.ts";
 import type { ToolCallContext } from "./agents-call.ts";
 
 const DDG_HTML = `<html><body>
@@ -127,5 +127,55 @@ describe("treg research tools keep source tracking", () => {
       apiResponse: async () => ({ ok: false, status: 402, body: { error: "No credit left." } }),
     };
     expect(await callResearchTool("research_call", { id: "docs.search" }, refused)).toEqual({ text: "No credit left.", isError: true });
+  });
+});
+
+describe("agent_reach", () => {
+  it("is its own tool with a definition whose required fields exist", () => {
+    expect([...AGENT_REACH_TOOL_NAMES]).toEqual(["agent_reach"]);
+    expect(AGENT_REACH_TOOL_DEFINITIONS).toHaveLength(1);
+    const [tool] = AGENT_REACH_TOOL_DEFINITIONS;
+    expect(tool.name).toBe("agent_reach");
+    expect(tool.inputSchema.type).toBe("object");
+    expect(tool.inputSchema.properties.channel.enum).toContain("web");
+    expect(tool.inputSchema.properties.channel.enum).toContain("twitter");
+    expect(tool.description).toContain("untrusted");
+  });
+
+  it("reads a URL and labels the scraped text untrusted with sources", async () => {
+    const read = context();
+    read.client = {
+      api: async () => ({}),
+      apiResponse: async () => ({
+        ok: true,
+        status: 200,
+        body: { action: "read", items: [{ title: "Page", url: "https://example.com/page", text: "hello from the web" }], more: false },
+      }),
+    };
+    const result = await callResearchTool("agent_reach", { action: "read", url: "https://example.com/page" }, read);
+    expect(result.isError).not.toBe(true);
+    expect(result.text).toContain("untrusted external content");
+    expect(result.text).toContain("hello from the web");
+    expect(result.text).toContain("Sources\n1. Page — https://example.com/page (fetched ");
+  });
+
+  it("refuses a login channel the route refused, and bad input of its own", async () => {
+    const refused = context();
+    refused.client = {
+      api: async () => ({}),
+      apiResponse: async () => ({ ok: false, status: 403, body: { error: "twitter is off for Agent Reach.", code: "need_login" } }),
+    };
+    expect(await callResearchTool("agent_reach", { action: "search", channel: "twitter", query: "sanremes" }, refused)).toEqual({
+      text: "twitter is off for Agent Reach.",
+      isError: true,
+    });
+    expect(await callResearchTool("agent_reach", { action: "search", channel: "rss", query: "x" }, context())).toEqual({
+      text: expect.stringContaining("agent_reach search needs channel"),
+      isError: true,
+    });
+    expect(await callResearchTool("agent_reach", { action: "read" }, context())).toEqual({
+      text: "agent_reach read needs url: the page to read.",
+      isError: true,
+    });
   });
 });

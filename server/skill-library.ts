@@ -13,6 +13,7 @@ import { entryExistsWithoutFollowing } from "./skill-storage.ts";
 import type { GitHubSkillOrigin } from "../shared/skill-import.ts";
 import { isSkillName, parseSkillMd, SKILL_FILE_MAX_BYTES } from "../shared/skill-md.ts";
 import type { SkillPackageStamp } from "./skills.ts";
+import { scanSkillWithSkillSpector, skillSpectorRecordSchema, skillspectorRecord, skillspectorWarning, type SkillSpectorRecord, type SkillSpectorScan } from "./skillspector.ts";
 
 export function skillsLibraryEnabled(cfg: AppConfig): boolean {
   return cfg.features?.skillsLibrary === true;
@@ -172,6 +173,8 @@ export interface SkillLibraryEntry {
   warnings: string[];
   skippedFiles: string[];
   package?: SkillPackageStamp;
+  /** SkillSpector's pre-install gate: the last scan of this skill, when it ran. */
+  skillspector?: SkillSpectorRecord;
   /** The files beside SKILL.md and skillFolderDigest over them; absent for a skill that is SKILL.md alone. */
   files?: string[];
   filesSha256?: string;
@@ -205,6 +208,7 @@ export interface LibrarySkillListing {
   skippedFiles: string[];
   files?: string[];
   github?: GitHubSkillOrigin;
+  skillspector?: SkillSpectorRecord;
 }
 
 const skillLibraryEntrySchema = z.object({
@@ -228,6 +232,7 @@ const skillLibraryEntrySchema = z.object({
     w: z.string().regex(/^[a-f0-9]{64}$/),
     via: z.literal("preset").optional(),
   }).optional(),
+  skillspector: skillSpectorRecordSchema.optional(),
   ...skillFolderRecordSchema,
   github: githubSkillOriginSchema.optional(),
   descriptionHistory: z.array(z.object({ description: z.string(), until: z.number() })).optional(),
@@ -318,6 +323,7 @@ function librarySkillListing(root: string, entry: SkillLibraryEntry): LibrarySki
     skippedFiles: entry.skippedFiles,
     ...(entry.files ? { files: entry.files } : {}),
     ...(entry.github ? { github: entry.github } : {}),
+    ...(entry.skillspector ? { skillspector: entry.skillspector } : {}),
   };
 }
 
@@ -539,10 +545,39 @@ export function setLibrarySkillReviewState(
   if (reviewState === "approved" && !libraryContentMatches(root, entry)) {
     return { error: "stored skill files changed after review — the library entry cannot be approved" };
   }
+  if (reviewState === "approved" && entry.skillspector?.state === "findings" && entry.skillspector.blocking) {
+    return { error: "SkillSpector blocked this skill (DO_NOT_INSTALL) — fix the findings and import it again before approving" };
+  }
   entry.reviewState = reviewState;
   writeSkillLibraryIndex(root, index);
   skillLibraryEvents.emit("invalidate", { kind: "review-state", name });
   return librarySkillListing(root, entry);
+}
+
+/** The SkillSpector gate's verdict, written into the library index beside the skill. */
+export function recordLibrarySkillScan(
+  name: string,
+  scan: SkillSpectorScan,
+  root: string = skillsLibraryRoot(),
+): LibrarySkillListing | { error: string } {
+  if (!isSkillName(name)) return { error: "invalid skill name" };
+  const index = readSkillLibraryIndex(root);
+  const entry = index[name];
+  if (!entry) return { error: `no library skill named "${name}"` };
+  entry.skillspector = skillspectorRecord(scan);
+  const line = skillspectorWarning(scan);
+  entry.warnings = [...entry.warnings.filter((warning) => !warning.startsWith("SkillSpector: ")), line];
+  writeSkillLibraryIndex(root, index);
+  skillLibraryEvents.emit("invalidate", { kind: "scan", name });
+  return librarySkillListing(root, entry);
+}
+
+/** Scan an installed library skill's folder and record the verdict, for the install and approve routes. */
+export async function scanInstalledLibrarySkill(name: string, root: string = skillsLibraryRoot()): Promise<SkillSpectorScan> {
+  const directory = librarySkillDirectory(root, name);
+  const scan = await scanSkillWithSkillSpector(directory);
+  recordLibrarySkillScan(name, scan, root);
+  return scan;
 }
 
 /** Applied only while the stored bytes still match `expectSha256`; otherwise `stale` and nothing changes. */

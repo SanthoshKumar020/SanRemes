@@ -488,11 +488,17 @@ function ResearchCard({ bot, patch }: { bot: Bot; patch: (patch: { xResearch: bo
   const on = bot.xResearch !== false;
   const line = !available ? t(connecting ? "research.connecting" : "research.addKey")
     : !on ? t("research.off") : t(ownKey ? "research.ownOn" : "research.planOn");
+  const reach = state.config?.agentReach;
+  const reachLine = !reach ? undefined
+    : !reach.available ? t("research.agentReachOff")
+    : reach.version ? t("research.agentReachOnVersion", { version: reach.version })
+    : t("research.agentReachOn");
   return (
     <div className="flex items-center justify-between gap-4 rounded-xl bg-card p-4" data-testid="access-x-research">
       <div>
         <div className="text-[15px] font-medium text-ink">{t("research.title")}</div>
         <div className="mt-0.5 text-[13px] text-ink-secondary">{line}</div>
+        {reachLine && <div className="mt-0.5 text-[13px] text-ink-secondary">{reachLine}</div>}
         {!available && !connecting && (
           <button type="button" className="ui-button mt-2" onClick={() => dispatch(openKeySettings("treg"))}>
             {t("research.openKeys")}

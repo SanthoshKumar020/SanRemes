@@ -23,6 +23,7 @@ import { writeFileAtomic } from "./atomic.ts";
 import { DATA_DIR } from "./config.ts";
 import { directoryEntryState, entryExistsWithoutFollowing } from "./skill-storage.ts";
 import { INDEX_MAX_BYTES, INDEX_MAX_SKILLS, type SkillListing } from "./skills.ts";
+import { scanSkillWithSkillSpector, skillSpectorRecordSchema, skillspectorRecord, skillspectorWarning, type SkillSpectorScan } from "./skillspector.ts";
 
 export const IMPORTED_SKILLS_DIR = join(DATA_DIR, "imported-skills");
 /** Beside each bot's own skill state, outside every folder a bot works in. */
@@ -44,6 +45,8 @@ const entrySchema = z.object({
   warnings: z.array(z.string()),
   license: z.string().optional(),
   compatibility: z.string().optional(),
+  /** SkillSpector's pre-install gate: the last scan of this skill, when it ran. */
+  skillspector: skillSpectorRecordSchema.optional(),
 });
 export type ImportedSkillEntry = z.infer<typeof entrySchema>;
 const indexSchema = z.record(z.string(), entrySchema);
@@ -293,6 +296,27 @@ export function storeImportedSkills(inputs: readonly ImportedSkillInput[]): Stor
   return results;
 }
 
+/** The SkillSpector gate's verdict, written into the imported-skills index beside the skill: its warnings carry the
+ * one-line outcome, and a flagged skill stays off until a person switches it on after reading it. */
+export function recordImportedSkillScan(name: string, scan: SkillSpectorScan): boolean {
+  if (!isSkillName(name)) return false;
+  const index = readImportedSkills();
+  const entry = index[name];
+  if (!entry) return false;
+  entry.skillspector = skillspectorRecord(scan);
+  const line = skillspectorWarning(scan);
+  entry.warnings = [...entry.warnings.filter((warning) => !warning.startsWith("SkillSpector: ")), line];
+  writeIndex(index);
+  return true;
+}
+
+/** Scan a brought-in skill's folder and record the verdict, for the welcome-flow import route. */
+export async function scanImportedSkill(name: string): Promise<SkillSpectorScan> {
+  const scan = await scanSkillWithSkillSpector(join(IMPORTED_SKILLS_DIR, name));
+  recordImportedSkillScan(name, scan);
+  return scan;
+}
+
 /** One imported skill as a turn uses it. */
 export interface ImportedSkillView {
   name: string;
@@ -367,6 +391,7 @@ export function importedSkillListings(botId: string, shadowed: ReadonlySet<strin
       warnings: intact ? entry.warnings : [...entry.warnings, IMPORTED_CHANGED_WARNING],
       skippedFiles: [],
       origin: "imported" as const,
+      ...(entry.skillspector ? { skillspector: entry.skillspector } : {}),
     };
   });
   const listed = new Set(listedImportedSkills(botId, listings.filter((skill) => skill.enabled), about).map((skill) => skill.name));

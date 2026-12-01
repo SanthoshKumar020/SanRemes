@@ -5,6 +5,7 @@ import { importGrokHistory, type GrokHistoryStore } from "../grok-history.ts";
 import { lookForGrokBot, removeOldCursorSignIn } from "../grok-local.ts";
 import { createGrokMove, type GrokMove } from "../grok-move-tunnel.ts";
 import { applySetupImport, detectSetup, thisMachine, type SetupHost, type SetupMachine } from "../setup-import.ts";
+import { scanImportedSkill } from "../imported-skills.ts";
 import type { BusyFlag } from "./config.ts";
 import { PASS, type RouteHandler } from "./table.ts";
 
@@ -94,6 +95,12 @@ export function createSetupImportRoutes(deps: SetupImportRouteDeps): RouteHandle
     if (!parsed.success || (!parsed.data.skills && !parsed.data.tools)) {
       return json(res, 400, { error: "Choose skills, tools or both." });
     }
-    return json(res, 200, applySetupImport(machine(), host, parsed.data));
+    const result = applySetupImport(machine(), host, parsed.data);
+    if (result.skills?.added.length) {
+      const scans = [];
+      for (const name of result.skills.added) scans.push(await scanImportedSkill(name));
+      return json(res, 200, { ...result, skillspector: scans });
+    }
+    return json(res, 200, result);
   };
 }

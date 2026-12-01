@@ -16,9 +16,10 @@ export interface AgentsConversation {
   teamComputer: boolean;
   /** Only bots or automation drive it (`botDrivenConversation`): no turn in it is a person's own message to pick a computer for. */
   botDriven?: boolean;
-  /** `x`: a research credential is held (a treg key or a plan's); `research`: research works for it too; `appHosting`:
-   * the plan's included app hosting reaches this server. */
-  host: { skillAuthoring: boolean; skillBurger?: boolean; sharedComputers: boolean; cloudHome: boolean; team: boolean; voiceNotes: boolean; x: boolean; research: boolean; imageGeneration: boolean; meetings?: boolean; appHosting?: boolean; localVm: boolean };
+  /** `x`: a research credential is held (a treg key or a plan's); `research`: research works for it too; `agentReach`:
+   * the agent-reach CLI is installed on this computer; `appHosting`: the plan's included app hosting reaches this
+   * server. */
+  host: { skillAuthoring: boolean; skillBurger?: boolean; sharedComputers: boolean; cloudHome: boolean; team: boolean; voiceNotes: boolean; x: boolean; research: boolean; agentReach: boolean; imageGeneration: boolean; meetings?: boolean; appHosting?: boolean; localVm: boolean };
 }
 
 /** What one turn may do. Its bearer carries this to the harness, which checks it on every call. */
@@ -49,6 +50,7 @@ export function agentsServerEnv(conversation: AgentsConversation, turn: AgentsTu
     SANREMES_VOICE_NOTES: flag(host.voiceNotes),
     SANREMES_X_RESEARCH: flag(host.x && bot.xResearch !== false),
     SANREMES_RESEARCH: flag(host.x && host.research && bot.xResearch !== false),
+    SANREMES_AGENT_REACH: flag(host.agentReach && bot.xResearch !== false),
     ...roleToolEnv(bot),
     SANREMES_IMAGE_GENERATION: flag(host.imageGeneration),
     SANREMES_MEETINGS: flag(host.meetings === true && !conversation.room),
