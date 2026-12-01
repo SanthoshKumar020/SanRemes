@@ -1,0 +1,162 @@
+import type { CompanyConnectionGrant, CompanyPackId, CompanyProposal, CompanyRecord, CompanyRole, CompanyTool } from "../../shared/company.ts";
+
+export interface CompanyPack {
+  id: CompanyPackId;
+  label: string;
+  blurb: string;
+  roles: CompanyRole[];
+  tools: CompanyTool[];
+  firstMilestone: string;
+}
+
+const tool = (slug: string, label: string, required: boolean): CompanyTool => ({ slug, label, required });
+
+export const COMPANY_PACKS: readonly CompanyPack[] = [
+  {
+    id: "software",
+    label: "Software company",
+    blurb: "Ships an app, from code to release.",
+    roles: [
+      { role: "Coordinator", focus: "Owns the mission, splits the work, keeps the room on track." },
+      { role: "Developer", focus: "Writes the code and opens pull requests." },
+      { role: "QA", focus: "Tests each change and files what breaks." },
+      { role: "DevOps", focus: "Ships releases and watches them stay up." },
+      { role: "Designer", focus: "Designs the screens and the feel." },
+    ],
+    tools: [
+      tool("github", "GitHub", true),
+      tool("vercel", "Vercel", false),
+      tool("sentry", "Sentry", false),
+      tool("figma", "Figma", false),
+      tool("slack", "Slack", false),
+    ],
+    firstMilestone: "First working version in the room, reviewed by QA.",
+  },
+  {
+    id: "data",
+    label: "Data company",
+    blurb: "Turns raw data into answers people trust.",
+    roles: [
+      { role: "Coordinator", focus: "Owns the mission, splits the work, keeps the room on track." },
+      { role: "Data Engineer", focus: "Builds the pipelines that move and shape the data." },
+      { role: "Analyst", focus: "Answers questions with the data and checks the numbers." },
+      { role: "QA", focus: "Tests each pipeline and flags bad data." },
+    ],
+    tools: [
+      tool("bigquery", "BigQuery", true),
+      tool("postgres", "Postgres", false),
+      tool("dbt", "dbt", false),
+      tool("metabase", "Metabase", false),
+      tool("googlesheets", "Google Sheets", false),
+    ],
+    firstMilestone: "First pipeline run with a checked dashboard.",
+  },
+  {
+    id: "marketing",
+    label: "Marketing company",
+    blurb: "Gets the word out and measures what lands.",
+    roles: [
+      { role: "Coordinator", focus: "Owns the mission, splits the work, keeps the room on track." },
+      { role: "Strategist", focus: "Plans the campaign and picks the channels." },
+      { role: "Copywriter", focus: "Writes the words people read." },
+      { role: "Designer", focus: "Designs the visuals for each channel." },
+      { role: "Analyst", focus: "Measures what worked and reports back." },
+    ],
+    tools: [
+      tool("googleanalytics", "Google Analytics", true),
+      tool("searchconsole", "Search Console", false),
+      tool("linkedin", "LinkedIn", false),
+      tool("notion", "Notion", false),
+      tool("canva", "Canva", false),
+      tool("figma", "Figma", false),
+    ],
+    firstMilestone: "First campaign draft, ready to review.",
+  },
+];
+
+export const companyPack = (id: CompanyPackId): CompanyPack => COMPANY_PACKS.find((pack) => pack.id === id)!;
+
+const PACK_KEYWORDS: Readonly<Record<CompanyPackId, readonly string[]>> = {
+  software: ["app", "software", "website", "web", "code", "saas", "api", "product", "platform", "build", "program", "tool"],
+  data: ["data", "pipeline", "etl", "analytics", "dashboard", "warehouse", "sql", "report", "etl", "insights", "metrics", "database"],
+  marketing: ["marketing", "campaign", "content", "social", "brand", "seo", "ads", "advertis", "launch", "audience", "growth", "promo"],
+};
+
+function scorePack(goal: string, id: CompanyPackId): number {
+  const words = goal.toLowerCase().split(/[^a-z]+/).filter(Boolean);
+  return PACK_KEYWORDS[id].reduce((score, keyword) => score + (words.some((word) => word.startsWith(keyword)) ? 1 : 0), 0);
+}
+
+/** The starter pack whose words the goal uses most, or null when the goal
+ * matches none: the person then picks one of the three. */
+export function matchPack(goal: string): CompanyPackId | null {
+  let best: CompanyPackId | null = null;
+  let bestScore = 0;
+  for (const pack of COMPANY_PACKS) {
+    const score = scorePack(goal, pack.id);
+    if (score > bestScore) {
+      bestScore = score;
+      best = pack.id;
+    }
+  }
+  return best;
+}
+
+/** The Coordinator's proposal from the pack and the person's goal: a mission
+ * in their words, the pack's roster and tool checklist, and its first
+ * milestone. Nothing starts until the person accepts it. */
+export function buildProposal(goal: string, packId: CompanyPackId): CompanyProposal {
+  const pack = companyPack(packId);
+  return {
+    mission: `Run a ${pack.label.toLowerCase()} to ${goal.trim().replace(/\.$/, "")}.`,
+    roles: pack.roles.map((role) => ({ ...role })),
+    tools: pack.tools.map((entry) => ({ ...entry })),
+    firstMilestone: pack.firstMilestone,
+  };
+}
+
+/** Which seats use each tool: a grant names only these roles, so a Designer
+ * never inherits the Deploy keys and an Analyst never inherits the code. A
+ * tool with no entry goes to every seat on the roster. */
+const TOOL_ROLES: Readonly<Record<string, readonly string[]>> = {
+  github: ["Developer", "QA", "DevOps"],
+  vercel: ["Developer", "DevOps"],
+  sentry: ["Developer", "QA", "DevOps"],
+  figma: ["Designer"],
+  bigquery: ["Data Engineer", "Analyst"],
+  postgres: ["Data Engineer", "Analyst"],
+  dbt: ["Data Engineer"],
+  metabase: ["Analyst", "Data Engineer", "QA"],
+  googlesheets: ["Analyst", "Data Engineer"],
+  googleanalytics: ["Analyst", "Strategist"],
+  searchconsole: ["Analyst", "Strategist"],
+  linkedin: ["Strategist", "Copywriter"],
+  canva: ["Designer", "Copywriter"],
+};
+
+export function toolRoles(pack: CompanyPack, slug: string): string[] {
+  const named = TOOL_ROLES[slug];
+  if (!named) return pack.roles.map((role) => role.role);
+  return pack.roles.map((role) => role.role).filter((role) => named.includes(role));
+}
+
+export const companyDefaultName = (goal: string, packId: CompanyPackId): string => {
+  const words = goal.trim().split(/\s+/).slice(0, 4).join(" ");
+  return words ? `${words} · ${companyPack(packId).label}` : companyPack(packId).label;
+};
+
+/** What a blocked bot asks in Needs you: the tool, and what it was doing. */
+export const toolRequestText = (appLabel: string, purpose: string): string => `I need ${appLabel} to ${purpose}.`;
+
+/** Whether a role may use a connection: granted, and not revoked. */
+export function canRoleUseConnection(grant: CompanyConnectionGrant, role: string): boolean {
+  return grant.revokedAt === undefined && grant.allowedRoles.includes(role);
+}
+
+export function activeGrants(company: Pick<CompanyRecord, "connections">): CompanyConnectionGrant[] {
+  return company.connections.filter((grant) => grant.revokedAt === undefined);
+}
+
+export function grantForApp(company: Pick<CompanyRecord, "connections">, app: string): CompanyConnectionGrant | undefined {
+  return company.connections.find((grant) => grant.app === app && grant.revokedAt === undefined);
+}

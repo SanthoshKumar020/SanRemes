@@ -328,10 +328,11 @@ describe("HomeDashboard", () => {
     const actions = host.querySelector('[data-home-section="actions"]')!;
     expect(actions.querySelectorAll(".ui-button-primary")).toHaveLength(0);
     expect(actions.getAttribute("aria-label")).toBe("More actions");
-    expect(actions.querySelectorAll(".ui-button-sm")).toHaveLength(7);
+    expect(actions.querySelectorAll(".ui-button-sm")).toHaveLength(8);
     expect(actions.textContent).toContain("New chat");
     expect(actions.textContent).toContain("Find a bot");
     expect(actions.textContent).toContain("Install a team");
+    expect(actions.textContent).toContain("Start a company");
     expect(actions.textContent).toContain("Check approvals");
   });
 

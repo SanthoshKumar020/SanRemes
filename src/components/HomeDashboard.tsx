@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState, useCallback } from "react";
-import { ChevronRight, Hand, Inbox, LayoutTemplate, MessageSquarePlus, Monitor, PenLine, Plus, Users, X } from "lucide-react";
+import { ChevronRight, Building2, Hand, Inbox, LayoutTemplate, MessageSquarePlus, Monitor, PenLine, Plus, Users, X } from "lucide-react";
 import { cn } from "@/lib/cn";
 import type { ActivityEntry } from "@/lib/activity";
 import { buildFeedItems, inboxRowToFeedInput, needsYouToFeedInput, type FeedNeedInput } from "@/lib/activity-feed";
@@ -16,6 +16,8 @@ import { attachThread, useSystems } from "@/lib/systems";
 import { useSharedGoals } from "@/lib/clarity-goals";
 import { requestTeamView } from "@/lib/team-view";
 import { PrebuiltSystemsGallery } from "./PrebuiltSystemsGallery";
+import { CompanySection } from "./company/CompanySection";
+import { CompanyWizard } from "./company/CompanyWizard";
 import { ActivityFeed } from "./ActivityFeed";
 import { FirstWinCard, dismissFirstWin, firstWinDismissed } from "./FirstWinCard";
 import { RecommenderSection } from "./RecommenderSection";
@@ -151,6 +153,8 @@ export function HomeDashboard() {
   const [firstWinHidden, setFirstWinHidden] = useState(firstWinDismissed);
   const [libraryOpen, setLibraryOpen] = useState(false);
   const [libraryFocusBot, setLibraryFocusBot] = useState<string | null>(null);
+  const [companyWizardOpen, setCompanyWizardOpen] = useState(false);
+  const [companiesRefreshKey, setCompaniesRefreshKey] = useState(0);
   useEffect(() => onOpenTeamLibrary((botId) => { setLibraryFocusBot(botId); setLibraryOpen(true); }), []);
   const findBotRef = useRef<HTMLButtonElement | null>(null);
   const bots = useMemo(() => state.bots.filter((bot) => !bot.hidden), [state.bots]);
@@ -202,6 +206,7 @@ export function HomeDashboard() {
     else openThread(dispatch, { botId: bot.id, threadId: row.threadId }, state, showThreads);
   };
   const needsTitle = (item: NonNullable<typeof needs>[number]): string => {
+    if (item.kind === "tool-request") return t("company.toolRequestTitle", { app: item.appLabel, company: item.companyName });
     const botName = state.bots.find((bot) => bot.id === ("botId" in item ? item.botId : item.botIds[0]!))?.name ?? t("needsYou.aBot");
     return item.kind === "message"
       ? t("needsYou.message", { name: item.from })
@@ -332,6 +337,10 @@ export function HomeDashboard() {
               <PenLine size={16} aria-hidden="true" />
               {t("clarity.home.createSomething")}
             </button>
+            <button type="button" className="ui-button ui-button-sm ui-button-pill touch:min-h-10" onClick={() => setCompanyWizardOpen(true)}>
+              <Building2 size={16} aria-hidden="true" />
+              {t("company.startCompany")}
+            </button>
             <button type="button" className="ui-button ui-button-sm ui-button-pill touch:min-h-10" onClick={() => dispatch({ type: "newBot" })}>
               <Plus size={16} aria-hidden="true" />
               {t("home.createBot")}
@@ -459,6 +468,8 @@ export function HomeDashboard() {
           )}
         </section>
 
+        <CompanySection refreshKey={companiesRefreshKey} />
+
         {state.config?.onboarding?.firstWin && !firstWinHidden ? (
           <FirstWinCard record={state.config.onboarding} onDismiss={dismissWin} />
         ) : (
@@ -504,6 +515,7 @@ export function HomeDashboard() {
         )}
       </div>
       {libraryOpen && <TeamLibraryPanel returnFocusRef={findBotRef} focusBotId={libraryFocusBot} onClose={() => setLibraryOpen(false)} onImported={() => setLibraryOpen(false)} />}
+      {companyWizardOpen && <CompanyWizard onClose={() => setCompanyWizardOpen(false)} onStarted={() => setCompaniesRefreshKey((key) => key + 1)} />}
     </main>
   );
 }
