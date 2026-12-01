@@ -46,10 +46,12 @@ const RELEASES = new Map<string, AgentBrowserReleaseAsset>([
       // children and the stale-daemon taskkill, so no console flashes on a
       // Chrome (re)launch. Cross-compiled on Linux and hash-verified there;
       // the native Windows cold-start/close-reopen check is owed on a real
-      // Windows machine.
+      // Windows machine. The asset lives on the v0.1.1 release, as 0.36.0-omb.1
+      // did: packaging downloads this URL, so it must point at a release
+      // that already exists, never the release being built.
       target: "win32-x64", version: "0.36.0-omb.2",
       asset: "agent-browser-win32-x64-0.36.0-omb.2.exe",
-      url: "https://github.com/SanthoshKumar020/SanRemes/releases/download/v0.1.30/agent-browser-win32-x64-0.36.0-omb.2.exe",
+      url: "https://github.com/SanthoshKumar020/SanRemes/releases/download/v0.1.1/agent-browser-win32-x64-0.36.0-omb.2.exe",
       sha256: "9632988626be876f97376dc45f37ab82082e6ba2a2d4284e874fef0cd9b56e22", bytes: 13806080,
     },
   ],

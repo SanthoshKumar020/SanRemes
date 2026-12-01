@@ -683,7 +683,7 @@ describe("finding the browser engine", () => {
     expect(asset).toEqual({
       target: "win32-x64", version: "0.36.0-omb.2",
       asset: "agent-browser-win32-x64-0.36.0-omb.2.exe",
-      url: "https://github.com/SanthoshKumar020/SanRemes/releases/download/v0.1.30/agent-browser-win32-x64-0.36.0-omb.2.exe",
+      url: "https://github.com/SanthoshKumar020/SanRemes/releases/download/v0.1.1/agent-browser-win32-x64-0.36.0-omb.2.exe",
       bytes: 13806080, sha256: "9632988626be876f97376dc45f37ab82082e6ba2a2d4284e874fef0cd9b56e22",
     });
     expect(agentBrowserReleaseVersion(asset)).toBe("0.36.0-omb.2");
