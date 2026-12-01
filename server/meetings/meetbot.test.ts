@@ -3,7 +3,7 @@ import { ADAPTERS, attribute, chunkStream, noteQuestion, runSession, teamsSafeNa
 
 const config: MeetbotConfig = {
   url: "https://meet.systemli.org/room", platform: "jitsi", name: "Ada (notes)", consent: "Hi, I'm Ada (notes). Ask me with @notes.",
-  stt: { kind: "eleven", token: "sutkn_x" }, maxMs: 60_000, lobbyMs: 30_000, aloneMs: 10_000,
+  stt: { kind: "chunks" }, maxMs: 60_000, lobbyMs: 30_000, aloneMs: 10_000,
 };
 
 /** A call page that is in the meeting from the start, with scripted chat lines and a chat that can refuse. */

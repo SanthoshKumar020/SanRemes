@@ -357,7 +357,6 @@ const dumpEnv = Object.fromEntries(
     "XAI_API_KEY",
     "GROK_AGENT",
     "BOX_TOKEN",
-    "SANREMES_TTS_KEY",
     "SANREMES_FISH_AUDIO_API_KEY",
     "SANREMES_CLOUD_READY_TOKEN",
     "SANREMES_CLOUD_BOOTSTRAP",

@@ -1,9 +1,7 @@
-// The voice routes: whether a voice is ready, the provider's voices (searched, or one pasted by ID or link), adding an
-// ElevenLabs Voice Library voice to My Voices, speaking a line, and hearing speech. Scopes are keyed by path in server/request-auth.ts.
+// The voice routes: whether a voice is ready, the provider's voices, speaking a line, and hearing speech.
+// Scopes are keyed by path in server/request-auth.ts.
 import type { AppConfig } from "../config.ts";
-import { voiceCredential } from "../included-services.ts";
 import { redactSecretsInText } from "../redact.ts";
-import * as elevenlabs from "../tts/elevenlabs.ts";
 import * as deepseek from "../tts/deepseek.ts";
 import * as fish from "../tts/fish.ts";
 import * as voicestudio from "../tts/voicestudio.ts";
@@ -43,19 +41,6 @@ export function createTtsRoutes(deps: TtsRouteDeps): RouteHandler {
         return json(res, 200, { voices: await tts.listVoices(cfg, undefined, search) });
       } catch (e) {
         return json(res, 200, { voices: [], error: e instanceof Error ? e.message : String(e) });
-      }
-    }
-    if (method === "POST" && path === "/api/tts/voices/add") {
-      const body = await readBody(req);
-      const id = (value: unknown) => (typeof value === "string" && /^[A-Za-z0-9]{1,128}$/.test(value) ? value : "");
-      const publicOwnerId = id(body.publicOwnerId);
-      const voiceId = id(body.voiceId);
-      const name = typeof body.name === "string" ? body.name.trim().slice(0, 100) : "";
-      if (!publicOwnerId || !voiceId || !name) return json(res, 400, { error: "publicOwnerId, voiceId and name required" });
-      try {
-        return json(res, 200, { voiceId: await tts.addSharedVoice(cfg, publicOwnerId, voiceId, name) });
-      } catch (e) {
-        return json(res, 502, { error: e instanceof Error ? e.message : String(e) });
       }
     }
     if (method === "POST" && path === "/api/tts/speak") {
@@ -99,20 +84,15 @@ export function createTtsRoutes(deps: TtsRouteDeps): RouteHandler {
         return json(res, 400, { error: "content-type must be audio/wav" });
       }
       // VoiceStudio when the person chose it: no key, no cloud — the clip goes to the VoiceStudio on this computer.
+      // DeepSeek voice hears with DeepSeek alone; otherwise Fish Audio hears it.
       const voiceStudioChosen = cfg.tts?.hearWith === "voicestudio";
-      // Scribe when the person chose it and their own ElevenLabs key is saved; else DeepSeek voice hears with DeepSeek
-      // alone; otherwise Fish Audio first, then the person's own ElevenLabs key (never the plan's included voice).
-      const ownEleven = voiceCredential(cfg.tts?.key);
-      const scribeChosen = !voiceStudioChosen && cfg.tts?.hearWith === "elevenlabs" && ownEleven !== null && !ownEleven.included;
-      const deepseekKey = voiceStudioChosen || scribeChosen ? null : tts.voiceProvider(cfg) === "deepseek" ? (cfg.deepseek?.key ?? "") : null;
-      const key = deepseekKey === null && !scribeChosen && !voiceStudioChosen ? cfg.tts?.fishKey : undefined;
-      const own = key || deepseekKey !== null || voiceStudioChosen ? null : ownEleven;
-      const eleven = own?.included ? null : own;
+      const deepseekKey = voiceStudioChosen ? null : tts.voiceProvider(cfg) === "deepseek" ? (cfg.deepseek?.key ?? "") : null;
+      const key = deepseekKey === null && !voiceStudioChosen ? cfg.tts?.fishKey : undefined;
       if (deepseekKey === "") {
         req.resume();
         return json(res, 409, userError("serverError.voice.deepseekKeyRequired"));
       }
-      if (deepseekKey === null && !key && !eleven && !voiceStudioChosen) {
+      if (deepseekKey === null && !key && !voiceStudioChosen) {
         req.resume();
         return json(res, 409, userError("serverError.voice.fishKeyRequired"));
       }
@@ -147,7 +127,7 @@ export function createTtsRoutes(deps: TtsRouteDeps): RouteHandler {
             )
           : deepseekKey
             ? await deepseek.transcribe(audio, deepseekKey, controller.signal)
-            : key ? await fish.transcribe(audio, mime, key) : await elevenlabs.transcribe(audio, mime, eleven!.token, eleven!.api, scribeChosen ? cfg.tts?.hearLanguage : undefined);
+            : await fish.transcribe(audio, mime, key!);
         if (controller.signal.aborted) return;
         return json(res, 200, { text });
       } catch (e) {

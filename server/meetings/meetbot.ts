@@ -12,7 +12,7 @@
 //   node meetbot run <dir>                      reads <dir>/config.json (MeetbotConfig) and runs the meeting to its end
 //   node meetbot wait <dir> <afterSeq> <secs>   prints {events, state, alive} once there are events after afterSeq, or at secs
 //   node meetbot put <dir> <base64 JSON>        hands the running bot one command: {kind:"chat",id,text} | {kind:"leave"} |
-//                                               {kind:"token",token}
+//                                               {kind:"words",start,words}
 // Every event is one line of <dir>/events.jsonl: {seq, at, type, ...}; every transcript line also goes to transcript.jsonl.
 import { execFileSync, spawn, type ChildProcess } from "node:child_process";
 import { appendFileSync, existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
@@ -20,7 +20,7 @@ import { join } from "node:path";
 
 export type MeetbotPlatform = "meet" | "teams" | "jitsi";
 /** `chunks`: the server transcribes (Groq, OpenAI): utterances go out as `audio` events and their words come back with `put`. */
-export type MeetbotStt = { kind: "eleven"; token: string; language?: string; rotateMs?: number } | { kind: "chunks" } | { kind: "whisper" };
+export type MeetbotStt = { kind: "chunks" } | { kind: "whisper" };
 
 export interface MeetbotConfig {
   url: string;
@@ -661,103 +661,6 @@ async function launchChrome(dir: string, config: MeetbotConfig, sink: string): P
   return { chrome, cdp };
 }
 
-type Sink = (chunk: Buffer) => void;
-
-/** One speech-to-text stream; a closed one asks the server for a fresh token and keeps the audio until it comes. */
-function sttStream(config: MeetbotConfig, emit: SessionParts["emit"], takeToken: () => string | null, onWords: (words: Word[]) => void, log: (line: string) => void) {
-  const stt = config.stt;
-  const rotateMs = stt.kind === "eleven" ? stt.rotateMs ?? 0 : 0;
-  let token: string | null = stt.kind === "eleven" ? stt.token : null;
-  let socket: WebSocket | null = null;
-  let connecting: WebSocket | null = null;
-  let draining: WebSocket | null = null;
-  const senders = new Map<WebSocket, (chunk: Buffer, at: number) => void>();
-  let openedAt = 0;
-  let asked = false;
-  let stopped = false;
-  const backlog: Array<{ at: number; chunk: Buffer }> = [];
-  let backlogBytes = 0;
-
-  const open = (fresh: string) => {
-    const qs = new URLSearchParams({ model_id: "scribe_v2_realtime", audio_format: "pcm_16000", commit_strategy: "vad", include_timestamps: "true",
-      vad_silence_threshold_secs: "0.6", token: fresh, ...(stt.kind === "eleven" && stt.language ? { language_code: stt.language } : {}) });
-    const next = new WebSocket(`wss://api.elevenlabs.io/v1/speech-to-text/realtime?${qs}`);
-    connecting = next;
-    let start = 0;
-    senders.set(next, (chunk, at) => {
-      if (!start) start = at;
-      next.send(JSON.stringify({ message_type: "input_audio_chunk", audio_base_64: chunk.toString("base64"), commit: false, sample_rate: 16000 }));
-    });
-    next.addEventListener("open", () => {
-      if (connecting === next) connecting = null;
-      const old = socket;
-      if (old) {
-        draining = old;
-        commit(old);
-        setTimeout(() => { try { old.close(); } catch { /* closed */ } }, 4_000).unref();
-      }
-      socket = next;
-      openedAt = Date.now();
-      asked = false;
-      emit("stt", { status: "connected" });
-      for (const { at, chunk } of backlog.splice(0)) senders.get(next)!(chunk, at);
-      backlogBytes = 0;
-    });
-    next.addEventListener("message", (event) => {
-      const data = JSON.parse(String(event.data));
-      if (data.message_type === "committed_transcript_with_timestamps") {
-        const words = (data.words ?? []).filter((w: any) => w.type !== "spacing" && w.text?.trim())
-          .map((w: any) => ({ w: w.text, s: start + w.start * 1000, e: start + w.end * 1000 }));
-        if (words.length) onWords(words);
-      } else if (data.message_type && /error/i.test(data.message_type)) log(`stt ${data.message_type}: ${String(data.error ?? data.message ?? "").slice(0, 200)}`);
-    });
-    next.addEventListener("close", (event) => {
-      senders.delete(next);
-      if (draining === next) draining = null;
-      const lost = socket === next || connecting === next;
-      if (socket === next) socket = null;
-      if (connecting === next) connecting = null;
-      if (lost && !stopped) {
-        log(`stt closed ${event.code} ${String(event.reason).slice(0, 120)}`);
-        emit("stt", { status: "reconnecting" });
-        need();
-      }
-    });
-    next.addEventListener("error", () => log("stt socket error"));
-  };
-  const commit = (ws: WebSocket) => {
-    if (ws.readyState === WebSocket.OPEN) ws.send(JSON.stringify({ message_type: "input_audio_chunk", audio_base_64: "", commit: true, sample_rate: 16000 }));
-  };
-  const need = () => {
-    if (asked) return;
-    asked = true;
-    emit("need_token", {});
-  };
-  if (token) open(token);
-  const write: Sink = (chunk) => {
-    const at = Date.now() - chunk.length / 32;
-    const fresh = takeToken();
-    if (fresh) open(fresh);
-    if (rotateMs && socket && !connecting && Date.now() - openedAt > rotateMs) need();
-    if (socket?.readyState === WebSocket.OPEN) senders.get(socket)?.(chunk, at);
-    else {
-      backlog.push({ at, chunk });
-      backlogBytes += chunk.length;
-      while (backlogBytes > 32_000 * 120) backlogBytes -= backlog.shift()!.chunk.length;
-      if (!socket && !connecting) need();
-    }
-  };
-  return {
-    write,
-    async stop() {
-      stopped = true;
-      for (const ws of [socket, draining]) if (ws) commit(ws);
-      await sleep(2_500);
-      for (const ws of [socket, draining]) try { ws?.close(); } catch { /* closed */ }
-    },
-  };
-}
-
 const WHISPER_WORKER = String.raw`
 import json, sys
 import numpy as np
@@ -837,7 +740,7 @@ function whisperStream(emit: SessionParts["emit"], onWords: (words: Word[]) => v
   };
 }
 
-type Mail = { takeToken(): string | null; takeWords(): Array<{ start: number; words: Word[] }> };
+type Mail = { takeWords(): Array<{ start: number; words: Word[] }> };
 
 /** Each utterance, cut on silence, goes to the server as Ogg Opus in an `audio` event; its words come back through the inbox
  * with times in milliseconds from the utterance's start. */
@@ -924,8 +827,7 @@ function capture(dir: string, config: MeetbotConfig, sink: string, page: CallPag
       emit("segment", line);
     }
   };
-  const stt = config.stt.kind === "whisper" ? whisperStream(emit, onWords, log)
-    : config.stt.kind === "chunks" ? chunkStream(emit, mail.takeWords, onWords, log) : sttStream(config, emit, mail.takeToken, onWords, log);
+  const stt = config.stt.kind === "whisper" ? whisperStream(emit, onWords, log) : chunkStream(emit, mail.takeWords, onWords, log);
   const speaker = setInterval(() => {
     page.op({ op: "speaker" }).then((name: string | null) => {
       if (!timeline.length || timeline.at(-1)!.name !== name) timeline.push({ at: Date.now(), name });
@@ -945,21 +847,18 @@ function capture(dir: string, config: MeetbotConfig, sink: string, page: CallPag
 function inbox(dir: string) {
   const folder = join(dir, "inbox");
   mkdirSync(folder, { recursive: true });
-  const tokens: string[] = [];
   const words: Array<{ start: number; words: Word[] }> = [];
   const commands: Array<{ kind: string; [key: string]: unknown }> = [];
   const pull = () => {
     for (const name of readdirSync(folder).filter((file) => file.endsWith(".json")).sort()) {
       const command = readJson(join(folder, name));
       rmSync(join(folder, name), { force: true });
-      if (command?.kind === "token" && typeof command.token === "string") tokens.push(command.token);
-      else if (command?.kind === "words" && typeof command.start === "number" && Array.isArray(command.words)) words.push({ start: command.start, words: command.words });
+      if (command?.kind === "words" && typeof command.start === "number" && Array.isArray(command.words)) words.push({ start: command.start, words: command.words });
       else if (command && typeof command.kind === "string") commands.push(command);
     }
   };
   return {
     nextCommand: () => { pull(); return commands.shift() ?? null; },
-    takeToken: () => { pull(); return tokens.shift() ?? null; },
     takeWords: () => { pull(); return words.splice(0); },
   };
 }

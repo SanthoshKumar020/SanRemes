@@ -228,10 +228,6 @@ export function verificationServerEnvironment(parentEnv: NodeJS.ProcessEnv, data
   childEnv.SANREMES_BUG_REPORT_URL = /^http:\/\/127\.0\.0\.1:\d{1,5}\/[A-Za-z0-9/_-]*$/.test(bugReportUrl) ? bugReportUrl : "http://127.0.0.1:9/api/bug-reports";
   const tregUrl = parentEnv.SANREMES_TREG_URL?.trim() ?? "";
   if (/^http:\/\/127\.0\.0\.1:\d{1,5}$/.test(tregUrl)) childEnv.SANREMES_TREG_URL = tregUrl;
-  // Loopback only, for harness mechanics: a fake ElevenLabs the measurement
-  // substrate can drive without a key. Never a real address.
-  const elevenApi = parentEnv.SANREMES_ELEVENLABS_API?.trim() ?? "";
-  if (/^http:\/\/127\.0\.0\.1:\d{1,5}$/.test(elevenApi)) childEnv.SANREMES_ELEVENLABS_API = elevenApi;
   // Live calls need Pro; without it the fixture refuses a call with 402 needsPro.
   if (parentEnv.SANREMES_PRO_PLAN?.trim() === "1") childEnv.SANREMES_PRO_PLAN = "1";
   // Arms the one-shot audio-append failure inside the fixture server.

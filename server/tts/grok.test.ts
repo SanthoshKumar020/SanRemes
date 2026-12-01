@@ -49,7 +49,7 @@ beforeEach(() => {
 describe("Grok voice", () => {
   it("uses only the existing xAI key and never exposes it in status", async () => {
     const { describeVoice, providerConfigured, voiceReady, speak, listVoices } = await voice();
-    const missing: AppConfig = { tts: { provider: "xai", key: "eleven-key", fishKey: "fish-key", voice: "ara" } };
+    const missing: AppConfig = { tts: { provider: "xai", fishKey: "fish-key", voice: "ara" } };
     expect(providerConfigured(missing)).toBe(false);
     expect(voiceReady(missing)).toBe(false);
     expect(() => speak(missing, "hi")).toThrow("Add an xAI key");

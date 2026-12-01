@@ -119,13 +119,12 @@ describe("configuration boundaries", () => {
       expect(() => parseConfigPatch({ context: { replayToolHistory: value } })).toThrow();
     }
   });
-  it("keeps Fish Audio and ElevenLabs voice credentials separate", () => {
+  it("keeps Fish Audio voice credentials apart from the other providers", () => {
     const parsed = parseConfigPatch({
-      tts: { provider: "fish", key: "eleven-key", fishKey: "fish-key", voice: "fish-voice" },
+      tts: { provider: "fish", fishKey: "fish-key", voice: "fish-voice" },
     });
     expect(parsed.tts).toEqual({
       provider: "fish",
-      key: "eleven-key",
       fishKey: "fish-key",
       voice: "fish-voice",
     });
@@ -146,9 +145,9 @@ describe("configuration boundaries", () => {
   });
 
   it("keeps how the person is heard and the language they speak, and refuses anything else", () => {
-    expect(parseConfigPatch({ tts: { hearWith: "elevenlabs", hearLanguage: " ES " } }).tts).toEqual({ hearWith: "elevenlabs", hearLanguage: "es" });
+    expect(parseConfigPatch({ tts: { hearWith: "voicestudio", hearLanguage: " ES " } }).tts).toEqual({ hearWith: "voicestudio", hearLanguage: "es" });
     expect(parseConfigPatch({ tts: { hearWith: "device", hearLanguage: "" } }).tts).toEqual({ hearWith: "device", hearLanguage: "" });
-    expect(parseStoredConfig({ tts: { key: "el-own" } }).tts).toEqual({ key: "el-own" });
+    expect(parseStoredConfig({ tts: { fishKey: "fish-own" } }).tts).toEqual({ fishKey: "fish-own" });
     expect(() => parseConfigPatch({ tts: { hearWith: "fish" } })).toThrow("hearWith");
     expect(() => parseConfigPatch({ tts: { hearLanguage: "english" } })).toThrow("hearLanguage");
   });
@@ -1591,7 +1590,6 @@ describe("credential env preference", () => {
     "OPENAI_COMPAT_PROVIDER",
     "BOX_TOKEN",
     "OPENCODE_API_KEY",
-    "SANREMES_TTS_KEY",
     "SANREMES_FISH_AUDIO_API_KEY",
     "SANREMES_OPENAI_IMAGE_KEY",
     "COMPOSIO_API_KEY",
@@ -1620,33 +1618,21 @@ describe("credential env preference", () => {
         xai: { key: "file-xai", url: "https://api.example.test/v1" },
         box: { token: "file-box" },
         opencodeGo: { apiKey: "file-ocg" },
-        tts: { key: "file-tts", fishKey: "file-fish", voice: "narrator" },
+        tts: { fishKey: "file-fish", voice: "narrator" },
         imageGen: { key: "file-image" },
       }),
     );
     process.env.XAI_API_KEY = "env-xai";
     process.env.BOX_TOKEN = "env-box";
     process.env.OPENCODE_API_KEY = "env-ocg";
-    process.env.SANREMES_TTS_KEY = "env-tts";
     process.env.SANREMES_FISH_AUDIO_API_KEY = "env-fish";
     process.env.SANREMES_OPENAI_IMAGE_KEY = "env-image";
     const cfg = loadConfig();
     expect(cfg.xai).toEqual({ key: "env-xai", url: "https://api.example.test/v1" });
     expect(cfg.box).toEqual({ token: "env-box" });
     expect(cfg.opencodeGo).toEqual({ apiKey: "env-ocg" });
-    expect(cfg.tts).toEqual({ key: "env-tts", fishKey: "env-fish", voice: "narrator" });
+    expect(cfg.tts).toEqual({ fishKey: "env-fish", voice: "narrator" });
     expect(cfg.imageGen).toEqual({ key: "env-image" });
-  });
-
-  it("uses a preset voice only when the person has not chosen one or another provider", () => {
-    process.env.SANREMES_TTS_DEFAULT_VOICE = " preset-voice ";
-    expect(loadConfig().tts?.voice).toBe("preset-voice");
-    writeFileSync(join(DATA_DIR, "config.json"), JSON.stringify({ tts: { voice: "chosen" } }));
-    expect(loadConfig().tts?.voice).toBe("chosen");
-    writeFileSync(join(DATA_DIR, "config.json"), JSON.stringify({ tts: { provider: "system" } }));
-    expect(loadConfig().tts?.voice).toBeUndefined();
-    writeFileSync(join(DATA_DIR, "config.json"), JSON.stringify({ tts: { provider: "elevenlabs" } }));
-    expect(loadConfig().tts?.voice).toBe("preset-voice");
   });
 
   it("never takes Cloud Pro's included tokens for the person's own keys, in config or an engine's environment", () => {
@@ -1662,7 +1648,6 @@ describe("credential env preference", () => {
     try {
       const cfg = loadConfig();
       expect(cfg.box?.token).toBeUndefined();
-      expect(cfg.tts?.key).toBeUndefined();
       expect(cfg.decider?.key).toBeUndefined();
       for (const entry of Object.values(instanceConfigs(cfg))) {
         for (const value of Object.values(entry.environment ?? {})) expect(Object.values(included)).not.toContain(value);
@@ -1675,8 +1660,8 @@ describe("credential env preference", () => {
         expect(runtime).not.toContain(token);
       }
       process.env.BOX_TOKEN = "box_own";
-      process.env.SANREMES_TTS_KEY = "sk-own";
-      expect(loadConfig()).toMatchObject({ box: { token: "box_own" }, tts: { key: "sk-own" } });
+      process.env.SANREMES_FISH_AUDIO_API_KEY = "fish-own";
+      expect(loadConfig()).toMatchObject({ box: { token: "box_own" }, tts: { fishKey: "fish-own" } });
       expect(JSON.stringify(instanceConfigs(loadConfig()))).not.toContain("box_own");
     } finally {
       vi.unstubAllEnvs();
@@ -1742,11 +1727,11 @@ describe("credential env preference", () => {
   it("falls back to the config file when the env var is unset (dev mode)", () => {
     writeFileSync(
       join(DATA_DIR, "config.json"),
-      JSON.stringify({ xai: { key: "file-xai" }, tts: { key: "file-tts" }, imageGen: { key: "file-image" } }),
+      JSON.stringify({ xai: { key: "file-xai" }, tts: { fishKey: "file-fish" }, imageGen: { key: "file-image" } }),
     );
     const cfg = loadConfig();
     expect(cfg.xai?.key).toBe("file-xai");
-    expect(cfg.tts?.key).toBe("file-tts");
+    expect(cfg.tts?.fishKey).toBe("file-fish");
     expect(cfg.imageGen?.key).toBe("file-image");
   });
 
@@ -1946,7 +1931,6 @@ describe("credential env preference", () => {
     expect(process.env.XAI_API_KEY).toBe("just-saved");
     expect(process.env.COMPOSIO_API_KEY).toBe("ak_just_saved");
     expect(process.env.BOX_TOKEN).toBeUndefined();
-    expect(process.env.SANREMES_TTS_KEY).toBeUndefined();
     expect(process.env.SANREMES_FISH_AUDIO_API_KEY).toBeUndefined();
   });
 
@@ -1983,11 +1967,11 @@ describe("credential env preference", () => {
     } finally { vi.unstubAllEnvs(); }
   });
 
-  it("syncCredentialEnv updates Fish Audio without replacing ElevenLabs", () => {
-    process.env.SANREMES_TTS_KEY = "eleven-kept";
+  it("syncCredentialEnv updates Fish Audio without touching other credentials", () => {
+    process.env.SANREMES_GEMINI_API_KEY = "gemini-kept";
     process.env.SANREMES_FISH_AUDIO_API_KEY = "fish-old";
     syncCredentialEnv({ tts: { fishKey: "fish-new" } });
-    expect(process.env.SANREMES_TTS_KEY).toBe("eleven-kept");
+    expect(process.env.SANREMES_GEMINI_API_KEY).toBe("gemini-kept");
     expect(process.env.SANREMES_FISH_AUDIO_API_KEY).toBe("fish-new");
   });
 
@@ -2052,7 +2036,6 @@ describe("workspace credential env strip", () => {
 
   it("covers in-process secrets and private app-state paths", () => {
     expect(WORKSPACE_CREDENTIAL_ENV).toContain("BOX_TOKEN");
-    expect(WORKSPACE_CREDENTIAL_ENV).toContain("SANREMES_TTS_KEY");
     expect(WORKSPACE_CREDENTIAL_ENV).toContain("SANREMES_CLOUD_BOAT_TOKEN");
     expect(WORKSPACE_CREDENTIAL_ENV).toContain("SANREMES_CLOUD_VOICE_TOKEN");
     expect(WORKSPACE_CREDENTIAL_ENV).toContain("SANREMES_CLOUD_DECIDER_TOKEN");

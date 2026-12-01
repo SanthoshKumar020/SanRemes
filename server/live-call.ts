@@ -12,7 +12,6 @@ export const LIVE_NEEDS_AZURE = "Live calls through Azure OpenAI need the resour
 export const LIVE_NEEDS_FISH = "Live calls through Fish Audio use your Fish Audio API key. Add it in Settings → AI & models → Other services.";
 export const LIVE_NEEDS_GEMINI = "Live calls through Gemini use your Gemini API key. Add it in Settings → AI & models → Other services.";
 export const LIVE_NEEDS_CUSTOM = "Live calls through a custom endpoint need its address and its own key. Add them in Call settings.";
-export const LIVE_NEEDS_ELEVENLABS = "Live calls through ElevenLabs use your ElevenLabs API key. Add it in Settings → AI & models → Other services.";
 
 /** The client's data channel is untrusted: it may only hang up; every append goes over the sideband.
  * Exception: Azure OpenAI refuses `session.client`, so an Azure call goes without this list and its caller's channel keeps
@@ -50,12 +49,12 @@ export interface LiveEndpoint {
   provider: LiveProvider;
   /** The versioned API root, e.g. `https://api.openai.com/v1` or `https://my-res.openai.azure.com/openai/v1`. */
   apiBase: string;
-  /** The OpenAI model id, the Azure deployment name, the Fish Audio agent id or ElevenLabs agent id ('' until one is set up) or the Gemini Live model id. */
+  /** The OpenAI model id, the Azure deployment name, the Fish Audio agent id or the Gemini Live model id. */
   model: string;
 }
 
 export function liveProviderName(provider: LiveProvider): string {
-  return provider === "azure" ? "Azure OpenAI" : provider === "fish" ? "Fish Audio" : provider === "gemini" ? "Gemini" : provider === "elevenlabs" ? "ElevenLabs"
+  return provider === "azure" ? "Azure OpenAI" : provider === "fish" ? "Fish Audio" : provider === "gemini" ? "Gemini"
     : provider === "custom" ? "The custom endpoint" : "OpenAI";
 }
 
@@ -148,7 +147,7 @@ export interface LiveBot {
   name: string;
   title?: string;
   description?: string;
-  /** The voice the bot speaks with in chat; an ElevenLabs Live call uses it when it is an ElevenLabs voice id. */
+  /** The voice the bot speaks with in chat. */
   voice?: string;
 }
 
