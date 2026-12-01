@@ -678,15 +678,15 @@ describe("finding the browser engine", () => {
     expect(resolveAgentBrowserReleaseAsset("darwin", "arm64")!.target).toBe("darwin-arm64");
   });
 
-  it("pins the native-verified Windows revision in both download and desktop manifests", () => {
+  it("pins the Windows vendor revision in both download and desktop manifests", () => {
     const asset = resolveAgentBrowserReleaseAsset("win32", "x64")!;
     expect(asset).toEqual({
-      target: "win32-x64", version: "0.36.0-omb.1",
-      asset: "agent-browser-win32-x64-0.36.0-omb.1.exe",
-      url: "https://github.com/SanthoshKumar020/SanRemes/releases/download/v0.1.1/agent-browser-win32-x64-0.36.0-omb.1.exe",
-      bytes: 13806080, sha256: "33bee834f6a6072ec8688b0914726e0262874d758f69f27e8baf7eaac6b5ed15",
+      target: "win32-x64", version: "0.36.0-omb.2",
+      asset: "agent-browser-win32-x64-0.36.0-omb.2.exe",
+      url: "https://github.com/SanthoshKumar020/SanRemes/releases/download/v0.1.30/agent-browser-win32-x64-0.36.0-omb.2.exe",
+      bytes: 13806080, sha256: "9632988626be876f97376dc45f37ab82082e6ba2a2d4284e874fef0cd9b56e22",
     });
-    expect(agentBrowserReleaseVersion(asset)).toBe("0.36.0-omb.1");
+    expect(agentBrowserReleaseVersion(asset)).toBe("0.36.0-omb.2");
     expect(browserBundleSpec("win32-x64").engine).toEqual({
       version: asset.version, asset: asset.asset, url: asset.url,
       bytes: asset.bytes, sha256: asset.sha256, executable: "agent-browser.exe",
@@ -700,12 +700,12 @@ describe("finding the browser engine", () => {
     const dataDir = join(tmpdir(), "sanremes-versioned-browser-fixture");
     const old = join(dataDir, "tools", "agent-browser", "0.36.0", "agent-browser.exe");
     const revised = pinnedBinaryPath(dataDir, "win32", "x64");
-    expect(revised).toBe(join(dataDir, "tools", "agent-browser", "0.36.0-omb.1", "agent-browser.exe"));
+    expect(revised).toBe(join(dataDir, "tools", "agent-browser", "0.36.0-omb.2", "agent-browser.exe"));
     const files = new Set([old]);
     const options = { dataDir, platform: "win32" as const, arch: "x64", env: { PATH: "" }, exists: (file: string) => files.has(file) };
     expect(resolveAgentBrowserBinary(options)).toBeNull();
     files.add(revised);
-    expect(browserEngineStatus(options)).toMatchObject({ kind: "ready", binaryPath: revised, version: "0.36.0-omb.1" });
+    expect(browserEngineStatus(options)).toMatchObject({ kind: "ready", binaryPath: revised, version: "0.36.0-omb.2" });
     expect(resolveAgentBrowserBinary({ ...options, env: { PATH: "", SANREMES_AGENT_BROWSER_PATH: old } })).toBe(old);
   });
 

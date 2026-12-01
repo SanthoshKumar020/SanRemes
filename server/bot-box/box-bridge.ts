@@ -47,7 +47,7 @@ export async function runBridged(argv: readonly string[]): Promise<number> {
   const servers = await Promise.all(bridges.map(openBridge));
   for (const server of servers) server.unref();
   if (relay) dialRelay(relay);
-  const child = spawn(command[0]!, command.slice(1), { stdio: "inherit" });
+  const child = spawn(command[0]!, command.slice(1), { stdio: "inherit", windowsHide: true });
   for (const signal of ["SIGTERM", "SIGINT", "SIGHUP"] as const) process.on(signal, () => { try { child.kill(signal); } catch {} });
   return new Promise((resolve) => {
     child.once("error", () => resolve(127));

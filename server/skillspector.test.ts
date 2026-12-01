@@ -1,4 +1,6 @@
-import { describe, expect, it } from "vitest";
+import type { SpawnOptions } from "node:child_process";
+import { EventEmitter } from "node:events";
+import { describe, expect, it, vi } from "vitest";
 
 import {
   scanSkillWithSkillSpector,
@@ -6,6 +8,29 @@ import {
   skillspectorWarning,
   type SkillSpectorRunner,
 } from "./skillspector.ts";
+
+const spawned = vi.hoisted(() => [] as Array<{ command: string; options: SpawnOptions }>);
+
+// The node runner is the default path, so the spawn it performs is the one
+// that reaches Windows: it must hide the console there.
+vi.mock("node:child_process", async (importOriginal) => {
+  const childProcess = await importOriginal<typeof import("node:child_process")>();
+  return {
+    ...childProcess,
+    spawn(command: string, _args: readonly string[], options: SpawnOptions) {
+      spawned.push({ command, options });
+      const child = new EventEmitter() as unknown as ReturnType<typeof childProcess.spawn>;
+      child.stdout = new EventEmitter() as unknown as typeof child.stdout;
+      child.stderr = new EventEmitter() as unknown as typeof child.stderr;
+      child.kill = () => true;
+      queueMicrotask(() => {
+        (child.stdout as unknown as EventEmitter).emit("data", Buffer.from("{\"skill\":{\"name\":\"demo\",\"source\":\"./demo\",\"scanned_at\":\"2026-12-01T00:00:00Z\"},\"execution_successful\":true,\"analysis_completeness\":{\"status\":\"complete\",\"is_complete\":true},\"risk_assessment\":{\"score\":0,\"severity\":\"LOW\",\"recommendation\":\"SAFE\",\"max_issue_severity\":\"NONE\"},\"components\":[],\"issues\":[],\"metadata\":{\"has_executable_scripts\":false,\"skillspector_version\":\"2.13.3\",\"llm_requested\":false}}"));
+        (child as unknown as EventEmitter).emit("close", 0);
+      });
+      return child;
+    },
+  };
+});
 
 const json = (value: unknown) => JSON.stringify(value);
 const runner = (stdout: string, code: number | null = 0, stderr = ""): SkillSpectorRunner => ({
@@ -91,5 +116,16 @@ describe("skillspector gate", () => {
     });
     expect(scan.incomplete).toBe(true);
     expect(skillspectorRecord(scan).incomplete).toBe(true);
+  });
+});
+
+describe("node runner", () => {
+  it("spawns skillspector with the console hidden on Windows", async () => {
+    spawned.length = 0;
+    const scan = await scanSkillWithSkillSpector("./demo", {});
+    expect(scan.state).toBe("clean");
+    expect(spawned).toHaveLength(1);
+    expect(spawned[0]?.command).toBe("skillspector");
+    expect(spawned[0]?.options.windowsHide).toBe(true);
   });
 });

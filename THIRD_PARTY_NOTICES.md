@@ -255,9 +255,10 @@ entry says so.
   `third_party/browser/agent-browser-LICENSE.txt` (attribution in
   `third_party/browser/README.md`). Version 0.37.0 official release
   executables on macOS and Linux; the Windows build is the OpenMausBot
-  vendor build 0.36.0-omb.1 (from exact v0.36.0 commit `eb05921b`, plus
-  upstream PR 1781 and a Windows-only `CREATE_NO_WINDOW` flag; the patch
-  is in `third_party/browser/agent-browser-windows-stdio.patch`). Bundled
+  vendor build 0.36.0-omb.2 (from exact v0.36.0 commit `eb05921b`, plus
+  upstream PR 1781 and a Windows-only `CREATE_NO_WINDOW` flag for the
+  Chrome children and the stale-daemon taskkill; the patch is in
+  `third_party/browser/agent-browser-windows-stdio.patch`). Bundled
   as the `browser-engine` resource.
 - **axe-core** — Mozilla Public License, Version 2.0 — Deque Systems —
   full text in `third_party/browser/LICENSE-axe-core.txt`, with its

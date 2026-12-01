@@ -200,7 +200,7 @@ export async function linuxProcessPaths(): Promise<string[] | null> {
 let gnuRmFound: Promise<string | null> | undefined;
 export function gnuRm(): Promise<string | null> {
   return gnuRmFound ??= process.platform !== "linux" ? Promise.resolve(null) : new Promise((done) => {
-    execFile("rm", ["--version"], { timeout: 10_000, env: { PATH: process.env.PATH ?? "/usr/bin:/bin", LANG: "C" } }, (error, stdout) => {
+    execFile("rm", ["--version"], { timeout: 10_000, env: { PATH: process.env.PATH ?? "/usr/bin:/bin", LANG: "C" }, windowsHide: true }, (error, stdout) => {
       done(!error && /GNU coreutils/.test(String(stdout)) ? "rm" : null);
     });
   });
@@ -209,7 +209,7 @@ export function gnuRm(): Promise<string | null> {
 /** `nice rm -rf --one-file-system -- entry`: true once the entry is gone. */
 function runRm(rm: string, entry: string): Promise<boolean> {
   return new Promise((done) => {
-    execFile("nice", ["-n", "19", rm, "-rf", "--one-file-system", "--", entry], { timeout: 30 * 60_000, env: { PATH: process.env.PATH ?? "/usr/bin:/bin", LANG: "C" } }, () => {
+    execFile("nice", ["-n", "19", rm, "-rf", "--one-file-system", "--", entry], { timeout: 30 * 60_000, env: { PATH: process.env.PATH ?? "/usr/bin:/bin", LANG: "C" }, windowsHide: true }, () => {
       lstat(entry).then(() => done(false), () => done(true));
     });
   });
@@ -218,7 +218,7 @@ function runRm(rm: string, entry: string): Promise<boolean> {
 /** Makes a moved tree's folders writable for its owner (GNU chmod never follows a link it meets), for rm's second go. */
 function chmodTree(entry: string): Promise<void> {
   return new Promise((done) => {
-    execFile("chmod", ["-R", "u+rwx", "--", entry], { timeout: 10 * 60_000, env: { PATH: process.env.PATH ?? "/usr/bin:/bin", LANG: "C" } }, () => done());
+    execFile("chmod", ["-R", "u+rwx", "--", entry], { timeout: 10 * 60_000, env: { PATH: process.env.PATH ?? "/usr/bin:/bin", LANG: "C" }, windowsHide: true }, () => done());
   });
 }
 

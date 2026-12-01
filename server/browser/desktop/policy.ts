@@ -83,7 +83,7 @@ export function findBwrap(env: NodeJS.ProcessEnv = process.env, platform: NodeJS
       continue;
     }
     try {
-      execFileSync(candidate, ["--dev-bind", "/", "/", "--tmpfs", "/etc/opt", "--", "/bin/true"], { stdio: "ignore", timeout: 10_000 });
+      execFileSync(candidate, ["--dev-bind", "/", "/", "--tmpfs", "/etc/opt", "--", "/bin/true"], { stdio: "ignore", timeout: 10_000, windowsHide: true });
       return candidate;
     } catch {
       return null;

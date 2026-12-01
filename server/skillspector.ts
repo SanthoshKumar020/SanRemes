@@ -73,7 +73,7 @@ function nodeRunner(): SkillSpectorRunner {
     run: (args, { timeoutMs }) => new Promise((resolve) => {
       let child: ChildProcessByStdio<null, Readable, Readable>;
       try {
-        child = spawn("skillspector", args, { stdio: ["ignore", "pipe", "pipe"] });
+        child = spawn("skillspector", args, { stdio: ["ignore", "pipe", "pipe"], windowsHide: true });
       } catch {
         resolve({ code: null, stdout: "", stderr: "" });
         return;

@@ -1,4 +1,6 @@
-import { describe, expect, it } from "vitest";
+import type { SpawnOptions } from "node:child_process";
+import { EventEmitter } from "node:events";
+import { describe, expect, it, vi } from "vitest";
 
 import {
   AGENT_REACH_LOGIN_CHANNELS,
@@ -14,6 +16,29 @@ import {
   searchAgentReach,
   type AgentReachRunner,
 } from "./agent-reach.ts";
+
+const spawned = vi.hoisted(() => [] as Array<{ command: string; options: SpawnOptions }>);
+
+// The node runner is the default path, so the spawn it performs is the one
+// that reaches Windows: it must hide the console there.
+vi.mock("node:child_process", async (importOriginal) => {
+  const childProcess = await importOriginal<typeof import("node:child_process")>();
+  return {
+    ...childProcess,
+    spawn(command: string, _args: readonly string[], options: SpawnOptions) {
+      spawned.push({ command, options });
+      const child = new EventEmitter() as unknown as ReturnType<typeof childProcess.spawn>;
+      child.stdout = new EventEmitter() as unknown as typeof child.stdout;
+      child.stderr = new EventEmitter() as unknown as typeof child.stderr;
+      child.kill = () => true;
+      queueMicrotask(() => {
+        (child.stdout as unknown as EventEmitter).emit("data", Buffer.from("{\"ok\":true,\"version\":\"1.6.0\"}"));
+        (child as unknown as EventEmitter).emit("close", 0);
+      });
+      return child;
+    },
+  };
+});
 
 const json = (value: unknown) => JSON.stringify(value);
 const runner = (stdout: string, code: number | null = 0): AgentReachRunner => ({
@@ -109,5 +134,16 @@ describe("agent-reach availability", () => {
     expect(availability.available()).toBe(false);
     await new Promise((resolve) => setTimeout(resolve, 0));
     expect(availability.available()).toBe(true);
+  });
+});
+
+describe("node runner", () => {
+  it("spawns agent-reach with the console hidden on Windows", async () => {
+    spawned.length = 0;
+    const version = await agentReachVersion();
+    expect(version).toEqual({ installed: true, version: "1.6.0" });
+    expect(spawned).toHaveLength(1);
+    expect(spawned[0]?.command).toBe("agent-reach");
+    expect(spawned[0]?.options.windowsHide).toBe(true);
   });
 });

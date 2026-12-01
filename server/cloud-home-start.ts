@@ -219,7 +219,7 @@ const heldVolumes = new Set<string>();
 type VolumeLock = (fd: number) => { status: number | null; error?: Error; stderr?: string };
 
 const flockVolume: VolumeLock = (fd) => spawnSync("/usr/bin/flock", ["--exclusive", "--nonblock", "--conflict-exit-code", String(VOLUME_HELD), "3"],
-  { stdio: ["ignore", "ignore", "pipe", fd], encoding: "utf8", timeout: 10_000 });
+  { stdio: ["ignore", "ignore", "pipe", fd], encoding: "utf8", timeout: 10_000, windowsHide: true });
 
 /**
  * Locks the volume for as long as this process lives, or refuses: a second home on the same volume must never start.
@@ -309,7 +309,7 @@ export function hardenHost(env: NodeJS.ProcessEnv, run: {
   exists: (path: string) => boolean;
   read: (path: string) => string;
 } = {
-  exec: (command, args) => spawnSync(command, args, { stdio: ["ignore", "ignore", "pipe"], encoding: "utf8", timeout: 10_000 }), chmod: chmodSync, exists: existsSync,
+  exec: (command, args) => spawnSync(command, args, { stdio: ["ignore", "ignore", "pipe"], encoding: "utf8", timeout: 10_000, windowsHide: true }), chmod: chmodSync, exists: existsSync,
   read: (path) => { try { return readFileSync(path, "utf8"); } catch { return ""; } },
 }): HostHardening {
   if (env.SANREMES_CLOUD_HARDEN === "0") return { notes: ["hardening skipped (SANREMES_CLOUD_HARDEN=0)"], dropCapabilities: false };
@@ -400,7 +400,7 @@ export function spawnWithSecrets(command: string, args: string[], env: NodeJS.Pr
   ids?: { uid: number; gid: number } | null, capture = false): ChildProcess {
   const child = spawn(command, args, { env,
     stdio: capture ? ["inherit", "pipe", "pipe", "pipe"] : ["inherit", "inherit", "inherit", "pipe"],
-    ...(ids ? { uid: ids.uid, gid: ids.gid } : {}) });
+    windowsHide: true, ...(ids ? { uid: ids.uid, gid: ids.gid } : {}) });
   const pipe = child.stdio[SECRETS_FD] as NodeJS.WritableStream | null;
   pipe?.on("error", () => {});
   pipe?.end(JSON.stringify(secrets));
@@ -498,7 +498,7 @@ export function startCloudHome(processEnv: NodeJS.ProcessEnv = process.env) {
   };
   runServer();
   watch(spawnWithOomScore(OOM_SCORE.edge, () => spawn(edgeBin, ["run", "--config", edgeFiles.config, "--adapter", "caddyfile"],
-    { env: edge, stdio: "inherit", ...(ids ? { uid: ids.uid, gid: ids.gid } : {}) })));
+    { env: edge, stdio: "inherit", windowsHide: true, ...(ids ? { uid: ids.uid, gid: ids.gid } : {}) })));
   if (tunnelToken) {
     const tunnel = tunnelCommand(tunnelBin, tunnelToken);
     let delay = 0;
@@ -506,7 +506,7 @@ export function startCloudHome(processEnv: NodeJS.ProcessEnv = process.env) {
       if (stopping) return;
       const started = Date.now();
       const child = spawnWithOomScore(OOM_SCORE.edge, () => spawn(tunnel.command, tunnel.args,
-        { env: tunnel.env, stdio: ["ignore", "inherit", "inherit"], ...(tunnelIds ? { uid: tunnelIds.uid, gid: tunnelIds.gid } : {}) }));
+        { env: tunnel.env, stdio: ["ignore", "inherit", "inherit"], windowsHide: true, ...(tunnelIds ? { uid: tunnelIds.uid, gid: tunnelIds.gid } : {}) }));
       children.push(child);
       const ended = (code: number | null) => {
         const index = children.indexOf(child);

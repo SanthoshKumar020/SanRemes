@@ -43,7 +43,7 @@ export interface DesktopDisplay {
   release(): Promise<void>;
 }
 
-type Spawn = (file: string, args: string[], options: { env: NodeJS.ProcessEnv }) => ChildProcess;
+type Spawn = (file: string, args: string[], options: { env: NodeJS.ProcessEnv; windowsHide?: boolean }) => ChildProcess;
 
 export interface DisplaySupervisorOptions {
   /** Where each display keeps its socket and cookie; a short path, as a unix socket's may not pass about 100 bytes. */
@@ -333,7 +333,7 @@ export class DisplaySupervisor {
     const auth = join(dir, "Xauthority");
     writeFileSync(auth, xauthority(number, randomBytes(16)), { mode: 0o600 });
     const spawn = this.#options.spawn ?? ((file, args, options) => spawnProcess(file, args, { ...options, stdio: ["ignore", "ignore", "pipe"] }));
-    const child = spawnBotWork(() => spawn(xvnc, xvncArgs(number, size, socket, auth), { env: process.env }));
+    const child = spawnBotWork(() => spawn(xvnc, xvncArgs(number, size, socket, auth), { env: process.env, windowsHide: true }));
     let output = "";
     child.stderr?.on("data", (chunk: Buffer) => { output = (output + chunk.toString("utf8")).slice(-OUTPUT_LIMIT); });
     const exited = new Promise<void>((resolve) => {
