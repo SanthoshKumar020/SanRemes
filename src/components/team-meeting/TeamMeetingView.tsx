@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
-import { Loader2, MicOff, User, X } from "lucide-react";
+import { Loader2, MicOff, Monitor, User, X } from "lucide-react";
 
 import { cn } from "@/lib/cn";
 import { t } from "@/lib/i18n";
@@ -141,6 +141,15 @@ export function TeamMeetingView({ group, members }: { group: Group; members: Bot
     : undefined;
   const roomBusy = Boolean(group.working || group.busyBotId);
   const roundRunning = round !== null && !round.done;
+  /** Only bots without an explicit computer take the grant; cloud, VM and off keep their own choice. */
+  const grantable = members.filter((member) => member.computer === undefined || member.computer === "browser");
+  const withComputer = members.filter((member) => member.computer === "local").length;
+
+  const grantComputer = () => {
+    for (const member of grantable) {
+      dispatch({ type: "updateBot", botId: member.id, patch: { computer: "local" } });
+    }
+  };
 
   const setRound = (next: RoundState | null) => {
     roundRef.current = next;
@@ -282,6 +291,20 @@ export function TeamMeetingView({ group, members }: { group: Group; members: Bot
       </header>
 
       <div className="min-h-0 flex-1 overflow-y-auto px-5 pb-4">
+        <div className="mb-3 flex items-center justify-between gap-2 rounded-xl border border-hairline bg-card px-3 py-2">
+          <p className="text-[13px] text-ink-secondary">
+            {t("teamMeeting.computerCount", { have: withComputer, total: members.length })}
+          </p>
+          <button
+            type="button"
+            onClick={grantComputer}
+            disabled={grantable.length === 0}
+            className="ui-button ui-button-sm shrink-0"
+          >
+            <Monitor size={14} aria-hidden="true" />
+            {t("teamMeeting.computerGrant")}
+          </button>
+        </div>
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3" role="list" aria-label={t("teamMeeting.title")}>
           <article data-meeting-tile="host" className="min-w-0 rounded-xl border border-hairline bg-card p-3">
             <div className="flex items-start gap-2.5">

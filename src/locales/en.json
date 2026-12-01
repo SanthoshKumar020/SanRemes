@@ -13069,6 +13069,8 @@
   "teamMeeting.askPlaceholder": "Ask a question, for example: what is the testing status?",
   "teamMeeting.captionIdle": "Bots answer here by voice and text.",
   "teamMeeting.chief": "Chief",
+  "teamMeeting.computerCount": "{have} of {total} bots can use this computer",
+  "teamMeeting.computerGrant": "Give this computer to the team",
   "teamMeeting.empty.detail": "Add bots to this room first, then start a team meeting.",
   "teamMeeting.empty.title": "No bots in this room yet",
   "teamMeeting.endMeeting": "End meeting",

@@ -634,6 +634,7 @@ describe("local system voice stream", () => {
   const makeSynth = () => ({
     speak: vi.fn(),
     cancel: vi.fn(),
+    resume: vi.fn(),
     getVoices: (): SpeechSynthesisVoice[] => [],
   });
   let synth = makeSynth();
@@ -716,6 +717,44 @@ describe("local system voice stream", () => {
     second.cancel();
     expect(speaker.state).toEqual({ status: "idle" });
     expect(synth.cancel.mock.calls.length).toBe(cancelsBefore + 1);
+  });
+
+  it("waits a beat after a cancel before speaking, so Chromium does not drop the utterance", async () => {
+    const speaker = new Speaker();
+    const stream = speaker.begin({ botId: "bot" });
+    stream.push("Hello there.");
+    await new Promise((resolve) => setTimeout(resolve, 10));
+    expect(synth.speak).not.toHaveBeenCalled();
+
+    await vi.waitFor(() => expect(synth.speak).toHaveBeenCalled());
+    spoken[0]!.onstart?.();
+    expect(speaker.state.status).toBe("speaking");
+    spoken[0]!.onend?.();
+    await stream.end();
+    expect(speaker.state).toEqual({ status: "idle" });
+  });
+
+  it("resumes a long utterance while it plays, and stops once it ends", async () => {
+    vi.useFakeTimers();
+    try {
+      const speaker = new Speaker();
+      const stream = speaker.begin({ botId: "bot" });
+      stream.push("A long status update.");
+      await vi.advanceTimersByTimeAsync(150);
+      expect(synth.speak).toHaveBeenCalled();
+      spoken[0]!.onstart?.();
+      expect(synth.resume).not.toHaveBeenCalled();
+
+      await vi.advanceTimersByTimeAsync(5000);
+      expect(synth.resume).toHaveBeenCalledTimes(1);
+      spoken[0]!.onend?.();
+      await stream.end();
+      const calls = synth.resume.mock.calls.length;
+      await vi.advanceTimersByTimeAsync(15000);
+      expect(synth.resume.mock.calls.length).toBe(calls);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });
 

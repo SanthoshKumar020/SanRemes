@@ -121,4 +121,34 @@ describe("TeamMeetingView", () => {
     render(room({ memberIds: [] }), []);
     expect(document.body.textContent).toContain("No bots in this room yet");
   });
+
+  it("gives this computer to every bot in the room that has none", () => {
+    render(room());
+    expect(document.body.textContent).toContain("0 of 3 bots can use this computer");
+    click([...$$("button")].find((button) => button.textContent?.includes("Give this computer to the team")) ?? null);
+    const updates = fixture.dispatch.mock.calls.map(([action]) => action).filter((action) => action.type === "updateBot");
+    expect(updates).toEqual([
+      { type: "updateBot", botId: "dev", patch: { computer: "local" } },
+      { type: "updateBot", botId: "chief", patch: { computer: "local" } },
+      { type: "updateBot", botId: "qa", patch: { computer: "local" } },
+    ]);
+  });
+
+  it("leaves bots with their own computer alone, and disables the grant when nothing is left to give", () => {
+    const members = [
+      bot("dev", "Dev", { computer: "local" }),
+      bot("qa", "Tester", { computer: "off" }),
+      bot("chief", "Chief", { computer: "browser", chiefOfStaff: true }),
+    ];
+    render(room(), members);
+    expect(document.body.textContent).toContain("1 of 3 bots can use this computer");
+    click([...$$("button")].find((button) => button.textContent?.includes("Give this computer to the team")) ?? null);
+    const updates = fixture.dispatch.mock.calls.map(([action]) => action).filter((action) => action.type === "updateBot");
+    expect(updates).toEqual([{ type: "updateBot", botId: "chief", patch: { computer: "local" } }]);
+
+    render(room(), members.map((member) => ({ ...member, computer: "local" as const })));
+    expect(document.body.textContent).toContain("3 of 3 bots can use this computer");
+    const grant = [...$$("button")].find((button) => button.textContent?.includes("Give this computer to the team"));
+    expect(grant?.disabled).toBe(true);
+  });
 });

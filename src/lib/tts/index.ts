@@ -48,6 +48,10 @@ type TtsPrepareBody = TtsErrorBody & { ready?: boolean; utterances?: string[] };
 
 const IDLE: SpeechSnapshot = { status: "idle" };
 const PREFETCH_WINDOW = 3;
+/** Chromium drops an utterance spoken right after cancel(), and begin() always cancels first. */
+const LOCAL_SPEAK_SETTLE_MS = 100;
+/** Chromium stalls utterances longer than a few seconds unless synthesis is resumed. */
+const LOCAL_SPEAK_RESUME_MS = 5000;
 
 export class Speaker {
   private snapshot: SpeechSnapshot = IDLE;
@@ -312,17 +316,19 @@ export class Speaker {
     };
   }
 
-  private speakWithLocalSystem(
+  private async speakWithLocalSystem(
     text: string,
     opts: SpeakOptions,
     live: () => boolean,
   ): Promise<void> {
-    if (!live()) return Promise.resolve();
+    if (!live()) return;
     const value = text.trim();
     if (!value) {
       this.set(IDLE);
-      return Promise.resolve();
+      return;
     }
+    await new Promise((resolve) => setTimeout(resolve, LOCAL_SPEAK_SETTLE_MS));
+    if (!live()) return;
 
     const synth = window.speechSynthesis;
     const utterance = new window.SpeechSynthesisUtterance(value);
@@ -332,9 +338,17 @@ export class Speaker {
 
     return new Promise((resolve) => {
       let settled = false;
+      const keepAlive = setInterval(() => {
+        try {
+          if (live() && typeof synth.resume === "function") synth.resume();
+        } catch {
+          // A resume that throws leaves the utterance alone.
+        }
+      }, LOCAL_SPEAK_RESUME_MS);
       const finish = (finished: boolean, error?: string) => {
         if (settled) return;
         settled = true;
+        clearInterval(keepAlive);
         utterance.onstart = null;
         utterance.onend = null;
         utterance.onerror = null;

@@ -2,7 +2,7 @@ import { useCallback, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { usePowerMode } from "@/lib/interface-mode";
 import { t } from "@/lib/i18n";
 import { openFeedThread } from "@/lib/room-feed";
-import { simpleRoomHeader } from "@/lib/room-panel";
+import { simpleRoomHeader, useTeamMeetingOpen } from "@/lib/room-panel";
 import { roomThreadSpeakerId, roomThreadWorking } from "@/lib/room-threads";
 import { useComposerDockPad } from "@/lib/composer-dock";
 import { sameDrawnBots } from "@/lib/drawn-bots";
@@ -17,6 +17,7 @@ import { RoomHeader } from "../RoomHeader";
 import { RoomHoldsBanner } from "../RoomHoldsBanner";
 import { RoomWorkingFolder } from "../RoomWorkingFolder";
 import { useRelativeNow } from "../SidebarThreadRow";
+import { TeamMeetingView } from "../team-meeting/TeamMeetingView";
 import { FeedComposer } from "./FeedComposer";
 import { RoomFeedRow, type FeedRowData } from "./RoomFeedRow";
 import { useRoomThreads, type FeedThread } from "./use-room-threads";
@@ -62,6 +63,8 @@ export function RoomFeedView({ group }: { group: Group }) {
   const now = useRelativeNow();
   const { threads, failed, retry } = useRoomThreads(group);
   const [pending, setPending] = useState<{ text: string; at: number; threadId: string | null } | null>(null);
+  /** GroupView is not mounted in feed mode, so this view renders the open meeting. */
+  const meetingOpen = useTeamMeetingOpen() === group.id;
 
   const rows = useMemo(() => {
     if (!threads) return null;
@@ -93,6 +96,8 @@ export function RoomFeedView({ group }: { group: Group }) {
     sizes.observe(scroller);
     return () => sizes.disconnect();
   }, [group.id]);
+
+  if (meetingOpen) return <TeamMeetingView group={group} members={members} />;
 
   return (
     <main data-look="chat" data-room-feed={group.id} className="relative flex h-full min-w-0 flex-1 flex-col bg-app">
