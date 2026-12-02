@@ -1,13 +1,13 @@
 import { useCallback, useEffect, useState } from "react";
 import { ChevronRight, Code, FileText, Folder, FolderOpen, Pencil, X } from "lucide-react";
 import type { CompanyRecord } from "../../../shared/company";
-import type { WorkspaceFileContent, WorkspaceListing, WorkspaceProposalFile, WorkspaceProposalSummary } from "../../../shared/workspace";
+import type { WorkspaceFileContent, WorkspaceListing, WorkspaceProposalFile, WorkspaceProposalStatus, WorkspaceProposalSummary } from "../../../shared/workspace";
 import { lineDiff, MAX_DIFF_LINES } from "../../../shared/line-diff";
 import { getWorkspaceProposal, listWorkspaceEntries, listWorkspaceProposals, proposeWorkspaceChanges, readWorkspaceFile, updateCompany } from "@/lib/company-client";
 import { t } from "@/lib/i18n";
 import { useStore } from "@/state/store";
 
-const PROPOSAL_STATUS_KEY: Record<string, string> = {
+const PROPOSAL_STATUS_KEY: Record<WorkspaceProposalStatus, "workspace.pending" | "workspace.approved" | "workspace.denied" | "workspace.expired"> = {
   pending: "workspace.pending",
   approved: "workspace.approved",
   denied: "workspace.denied",
