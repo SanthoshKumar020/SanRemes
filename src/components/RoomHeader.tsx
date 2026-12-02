@@ -1,4 +1,4 @@
-import type { RefObject } from "react";
+import type { CSSProperties, RefObject } from "react";
 import { ChevronRight, Pause, Plus, Search, Video } from "lucide-react";
 
 import { cn } from "@/lib/cn";
@@ -126,6 +126,21 @@ function memberMauses(group: Group, members: Bot[], placeOf: (entry: RoomQueueEn
 
 const SIMPLE_FACES = 3;
 
+function TeamMeetingButton({ group, noDragStyle }: { group: Group; noDragStyle?: CSSProperties }) {
+  return (
+    <button
+      type="button"
+      onClick={() => openTeamMeeting(group.id)}
+      title={t("teamMeeting.open")}
+      aria-label={t("teamMeeting.open")}
+      style={noDragStyle}
+      className="flex size-9 items-center justify-center rounded-full text-ink-secondary transition-colors hover:bg-ink/[0.06] hover:text-ink"
+    >
+      <Video size={16} aria-hidden="true" />
+    </button>
+  );
+}
+
 export function RoomHeader({
   group,
   members,
@@ -191,6 +206,7 @@ export function RoomHeader({
           <div data-roomhead-controls className="flex shrink-0 items-center gap-1.5">
             {!feed && <ThreadPresenceFaces threadId={group.threadId} />}
             {!feed && pinned}
+            {!remoteClient && !setupPending && !group.dm && <TeamMeetingButton group={group} noDragStyle={headerNoDragStyle} />}
             <button
               ref={membersTriggerRef}
               type="button"
@@ -259,17 +275,7 @@ export function RoomHeader({
             isGroup
           />}
           {!setupPending && !feed && <ConversationTurnLimit group={group} />}
-          {!remoteClient && !setupPending && !group.dm && (
-            <button
-              type="button"
-              onClick={() => openTeamMeeting(group.id)}
-              title={t("teamMeeting.open")}
-              aria-label={t("teamMeeting.open")}
-              className="flex size-9 items-center justify-center rounded-full text-ink-secondary transition-colors hover:bg-ink/[0.06] hover:text-ink"
-            >
-              <Video size={16} aria-hidden="true" />
-            </button>
-          )}
+          {!remoteClient && !setupPending && !group.dm && <TeamMeetingButton group={group} />}
           <RoomHeaderCallButton group={group} members={members} />
           <GroupUsageChip usage={group.usage} />
           {!remoteClient && !setupPending && !group.dm && <RoomWorkingFolderChip group={group} onToggle={onToggleFolder} />}
