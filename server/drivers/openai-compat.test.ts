@@ -1405,6 +1405,37 @@ describe("OpenAICompatDriver", () => {
       await inst.dispose();
     }
   });
+
+  it.each(["auto/best-free", "free-fallback"])("sends an OmniRoute Combo name verbatim to a local gateway: %s", async (combo) => {
+    let sentUrl = "";
+    let sentBody: any = null;
+    vi.stubGlobal("fetch", vi.fn(async (input: string | URL | Request, init?: RequestInit) => {
+      const url = String(input);
+      if (url.endsWith("/models")) return new Response(JSON.stringify({ data: [] }));
+      if (url.endsWith("/api/version")) return new Response(JSON.stringify({}));
+      sentUrl = url;
+      sentBody = JSON.parse(String(init?.body));
+      return new Response('data: {"choices":[{"delta":{"content":"hi"}}]}\ndata: [DONE]\n');
+    }));
+    const inst = await OpenAICompatDriver.create({
+      instanceId: "test-omniroute", displayName: "OmniRoute", enabled: true,
+      config: OpenAICompatDriver.decodeConfig({ url: "http://localhost:20128/v1", model: combo }),
+      environment: { OPENAI_COMPAT_API_KEY: "synthetic-fixture-key" },
+    });
+    const recorder = recordEvents(inst.adapter);
+    try {
+      await inst.adapter.sendTurn({ threadId: "thread-omniroute", text: "prompt", model: combo });
+      await recorder.until((event) => event.type === "turn.completed");
+      expect(sentUrl).toBe("http://localhost:20128/v1/chat/completions");
+      expect(sentBody).not.toBeNull();
+      expect(sentBody.model).toBe(combo);
+      expect(sentBody).not.toHaveProperty("provider");
+      expect(sentBody).not.toHaveProperty("session_id");
+    } finally {
+      recorder.stop();
+      await inst.dispose();
+    }
+  });
 });
 
 it("openai-compat preserves an explicit tools-off connection and rejects ambiguous flags", () => {

@@ -95,6 +95,22 @@ describe("added OpenAI-compatible servers", () => {
     expect(listed.body.instances.find((row: any) => row.instanceId === "openaiCompat")).not.toHaveProperty("url");
   });
 
+  it("adds a local OmniRoute gateway without a model list, so Combo names stay free-form", async () => {
+    const { cfg, persisted, call } = await serve();
+    const created = await call("POST", "/api/instances/openai-compat", { displayName: "OmniRoute", url: "http://localhost:20128/v1", key: SECRET });
+    expect(created.status, created.text).toBe(201);
+    const id = created.body.instanceId as string;
+    expect(id).toMatch(/^openai-compat-/);
+    expect(cfg.instances?.[id]).toEqual({
+      driver: "openai-compat", displayName: "OmniRoute", access: "api",
+      config: { key: SECRET, url: "http://localhost:20128/v1" },
+    });
+    expect(persisted).toHaveLength(1);
+    expect(created.text).not.toContain(SECRET);
+    const listed = await call("GET", "/api/instances");
+    expect(listed.body.instances.find((row: any) => row.instanceId === id)).toMatchObject({ displayName: "OmniRoute", url: "http://localhost:20128/v1" });
+  });
+
   it("refuses base URLs carrying credentials or query strings, and keys that are URLs", async () => {
     const { cfg, call } = await serve();
     for (const url of ["https://user:pass@example.com/v1", "https://example.com/v1?api-key=secret", "ftp://example.com/v1", "example.com/v1"]) {
