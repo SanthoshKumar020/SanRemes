@@ -78,7 +78,8 @@ describe("workspace routes", () => {
     expect(body.root).toBe(fx.root);
     expect(body.entries.map((entry) => entry.name)).toEqual(["repo"]);
     const sub = await fx.call(`/api/companies/${fx.companyId}/workspace?path=repo`, "GET");
-    expect((sub.sent[0]?.body as { entries: Array<{ name: string }> }).entries.map((entry) => entry.name)).toEqual(["app.ts"]);
+    const subBody = sub.sent[0]?.body as { entries: Array<{ name: string }> } | undefined;
+    expect(subBody?.entries?.map((entry) => entry.name)).toEqual(["app.ts"]);
     const escaped = await fx.call(`/api/companies/${fx.companyId}/workspace?path=../..`, "GET");
     expect(escaped.sent[0]?.status).toBe(400);
     const missing = await fx.call("/api/companies/no-such/workspace", "GET");
@@ -118,13 +119,15 @@ describe("workspace routes", () => {
     ]);
     expect(fx.decisions.at(-1)).toMatchObject({ decision: "card-shown", source: "workspace" });
     const listed = await fx.call(`/api/companies/${fx.companyId}/workspace/proposals`, "GET");
-    const proposals = (listed.sent[0]?.body as { proposals: Array<{ status: string; threadId: string }> }).proposals;
+    const listedBody = listed.sent[0]?.body as { proposals: Array<{ status: string; threadId: string }> } | undefined;
+    const proposals = listedBody?.proposals ?? [];
     expect(proposals).toHaveLength(1);
     expect(proposals[0]?.status).toBe("pending");
     expect(proposals[0]?.threadId).toBe("t1");
     const one = await fx.call(`/api/companies/${fx.companyId}/workspace/proposals/${body.proposalId}`, "GET");
     expect(one.sent[0]?.status).toBe(200);
-    expect(((one.sent[0]?.body as { proposal: { files: Array<{ newContent: string }> } }).proposal.files[0]?.newContent)).toBe("const x = 2;\n");
+    const oneBody = one.sent[0]?.body as { proposal: { files: Array<{ newContent: string }> } } | undefined;
+    expect(oneBody?.proposal.files[0]?.newContent).toBe("const x = 2;\n");
     const gone = await fx.call(`/api/companies/${fx.companyId}/workspace/proposals/no-such`, "GET");
     expect(gone.sent[0]?.status).toBe(404);
   });
