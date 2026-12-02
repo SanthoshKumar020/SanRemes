@@ -234,7 +234,6 @@ export function createWorkspaceRoutes(deps: WorkspaceRouteDeps): RouteHandler {
         companyId: company.id, threadId, botId, root: company.workspaceRoot,
         files: body.files.map((file) => ({ path: file.path, expectedSha256: file.expectedSha256, newContent: file.newContent })),
       });
-      deps.activity.record(company.id, bot.name, "proposed", body.files.map((file) => file.path).join(", "));
       const language = deps.language(threadId);
       const title = serverLine(language, "server.workspace.applyTitle", { count: proposal.files.length });
       const subtitle = serverLine(language, "server.workspace.applySubtitle", { files: proposal.files.map((file) => file.path).join(", ") });
