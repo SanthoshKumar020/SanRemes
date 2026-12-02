@@ -497,6 +497,79 @@ describe("server-owned browser MCP runtime", () => {
     }
   });
 
+  it("restarts a browser whose engine stays silent after a lost call, then lets the next call run", async () => {
+    const closeBrowser = vi.fn(async () => true);
+    const value = runtime({ closeBrowser, requestTimeoutMs: 2_000, recoveryCheckMs: 1_500 });
+    const daemon = daemonSpec();
+    try {
+      await expect(value.agentRpc("s", daemon.spec, "tools/list", {})).resolves.toMatchObject({ initialized: true });
+      const lost = await value.agentRpc("s", daemon.spec, "tools/call", { name: "hang" }) as { isError: boolean; content: Array<{ text: string }> };
+      expect(lost.isError).toBe(true);
+      expect(value.interrupted("s")).toBe(true);
+      const restarted = await value.agentRpc("s", daemon.spec, "tools/call", { name: "echo" }) as { isError?: boolean; content: Array<{ text: string }> };
+      expect(restarted.isError).toBeUndefined();
+      expect(restarted.content[0].text).toContain("was restarted");
+      expect(restarted.content[0].text).toContain("This call did not run");
+      expect(closeBrowser).toHaveBeenCalledWith("s", expect.objectContaining({ command: process.execPath }));
+      expect(closeBrowser).toHaveBeenCalledTimes(1);
+      expect(value.interrupted("s")).toBe(false);
+      expect(daemon.calls()).toEqual(["hang", "agent_browser_get_url"]);
+      rmSync(daemon.busy);
+      await expect(value.agentRpc("s", daemon.spec, "tools/call", { name: "echo", arguments: { text: "back" } }))
+        .resolves.toMatchObject({ content: [{ text: expect.stringContaining("back") }] });
+    } finally {
+      await value.closeAll();
+      daemon.cleanup();
+    }
+  });
+
+  it("does not restart the same browser twice while it keeps wedging", async () => {
+    const closeBrowser = vi.fn(async () => true);
+    const value = runtime({ closeBrowser, requestTimeoutMs: 2_000, recoveryCheckMs: 1_500 });
+    const daemon = daemonSpec();
+    try {
+      await value.agentRpc("s", daemon.spec, "tools/list", {});
+      await value.agentRpc("s", daemon.spec, "tools/call", { name: "hang" });
+      const restarted = await value.agentRpc("s", daemon.spec, "tools/call", { name: "echo" }) as { isError?: boolean; content: Array<{ text: string }> };
+      expect(restarted.isError).toBeUndefined();
+      expect(restarted.content[0].text).toContain("was restarted");
+      expect(closeBrowser).toHaveBeenCalledTimes(1);
+      await value.agentRpc("s", daemon.spec, "tools/call", { name: "hang" });
+      expect(value.interrupted("s")).toBe(true);
+      const busy = await value.agentRpc("s", daemon.spec, "tools/call", { name: "echo" }) as { isError: boolean; content: Array<{ text: string }> };
+      expect(busy.isError).toBe(true);
+      expect(busy.content[0].text).toContain("still busy with an earlier hang call");
+      expect(closeBrowser).toHaveBeenCalledTimes(1);
+      expect(value.interrupted("s")).toBe(true);
+    } finally {
+      await value.closeAll();
+      daemon.cleanup();
+    }
+  });
+
+  it("leaves the lost call recoverable when the automatic restart cannot close the browser", async () => {
+    const value = runtime({ closeBrowser: async () => false, requestTimeoutMs: 2_000, recoveryCheckMs: 1_500 });
+    const daemon = daemonSpec();
+    try {
+      await value.agentRpc("s", daemon.spec, "tools/list", {});
+      await value.agentRpc("s", daemon.spec, "tools/call", { name: "hang" });
+      expect(value.interrupted("s")).toBe(true);
+      const busy = await value.agentRpc("s", daemon.spec, "tools/call", { name: "echo" }) as { isError: boolean; content: Array<{ text: string }> };
+      expect(busy.isError).toBe(true);
+      expect(busy.content[0].text).toContain("still busy with an earlier hang call");
+      expect(value.interrupted("s")).toBe(true);
+      rmSync(daemon.busy);
+      const recovered = await value.agentRpc("s", daemon.spec, "tools/call", { name: "echo" }) as { isError?: boolean; content: Array<{ text: string }> };
+      expect(recovered.isError).toBeUndefined();
+      expect(recovered.content[0].text).toContain("has ended, and it may have taken effect");
+      expect(recovered.content[0].text).toContain("http://fixture.test/after");
+      expect(value.interrupted("s")).toBe(false);
+    } finally {
+      await value.closeAll();
+      daemon.cleanup();
+    }
+  });
+
   it("does not let an engine check clear uncertainty a person left behind", async () => {
     const value = runtime({ recoveryCheckMs: 1_000 });
     const daemon = daemonSpec();
@@ -608,7 +681,7 @@ describe("server-owned browser MCP runtime", () => {
     expect(relayCommand).not.toHaveBeenCalled();
   });
 
-  it("lets the agent restart an interrupted browser itself, then resume", async () => {
+  it("restarts a crashed browser on its own, and the agent can still restart it itself, then resume", async () => {
     const closeBrowser = vi.fn(async () => true);
     const value = runtime({ closeBrowser, recoveryCheckMs: 300 });
     const daemon = daemonSpec();
@@ -618,8 +691,7 @@ describe("server-owned browser MCP runtime", () => {
       await value.agentRpc("s", spec(), "tools/list", {});
       await expect(value.agentRpc("s", spec(), "tools/call", { name: "crash" })).resolves.toMatchObject({ isError: true });
       await expect(value.agentRpc("s", spec(), "tools/call", { name: "echo" })).resolves.toMatchObject({
-        isError: true,
-        content: [{ text: expect.stringMatching(/restart_browser/) }],
+        content: [{ text: expect.stringContaining("was restarted") }],
       });
       const listed = await value.agentRpc("s", spec(), "tools/list", {}) as { tools: Array<{ name: string }> };
       expect(listed.tools.map((tool) => tool.name)).toEqual(["echo", BROWSER_UPLOAD_TOOL, BROWSER_HOVER_TOOL, "restart_browser"]);

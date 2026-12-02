@@ -8,6 +8,8 @@ import type { BrowserSteps, StepCall, StepContext } from "./browser-steps.ts";
 import { HARNESS_CALL_BUDGET_MS } from "./harness-budget.ts";
 import { launchSettingsKey } from "./browser-launch-key.ts";
 import { refusedSlot, SharedToolLists, slotRefusal, type BrowserRoom } from "./browser-room.ts";
+import { BROWSER_INTERRUPTED, BROWSER_RESTART_TOOL, lostCallToolError, recoveredResult, restartedResult, stillBusyToolError, stuckBrowserToolError } from "./browser/recovery-results.ts";
+export { BROWSER_RESTART_TOOL };
 
 export interface BrowserSpawnSpec {
   command: string;
@@ -16,7 +18,6 @@ export interface BrowserSpawnSpec {
 }
 
 export const BROWSER_CONTROL_REFUSAL = "Browser tools are paused while a person controls this browser. Wait for them to hand control back; do not try another browser or execution tool.";
-export const BROWSER_RESTART_TOOL = "restart_browser";
 const BROWSER_RESTART_TOOL_SPEC = {
   name: BROWSER_RESTART_TOOL,
   description: "Close and restart your browser. Use this only when a browser tool says the browser must be restarted, or it stays busy after a call that did not answer. Every open tab is closed and unsaved page state such as form input is lost; sign-ins stay unless it is a temporary browser. Afterwards open the page you need again and check whether the interrupted action already happened before repeating it.",
@@ -48,13 +49,12 @@ const RELAYED_TOOL_SPECS = [
 ];
 type RelayedToolSpec = (typeof RELAYED_TOOL_SPECS)[number];
 const RELAYED_TOOLS: ReadonlyMap<string, RelayedToolSpec> = new Map(RELAYED_TOOL_SPECS.map((spec) => [spec.name, spec]));
-const BROWSER_INTERRUPTED = `The browser engine is stuck. Press Restart in the Browser panel, or call ${BROWSER_RESTART_TOOL}, before using browser tools again.`;
+/** One bot call, lane wait included, answers within `callBudgetMs`; the engine's action keeps `followUpReserveMs` of it for the reads after. */
+export const BROWSER_CALL_DEFAULTS = { requestTimeoutMs: 120_000, laneWaitMs: 30_000, callBudgetMs: HARNESS_CALL_BUDGET_MS, followUpReserveMs: 15_000 } as const;
+const AUTO_RESTART_COOLDOWN_MS = 2 * 60_000;
 const idleClosedNote = (saves: boolean) => `Your browser sat unused and was closed to free memory; this call opened it again. Pages you had open are gone (${saves ? "saved sign-ins are kept" : "it is a temporary browser, so its sign-ins are gone too"}), so open the page you need again before using earlier @eN refs.`;
 const PERSON_RESTARTED = "The person restarted your browser from the Browser panel; this call ran in the fresh browser. Pages you had open are gone, so open the page you need again before using earlier @eN refs, and check whether an interrupted action already happened before repeating it.";
 const LANE_BUSY = "Your previous browser call is still running; wait for it to finish, then call again.";
-/** One bot call, lane wait included, answers within `callBudgetMs`; the engine's action keeps `followUpReserveMs` of it for the reads after. */
-export const BROWSER_CALL_DEFAULTS = { requestTimeoutMs: 120_000, laneWaitMs: 30_000, callBudgetMs: HARNESS_CALL_BUDGET_MS, followUpReserveMs: 15_000 } as const;
-const RESTART_COST = "a restart closes every tab and loses page state such as form input";
 const LATE = Symbol("late");
 
 const PAGE_ACTIONS: ReadonlySet<string> = new Set([
@@ -310,6 +310,7 @@ interface Gate {
   uncertain: boolean;
   /** Null when a person left the uncertainty behind: only a restart clears that. */
   lostCall: string | null;
+  lastAutoRestartMs: number;
   closing: boolean;
   changed: Set<() => void>;
   watchers: number;
@@ -384,7 +385,7 @@ export class BrowserRuntime {
   private gate(session: string): Gate {
     let gate = this.gates.get(session);
     if (!gate) {
-      gate = { owner: null, ready: false, releasing: false, agents: 0, probes: 0, dispatched: 0, humans: 0, uncertain: false, lostCall: null, closing: false, changed: new Set(), watchers: 0, calls: 0, lastUsed: Date.now(), reopened: null };
+      gate = { owner: null, ready: false, releasing: false, agents: 0, probes: 0, dispatched: 0, humans: 0, uncertain: false, lostCall: null, lastAutoRestartMs: 0, closing: false, changed: new Set(), watchers: 0, calls: 0, lastUsed: Date.now(), reopened: null };
       this.gates.set(session, gate);
     }
     return gate;
@@ -508,7 +509,7 @@ export class BrowserRuntime {
       const url = await this.recoverAfterLoss(session, spec);
       beforeDispatch?.();
       if (gate.owner !== null) throw new Error(BROWSER_CONTROL_REFUSAL);
-      return url === null ? stillBusyToolError(lostCall) : recoveredResult(lostCall, url);
+      return url === null ? this.restartWedged(session, spec, lostCall) : recoveredResult(lostCall, url);
     }
     const followUpMs = () => Math.min(this.options.requestTimeoutMs, deadline - Date.now());
     const phases: Partial<BrowserTiming> = {};
@@ -702,6 +703,20 @@ export class BrowserRuntime {
       this.recoveries.set(session, check);
     }
     return check;
+  }
+
+  private async restartWedged(session: string, spec: BrowserSpawnSpec, lostCall: string): Promise<unknown> {
+    const gate = this.gates.get(session);
+    if (gate === undefined || Date.now() - gate.lastAutoRestartMs < AUTO_RESTART_COOLDOWN_MS) return stillBusyToolError(lostCall);
+    gate.lastAutoRestartMs = Date.now();
+    try {
+      await this.agentRestart(session, () => this.closeBrowser(session, spec));
+      return restartedResult(lostCall);
+    } catch {
+      const g = this.gates.get(session);
+      if (g !== undefined) g.lostCall ??= lostCall;
+      return stillBusyToolError(lostCall);
+    }
   }
 
   private async checkEngine(session: string, spec: BrowserSpawnSpec): Promise<string | null> {
@@ -969,22 +984,6 @@ export class BrowserRuntime {
   async closeAll(): Promise<void> {
     await Promise.all([...new Set([...this.clients.keys(), ...this.gates.keys(), ...this.holds.sessions()])].map((session) => this.close(session)));
   }
-}
-
-function stuckBrowserToolError(): { isError: true; content: Array<{ type: "text"; text: string }> } {
-  return { isError: true, content: [{ type: "text", text: BROWSER_INTERRUPTED }] };
-}
-
-function lostCallToolError(call: string): { isError: true; content: Array<{ type: "text"; text: string }> } {
-  return { isError: true, content: [{ type: "text", text: `The browser did not answer this ${call} call. It may still be running, or it may already have taken effect. Do not repeat it yet: your next browser call first waits for the browser, then tells you where the page is. Call ${BROWSER_RESTART_TOOL} only if the browser stays busy, because ${RESTART_COST}.` }] };
-}
-
-function stillBusyToolError(call: string): { isError: true; content: Array<{ type: "text"; text: string }> } {
-  return { isError: true, content: [{ type: "text", text: `The browser is still busy with an earlier ${call} call that did not answer. This call did not run. Try again in a moment. If the browser stays busy, call ${BROWSER_RESTART_TOOL}; ${RESTART_COST}.` }] };
-}
-
-function recoveredResult(call: string, url: string): { content: Array<{ type: "text"; text: string }> } {
-  return { content: [{ type: "text", text: `The browser answers again: the earlier ${call} call that did not answer has ended, and it may have taken effect. This call did not run. The current page is ${url || "unknown"}. Check the page before you repeat the earlier action, then call again what you need.` }] };
 }
 
 function toolNameOf(params: unknown): string | undefined {
