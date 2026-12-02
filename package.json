@@ -42,6 +42,8 @@
     "typecheck": "tsc -b && tsc -p tsconfig.server.json && tsc -p packages/phone-protocol/tsconfig.json",
     "test": "vitest run && pnpm broker:test && pnpm test:electron && pnpm test:packaged-server",
     "test:electron": "node --test \"electron/*.node-test.mjs\"",
+    "test:e2e": "playwright test --project=dev",
+    "test:e2e:packaged": "playwright test -c playwright.packaged.config.ts --project=packaged",
     "bench:observation": "node --experimental-strip-types scripts/bench-observation.ts",
     "bench:persistence": "node --experimental-strip-types scripts/bench-persistence.ts",
     "bench:registry": "node --experimental-strip-types scripts/bench-registry.ts",
@@ -166,6 +168,7 @@
   },
   "devDependencies": {
     "@modelcontextprotocol/ext-apps": "2.0.3",
+    "@playwright/test": "1.65.2",
     "@tailwindcss/vite": "^4.1.11",
     "@types/jmespath": "0.15.2",
     "@types/node": "^26.2.0",
