@@ -89,6 +89,37 @@ curl -s -X POST "$URL/api/threads/{threadId}/respond" -H 'content-type: applicat
 Now `repo/app.ts` reads `const x = 2;`, and the proposal lists as `approved`.
 Answering `deny` instead leaves the file untouched and the proposal `denied`.
 
+## The extras (v0.1.35)
+
+```sh
+curl -s "$URL/api/companies/{id}/workspace/git-status"
+curl -s -X POST "$URL/api/companies/{id}/workspace/test-run" -H 'content-type: application/json' -d '{}'
+curl -s -X POST "$URL/api/companies/{id}/workspace/run" -H 'content-type: application/json' -d '{"command":"echo hi"}'
+curl -s "$URL/api/companies/{id}/workspace/activity"
+curl -s "$URL/api/companies/{id}/workspace/comments?proposalId={proposalId}"
+curl -s -X POST "$URL/api/companies/{id}/workspace/comments" -H 'content-type: application/json' \
+  -d '{"proposalId":"{proposalId}","path":"repo/app.ts","line":1,"text":"Why this value?"}'
+```
+
+Git status reports the `repo/` folder's branch, dirty state and ahead/behind
+(`{isRepo:false}` when it is not a repo). Test-run detects the command
+(`npm test` first, then pytest, `go test`, `cargo test`) and reports
+`{command:null,result:null}` when no runner is found. Run executes one
+command in the workspace through the governance gate (shell class, so the
+safety floor scans it): a deny refuses with 403, anything else runs because
+the person typed it, and the run is logged either way. Runs are
+timeout-bounded (30s, 120s for tests) and output-capped at 64 KiB. Activity
+is only recorded events — file views, proposal opens, proposal cards and
+decisions from the decision log, test and command runs, comments — newest
+first, polled by the view; it is activity, not live cursors. A comment is
+also posted into the room thread as a user message, so the bot sees it.
+
+Focused checks:
+
+```sh
+pnpm exec vitest run server/workspace/ server/routes/workspace.test.ts server/routes/workspace-extras.test.ts
+```
+
 ## The guards, checked on the fixture
 
 1. Propose the same change again after editing `repo/app.ts` by hand: the
@@ -105,7 +136,7 @@ Answering `deny` instead leaves the file untouched and the proposal `denied`.
 Focused checks:
 
 ```sh
-pnpm exec vitest run server/workspace/paths.test.ts server/workspace/roots.test.ts server/workspace/proposals.test.ts server/host/workspace-apply.test.ts server/governance/classify.test.ts server/routes/workspace.test.ts server/routes/company.test.ts src/lib/company.test.ts
+pnpm exec vitest run server/workspace/paths.test.ts server/workspace/roots.test.ts server/workspace/proposals.test.ts server/workspace/git-status.test.ts server/workspace/run-command.test.ts server/workspace/test-command.test.ts server/workspace/activity-comments.test.ts server/host/workspace-apply.test.ts server/governance/classify.test.ts server/routes/workspace.test.ts server/routes/workspace-extras.test.ts server/routes/company.test.ts src/lib/company.test.ts
 pnpm typecheck
 pnpm lint
 pnpm i18n:check

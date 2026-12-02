@@ -8,10 +8,16 @@ import type {
   CompanyUpdateBody,
 } from "../../shared/company.ts";
 import type {
+  WorkspaceActivityEvent,
+  WorkspaceCommandResult,
+  WorkspaceComment,
+  WorkspaceCommentBody,
   WorkspaceFileContent,
+  WorkspaceGitStatus,
   WorkspaceListing,
   WorkspaceProposalFile,
   WorkspaceProposalSummary,
+  WorkspaceTestRun,
 } from "../../shared/workspace.ts";
 
 export async function listCompanies(): Promise<CompanyRecord[]> {
@@ -62,6 +68,42 @@ export async function proposeWorkspaceChanges(id: string, files: WorkspacePropos
     method: "POST",
     body: JSON.stringify({ files }),
   });
+}
+
+export async function getWorkspaceGitStatus(id: string): Promise<WorkspaceGitStatus> {
+  return api<WorkspaceGitStatus>(`/api/companies/${encodeURIComponent(id)}/workspace/git-status`, { background: true });
+}
+
+export async function runWorkspaceTests(id: string): Promise<WorkspaceTestRun> {
+  return api<WorkspaceTestRun>(`/api/companies/${encodeURIComponent(id)}/workspace/test-run`, {
+    method: "POST",
+    body: JSON.stringify({}),
+  });
+}
+
+export async function runWorkspaceCommand(id: string, command: string): Promise<WorkspaceCommandResult> {
+  return api<WorkspaceCommandResult>(`/api/companies/${encodeURIComponent(id)}/workspace/run`, {
+    method: "POST",
+    body: JSON.stringify({ command }),
+  });
+}
+
+export async function listWorkspaceActivity(id: string): Promise<WorkspaceActivityEvent[]> {
+  const body = await api<{ events?: WorkspaceActivityEvent[] }>(`/api/companies/${encodeURIComponent(id)}/workspace/activity`, { background: true });
+  return body.events ?? [];
+}
+
+export async function listWorkspaceComments(id: string, proposalId: string): Promise<WorkspaceComment[]> {
+  const body = await api<{ comments?: WorkspaceComment[] }>(`/api/companies/${encodeURIComponent(id)}/workspace/comments?proposalId=${encodeURIComponent(proposalId)}`, { background: true });
+  return body.comments ?? [];
+}
+
+export async function addWorkspaceComment(id: string, input: WorkspaceCommentBody): Promise<WorkspaceComment> {
+  const body = await api<{ comment: WorkspaceComment }>(`/api/companies/${encodeURIComponent(id)}/workspace/comments`, {
+    method: "POST",
+    body: JSON.stringify(input),
+  });
+  return body.comment;
 }
 
 export async function raiseToolRequest(

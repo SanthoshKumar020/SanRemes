@@ -6,9 +6,20 @@
 //   GET  /api/companies/:id/workspace/file?path=<rel>  one text file, at most 256 KiB
 //   GET  /api/companies/:id/workspace/proposals    staged proposals, newest first
 //   POST /api/companies/:id/workspace/propose {files}  stage a proposal and show its card
+//   GET  /api/companies/:id/workspace/git-status   the folder's git branch and state
+//   POST /api/companies/:id/workspace/test-run     detect and run the project's tests
+//   POST /api/companies/:id/workspace/run {command}  run one command in the folder
+//   GET  /api/companies/:id/workspace/activity     recorded workspace activity, newest first
+//   GET  /api/companies/:id/workspace/comments?proposalId=<id>  diff-line comments
+//   POST /api/companies/:id/workspace/comments     add one, and post it to the room
 // Security: every path goes through resolveWorkspacePath (no `..`, no link
 // out of the root); a proposal is capped at 10 files and 256 KiB total, and
 // the governance gate gets the first say: a deny refuses before any card.
+// Commands run only inside the root, through the same gate (shell class, so
+// the safety floor scans the command): a deny refuses, and anything else
+// runs because the person typed or clicked it themselves — the run is logged
+// either way. Command output is capped and the run is timeout-bounded.
+import { randomUUID } from "node:crypto";
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
 
@@ -18,9 +29,15 @@ import type { CompanyStore } from "../company-store.ts";
 import { buildNotification, type Notification } from "../notify.ts";
 import { serverLine } from "../server-lines.ts";
 import type { Store } from "../store.ts";
+import { type WorkspaceActivityStore } from "../workspace/activity.ts";
+import { type WorkspaceCommentStore } from "../workspace/comments.ts";
+import { readWorkspaceGitStatus } from "../workspace/git-status.ts";
 import { MAX_PROPOSAL_BYTES, MAX_PROPOSAL_FILES, type WorkspaceProposalStore } from "../workspace/proposals.ts";
 import { resolveWorkspacePath, sha256Hex } from "../workspace/roots.ts";
-import type { WorkspaceEntry, WorkspaceProposeBody } from "../../shared/workspace.ts";
+import { runWorkspaceCommand, WORKSPACE_TEST_TIMEOUT_MS } from "../workspace/run-command.ts";
+import { detectTestCommand } from "../workspace/test-command.ts";
+import type { WorkspaceActivityEvent, WorkspaceCommentBody, WorkspaceEntry, WorkspaceProposeBody } from "../../shared/workspace.ts";
+import type { CompanyRecord } from "../../shared/company.ts";
 import { PASS, type RouteHandler } from "./table.ts";
 
 /** One text file, at most 256 KiB: a card shows all of what it would save. */
@@ -29,22 +46,79 @@ export const WORKSPACE_FILE_LIMIT = 256 * 1024;
 export interface WorkspaceRouteDeps {
   companyStore: CompanyStore;
   proposals: WorkspaceProposalStore;
+  activity: WorkspaceActivityStore;
+  comments: WorkspaceCommentStore;
   store: Pick<Store, "appendMessage" | "bot" | "group">;
   language(threadId: string): string | undefined;
   decide(row: Omit<DecisionRow, "at">): void;
   notify(notification: Notification | null): void;
+  decisions?(threadId: string): DecisionRow[];
 }
+
+const MAX_COMMAND_LENGTH = 2000;
+const MAX_COMMENT_LENGTH = 2000;
 
 const WORKSPACE = /^\/api\/companies\/([\w-]{1,128})\/workspace$/;
 const WORKSPACE_FILE = /^\/api\/companies\/([\w-]{1,128})\/workspace\/file$/;
 const WORKSPACE_PROPOSALS = /^\/api\/companies\/([\w-]{1,128})\/workspace\/proposals$/;
 const WORKSPACE_PROPOSAL = /^\/api\/companies\/([\w-]{1,128})\/workspace\/proposals\/([\w-]{1,128})$/;
 const WORKSPACE_PROPOSE = /^\/api\/companies\/([\w-]{1,128})\/workspace\/propose$/;
+const WORKSPACE_GIT_STATUS = /^\/api\/companies\/([\w-]{1,128})\/workspace\/git-status$/;
+const WORKSPACE_TEST_RUN = /^\/api\/companies\/([\w-]{1,128})\/workspace\/test-run$/;
+const WORKSPACE_RUN = /^\/api\/companies\/([\w-]{1,128})\/workspace\/run$/;
+const WORKSPACE_ACTIVITY = /^\/api\/companies\/([\w-]{1,128})\/workspace\/activity$/;
+const WORKSPACE_COMMENTS = /^\/api\/companies\/([\w-]{1,128})\/workspace\/comments$/;
 
 const isObject = (value: unknown): value is Record<string, unknown> => Boolean(value) && typeof value === "object" && !Array.isArray(value);
 
+/** The folder commands run in: `repo/` when it exists, else the root. */
+function runDir(root: string): string {
+  const repo = resolveWorkspacePath(root, "repo");
+  if (repo) {
+    try {
+      if (statSync(repo).isDirectory()) return repo;
+    } catch {
+      // No repo folder: the root is the working folder.
+    }
+  }
+  return resolveWorkspacePath(root, "") ?? root;
+}
+
 export function createWorkspaceRoutes(deps: WorkspaceRouteDeps): RouteHandler {
   const { companyStore, proposals, store } = deps;
+
+  /** One gated command run: the governance gate (shell class, so the safety
+   * floor scans the command) decides first; a deny refuses and is logged.
+   * Anything else runs, because the person typed or clicked the command
+   * themselves, and the run is logged either way. */
+  async function gatedRun(
+    company: CompanyRecord,
+    command: string,
+    timeoutMs: number | undefined,
+    action: "ran-tests" | "ran-command",
+  ): Promise<{ status: number; body: unknown }> {
+    const botId = company.bots[0]?.botId;
+    const bot = botId ? store.bot(botId) : undefined;
+    if (!botId || !bot) return { status: 400, body: { error: "the company has no bots yet" } };
+    const group = company.groupId ? store.group(company.groupId) : undefined;
+    const threadId = group?.threadId;
+    const gate = evaluateGate({ botId, tool: "shell", threadId, args: { companyId: company.id, command } });
+    const requestId = `workspace-command-${randomUUID()}`;
+    if (gate.verdict === "deny") {
+      if (threadId) {
+        deps.decide({ threadId, requestId, botId, botName: bot.name, tool: "shell", summary: command.slice(0, 200), decision: "auto-denied", source: "governance", rule: gate.rule });
+      }
+      return { status: 403, body: { error: gate.reason } };
+    }
+    const result = await runWorkspaceCommand(runDir(company.workspaceRoot!), command, timeoutMs === undefined ? {} : { timeoutMs });
+    if (threadId) {
+      deps.decide({ threadId, requestId, botId, botName: bot.name, tool: "shell", summary: command.slice(0, 200), decision: "auto-approved", source: "governance", rule: gate.rule });
+    }
+    const outcome = result.timedOut ? "timed out" : result.exitCode === 0 ? "passed" : `failed (exit ${result.exitCode})`;
+    deps.activity.record(company.id, "You", action, action === "ran-tests" ? `${command} — ${outcome}` : command.slice(0, 120));
+    return { status: 200, body: result };
+  }
+
   return async ({ req, res, url, path, method, json, readBody }) => {
     let m: RegExpMatchArray | null = null;
     m = path.match(WORKSPACE);
@@ -105,6 +179,7 @@ export function createWorkspaceRoutes(deps: WorkspaceRouteDeps): RouteHandler {
       }
       const content = data.toString("utf8");
       if (!Buffer.from(content, "utf8").equals(data)) return json(res, 415, { error: "that file is not plain text" });
+      deps.activity.record(company.id, "You", "viewed", rel);
       return json(res, 200, { rel, content, sha256: sha256Hex(data), size: data.length });
     }
     m = path.match(WORKSPACE_PROPOSALS);
@@ -119,6 +194,7 @@ export function createWorkspaceRoutes(deps: WorkspaceRouteDeps): RouteHandler {
       if (!company) return json(res, 404, { error: "no such company" });
       const proposal = proposals.get(m[2]!);
       if (!proposal || proposal.companyId !== company.id) return json(res, 404, { error: "no such proposal" });
+      deps.activity.record(company.id, "You", "opened-proposal", proposal.files.map((file) => file.path).join(", "));
       return json(res, 200, { proposal: { proposalId: proposal.proposalId, requestId: proposal.requestId, status: proposal.status, files: proposal.files, createdAt: proposal.createdAt, threadId: proposal.threadId } });
     }
     m = path.match(WORKSPACE_PROPOSE);
@@ -174,6 +250,96 @@ export function createWorkspaceRoutes(deps: WorkspaceRouteDeps): RouteHandler {
       deps.decide({ threadId, requestId: proposal.requestId, botId, botName: bot.name, tool: "workspace_apply", summary: title, decision: "card-shown", source: "workspace" });
       deps.notify(buildNotification("approval", { id: bot.id, name: bot.name }, threadId, title));
       return json(res, 201, { proposalId: proposal.proposalId, requestId: proposal.requestId });
+    }
+    m = path.match(WORKSPACE_GIT_STATUS);
+    if (m && method === "GET") {
+      const company = companyStore.get(m[1]!);
+      if (!company) return json(res, 404, { error: "no such company" });
+      if (!company.workspaceRoot) return json(res, 400, { error: "no workspace folder bound yet" });
+      return json(res, 200, await readWorkspaceGitStatus(company.workspaceRoot));
+    }
+    m = path.match(WORKSPACE_TEST_RUN);
+    if (m && method === "POST") {
+      const company = companyStore.get(m[1]!);
+      if (!company) return json(res, 404, { error: "no such company" });
+      if (!company.workspaceRoot) return json(res, 400, { error: "no workspace folder bound yet" });
+      const command = detectTestCommand(runDir(company.workspaceRoot));
+      if (!command) return json(res, 200, { command: null, result: null });
+      const run = await gatedRun(company, command, WORKSPACE_TEST_TIMEOUT_MS, "ran-tests");
+      if (run.status !== 200) return json(res, run.status, run.body);
+      return json(res, 200, { command, result: run.body });
+    }
+    m = path.match(WORKSPACE_RUN);
+    if (m && method === "POST") {
+      const company = companyStore.get(m[1]!);
+      if (!company) return json(res, 404, { error: "no such company" });
+      if (!company.workspaceRoot) return json(res, 400, { error: "no workspace folder bound yet" });
+      const body = await readBody(req);
+      if (!isObject(body) || typeof body.command !== "string" || !body.command.trim() || body.command.length > MAX_COMMAND_LENGTH) {
+        return json(res, 400, { error: "give a command to run, at most 2000 characters" });
+      }
+      const run = await gatedRun(company, body.command.trim(), undefined, "ran-command");
+      return json(res, run.status, run.body);
+    }
+    m = path.match(WORKSPACE_ACTIVITY);
+    if (m && method === "GET") {
+      const company = companyStore.get(m[1]!);
+      if (!company) return json(res, 404, { error: "no such company" });
+      const events: WorkspaceActivityEvent[] = deps.activity.list(company.id);
+      const group = company.groupId ? store.group(company.groupId) : undefined;
+      const threadId = group?.threadId;
+      if (threadId && deps.decisions) {
+        for (const row of deps.decisions(threadId)) {
+          if (row.tool !== "workspace_apply") continue;
+          const at = Date.parse(row.at);
+          if (Number.isNaN(at)) continue;
+          if (row.decision === "card-shown") {
+            events.push({ id: `decision-${row.requestId ?? row.at}`, at, actor: row.botName ?? "Bot", action: "proposed", detail: row.summary ?? "" });
+          } else if (row.decision === "user-approved" || row.decision === "user-denied") {
+            events.push({ id: `decision-${row.requestId ?? row.at}`, at, actor: row.botName ?? "Bot", action: "decided", detail: `${row.decision === "user-approved" ? "approved" : "denied"}: ${row.summary ?? ""}` });
+          }
+        }
+        events.sort((a, b) => b.at - a.at);
+      }
+      return json(res, 200, { events: events.slice(0, 20) });
+    }
+    m = path.match(WORKSPACE_COMMENTS);
+    if (m && method === "GET") {
+      const company = companyStore.get(m[1]!);
+      if (!company) return json(res, 404, { error: "no such company" });
+      const proposalId = url.searchParams.get("proposalId") ?? "";
+      if (!proposalId) return json(res, 400, { error: "give a proposalId" });
+      const proposal = proposals.get(proposalId);
+      if (proposal && proposal.companyId !== company.id) return json(res, 404, { error: "no such proposal" });
+      return json(res, 200, { comments: deps.comments.list(proposalId) });
+    }
+    m = path.match(WORKSPACE_COMMENTS);
+    if (m && method === "POST") {
+      const company = companyStore.get(m[1]!);
+      if (!company) return json(res, 404, { error: "no such company" });
+      if (!company.workspaceRoot) return json(res, 400, { error: "no workspace folder bound yet" });
+      const body = (await readBody(req)) as WorkspaceCommentBody | null;
+      if (!isObject(body) || typeof body.proposalId !== "string" || !body.proposalId || typeof body.path !== "string" || !body.path
+        || typeof body.line !== "number" || !Number.isInteger(body.line) || body.line < 1
+        || typeof body.text !== "string" || !body.text.trim() || body.text.length > MAX_COMMENT_LENGTH) {
+        return json(res, 400, { error: "a comment needs a proposal, a path, a line number of at least 1, and text of at most 2000 characters" });
+      }
+      const proposal = proposals.get(body.proposalId);
+      if (!proposal || proposal.companyId !== company.id) return json(res, 404, { error: "no such proposal" });
+      if (!resolveWorkspacePath(company.workspaceRoot, body.path)) {
+        return json(res, 400, { error: `${body.path} is outside the workspace folder` });
+      }
+      const comment = deps.comments.add({ proposalId: body.proposalId, path: body.path, line: body.line, author: "You", text: body.text.trim() });
+      const group = company.groupId ? store.group(company.groupId) : undefined;
+      const threadId = group?.threadId;
+      if (threadId) {
+        store.appendMessage(threadId, {
+          role: "user", kind: "text",
+          text: `Workspace comment on ${body.path} line ${body.line}: ${body.text.trim()}`,
+        });
+      }
+      deps.activity.record(company.id, "You", "commented", `${body.path}:${body.line}`);
+      return json(res, 201, { comment });
     }
     return PASS;
   };
