@@ -147,13 +147,29 @@ function stem(word: string): string {
   return word;
 }
 
+/** The same request and role texts are tokenized once per candidate per vertical word; the cache keeps one
+ * tokenization per distinct text, oldest out first. */
+export const TOKEN_CACHE_MAX_ENTRIES = 4096;
+const tokenCache = new Map<string, string[]>();
+let tokenComputations = 0;
+
 function tokens(text: string): string[] {
+  const cached = tokenCache.get(text);
+  if (cached) return cached;
+  tokenComputations += 1;
   const found: string[] = [];
   for (const raw of text.toLowerCase().split(/[^\p{L}\p{M}\p{N}]+/u)) {
     if (raw.length < 3 || STOPWORDS.has(raw)) continue;
     found.push(stem(raw));
   }
+  if (tokenCache.size >= TOKEN_CACHE_MAX_ENTRIES) tokenCache.delete(tokenCache.keys().next().value!);
+  tokenCache.set(text, found);
   return found;
+}
+
+/** How many distinct texts were actually tokenized, and how many are cached. */
+export function tokenCacheStats(): { computed: number; entries: number } {
+  return { computed: tokenComputations, entries: tokenCache.size };
 }
 
 function tokenSet(text: string): Set<string> {

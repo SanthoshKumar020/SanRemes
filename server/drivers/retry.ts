@@ -3,6 +3,9 @@
 import type { ProviderErrorCode } from "../contracts.ts";
 import { isProviderSafetyBlock } from "../../shared/provider-safety.ts";
 
+export { CircuitOpenError, createCircuitBreaker, defaultCircuitBreaker, guardedCall } from "./circuit-breaker.ts";
+export type { CircuitBreaker } from "./circuit-breaker.ts";
+
 export const RETRY_MAX_ATTEMPTS = 3;
 
 /** Backoff schedule before attempt N (N is 1-based over retries): 1s / 3s / 8s. */
