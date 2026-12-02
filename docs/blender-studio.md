@@ -1,8 +1,9 @@
 # Blender Studio — product videos and 3D scenes from SanRemes
 
-The Blender Studio pack gives your bots fourteen skills for driving
+The Blender Studio pack gives your bots twenty-six skills for driving
 Blender on your own laptop: camera moves for product videos, Poly Haven
-scenes and materials, and a Three.js web export. Everything here is
+scenes and materials, a Three.js web export, and character, simulation,
+weather, and review skills for fuller 3D work. Everything here is
 free: Blender, the MCP addon, Poly Haven assets (all CC0, no key) and
 ffmpeg. There is no paid step anywhere in the pack.
 
@@ -76,7 +77,7 @@ use:
 The Poly Haven commands only answer when Poly Haven is enabled in the
 addon — the skills check `get_polyhaven_status` first.
 
-## The fourteen skills
+## The twenty-six skills
 
 | Skill | What it does |
 | --- | --- |
@@ -94,6 +95,18 @@ addon — the skills check `get_polyhaven_status` first.
 | `blender-polyhaven-studio` | A reusable product-studio starting scene. |
 | `blender-polyhaven-texture` | Apply a Poly Haven texture with correct scale and UVs. |
 | `blender-toolkit` | Shared helpers: connect, scene hygiene, render setup, geometry, materials, Mixamo retargeting, encoding. |
+| `blender-character-rigging` | Rigify rigs, skin weights, stress tests, game skeletons. |
+| `blender-facial-shapekeys` | ARKit 52 blendshapes, visemes, drivers, face export. |
+| `blender-clothing` | Garments from the body, weights, masking, draping, poke checks. |
+| `blender-hair-grooming` | Hair curves, clump and curl, shading, game hair cards. |
+| `blender-simulation` | Rigid body, cloth, fluids; bake before render or export. |
+| `blender-weather-fx` | Looping rain and snow, wet streets and puddles, lightning. |
+| `blender-asset-qa` | The review gate: numbers check plus a visual check, before anything ships. |
+| `blender-video-editing` | Video Sequencer cuts and motion tracking. |
+| `blender-geometry-nodes` | Scatter, instancing, fields, zones, procedural assets. |
+| `blender-retopology-uv` | Retopology, edge flow, seams, packing, texel density. |
+| `blender-animation` | Keyframing, loops, baking to the game rig, root motion, mocap retarget. |
+| `blender-texture-baking` | Cycles bakes: normal, AO, curvature, ID, ORM packing. |
 
 Shared render defaults across the pack: Eevee engine (your laptop
 has no GPU; Cycles on CPU is slow), 1920x1080, 24 fps, PNG sequence
@@ -149,9 +162,14 @@ this pack.
 The workflow ideas in this pack were inspired by
 [blender-skills](https://github.com/kevinbadi/blender-skills) by
 kevinbadi (driving Blender through its MCP addon, camera-move skills,
-Poly Haven scenes, Three.js export). That repository ships no licence
-file, so no file from it was copied or adapted — every skill here was
-written fresh for SanRemes. The MCP server itself is
+Poly Haven scenes, Three.js export) and by
+[blender-skills](https://github.com/EL4CTEO/blender-skills) by EL4CTEO
+(MIT; the character, simulation, weather, and review workflows behind
+the twelve skills added in the blender-skills import — see
+`docs/blender-skills-import-notes.md`). Both repositories' files were
+not copied: every skill here was written fresh for SanRemes, in its
+own words and routed through the MCP addon instead of headless scripts.
+The MCP server itself is
 [MCP for Blender](https://github.com/ahujasid/mcp-for-blender) by
 ahujasid, GPL-3.0, installed separately on your laptop; SanRemes
 only talks to it over a local socket and ships none of its code.
@@ -165,6 +183,11 @@ build machine has no Blender, no GPU and no Windows. The wire
 protocol, command names and parameters were verified against the
 addon's published source (protocol version 17), and the Three.js
 export script was run and checked here, but the first real render
-happens on your laptop. If a command answers with an error, the
-skills tell the bot to read the error, fix the script, and try
-again — never to guess silently.
+happens on your laptop. The twelve imported skills were likewise
+written from the upstream skill descriptions and the author's own
+Blender knowledge, not by running them: their Blender Python calls
+use the stable 5.x data API, and every call that is version-specific
+(Hair Dynamics and Geometry Nodes modifier inputs need 5.2+, some
+Sequencer calls need 5.0+) says so in the skill. If a command
+answers with an error, the skills tell the bot to read the error, fix
+the script, and try again — never to guess silently.

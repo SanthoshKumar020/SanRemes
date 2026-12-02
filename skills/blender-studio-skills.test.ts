@@ -20,6 +20,18 @@ const BLENDER_STUDIO_SKILLS = [
   "blender-polyhaven-studio",
   "blender-polyhaven-texture",
   "blender-toolkit",
+  "blender-character-rigging",
+  "blender-facial-shapekeys",
+  "blender-clothing",
+  "blender-hair-grooming",
+  "blender-simulation",
+  "blender-weather-fx",
+  "blender-asset-qa",
+  "blender-video-editing",
+  "blender-geometry-nodes",
+  "blender-retopology-uv",
+  "blender-animation",
+  "blender-texture-baking",
 ];
 
 const POLYHAVEN_SKILLS = BLENDER_STUDIO_SKILLS.filter((id) => id.startsWith("blender-polyhaven-"));
@@ -72,6 +84,18 @@ describe("blender studio skills", () => {
     expect(ids("set up a product studio")).toContain("blender-polyhaven-studio");
     expect(ids("apply texture with correct UV mapping")).toContain("blender-polyhaven-texture");
     expect(ids("connect Blender over MCP")).toContain("blender-toolkit");
+    expect(ids("rig a character in Blender with Rigify")).toContain("blender-character-rigging");
+    expect(ids("build facial shape keys with ARKit blendshapes")).toContain("blender-facial-shapekeys");
+    expect(ids("make game clothing for this character")).toContain("blender-clothing");
+    expect(ids("groom hair in Blender with hair curves")).toContain("blender-hair-grooming");
+    expect(ids("run a rigid body simulation of falling crates")).toContain("blender-simulation");
+    expect(ids("add rain to the scene with wet street puddles")).toContain("blender-weather-fx");
+    expect(ids("run asset QA on this Blender mesh")).toContain("blender-asset-qa");
+    expect(ids("cut video in Blender with the Video Sequencer")).toContain("blender-video-editing");
+    expect(ids("scatter objects in Blender with Geometry Nodes")).toContain("blender-geometry-nodes");
+    expect(ids("retopo this mesh and fix its UV unwrap")).toContain("blender-retopology-uv");
+    expect(ids("bake animation to the game rig with root motion")).toContain("blender-animation");
+    expect(ids("bake normal map from the high poly mesh")).toContain("blender-texture-baking");
   });
 
   it("drives Blender through its MCP commands, never a paid generation service", () => {

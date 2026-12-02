@@ -104,13 +104,29 @@ entry says so.
   accept natively. The full licence text lives upstream.
 - **blender-skills** — <https://github.com/kevinbadi/blender-skills> —
   NO licence file ships in that repository, so no upstream file is
-  included and nothing was adapted from its text: the fourteen Blender
+  included and nothing was adapted from its text: the original fourteen Blender
   Studio skills in `skills/blender-*` were written fresh in SanRemes's
   own words. What was taken is the workflow idea only — driving
   Blender through its MCP addon, camera-move skills, Poly Haven
   scenes, and Three.js export — documented in
   `docs/blender-studio.md`. The image-to-3d workflows were left out
   entirely (they need a paid Meshy key).
+- **blender-skills (EL4CTEO)** — <https://github.com/EL4CTEO/blender-skills> —
+  MIT License — the full licence text lives upstream. The twelve skills added
+  in the blender-skills import (`skills/blender-character-rigging`,
+  `blender-facial-shapekeys`, `blender-clothing`, `blender-hair-grooming`,
+  `blender-simulation`, `blender-weather-fx`, `blender-asset-qa`,
+  `blender-video-editing`, `blender-geometry-nodes`, `blender-retopology-uv`,
+  `blender-animation`, `blender-texture-baking`) adapt its workflow coverage
+  in SanRemes's own words, routed through the MCP for Blender addon instead
+  of its headless scripts; no upstream file is included and no upstream
+  script was copied. The fourteen original Blender Studio skills, which
+  upstream does not cover, and the sixteen upstream skills that were
+  skipped as duplicates, out of scope, or deferred, are listed in
+  `docs/blender-skills-import-notes.md`.
+  Upstream is written and tested against Blender 5.2+ (verified on 5.3);
+  the SanRemes adaptations use the stable 5.x data API and flag the
+  calls that need 5.2+ in the skill text.
 - **100x-engineer-skill** — <https://github.com/DeadInternetStudios/100x-engineer-skill>
   — MIT License — Copyright (c) 2026 DeadInternetStudios — the full
   licence text lives upstream. The Verified Build skill in

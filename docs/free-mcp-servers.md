@@ -101,4 +101,4 @@ The Blender MCP server runs on your own laptop alongside Blender
 itself. It is the only entry here that is not a remote URL: add it as
 a stdio server with command `uvx` and argument `mcp-for-blender`.
 The Blender Studio skill pack drives it — full laptop setup, the
-wire protocol and the 14 skills are in `docs/blender-studio.md`.
+wire protocol and the 26 skills are in `docs/blender-studio.md`.
