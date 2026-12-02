@@ -13,7 +13,7 @@ export interface ParsedGitBranch {
   behind: number;
 }
 
-const BRANCH_LINE = /^## (?:No commits yet on )?(.+?)(?:\.\.\.[^\s\[]+)?(?: \[(.*)\])?$/;
+const BRANCH_LINE = /^## (?:No commits yet on )?(.+?)(?:\.\.\.[^\s[]+)?(?: \[(.*)\])?$/;
 
 function parseBracket(bracket: string | undefined): { ahead: number; behind: number } {
   if (!bracket) return { ahead: 0, behind: 0 };

@@ -135,19 +135,22 @@ describe("workspace extras routes", () => {
     const proposed = await fx.call(`/api/companies/${fx.companyId}/workspace/propose`, "POST", {
       files: [{ path: "repo/app.ts", expectedSha256: sha256Hex("const x = 1;\n"), newContent: "const x = 2;\n" }],
     });
-    const { proposalId } = proposed.sent[0]?.body as { proposalId: string };
+    const proposedBody = proposed.sent[0]?.body as { proposalId: string };
+    const { proposalId } = proposedBody;
     const added = await fx.call(`/api/companies/${fx.companyId}/workspace/comments`, "POST", {
       proposalId, path: "repo/app.ts", line: 1, text: "Why this value?",
     });
     expect(added.sent[0]?.status).toBe(201);
-    const comment = (added.sent[0]?.body as { comment: { author: string; text: string } }).comment;
+    const addedBody = added.sent[0]?.body as { comment: { author: string; text: string } };
+    const comment = addedBody.comment;
     expect(comment.author).toBe("You");
     expect(comment.text).toBe("Why this value?");
     expect(fx.messages.at(-1)).toMatchObject({ role: "user", kind: "text" });
     expect((fx.messages.at(-1) as { text: string }).text).toContain("repo/app.ts line 1");
     const listed = await fx.call(`/api/companies/${fx.companyId}/workspace/comments?proposalId=${proposalId}`, "GET");
     expect(listed.sent[0]?.status).toBe(200);
-    expect((listed.sent[0]?.body as { comments: Array<{ line: number }> }).comments).toHaveLength(1);
+    const listedBody = listed.sent[0]?.body as { comments: Array<{ line: number }> };
+    expect(listedBody.comments).toHaveLength(1);
   });
 
   it("refuses comments on a path outside the root and on a missing proposal", async () => {
@@ -159,7 +162,8 @@ describe("workspace extras routes", () => {
     const proposed = await fx.call(`/api/companies/${fx.companyId}/workspace/propose`, "POST", {
       files: [{ path: "repo/app.ts", expectedSha256: sha256Hex("const x = 1;\n"), newContent: "const x = 2;\n" }],
     });
-    const { proposalId } = proposed.sent[0]?.body as { proposalId: string };
+    const proposedBody = proposed.sent[0]?.body as { proposalId: string };
+    const { proposalId } = proposedBody;
     const escaped = await fx.call(`/api/companies/${fx.companyId}/workspace/comments`, "POST", {
       proposalId, path: "../escape.ts", line: 1, text: "hi",
     });
