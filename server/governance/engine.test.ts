@@ -54,10 +54,31 @@ describe("evaluateGate", () => {
     expect(decision.rule).toBe("governance.unknown-tool");
   });
 
-  it("denies credential tools unless the manifest names them allow", () => {
+  it("denies credential tools by default and asks even when the manifest allows them", () => {
     expect(evaluateGate({ botId: "bot-1", tool: "fill_login", manifest: manifest() }).verdict).toBe("deny");
     const allowed = manifest({ tools: { fill_login: "allow" } });
-    expect(evaluateGate({ botId: "bot-1", tool: "fill_login", manifest: allowed }).verdict).toBe("allow");
+    const decision = evaluateGate({ botId: "bot-1", tool: "fill_login", manifest: allowed });
+    expect(decision.verdict).toBe("ask");
+    expect(decision.rule).toBe("governance.always-ask");
+  });
+
+  it("keeps a deny for credential tools even though they always ask", () => {
+    const denied = manifest({ tools: { request_sign_in: "deny" } });
+    const decision = evaluateGate({ botId: "bot-1", tool: "request_sign_in", manifest: denied });
+    expect(decision.verdict).toBe("deny");
+    expect(decision.rule).toBe("governance.tool.deny");
+  });
+
+  it("asks for every credential tool whose class is allowed", () => {
+    const allowed = manifest({
+      tools: {},
+      classes: { ...defaultManifest("bot-1").classes, other: "allow" },
+    });
+    for (const tool of ["fill_login", "request_sign_in", "request_credential"]) {
+      const decision = evaluateGate({ botId: "bot-1", tool, manifest: allowed });
+      expect(decision.verdict).toBe("ask");
+      expect(decision.rule).toBe("governance.always-ask");
+    }
   });
 
   it("lets a named-tool verdict beat its class verdict", () => {
