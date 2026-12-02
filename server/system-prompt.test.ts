@@ -224,6 +224,16 @@ describe("computerPrompt", () => {
     expect(prompt).toContain("If a background action unexpectedly changes focus");
     expect(computerPrompt("vm-private")).not.toContain("user asked for foreground control");
   });
+  it("grounds desktop actions in the accessibility tree, with a screenshot only when the tree is thin", () => {
+    const prompt = computerPrompt("local");
+    expect(prompt).toContain("Read a window with get_window_state and include_screenshot false, and act on the elements it returns by element_token");
+    expect(prompt).toContain("the accessibility tree answers in milliseconds, with no screenshot to read");
+    expect(prompt).toContain("Take a screenshot only when the tree is thin or the target is not in it");
+    for (const kind of ["vm-private", "vm-shared", "box", "vps"] as const) {
+      expect(computerPrompt(kind)).not.toContain("include_screenshot false");
+      expect(computerPrompt(kind)).not.toContain("act on the elements it returns by element_token");
+    }
+  });
   it("tells sandbox desktops, and never the user's own computer, to send keys in the foreground", () => {
     for (const kind of ["vm-private", "vm-shared", "vps"] as const) {
       expect(computerPrompt(kind)).toContain(SANDBOX_DESKTOP_INPUT);
