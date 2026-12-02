@@ -13,6 +13,8 @@ import {
   readyBotCandidate,
   runAutoPickForChiefTurn,
   scoreAutoPick,
+  TOKEN_CACHE_MAX_ENTRIES,
+  tokenCacheStats,
   type AutoPickAttachment,
   type AutoPickCandidate,
   type AutoPickResult,
@@ -332,5 +334,36 @@ describe("autoPickLine and autoPickNote", () => {
     const result = scoreAutoPick("Transform this for our monthly business report", [csv], [installed, ...templates])!;
     expect(autoPickNote(result, ["sales.csv"])).toContain('"bot-de"');
     expect(autoPickNote(result, ["sales.csv"])).not.toContain("Its soul");
+  });
+});
+
+describe("token memoization", () => {
+  const oneBot: AutoPickCandidate = {
+    id: "memo-bot", name: "Memo", title: "Data Engineer", description: "Transforms data pipelines",
+    soul: "You transform data.", tryAsking: [], category: "data", installed: true,
+  };
+
+  it("returns the same pick for the same request, tokenizing each distinct text once", () => {
+    const first = scoreAutoPick("Transform this monthly report data", [], [oneBot, ...templates]);
+    const computedAfterFirst = tokenCacheStats().computed;
+    expect(computedAfterFirst).toBeGreaterThan(0);
+    const second = scoreAutoPick("Transform this monthly report data", [], [oneBot, ...templates]);
+    expect(second).toEqual(first);
+    expect(tokenCacheStats().computed).toBe(computedAfterFirst);
+  });
+
+  it("tokenizes a new request text but reuses the bot texts", () => {
+    scoreAutoPick("Transform this monthly report data", [], [oneBot, ...templates]);
+    const before = tokenCacheStats().computed;
+    scoreAutoPick("Clean and transform this customer list", [], [oneBot, ...templates]);
+    expect(tokenCacheStats().computed).toBe(before + 1);
+  });
+
+  it("caps the cache at TOKEN_CACHE_MAX_ENTRIES, oldest out first", () => {
+    for (let i = 0; i < TOKEN_CACHE_MAX_ENTRIES + 30; i++) {
+      scoreAutoPick(`Transform unique request number ${i} with distinct words ${i}`, [], [oneBot]);
+    }
+    expect(tokenCacheStats().entries).toBe(TOKEN_CACHE_MAX_ENTRIES);
+    expect(tokenCacheStats().computed).toBeGreaterThanOrEqual(TOKEN_CACHE_MAX_ENTRIES + 30);
   });
 });
