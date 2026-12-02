@@ -700,6 +700,8 @@ export interface OptionCardData extends WaitCardField, ComputerAskField, AccessR
   undone?: boolean;
   /** A durable chat-created routine proposal. */
   routineRequest?: RoutineRequestCardData;
+  /** The governance gate's verdict when it is the reason this card exists: the rule that decided, why, and whose scope. */
+  governance?: { rule: string; reason: string; scope: string };
   /** A webhook trigger a bot made or changed from chat. */
   webhookRequest?: WebhookRequestCardData;
   /** An app-event automation a bot made or changed from chat. */

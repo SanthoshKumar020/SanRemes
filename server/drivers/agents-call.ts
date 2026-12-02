@@ -20,6 +20,7 @@ import { dropBlankArguments } from "./agents-blank-arguments.ts";
 import { callResearchTool, RESEARCH_TOOL_NAMES } from "./agents-research-tools.ts";
 import { callHelperTool, HELPER_TOOL_NAMES } from "./agents-helper-tools.ts";
 import { callWhatChangedTool, WHAT_CHANGED_TOOL } from "./agents-what-changed-tool.ts";
+import { checkToolCall } from "../governance/index.ts";
 import { callUsageLimitsTool, USAGE_LIMITS_TOOL } from "./agents-usage-tool.ts";
 import { callThreadPostTool, THREAD_POST_TOOL } from "./agents-thread-post-tool.ts"; import { callListThreadsTool, closedThreadText, LIST_THREADS_TOOL } from "./agents-list-threads-tool.ts"; import { callRenameThreadTool, RENAME_THREAD_TOOL } from "./agents-thread-title-tool.ts"; import { callWorkflowTool, WORKFLOW_TOOL_NAMES } from "./agents-workflow-tool.ts";
 import { callWaitTool, WAIT_TOOL_NAMES } from "./agents-wait-tools.ts"; import { callCheckBackTool, CHECK_BACK_TOOL_NAMES } from "./agents-check-back-tool.ts";
@@ -221,6 +222,12 @@ export async function callTool(called: string, input: Json, context: ToolCallCon
   if (refused) return { text: refused, isError: true };
   const member = agentsCallMember(name, args);
   const { botId: BOT_ID, threadId: THREAD_ID } = context;
+  // The governance gate is the second lock: a deny refuses the call here, where the provider's permission
+  // flow never sees it. An ask defers to the Layer A card path; this process has no card channel.
+  const gate = await checkToolCall({ botId: BOT_ID, threadId: THREAD_ID, tool: name, args });
+  if (gate.verdict === "deny") {
+    return { text: `Governance: ${gate.reason} (rule ${gate.rule}) The action was not run. Do not retry it or look for another way to do the same thing; tell the person what you were trying to do.`, isError: true };
+  }
   const { api, apiResponse } = context.client;
   if (name === "vm_exec") {
     const { ok, body } = await apiResponse("/api/internal/vm-exec", {

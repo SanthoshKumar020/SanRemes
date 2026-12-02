@@ -7,6 +7,9 @@ import { supportsApprovalMode, type ApprovalMode } from "../shared/approval-mode
 import { failedTurnTool, type FailedTurnTool } from "../shared/failed-turn.ts";
 import { isOutboundTool } from "../shared/outbound.ts";
 import type { ProviderAdapter, RequestOutcome } from "./contracts.ts";
+import { evaluateGate } from "./governance/engine.ts";
+import { getSessionScope } from "./governance/sessions.ts";
+import type { ScopeManifest } from "./governance/types.ts";
 
 /** An expired ask must never become a fresh Allow/Deny card. */
 export async function deliverFullAccessApproval(
@@ -83,31 +86,83 @@ export type AutoVerdictSource =
   | "explicit-approval-block"
   | "outbound-guard"
   | "safety-floor"
+  | "governance-deny"
+  | "governance-ask"
   | "no-grant";
 
 export interface AutoVerdict {
   /** The chip text when the app answers, so an auto-approved action is never invisible; null when a human decides. */
   approve: string | null;
   source: AutoVerdictSource;
+  /** Set when the governance gate decided: the card carries it so the person sees why. */
+  governance?: { rule: string; reason: string; scope: string };
 }
 
+export interface AutoVerdictContext {
+  /** The provider asks to widen its sandbox rather than perform one action; only explicit Full may answer. */
+  requiresExplicitApproval?: boolean;
+  /** Exact bot/provider/folder/command match against the person's saved rules. */
+  commandAllowed?: boolean;
+  /** Exact provider/server/tool/config match against a person's saved MCP tool grant. */
+  toolAllowed?: boolean;
+  /** The request only reads the bot's own files: its SOUL.md, skills, memory and conversation folders. */
+  ownFilesRead?: boolean;
+  /** The bot the request belongs to: without it the gate has no manifest to consult and is skipped. */
+  botId?: string;
+  threadId?: string;
+  /** The tool call's arguments, for the confidential-label rule. */
+  toolArgs?: unknown;
+  /** A manifest the caller already loaded; the stored one is read otherwise. */
+  manifest?: ScopeManifest;
+}
+
+/**
+ * The gate wraps the existing grants: a deny is never auto-approved, and an
+ * ask turns a would-be auto-approve into a card. A request the existing rules
+ * would already have carded keeps its own reason: the gate only speaks when
+ * it changes the outcome.
+ */
 export function autoVerdict(
   mode: ApprovalMode,
   tool: string,
-  context?: {
-    /** The provider asks to widen its sandbox rather than perform one action; only explicit Full may answer. */
-    requiresExplicitApproval?: boolean;
-    /** Exact bot/provider/folder/command match against the person's saved rules. */
-    commandAllowed?: boolean;
-    /** Exact provider/server/tool/config match against a person's saved MCP tool grant. */
-    toolAllowed?: boolean;
-    /** The request only reads the bot's own files: its SOUL.md, skills, memory and conversation folders. */
-    ownFilesRead?: boolean;
-  },
+  context?: AutoVerdictContext,
 ): AutoVerdict {
   if (ASKS_A_PERSON.has(bareToolName(tool))) {
     return { approve: null, source: "no-grant" };
   }
+  let gateAsk: AutoVerdict["governance"];
+  if (context?.botId) {
+    const decision = evaluateGate({
+      botId: context.botId,
+      tool,
+      ...(context.toolArgs !== undefined ? { args: context.toolArgs } : {}),
+      ...(context.threadId ? { threadId: context.threadId } : {}),
+      ...(context.manifest ? { manifest: context.manifest } : {}),
+      sessionScope: getSessionScope(context.threadId),
+    });
+    if (decision.verdict === "deny") {
+      return {
+        approve: null,
+        source: "governance-deny",
+        governance: { rule: decision.rule, reason: decision.reason, scope: decision.scope },
+      };
+    }
+    if (decision.verdict === "ask") {
+      gateAsk = { rule: decision.rule, reason: decision.reason, scope: decision.scope };
+    }
+  }
+  const base = baseVerdict(mode, tool, context);
+  if (base.approve && gateAsk) {
+    return { approve: null, source: "governance-ask", governance: gateAsk };
+  }
+  return base;
+}
+
+function baseVerdict(
+  mode: ApprovalMode,
+  tool: string,
+  context?: AutoVerdictContext,
+): AutoVerdict {
   // Full's promise is literal, sandbox widening included; entering Full is consent-gated by the bot PATCH endpoint.
   if (mode === "full") return { approve: `approved ${tool} (full access)`, source: "full-access" };
   if (context?.requiresExplicitApproval) return { approve: null, source: "explicit-approval-block" };

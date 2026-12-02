@@ -1,0 +1,106 @@
+import { describe, expect, it } from "vitest";
+
+import { classifyTool } from "./classify.ts";
+import { evaluateGate } from "./engine.ts";
+import { defaultManifest } from "./manifest.ts";
+import type { ScopeManifest } from "./types.ts";
+
+const manifest = (overrides: Partial<ScopeManifest> = {}): ScopeManifest => ({
+  ...defaultManifest("bot-1"),
+  ...overrides,
+});
+
+describe("classifyTool", () => {
+  it("maps the dangerous tools to their classes", () => {
+    expect(classifyTool("vm_exec")).toBe("shell");
+    expect(classifyTool("run_python")).toBe("shell");
+    expect(classifyTool("write_file")).toBe("file-write");
+    expect(classifyTool("delete_file")).toBe("file-delete");
+    expect(classifyTool("shared_computer")).toBe("computer-use");
+    expect(classifyTool("mcp__composio__GMAIL_SEND_EMAIL")).toBe("send");
+    expect(classifyTool("mcp__linear__invoke_api_endpoint")).toBe("send");
+    expect(classifyTool("fill_login")).toBe("other");
+  });
+
+  it("maps reads and network tools", () => {
+    expect(classifyTool("read_file")).toBe("read");
+    expect(classifyTool("list_bots")).toBe("read");
+    expect(classifyTool("mcp__linear__list_issues")).toBe("read");
+    expect(classifyTool("web_search")).toBe("network");
+    expect(classifyTool("session_search")).toBe("read");
+  });
+
+  it("returns null for a tool no rule knows", () => {
+    expect(classifyTool("definitely_not_a_tool_xyz")).toBeNull();
+    expect(classifyTool("")).toBeNull();
+  });
+});
+
+describe("evaluateGate", () => {
+  it("allows reads and network under the default manifest", () => {
+    expect(evaluateGate({ botId: "bot-1", tool: "read_file", manifest: manifest() }).verdict).toBe("allow");
+    expect(evaluateGate({ botId: "bot-1", tool: "web_search", manifest: manifest() }).verdict).toBe("allow");
+  });
+
+  it("asks for shell, file writes and sends under the default manifest", () => {
+    for (const tool of ["vm_exec", "write_file", "shared_computer", "mcp__composio__GMAIL_SEND_EMAIL"]) {
+      expect(evaluateGate({ botId: "bot-1", tool, manifest: manifest() }).verdict).toBe("ask");
+    }
+  });
+
+  it("denies an unknown tool", () => {
+    const decision = evaluateGate({ botId: "bot-1", tool: "definitely_not_a_tool_xyz", manifest: manifest() });
+    expect(decision.verdict).toBe("deny");
+    expect(decision.rule).toBe("governance.unknown-tool");
+  });
+
+  it("denies credential tools unless the manifest names them allow", () => {
+    expect(evaluateGate({ botId: "bot-1", tool: "fill_login", manifest: manifest() }).verdict).toBe("deny");
+    const allowed = manifest({ tools: { fill_login: "allow" } });
+    expect(evaluateGate({ botId: "bot-1", tool: "fill_login", manifest: allowed }).verdict).toBe("allow");
+  });
+
+  it("lets a named-tool verdict beat its class verdict", () => {
+    const denied = manifest({ tools: { web_search: "deny" } });
+    expect(evaluateGate({ botId: "bot-1", tool: "web_search", manifest: denied }).verdict).toBe("deny");
+    const allowed = manifest({ tools: { vm_exec: "allow" } });
+    expect(evaluateGate({ botId: "bot-1", tool: "vm_exec", manifest: allowed, args: { command: "echo hi" } }).verdict).toBe("allow");
+  });
+
+  it("denies a never-list shell command even when the manifest allows shell", () => {
+    const allowed = manifest({ classes: { ...defaultManifest("bot-1").classes, shell: "allow" } });
+    const decision = evaluateGate({ botId: "bot-1", tool: "vm_exec", manifest: allowed, args: { command: "rm -rf /" } });
+    expect(decision.verdict).toBe("deny");
+    expect(decision.rule).toBe("governance.safety-floor");
+  });
+
+  it("denies file writes touching confidential data unless the class is allowed and the session covers it", () => {
+    const args = { path: "/home/user/.env" };
+    expect(evaluateGate({ botId: "bot-1", tool: "write_file", manifest: manifest(), args }).verdict).toBe("deny");
+    const allowed = manifest({ classes: { ...defaultManifest("bot-1").classes, "file-write": "allow" } });
+    expect(evaluateGate({ botId: "bot-1", tool: "write_file", manifest: allowed, args }).verdict).toBe("deny");
+    expect(evaluateGate({
+      botId: "bot-1", tool: "write_file", manifest: allowed, args,
+      sessionScope: { allowConfidential: true, updatedAt: new Date().toISOString() },
+    }).verdict).toBe("allow");
+  });
+
+  it("does not treat a public path as confidential", () => {
+    const decision = evaluateGate({
+      botId: "bot-1", tool: "write_file", manifest: manifest(), args: { path: "/home/user/notes.txt" },
+    });
+    expect(decision.verdict).toBe("ask");
+  });
+
+  it("denies when the gate itself throws", () => {
+    const decision = evaluateGate({ botId: "bot-1", tool: "write_file", manifest: manifest(), args: throwingArgs() });
+    expect(decision.verdict).toBe("deny");
+    expect(decision.rule).toBe("governance.error");
+  });
+});
+
+function throwingArgs(): unknown {
+  const args: Record<string, unknown> = {};
+  Object.defineProperty(args, "path", { enumerable: true, get(): string { throw new Error("boom"); } });
+  return args;
+}
