@@ -92,6 +92,17 @@ describe("Settings search in Default", () => {
     expect(fixture.dispatch).toHaveBeenCalledWith({ type: "toggleAppSettings", open: true, section: "team-defaults" });
   });
 
+  it("finds Connector Hub from Default; choosing it lands on AI & models and Default stays on", () => {
+    type("connector hub");
+    const hit = document.querySelector<HTMLButtonElement>('[data-settings-hit="connector-hub"]')!;
+    expect(hit.textContent).toContain("Connector Hub (268 apps)");
+    expect(hit.textContent).toContain("AI & models");
+    expect(hit.textContent).toContain("Power mode");
+    flushSync(() => hit.click());
+    expect(vi.mocked(setPowerMode)).not.toHaveBeenCalled();
+    expect(fixture.dispatch).toHaveBeenCalledWith({ type: "toggleAppSettings", open: true, section: "ai-models" });
+  });
+
   it("says plainly when nothing matches, with the Help Center beside it", () => {
     type("zzqx");
     expect(document.querySelector("[data-settings-no-match]")!.textContent).toContain("Nothing matches “zzqx”");

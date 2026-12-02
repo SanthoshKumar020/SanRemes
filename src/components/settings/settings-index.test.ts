@@ -195,6 +195,15 @@ describe("search", () => {
   it.each(["wallpaper", "background"])("puts Sidebar picture first for “%s”", (query) => expect(first(query)?.id).toBe("sidebar-picture"));
   it.each(["cancel", "billing", "invoice", "refund"])("finds nothing for the removed plan words “%s”", (query) => expect(find(query)).toEqual([]));
   it("puts AI & models › Providers first for “subscription” (a model subscription)", () => expect(first("subscription")?.id).toBe("providers"));
+  it("finds Connector Hub from Default, marked Power mode, first for “connector hub”", () => {
+    const simple = fullContext({ power: false });
+    expect(find("connector hub", simple)[0]).toMatchObject({ entry: { id: "connector-hub", page: "ai-models", anchor: "connector-hub" }, power: true });
+    expect(find("connector hub", fullContext())[0]).toMatchObject({ entry: { id: "connector-hub" }, power: undefined });
+    for (const query of ["connector", "connectors", "mcp"]) {
+      expect(find(query, simple).map((hit) => hit.entry.id), query).toContain("connector-hub");
+    }
+    expect(find("connector hub", { ...PEOPLE["a team member"], power: false })).toEqual([]);
+  });
   it.each(["voice", "microphone", "dictation"])("puts the Talk shortcut first for “%s” on the desktop", (query) => expect(first(query)?.id).toBe("talk"));
   it("puts All bots on Team Defaults", () => expect(first("all bots")?.page).toBe("team-defaults"));
   it.each(["kimi", "hidden providers", "unhide"])("puts AI & models › Providers first for “%s”", (query) => expect(first(query)?.id).toBe("providers"));
