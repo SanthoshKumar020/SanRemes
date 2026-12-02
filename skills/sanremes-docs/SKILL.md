@@ -56,7 +56,7 @@ a hand edit races the next save.
 | --- | --- |
 | Approval levels, what a bot may do without asking | `approval-levels.md` |
 | Bots, roles, the review before Create, ready-made templates | `presets.md` |
-| A model or CLI the app does not ship | `custom-engines.md`, `opencode-go.md` |
+| A model or CLI the app does not ship | `custom-engines.md`, `opencode-go.md`, `sanremes-omniroute-freellm.md` |
 | MCP servers of their own, or the app's own MCP server | `custom-mcp-servers.md`, `mcp-server.md` |
 | Connected apps such as Gmail, Calendar, Slack or Notion | `composio.md` |
 | What a bot remembers between tasks | `memory.md` |
