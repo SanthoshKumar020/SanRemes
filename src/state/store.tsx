@@ -94,6 +94,7 @@ export interface OptionCardData extends Pick<WireOptionCard, "fixedOptions" | "l
   held?: string;
   expired?: boolean;
   heldCode?: string;
+  governance?: import("@/lib/governance").GovernanceHold;
   allowKey?: string;
   allowSession?: boolean;
   commandAllowlist?: { command: string; cwd: string; providerInstanceId: string };
@@ -471,7 +472,7 @@ export interface InstanceInfo extends InstanceEndpointInfo {
 /** A Settings page (`SettingsPageId`) or an older page name that `settings-index.ts` sends to its new page and section. */
 export type AppSettingsSection = SettingsPageId
   | "desktopWorkspaces" | "organization" | "cloudAccount" | "experimental" | "connections" | "decisionModel" | "imageGeneration"
-  | "engines" | "companion" | "remote" | "computer" | "logins" | "botAccess" | "activity" | "backups" | "workspaces"
+  | "engines" | "companion" | "remote" | "computer" | "logins" | "botAccess" | "activity" | "governanceAudit" | "backups" | "workspaces"
   | "skills" | "import" | "updates" | "phone" | "overview" | "devices" | "ai" | "bots" | "desktops" | "vault" | "usage"
   | "transfer" | "storage" | "data" | "people" | "installations" | "account" | "plan" | "app";
 export type SettingsPageId = "general" | "appearance" | "ai-models" | "team-defaults" | "computers" | "connected-apps"

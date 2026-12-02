@@ -205,6 +205,13 @@ describe("search", () => {
     expect(resolveSettingsTarget("activity", fullContext({ desktop: false, admin: false, power: false }))).toEqual({ page: "privacy-data" });
   });
 
+  it("opens a link to the governance audit beside Activity", () => {
+    expect(resolveSettingsTarget("governanceAudit", fullContext({ power: false }))).toEqual({ page: "privacy-data", anchor: "governance-audit", power: true });
+    expect(resolveSettingsTarget("governanceAudit", fullContext())).toEqual({ page: "privacy-data", anchor: "governance-audit" });
+    expect(resolveSettingsTarget("governanceAudit", fullContext({ desktop: false, admin: false, power: false }))).toEqual({ page: "privacy-data" });
+    expect(first("governance", fullContext())?.id).toBe("governance-audit");
+  });
+
   it("finds Repeat computer tasks without AI only where the server can repeat saved steps", () => {
     const simple = fullContext({ power: false });
     expect(find("saved", simple).map((hit) => hit.entry.id)).toContain("saved-steps");
@@ -250,7 +257,7 @@ describe("search", () => {
 
   it("lists the Privacy & data rows", () => {
     const data = SETTINGS_INDEX.filter((entry) => entry.page === "privacy-data").map((entry) => entry.id);
-    expect(data).toEqual(["vault", "grok-move", "ai-apps", "backup-import", "bring-in", "backup-export", "take-out", "move", "storage", "activity", "safety", "safety-approval", "safety-allowlist"]);
+    expect(data).toEqual(["vault", "grok-move", "ai-apps", "backup-import", "bring-in", "backup-export", "take-out", "move", "storage", "activity", "governance-audit", "safety", "safety-approval", "safety-allowlist"]);
   });
 
   it("finds Power rows from Default too, so they can be used in place", () => {

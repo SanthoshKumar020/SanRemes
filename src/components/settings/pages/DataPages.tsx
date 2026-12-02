@@ -10,6 +10,7 @@ import { AttachmentStorageSettings } from "../../AttachmentStorageSettings";
 import { AccessOverview } from "../../bot-access/AccessOverview";
 import { openBotSettings } from "../../bot-panel/panel-link";
 import { CompanyBackupSettings } from "../../CompanyBackupSettings";
+import { GovernanceAuditSettings } from "../../GovernanceAuditSettings";
 import { ImportSettings } from "../../ImportSettings";
 import { CommandAllowlistDialog } from "../../lazy-screens";
 import { PeopleSection } from "../../PeopleSection";
@@ -95,6 +96,7 @@ export function SafetySection({ listed }: { listed?: boolean }) {
     {allowlistBot && <CommandAllowlistDialog botId={allowlistBot.id} botName={allowlistBot.name} onClose={() => setAllowlistBot(null)} />}
     <SafetyDashboard />
     {ctx.admin && <PowerPagePart anchor="activity" listed={listed}><ActivitySection /></PowerPagePart>}
+    {ctx.admin && <PowerPagePart anchor="governance-audit" listed={listed}><GovernanceAuditSettings /></PowerPagePart>}
   </>;
 }
 
