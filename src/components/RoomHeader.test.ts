@@ -75,10 +75,10 @@ beforeEach(() => {
 afterEach(() => closeRoomPanel());
 
 describe("the room header in Default", () => {
-  it("shows only the room's name and up to three faces with +N", () => {
+  it("shows the room's name, a Team meeting button and up to three faces with +N", () => {
     const markup = view(room());
     const head = header(markup);
-    expect(shown(head)).toEqual(["members"]);
+    expect(shown(head)).toEqual(["meeting", "members"]);
     expect(head).toContain("data-room-name=");
     expect(head).toContain('aria-label="Open settings for Desk HQ"');
     expect(head).toContain("The recruiting desk");
@@ -126,8 +126,13 @@ describe("the Simple header's buttons", () => {
   let host: HTMLDivElement;
   let root: Root;
   const opened = { id: null as string | null };
+  const meeting = { id: null as string | null };
   function Probe() {
     opened.id = useRoomPanel();
+    return null;
+  }
+  function MeetingProbe() {
+    meeting.id = useTeamMeetingOpen();
     return null;
   }
   const onOpenMembers = vi.fn();
@@ -137,6 +142,7 @@ describe("the Simple header's buttons", () => {
       onToggleFind: vi.fn(), onToggleFolder: vi.fn(), onOpenMembers, membersTriggerRef: { current: null },
     }),
     createElement(Probe, { key: "probe" }),
+    createElement(MeetingProbe, { key: "meeting-probe" }),
   ]));
   beforeEach(() => {
     host = document.createElement("div");
@@ -146,6 +152,7 @@ describe("the Simple header's buttons", () => {
   afterEach(() => {
     flushSync(() => root.unmount());
     host.remove();
+    closeTeamMeeting();
   });
 
   it("opens the Room panel from the room's name, and Manage members from the faces", () => {
@@ -156,7 +163,16 @@ describe("the Simple header's buttons", () => {
     expect(onOpenMembers).toHaveBeenCalledTimes(1);
   });
 
-  it("cuts both buttons out of the window's drag region", () => {
+  it("opens the team meeting from the header, without the Room panel", () => {
+    draw();
+    const button = host.querySelector<HTMLButtonElement>('[aria-label="Team meeting"]');
+    expect(button).not.toBeNull();
+    flushSync(() => button!.click());
+    expect(meeting.id).toBe("desk");
+    expect(opened.id).toBeNull();
+  });
+
+  it("cuts all three buttons out of the window's drag region", () => {
     fixture.chrome = captionChrome("mac-inset");
     // Read off the markup: happy-dom's CSSStyleDeclaration drops the Electron-only property.
     const markup = renderToStaticMarkup(createElement(RoomHeader, {
@@ -165,7 +181,7 @@ describe("the Simple header's buttons", () => {
     }));
     expect(markup).toMatch(/^<div data-window-drag="" style="-webkit-app-region:drag"/);
     const buttons = markup.match(/<button[^>]*>/g)!;
-    expect(buttons).toHaveLength(2);
+    expect(buttons).toHaveLength(3);
     for (const button of buttons) expect(button).toContain('style="-webkit-app-region:no-drag"');
   });
 });
