@@ -25,6 +25,7 @@ function fixture() {
     patchMessage: (_threadId: string, messageId: string, patch: { card?: unknown }) => {
       const found = messages.find((message) => message.id === messageId);
       if (found && patch.card) found.card = patch.card as Record<string, unknown>;
+      return null;
     },
   };
   const apply = createWorkspaceApply({ store, proposals, decide: (row) => { decisions.push(row); } });
