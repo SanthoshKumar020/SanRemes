@@ -7,6 +7,8 @@ import { describe, expect, it } from "vitest";
 import type { RequestAuth } from "../request-auth.ts";
 import type { DecisionRow } from "../decision-log.ts";
 import { CompanyStore } from "../company-store.ts";
+import { WorkspaceActivityStore } from "../workspace/activity.ts";
+import { WorkspaceCommentStore } from "../workspace/comments.ts";
 import { WorkspaceProposalStore } from "../workspace/proposals.ts";
 import { sha256Hex } from "../workspace/roots.ts";
 import { createWorkspaceRoutes } from "./workspace.ts";
@@ -29,6 +31,8 @@ function fixture() {
   writeFileSync(join(root, "repo", "app.ts"), "const x = 1;\n");
   const companyStore = new CompanyStore({ dataDir, now: () => 1000 });
   const proposals = new WorkspaceProposalStore({ dataDir, now: () => 1000 });
+  const activity = new WorkspaceActivityStore({ dataDir, now: () => 1000 });
+  const comments = new WorkspaceCommentStore({ dataDir, now: () => 1000 });
   const created = companyStore.create({ goal: "ship a booking app", packId: "software", proposal });
   if ("error" in created) throw new Error(created.error);
   companyStore.accept(created.id);
@@ -47,7 +51,7 @@ function fixture() {
     group: (id: string) => (id === "g1" ? { id: "g1", threadId: "t1" } : undefined) as never,
   };
   const handler = createWorkspaceRoutes({
-    companyStore, proposals, store,
+    companyStore, proposals, activity, comments, store,
     language: () => undefined,
     decide: (row) => { decisions.push(row); },
     notify: () => {},
