@@ -172,6 +172,18 @@ copyFileSync(join(server, "image", "diffusers-run.py"), join(root, "dist-server"
 // beside itself, same as the Diffusers runner above.
 copyFileSync(join(server, "image", "edit-run.py"), join(root, "dist-server", "edit-run.py"));
 
+// The image edit Rust runner (server/image/edit.ts) shells to this binary
+// beside itself when the output is PNG: source runs read it beside the
+// Python runner, packaged runs read dist-server/edit-rs(.exe) beside the
+// bundled server. The binary is built by the Windows packaging workflow
+// (and by hand with `cargo build --release` in rust/edit-rs); a missing
+// binary is not an error here — PNG edits fall back to Pillow.
+const editRustName = process.platform === "win32" ? "edit-rs.exe" : "edit-rs";
+const editRustBuilt = join(root, "rust", "edit-rs", "target", "release", editRustName);
+if (existsSync(editRustBuilt)) {
+  copyFileSync(editRustBuilt, join(root, "dist-server", editRustName));
+}
+
 // Pi loads this through its own jiti and supplies TypeBox. Inline our local
 // policy module so the extension also works without the source checkout;
 // keep the Pi-owned dependency external and retain the .ts loading contract.

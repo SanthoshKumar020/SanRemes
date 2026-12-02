@@ -39,6 +39,15 @@ jobs:
           node-version: 24
           cache: pnpm
       - run: pnpm install --frozen-lockfile
+      # The image edit Rust runner (rust/edit-rs) is built here and copied
+      # beside the bundled server by scripts/bundle-server.mjs; PNG edits
+      # run through it, JPEG/WebP still fall back to Pillow. The toolchain
+      # is the one the verified binary was built with.
+      - name: Build the image edit Rust runner
+        shell: bash
+        run: |
+          rustup toolchain install 1.100.1 --profile minimal
+          cargo +1.100.1 build --release --manifest-path rust/edit-rs/Cargo.toml
       # the packaged app ships compiled JS, so a stale dist/ or dist-server/
       # would ride along unsigned-for and unsealed (the 0.1.15 "damaged"
       # incident) — a fresh checkout is clean, but be explicit
@@ -96,6 +105,12 @@ jobs:
           # "Packaged background CUA driver is missing; reinstall SanRemes"
           [ -f "$res/cua-driver.exe" ] || { echo "::error::missing $res/cua-driver.exe"; fail=1; }
           [ -f "$res/cua-driver-background.exe" ] || { echo "::error::missing $res/cua-driver-background.exe"; fail=1; }
+          # missing → PNG edits fall back to Pillow instead of the Rust sidecar
+          [ -f "$res/server/edit-rs.exe" ] || { echo "::error::missing $res/server/edit-rs.exe"; fail=1; }
+          if [ -f "$res/server/edit-rs.exe" ]; then
+            "$res/server/edit-rs.exe" --help | grep -Fq "usage: edit-rs --input INPUT --output OUTPUT --ops OPS" || {
+              echo "::error::packaged edit-rs.exe does not answer --help"; fail=1; }
+          fi
           [ -f "$res/cua-sdk/cua-sdk.mjs" ] || { echo "::error::missing $res/cua-sdk/cua-sdk.mjs"; fail=1; }
           [ -f "$res/cua-sdk/native/cua_driver_sdk.dll" ] || { echo "::error::missing $res/cua-sdk/native/cua_driver_sdk.dll"; fail=1; }
           if [ -f "$res/app-update.yml" ]; then

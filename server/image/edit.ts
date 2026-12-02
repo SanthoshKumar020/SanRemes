@@ -1,9 +1,10 @@
 // Image editing for generated images: crop, resize, rotate, flip, tone
 // adjustments and named filter presets, modelled on PhotoCraft's editing
-// model (docs/image/photocraft-edit-pipeline.md) but implemented with the
-// Pillow sidecar in server/image/edit-run.py — PhotoCraft itself is Rust
-// and there is no Rust toolchain on this machine, so nothing of it runs
-// here. Edits stay inside the image directory under the data dir: a
+// model (docs/image/photocraft-edit-pipeline.md). PNG output runs through
+// the Rust sidecar in rust/edit-rs; JPEG and WebP still run through the
+// Pillow sidecar in server/image/edit-run.py, because the Rust encoders
+// write higher-fidelity output than Pillow and are not bit-identical.
+// Edits stay inside the image directory under the data dir: a
 // caller-supplied file name can never reach outside it.
 import { existsSync, mkdirSync } from "node:fs";
 import { basename, dirname, join, resolve, sep } from "node:path";
@@ -13,11 +14,30 @@ import { execFileInGroupAsync } from "../group-exec.ts";
 import { defaultPythonProbe, resolvePython, type PythonProbe } from "./diffusers.ts";
 
 export const EDIT_RUNNER = "edit-run.py";
+export const EDIT_RUST_RUNNER = process.platform === "win32" ? "edit-rs.exe" : "edit-rs";
 export const MAX_EDIT_OPS = 20;
 export const MAX_EDIT_DIMENSION = 4096;
 
 export function defaultEditRunnerPath(): string {
   return join(dirname(fileURLToPath(import.meta.url)), EDIT_RUNNER);
+}
+
+/** The Rust sidecar lives beside the Python runner, packaged or in source. */
+export function defaultEditRustRunnerPath(pythonRunnerPath: string = defaultEditRunnerPath()): string {
+  return join(dirname(pythonRunnerPath), EDIT_RUST_RUNNER);
+}
+
+/** The Python runner writes JPEG for .jpg/.jpeg and WebP for .webp, PNG for anything else; the Rust path only takes the PNG cases. */
+export function outputFormatNeedsPython(output: string): boolean {
+  const dot = output.lastIndexOf(".");
+  const ext = dot >= 0 ? output.slice(dot + 1).toLowerCase() : "png";
+  return ext === "jpg" || ext === "jpeg" || ext === "webp";
+}
+
+/** The binary answers --help and exits 0; a missing or broken one is a plain no. */
+export function rustRunnerAvailable(runnerPath: string, probe: PythonProbe = defaultPythonProbe): boolean {
+  if (!existsSync(runnerPath)) return false;
+  return probe(runnerPath, ["--help"]).status === 0;
 }
 
 export type EditOp =
@@ -152,26 +172,39 @@ export interface EditStatus {
   available: boolean;
   reason: string;
   python: string;
+  pythonAvailable: boolean;
+  rustAvailable: boolean;
+  rustRunner: string;
 }
 
 export function editStatus(
   python: string,
   probe: PythonProbe = defaultPythonProbe,
+  rustRunnerPath: string = defaultEditRustRunnerPath(),
+  rustProbe: PythonProbe = defaultPythonProbe,
 ): EditStatus {
+  const rustAvailable = rustRunnerAvailable(rustRunnerPath, rustProbe);
   const version = probe(python, ["--version"]);
   if (version.status !== 0) {
-    return { available: false, reason: `Python was not found (${python}), so image editing cannot run. Install Python 3.10 or newer first.`, python };
+    if (rustAvailable) return { available: true, reason: "", python, pythonAvailable: false, rustAvailable, rustRunner: rustRunnerPath };
+    return { available: false, reason: `Python was not found (${python}), so image editing cannot run. Install Python 3.10 or newer first.`, python, pythonAvailable: false, rustAvailable, rustRunner: rustRunnerPath };
   }
   const imports = probe(python, ["-c", "import PIL"]);
   if (imports.status !== 0) {
-    return { available: false, reason: "Python has no Pillow installed, so image editing cannot run. Run: pip install Pillow", python };
+    if (rustAvailable) return { available: true, reason: "", python, pythonAvailable: false, rustAvailable, rustRunner: rustRunnerPath };
+    return { available: false, reason: "Python has no Pillow installed, so image editing cannot run. Run: pip install Pillow", python, pythonAvailable: false, rustAvailable, rustRunner: rustRunnerPath };
   }
-  return { available: true, reason: "", python };
+  return { available: true, reason: "", python, pythonAvailable: true, rustAvailable, rustRunner: rustRunnerPath };
 }
 
 /** The runner's argv after the python executable: input, output, ops as one JSON argument. */
 export function buildEditArgs(runnerPath: string, input: string, output: string, ops: EditOp[]): string[] {
   return [runnerPath, "--input", input, "--output", output, "--ops", JSON.stringify(ops)];
+}
+
+/** The Rust runner's argv: it is the executable itself, so no runner path precedes the flags. */
+export function buildRustEditArgs(input: string, output: string, ops: EditOp[]): string[] {
+  return ["--input", input, "--output", output, "--ops", JSON.stringify(ops)];
 }
 
 export interface EditImageOptions {
@@ -180,25 +213,18 @@ export interface EditImageOptions {
   ops: EditOp[];
   python?: string;
   runnerPath?: string;
+  rustRunnerPath?: string;
   timeoutMs?: number;
   signal?: AbortSignal;
 }
 
 export const DEFAULT_EDIT_TIMEOUT_MS = 60_000;
 
-/** Runs the Pillow sidecar over one generated image and writes the edited copy. The input file is never modified. */
-export async function editImageFile(options: EditImageOptions): Promise<EditResult> {
-  const started = Date.now();
-  const python = resolvePython(options.python);
-  const status = editStatus(python);
-  if (!status.available) return { ok: false, reason: status.reason };
-  if (!existsSync(options.input)) return { ok: false, reason: `Could not open ${basename(options.input)}: no such file.` };
-  mkdirSync(dirname(options.output), { recursive: true });
-  const runnerPath = options.runnerPath ?? defaultEditRunnerPath();
+async function runEditRunner(executable: string, args: string[], options: EditImageOptions, started: number): Promise<EditResult> {
   try {
     const { stdout } = await execFileInGroupAsync(
-      python,
-      buildEditArgs(runnerPath, options.input, options.output, options.ops),
+      executable,
+      args,
       { timeout: options.timeoutMs ?? DEFAULT_EDIT_TIMEOUT_MS, signal: options.signal },
     );
     const parsed = JSON.parse(stdout) as { ok?: boolean; reason?: string; width?: number; height?: number };
@@ -208,4 +234,20 @@ export async function editImageFile(options: EditImageOptions): Promise<EditResu
     const message = error instanceof Error ? error.message : String(error);
     return { ok: false, reason: `Editing failed: ${message.slice(0, 300)}` };
   }
+}
+
+/** Runs the edit sidecar over one generated image and writes the edited copy. The input file is never modified. PNG output runs through the Rust sidecar when it is present; JPEG and WebP always run through Pillow, and PNG falls back to Pillow when the binary is absent. */
+export async function editImageFile(options: EditImageOptions): Promise<EditResult> {
+  const started = Date.now();
+  if (!existsSync(options.input)) return { ok: false, reason: `Could not open ${basename(options.input)}: no such file.` };
+  mkdirSync(dirname(options.output), { recursive: true });
+  const pythonRunnerPath = options.runnerPath ?? defaultEditRunnerPath();
+  const rustRunnerPath = options.rustRunnerPath ?? defaultEditRustRunnerPath(pythonRunnerPath);
+  if (!outputFormatNeedsPython(options.output) && rustRunnerAvailable(rustRunnerPath)) {
+    return runEditRunner(rustRunnerPath, buildRustEditArgs(options.input, options.output, options.ops), options, started);
+  }
+  const python = resolvePython(options.python);
+  const status = editStatus(python);
+  if (!status.available) return { ok: false, reason: status.reason };
+  return runEditRunner(python, buildEditArgs(pythonRunnerPath, options.input, options.output, options.ops), options, started);
 }

@@ -1,10 +1,11 @@
 import { execFileSync } from "node:child_process";
-import { existsSync, mkdtempSync } from "node:fs";
+import { existsSync, mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
 import { afterEach, describe, expect, it } from "vitest";
 
-import { buildEditArgs, defaultEditedName, editImageFile, editStatus, normalizeEditOps, resolveEditFile } from "./edit.ts";
+import { buildEditArgs, buildRustEditArgs, defaultEditedName, defaultEditRustRunnerPath, editImageFile, editStatus, normalizeEditOps, outputFormatNeedsPython, resolveEditFile, rustRunnerAvailable, type EditOp } from "./edit.ts";
 import { removeTempDir } from "../testing/cleanup.ts";
 
 const scratch: string[] = [];
@@ -111,6 +112,56 @@ describe("buildEditArgs", () => {
   });
 });
 
+describe("buildRustEditArgs", () => {
+  it("passes the same flags without a runner path: the binary is the executable", () => {
+    const args = buildRustEditArgs("/in/a.png", "/out/b.png", [{ op: "grayscale" }]);
+    expect(args).toEqual(["--input", "/in/a.png", "--output", "/out/b.png", "--ops", JSON.stringify([{ op: "grayscale" }])]);
+  });
+});
+
+describe("outputFormatNeedsPython", () => {
+  it("sends JPEG and WebP to Pillow and everything else to the Rust sidecar", () => {
+    expect(outputFormatNeedsPython("/out/a.jpg")).toBe(true);
+    expect(outputFormatNeedsPython("/out/a.jpeg")).toBe(true);
+    expect(outputFormatNeedsPython("/out/a.JPG")).toBe(true);
+    expect(outputFormatNeedsPython("/out/a.webp")).toBe(true);
+    expect(outputFormatNeedsPython("/out/a.png")).toBe(false);
+    expect(outputFormatNeedsPython("/out/a.bmp")).toBe(false);
+    expect(outputFormatNeedsPython("/out/a")).toBe(false);
+  });
+});
+
+describe("defaultEditRustRunnerPath", () => {
+  it("resolves the binary beside the Python runner", () => {
+    expect(defaultEditRustRunnerPath("/r/edit-run.py")).toBe(join("/r", process.platform === "win32" ? "edit-rs.exe" : "edit-rs"));
+  });
+});
+
+describe("rustRunnerAvailable", () => {
+  it("refuses a missing binary without probing it", () => {
+    let calls = 0;
+    expect(rustRunnerAvailable("/no/such/edit-rs", () => { calls++; return { status: 0, stdout: "" }; })).toBe(false);
+    expect(calls).toBe(0);
+  });
+
+  it("accepts a present binary that answers --help", () => {
+    const dir = fixtureDir();
+    const fake = join(dir, "edit-rs");
+    writeFileSync(fake, "");
+    let seen: readonly string[] = [];
+    const available = rustRunnerAvailable(fake, (_command, args) => { seen = args; return { status: 0, stdout: "usage: edit-rs" }; });
+    expect(available).toBe(true);
+    expect(seen).toEqual(["--help"]);
+  });
+
+  it("refuses a present binary that fails --help", () => {
+    const dir = fixtureDir();
+    const fake = join(dir, "edit-rs");
+    writeFileSync(fake, "");
+    expect(rustRunnerAvailable(fake, () => ({ status: 1, stdout: "" }))).toBe(false);
+  });
+});
+
 describe("editStatus", () => {
   const okProbe = () => ({ status: 0 as const, stdout: "" });
 
@@ -130,9 +181,44 @@ describe("editStatus", () => {
     expect(status.available).toBe(false);
     expect(status.reason).toContain("Pillow");
   });
+
+  it("stays available for PNG when Python is missing but the Rust sidecar answers", () => {
+    const dir = fixtureDir();
+    const fake = join(dir, "edit-rs");
+    writeFileSync(fake, "");
+    const status = editStatus("python3", () => ({ status: null, stdout: "" }), fake, okProbe);
+    expect(status.available).toBe(true);
+    expect(status.pythonAvailable).toBe(false);
+    expect(status.rustAvailable).toBe(true);
+    expect(status.rustRunner).toBe(fake);
+  });
+
+  it("refuses when Python is missing and the Rust sidecar is absent too", () => {
+    const status = editStatus("python3", () => ({ status: null, stdout: "" }), join(fixtureDir(), "edit-rs"), okProbe);
+    expect(status.available).toBe(false);
+    expect(status.reason).toContain("Python was not found");
+    expect(status.rustAvailable).toBe(false);
+  });
 });
 
 describe("editImageFile", () => {
+  const rustBinary = join(dirname(fileURLToPath(import.meta.url)), "..", "..", "rust", "edit-rs", "target", "release", process.platform === "win32" ? "edit-rs.exe" : "edit-rs");
+  const hasRustBinary = existsSync(rustBinary);
+
+  function pixelsHash(file: string): string {
+    const out = execFileSync("python3", ["-c", [
+      "import hashlib",
+      "from PIL import Image",
+      "img = Image.open(r'" + file + "')",
+      "print(hashlib.md5(img.convert('RGB').tobytes()).hexdigest())",
+    ].join("\n")], { encoding: "utf8" });
+    return out.trim();
+  }
+
+  function runPythonRunner(dir: string, input: string, output: string, ops: unknown): void {
+    execFileSync("python3", [join(dirname(fileURLToPath(import.meta.url)), "edit-run.py"), "--input", input, "--output", output, "--ops", JSON.stringify(ops)], { encoding: "utf8", cwd: dir });
+  }
+
   it("reports a missing input instead of failing", async () => {
     const dir = fixtureDir();
     const result = await editImageFile({ input: join(dir, "nope.png"), output: join(dir, "out.png"), ops: [{ op: "grayscale" }] });
@@ -192,5 +278,48 @@ describe("editImageFile", () => {
     const brightResult = await editImageFile({ input, output: bright, ops: [{ op: "adjust", brightness: 1.5 }] });
     expect(brightResult.ok).toBe(true);
     expect(probeImage(bright).width).toBe(64);
+  });
+
+  it("writes WebP through Pillow, unchanged by the Rust wire-in", async () => {
+    const dir = fixtureDir();
+    const input = writeFixture(dir);
+    const output = join(dir, "edited.webp");
+    const result = await editImageFile({ input, output, ops: [{ op: "adjust", brightness: 1.5 }] });
+    expect(result.ok).toBe(true);
+    expect(probeImage(output).width).toBe(64);
+  });
+
+  it.skipIf(!hasRustBinary)("edits PNG through the Rust sidecar with pixels identical to Pillow", async () => {
+    const dir = fixtureDir();
+    const input = writeFixture(dir);
+    const normalized = normalizeEditOps([
+      { op: "rotate", degrees: 45 },
+      { op: "filter", name: "warm" },
+      { op: "resize", scale: 0.5 },
+    ]);
+    expect(normalized.ok).toBe(true);
+    if (!normalized.ok) return;
+    const viaRust = join(dir, "rust.png");
+    const viaPython = join(dir, "python.png");
+    const rustResult = await editImageFile({ input, output: viaRust, ops: normalized.ops, rustRunnerPath: rustBinary });
+    expect(rustResult.ok).toBe(true);
+    const pythonResult = await editImageFile({ input, output: viaPython, ops: normalized.ops });
+    expect(pythonResult.ok).toBe(true);
+    expect(probeImage(viaRust).width).toBe(probeImage(viaPython).width);
+    expect(probeImage(viaRust).height).toBe(probeImage(viaPython).height);
+    expect(pixelsHash(viaRust)).toBe(pixelsHash(viaPython));
+  });
+
+  it.skipIf(!hasRustBinary)("still sends JPEG through Pillow when the Rust sidecar is present", async () => {
+    const dir = fixtureDir();
+    const input = writeFixture(dir);
+    const ops: EditOp[] = [{ op: "adjust", brightness: 1.5 }];
+    const viaEdit = join(dir, "edited.jpg");
+    const direct = join(dir, "direct.jpg");
+    const result = await editImageFile({ input, output: viaEdit, ops, rustRunnerPath: rustBinary });
+    expect(result.ok).toBe(true);
+    runPythonRunner(dir, input, direct, ops);
+    const edited = execFileSync("python3", ["-c", "import sys; print(open(sys.argv[1], 'rb').read() == open(sys.argv[2], 'rb').read())", viaEdit, direct], { encoding: "utf8" });
+    expect(edited.trim()).toBe("True");
   });
 });
