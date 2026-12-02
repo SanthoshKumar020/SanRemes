@@ -133,6 +133,15 @@ entry says so.
   subprocess; no upstream code is included, and the CLI is never
   embedded or installed by SanRemes. See
   `skills/agent-reach/NOTICE.md` and `docs/agent-reach.md`.
+- **open-agent-connector** — <https://github.com/Anil-matcha/open-agent-connector> —
+  Apache License, Version 2.0 — the full licence text lives upstream.
+  SanRemes's Connector Hub (`server/connector-hub.ts`,
+  `server/routes/connector-hub.ts`) registers the installed connector
+  as one remote MCP server and talks to it over loopback; no upstream
+  code is included, and the connector is never embedded, installed,
+  started or updated by SanRemes. Install from the verified commit
+  `3cde26911964ebbd4b7cb6206535b8629aa2a7ce` — upstream publishes no
+  releases and no tags. See `docs/connector-hub.md`.
 - **skillspector** — <https://github.com/NVIDIA/skillspector> —
   Apache License, Version 2.0 — the full licence text lives upstream.
   SanRemes's pre-install skill gate (`server/skillspector.ts`) runs the

@@ -29,6 +29,9 @@ export interface ConfigStatus {
   xResearch?: { included: boolean; unavailable?: boolean };
   /** Agent Reach, the free local research CLI: whether it is installed and which login channels the person opted in to. */
   agentReach?: { available: boolean; version?: string; channels?: Record<string, boolean> };
+  /** Connector Hub, the person's own installed connector: whether it is running, whether the hub entry is on, and
+   * whether a token is saved. The token value never leaves the Vault. */
+  connectorHub?: { available: boolean; version?: string; enabled: boolean; endpoint: string; tokenConfigured: boolean };
   /** The built-in tool groups this workspace has, the ones a bot's Settings offer to turn off. */
   toolGroups?: ToolGroup[];
   /** The person's own treg key for research: configured or not, never the key. */

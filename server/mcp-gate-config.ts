@@ -2,6 +2,7 @@ import { join } from "node:path";
 import { parseToolScope, type ToolScope } from "../shared/tool-scope.ts";
 
 import { DATA_DIR } from "./config.ts";
+import { connectorHubGateScope, CONNECTOR_HUB_SERVER_NAME } from "./connector-hub.ts";
 import type { SendTurnInput } from "./contracts.ts";
 import { unbridgedServer } from "./drivers/agents-bridge.ts";
 import { GATE_APPS_ENV, REMOTE_MCP_APPS_ENV, type AppMount } from "./mcp-app-observer.ts";
@@ -143,7 +144,9 @@ export function mcpStdioServer(server: unknown, options: StdioServerOptions = {}
   }
   let directory: string | undefined;
   if (options.directory) {
-    const scope = parseToolScope(options.directory.toolScope);
+    const scope = parseToolScope(options.directory.name === CONNECTOR_HUB_SERVER_NAME
+      ? connectorHubGateScope(options.directory.toolScope)
+      : options.directory.toolScope);
     if (!/^[a-z][a-z0-9_-]{0,31}$/.test(options.directory.name) || !scope.ok) throw new Error("Invalid MCP tool search configuration.");
     directory = JSON.stringify({ name: options.directory.name, ...(scope.scope ? { toolScope: scope.scope } : {}) });
   }
@@ -183,7 +186,7 @@ export function gateServer(input: {
   limitsTools?: boolean;
 }): { command: string; args: string[]; env: Record<string, string> } | null {
   const { name, server, budget, apps, schemaProfile, limitsTools } = input;
-  const parsed = parseToolScope(input.toolScope);
+  const parsed = parseToolScope(name === CONNECTOR_HUB_SERVER_NAME ? connectorHubGateScope(input.toolScope) : input.toolScope);
   if (!parsed.ok) throw new Error(parsed.error);
   const scoped = parsed.scope !== undefined;
   const remote = remoteMcpSpec(server) !== undefined;
