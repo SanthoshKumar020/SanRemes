@@ -121,6 +121,24 @@ describe("company routes", () => {
     expect(audit.sent[0]?.body.audit.some((entry: { action: string }) => entry.action === "use")).toBe(true);
   });
 
+  it("binds a workspace folder with PATCH, and refuses bad roots", async () => {
+    const fx = fixture();
+    const created = await fx.call("/api/companies", "POST", { goal: "ship a booking app", packId: "software", proposal });
+    const id = created.sent[0]?.body.company.id as string;
+    const root = mkdtempSync(join(tmpdir(), "sanremes-company-patch-"));
+    const updated = await fx.call(`/api/companies/${id}`, "PATCH", { workspaceRoot: root });
+    expect(updated.sent[0]?.status).toBe(200);
+    expect(updated.sent[0]?.body.company.workspaceRoot).toBe(root);
+    const again = await fx.call(`/api/companies/${id}`, "GET");
+    expect(again.sent[0]?.body.company.workspaceRoot).toBe(root);
+    const relative = await fx.call(`/api/companies/${id}`, "PATCH", { workspaceRoot: "relative/path" });
+    expect(relative.sent[0]?.status).toBe(400);
+    const missing = await fx.call("/api/companies/nope", "PATCH", { workspaceRoot: root });
+    expect(missing.sent[0]?.status).toBe(400);
+    const wrongType = await fx.call(`/api/companies/${id}`, "PATCH", { workspaceRoot: 42 });
+    expect(wrongType.sent[0]?.status).toBe(400);
+  });
+
   it("passes unknown paths through", async () => {
     const fx = fixture();
     const { out } = await fx.call("/api/companies-nope", "GET");

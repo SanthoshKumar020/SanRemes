@@ -19,6 +19,7 @@ const FILE_WRITE_TOOLS = new Set([
   "append_file",
   "create_file",
   "save_file",
+  "workspace_apply",
 ]);
 
 const FILE_DELETE_TOOLS = new Set(["delete_file", "remove_file"]);
