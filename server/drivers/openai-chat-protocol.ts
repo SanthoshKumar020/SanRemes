@@ -1,6 +1,8 @@
 // Structured chat-completions calls. Assistant content becomes a tool call only for a local model, in chat-text-tool-calls.ts.
 import { randomUUID } from "node:crypto";
 
+import { chatToolImages, type ChatContentPart, type ChatImagePart } from "./chat-images.ts";
+
 export interface ChatToolCall {
   id: string;
   type: "function";
@@ -184,5 +186,50 @@ export class ChatToolCalls {
       ids.add(call.id);
     }
     return calls;
+  }
+}
+
+/** What a skipped browser call tells the model, so it re-checks the page instead of retrying blind. */
+export const BATCH_SKIP_TEXT =
+  "Skipped: an earlier browser action in this batch failed, so the rest of the batch did not run. Re-check the page state and call only the actions still needed.";
+
+const BROWSER_TOOL = /^agent_browser_/;
+
+interface BatchEntry {
+  browser: boolean;
+  parts: ChatContentPart[];
+}
+
+/** One model response's browser calls, run as a batch: a failed browser call breaks the run, and the model
+ * is sent only the last browser screenshot of the round, not one per action. */
+export class ToolBatch {
+  #broken = false;
+  #entries: BatchEntry[] = [];
+
+  /** Whether a call runs, or is skipped because its browser run already broke. */
+  skip(toolName: string): string | undefined {
+    return this.#broken && BROWSER_TOOL.test(toolName) ? BATCH_SKIP_TEXT : undefined;
+  }
+
+  /** Records a call's outcome and its screenshots; a non-browser call starts a fresh run. */
+  note(toolName: string, ok: boolean, callId: string, images?: ChatImagePart[]): void {
+    const browser = BROWSER_TOOL.test(toolName);
+    if (browser && !ok) this.#broken = true;
+    if (!browser) this.#broken = false;
+    const parts = chatToolImages(callId, images);
+    if (parts.length) this.#entries.push({ browser, parts });
+  }
+
+  /** Appends the round's screenshots as one message: every image, except only the last browser one. */
+  finish(messages: Array<{ role: string; content: string | ChatContentPart[] | null }>): void {
+    const browser = this.#entries.filter((entry) => entry.browser);
+    const dropped = browser.length > 1 ? browser.length - 1 : 0;
+    const parts: ChatContentPart[] = [];
+    if (dropped) parts.push({ type: "text", text: `Earlier screenshots from this batch were omitted; only the latest screen is shown (${dropped} omitted).` });
+    for (const entry of this.#entries) {
+      if (entry.browser && entry !== browser.at(-1)) continue;
+      parts.push(...entry.parts);
+    }
+    if (parts.length) messages.push({ role: "user", content: parts });
   }
 }

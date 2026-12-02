@@ -4,7 +4,7 @@ import type { ToolContext } from "../browser/dispatch.ts";
 import type { ToolResult } from "../browser/shape.ts";
 import type { Tab } from "../browser/tabs.ts";
 import type { ToolCall } from "../browser/tools.ts";
-import { actionForCall, guardedExecuteTool, type TargetDescription, type TargetDescriber } from "./driver.ts";
+import { actionForCall, guardedExecuteBatch, guardedExecuteTool, type TargetDescription, type TargetDescriber } from "./driver.ts";
 import { ComputerUseGate } from "./gate.ts";
 import { ComputerUsePermissions } from "./permissions.ts";
 
@@ -185,6 +185,98 @@ describe("running a tool call through the gate", () => {
     const outcome = await guardedExecuteTool(context, { name: "agent_browser_click", input: { ref: "e99" } }, gate, run, failing);
     expect(outcome.isError).toBe(true);
     if (outcome.content[0]?.type === "text") expect(outcome.content[0].text).toContain("stale");
+    expect(calls).toHaveLength(0);
+  });
+});
+
+describe("running a batch of tool calls through the gate", () => {
+  function batchRun(failAt?: number) {
+    const calls: ToolCall[] = [];
+    const run = async (_context: ToolContext, call: ToolCall): Promise<ToolResult> => {
+      calls.push(call);
+      if (failAt !== undefined && calls.length === failAt) return { content: [{ type: "text", text: "broke" }], isError: true };
+      if (call.name === "agent_browser_screenshot") return { content: [{ type: "image", data: "aGVsbG8=", mimeType: "image/png" }] };
+      return { content: [{ type: "text", text: "ran" }] };
+    };
+    return { run, calls };
+  }
+
+  function batchScreenshot(context: ToolContext, gate: ComputerUseGate, run: (context: ToolContext, call: ToolCall) => Promise<ToolResult>) {
+    return () => guardedExecuteTool(context, { name: "agent_browser_screenshot", input: {} }, gate, run, fixedDescription(null));
+  }
+
+  it("runs each call in order through its own gate check, then one screenshot", async () => {
+    const permissions = new ComputerUsePermissions();
+    permissions.grant(page);
+    const gate = new ComputerUseGate(permissions);
+    const context = fakeContext({}, fakeTab("t1", page));
+    const { run, calls } = batchRun();
+    const { results, stopped } = await guardedExecuteBatch(context, [
+      { name: "agent_browser_click", input: { ref: "e12" } },
+      { name: "agent_browser_type", input: { text: "hi" } },
+    ], gate, batchScreenshot(context, gate, run), run, fixedDescription(null));
+    expect(stopped).toBe(false);
+    expect(results).toHaveLength(3);
+    expect(calls.map((call) => call.name)).toEqual(["agent_browser_click", "agent_browser_type", "agent_browser_screenshot"]);
+    expect(gate.history().map((record) => record.kind)).toEqual(["click", "type", "screenshot"]);
+  });
+
+  it("stops at the first failure and still takes the closing screenshot", async () => {
+    const permissions = new ComputerUsePermissions();
+    permissions.grant(page);
+    const gate = new ComputerUseGate(permissions);
+    const context = fakeContext({}, fakeTab("t1", page));
+    const { run, calls } = batchRun(2);
+    const { results, stopped } = await guardedExecuteBatch(context, [
+      { name: "agent_browser_click", input: { ref: "e12" } },
+      { name: "agent_browser_type", input: { text: "hi" } },
+      { name: "agent_browser_press", input: { key: "Enter" } },
+    ], gate, batchScreenshot(context, gate, run), run, fixedDescription(null));
+    expect(stopped).toBe(true);
+    expect(results).toHaveLength(3);
+    expect(results[1]?.isError).toBe(true);
+    expect(calls.map((call) => call.name)).toEqual(["agent_browser_click", "agent_browser_type", "agent_browser_screenshot"]);
+  });
+
+  it("stops when the gate denies a later action, without running it", async () => {
+    const permissions = new ComputerUsePermissions();
+    permissions.grant(page);
+    const gate = new ComputerUseGate(permissions, async () => false);
+    const context = fakeContext({}, fakeTab("t1", page));
+    const { run, calls } = batchRun();
+    const { results, stopped } = await guardedExecuteBatch(context, [
+      { name: "agent_browser_click", input: { ref: "e12" } },
+      { name: "agent_browser_eval", input: { expression: "1" } },
+      { name: "agent_browser_press", input: { key: "Enter" } },
+    ], gate, batchScreenshot(context, gate, run), run, fixedDescription(null));
+    expect(stopped).toBe(true);
+    expect(results).toHaveLength(3);
+    expect(calls.map((call) => call.name)).toEqual(["agent_browser_click", "agent_browser_screenshot"]);
+    expect(gate.history().map((record) => record.decision)).toEqual(["allow", "deny", "allow"]);
+  });
+
+  it("takes no extra screenshot when the last call already returned one", async () => {
+    const permissions = new ComputerUsePermissions();
+    permissions.grant(page);
+    const gate = new ComputerUseGate(permissions);
+    const context = fakeContext({}, fakeTab("t1", page));
+    const { run, calls } = batchRun();
+    const { results, stopped } = await guardedExecuteBatch(context, [
+      { name: "agent_browser_click", input: { ref: "e12" } },
+      { name: "agent_browser_screenshot", input: {} },
+    ], gate, batchScreenshot(context, gate, run), run, fixedDescription(null));
+    expect(stopped).toBe(false);
+    expect(results).toHaveLength(2);
+    expect(calls.map((call) => call.name)).toEqual(["agent_browser_click", "agent_browser_screenshot"]);
+  });
+
+  it("takes no screenshot when nothing ran", async () => {
+    const gate = new ComputerUseGate(new ComputerUsePermissions());
+    const context = fakeContext({}, fakeTab("t1", page));
+    const { run, calls } = batchRun();
+    const { results, stopped } = await guardedExecuteBatch(context, [], gate, batchScreenshot(context, gate, run), run, fixedDescription(null));
+    expect(stopped).toBe(false);
+    expect(results).toHaveLength(0);
     expect(calls).toHaveLength(0);
   });
 });

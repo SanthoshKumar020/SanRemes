@@ -13,6 +13,7 @@ import { Navigations } from "./navigations.ts";
 import { Keyboard } from "./keyboard.ts";
 import { RefTable, type RefCounter } from "./refs.ts";
 import { captureScreenshot, type Screenshot, type ScreenshotOptions } from "./screencast.ts";
+import { prepareModelShot, ScreenshotDiffer } from "../screenshot-prep.ts";
 import { SecretGuard } from "./secrets.ts";
 import { resolveElement } from "./selectors.ts";
 import { takeSnapshot, visibleText, type Snapshot } from "./snapshot.ts";
@@ -81,6 +82,8 @@ export class CdpPage implements ActionContext, WaitContext {
   readonly lifecycle: Lifecycle;
   readonly navigations: Navigations;
   readonly secrets = new SecretGuard();
+  /** The last frame the model was sent from this tab, for telling a barely moved screen from a new one. */
+  readonly #modelShots = new ScreenshotDiffer();
   /** Resolves once the tab is configured and running. */
   readonly ready: Promise<void>;
   readonly #host: PageHost;
@@ -353,6 +356,11 @@ export class CdpPage implements ActionContext, WaitContext {
       };
     }
     return captureScreenshot(this.session, (await this.devicePixelRatio()) * (this.#emulated?.zoom ?? 1), { ...options, ...(clip ? { clip } : {}) });
+  }
+
+  /** A screenshot for the model: downscaled to its limits, or a text delta when the screen barely moved. */
+  async screenshotForModel(options: ScreenshotOptions & { target?: Exclude<Target, Point> } = {}): Promise<{ shot: Screenshot } | { delta: string }> {
+    return prepareModelShot(await this.screenshot(options), this.#modelShots, options.fullPage === true);
   }
 
   async evaluate(expression: string, options: EvaluateOptions = {}): Promise<unknown> {

@@ -197,3 +197,39 @@ export async function guardedExecuteTool(
   if (!outcome.allowed) return errorResult(outcome.reason);
   return run(context, call);
 }
+
+export interface GuardedBatchResult {
+  results: ToolResult[];
+  stopped: boolean;
+}
+
+function carriesImage(result: ToolResult): boolean {
+  return result.content.some((part) => part.type === "image");
+}
+
+/**
+ * Runs one model response's browser calls in order, each through the gate on its own: the batch stops at
+ * the first failure, so later calls never act on a page the failed one left behind. One screenshot ends
+ * the batch, unless the last call already returned one.
+ */
+export async function guardedExecuteBatch(
+  context: ToolContext,
+  calls: readonly ToolCall[],
+  gate: ComputerUseGate,
+  screenshot: () => Promise<ToolResult>,
+  run: (context: ToolContext, call: ToolCall) => Promise<ToolResult> = executeTool,
+  describe: TargetDescriber = describeTarget,
+): Promise<GuardedBatchResult> {
+  const results: ToolResult[] = [];
+  let stopped = false;
+  for (const call of calls) {
+    const result = await guardedExecuteTool(context, call, gate, run, describe);
+    results.push(result);
+    if (result.isError === true) {
+      stopped = true;
+      break;
+    }
+  }
+  if (results.length && !carriesImage(results.at(-1)!)) results.push(await screenshot());
+  return { results, stopped };
+}

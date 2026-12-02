@@ -232,7 +232,9 @@ async function snapshotResult(context: ToolContext, tab: Tab, { includeImage = f
   await context.browser.refreshTargets().catch(() => undefined);
   const text = snapshotText({ ...describe(tab), tree: snapshot.tree, truncated: snapshot.truncated, frames: snapshot.frames, health: context.health(tab) });
   if (!includeImage && !save) return textResult(text);
-  const shot = await context.paused(tab, () => tab.page.screenshot());
+  const taken = await context.paused(tab, () => tab.page.screenshotForModel());
+  if ("delta" in taken) return textResult(`${text}\n${taken.delta}`);
+  const shot = taken.shot;
   const saved = save ? context.saveScreenshot(shot.data, tab.page.url()) : null;
   const shown = includeImage || !save;
   return {
@@ -333,7 +335,9 @@ export async function executeTool(context: ToolContext, call: ToolCall): Promise
       const read = readsDuringHold(call) && heldRead(context, tab);
       return act(context, tab, async () => {
         if (!read) await tab.page.bringToFront();
-        const shot = await context.paused(tab, () => tab.page.screenshot({ fullPage: call.input.fullPage === true, ...(target && !("x" in target) ? { target } : {}) }));
+        const taken = await context.paused(tab, () => tab.page.screenshotForModel({ fullPage: call.input.fullPage === true, ...(target && !("x" in target) ? { target } : {}) }));
+        if ("delta" in taken) return textResult(`Screenshot of ${pageLabel(describe(tab))}: ${taken.delta}`);
+        const shot = taken.shot;
         const note = pictureNote(shot, target ? "element" : call.input.fullPage === true ? "page" : "viewport");
         return { content: [{ type: "text", text: `Screenshot of ${pageLabel(describe(tab))}, ${note}` }, { type: "image", data: shot.data.toString("base64"), mimeType: "image/png" }] };
       }, { read });

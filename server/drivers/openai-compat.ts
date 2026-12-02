@@ -166,12 +166,44 @@ const OPENROUTER_BLOCK_CACHE_MODELS = new Set([
 const openRouterBlockCacheModel = (model: string): boolean =>
   OPENROUTER_BLOCK_CACHE_MODELS.has(model) || /^google\/gemini-/i.test(model);
 
+/** Whether a message carries a picture: the newest screenshot, which stays uncached. */
+function hasImage(message: { content: unknown }): boolean {
+  return Array.isArray(message.content) && message.content.some((part) => typeof part === "object" && part !== null && (part as { type?: unknown }).type === "image_url");
+}
+
+const cachedText = (text: string) => ({ type: "text", text, cache_control: { type: "ephemeral" } });
+
 /** The system prompt, the stable prefix, marked as the cached block. Every other provider on this path caches
- * automatically or not at all, so nothing is sent for them. */
-function withSystemCacheBreakpoint(messages: readonly { role: string; content: unknown }[]): unknown {
+ * automatically or not at all, so nothing is sent for them. A second breakpoint closes the stable prefix
+ * at the last text block before the newest screenshot, so the screenshot is the only uncached part: the
+ * history stays append-only, system, then history, then the query, with the screenshot last. */
+export function withCacheBreakpoints(messages: readonly { role: string; content: unknown }[]): unknown {
   const [first, ...rest] = messages;
   if (!first || first.role !== "system" || typeof first.content !== "string") return messages;
-  return [{ ...first, content: [{ type: "text", text: first.content, cache_control: { type: "ephemeral" } }] }, ...rest];
+  const marked: Array<{ role: string; content: unknown }> = [{ ...first, content: [cachedText(first.content)] }, ...rest];
+  let breakpoint = -1;
+  for (let i = marked.length - 1; i >= 1; i -= 1) {
+    if (!hasImage(marked[i]!)) {
+      breakpoint = i;
+      break;
+    }
+  }
+  if (breakpoint < 0) return marked;
+  const target = marked[breakpoint]!;
+  if (typeof target.content === "string") {
+    marked[breakpoint] = { ...target, content: [cachedText(target.content)] };
+  } else if (Array.isArray(target.content)) {
+    const parts = [...target.content];
+    for (let i = parts.length - 1; i >= 0; i -= 1) {
+      const part = parts[i];
+      if (typeof part === "object" && part !== null && (part as { type?: unknown }).type === "text" && typeof (part as { text?: unknown }).text === "string") {
+        parts[i] = cachedText((part as { text: string }).text);
+        break;
+      }
+    }
+    marked[breakpoint] = { ...target, content: parts };
+  }
+  return marked;
 }
 
 function loopbackLmStudioV1Url(baseUrl: string): string | null {
@@ -474,7 +506,7 @@ export const OpenAICompatDriver: ProviderDriver<OpenAICompatConfig> = {
         const blockCache = openRouter && openRouterBlockCacheModel(model);
         return {
           model,
-          messages: blockCache ? withSystemCacheBreakpoint(messages) : messages,
+          messages: blockCache ? withCacheBreakpoints(messages) : messages,
           stream,
           stream_options: stream ? { include_usage: true } : undefined,
           ...withEffort(thinkingEffort(fact(pickedName(model))?.thinking, variant)),

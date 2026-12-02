@@ -6,8 +6,8 @@
  * `screenshot` actions. Nothing in this module touches the person's own Chrome policy
  * (`server/browser/desktop/policy.ts`).
  */
-export { actionForCall, describeTarget, guardedExecuteTool } from "./driver.ts";
-export type { TargetDescriber, TargetDescription } from "./driver.ts";
+export { actionForCall, describeTarget, guardedExecuteBatch, guardedExecuteTool } from "./driver.ts";
+export type { GuardedBatchResult, TargetDescriber, TargetDescription } from "./driver.ts";
 export { blocklistMatch, blockedCategory, BLOCKED_CATEGORIES, DEFAULT_BLOCKLIST, hostMatchesEntry, normalizeHost } from "./blocklist.ts";
 export type { BlocklistCategory, BlocklistEntry, BlocklistMatch } from "./blocklist.ts";
 export { ComputerUseGate, GATE_HISTORY_LIMIT, PENDING_CONFIRMATION_TTL_MS } from "./gate.ts";
