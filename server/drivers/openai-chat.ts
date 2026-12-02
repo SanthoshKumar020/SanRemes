@@ -29,8 +29,7 @@ import { createModelRoutes, isOpenAIAddress, ModelRouteRefused, noRouteLeft, rea
 import { jsonModeBody, JsonTextSink, parseJsonReply, turnJsonMode } from "./json-mode.ts";
 import { MaskedDelta } from "./masked-delta.ts";
 import { appendNative } from "./native.ts";
-import { classifyError, computeBackoff, interruptibleDelay, RETRY_MAX_ATTEMPTS } from "./retry.ts";
-import { CircuitOpenError, defaultCircuitBreaker } from "./circuit-breaker.ts";
+import { classifyError, computeBackoff, defaultCircuitBreaker, guardedCall, interruptibleDelay, RETRY_MAX_ATTEMPTS } from "./retry.ts";
 import { plainFailure } from "./engine-errors.ts";
 import { noticeFailure } from "../chat-notices.ts";
 import { toolFailureMessage } from "./tool-failure.ts";
@@ -225,9 +224,7 @@ export function createOpenAIChatRuntime<Config>(options: RuntimeOptions<Config>)
     if (completion.responseOutput) responseOutputs.set(reply, completion.responseOutput);
     return reply;
   };
-  const delivered = new Map<string, DeliveredUserMessage[]>();
-  /** One breaker per provider instance: repeated 5xx/transport failures take this instance out of rotation. */
-  const breaker = defaultCircuitBreaker();
+  const delivered = new Map<string, DeliveredUserMessage[]>(), breaker = defaultCircuitBreaker();
   /** Not cleared on `sessionReset`: with no cursor the harness sends it on nearly every turn. */
   const sessionGrants = new Map<string, Set<string>>();
 
@@ -296,21 +293,13 @@ export function createOpenAIChatRuntime<Config>(options: RuntimeOptions<Config>)
           ...(tools.length ? { tools } : {}),
         });
       const send = options.timeoutMs > FETCH_LIMIT_MS ? fetchPastLimit : fetch;
-      if (!breaker.ok()) throw new CircuitOpenError();
-      const callStartedAt = Date.now();
-      let response: Response;
-      try {
-        response = await send(`${options.apiUrl}/${route === "responses" ? "responses" : "chat/completions"}`, {
-          method: "POST",
-          ...(messages.some(message => Array.isArray(message.content) && message.content.some(part => part.type === "image_url")) ? { redirect: "error" as const } : {}),
-          headers: { authorization: `Bearer ${options.apiKey}`, "content-type": "application/json" },
-          body: payload,
-          signal: activeSignal,
-        });
-      } catch (error) {
-        breaker.record("error", Date.now() - callStartedAt);
-        throw error;
-      }
+      const response = await guardedCall(breaker, () => send(`${options.apiUrl}/${route === "responses" ? "responses" : "chat/completions"}`, {
+        method: "POST",
+        ...(messages.some(message => Array.isArray(message.content) && message.content.some(part => part.type === "image_url")) ? { redirect: "error" as const } : {}),
+        headers: { authorization: `Bearer ${options.apiKey}`, "content-type": "application/json" },
+        body: payload,
+        signal: activeSignal,
+      }));
       const failure = (status: number, body: string): Error => {
         const plain = options.plainRefusal?.(status, body); if (plain) return new Error(plain);
         const message = `${options.httpErrorLabel} HTTP ${status}${body ? `: ${httpErrorDetail(body)}` : ""}`;
@@ -326,11 +315,7 @@ export function createOpenAIChatRuntime<Config>(options: RuntimeOptions<Config>)
         }
         return new ChatHttpError(status, message);
       };
-      if (!response.ok) {
-        breaker.record(response.status, Date.now() - callStartedAt);
-        throw failure(response.status, await response.text().catch(() => ""));
-      }
-      breaker.succeed(Date.now() - callStartedAt);
+      if (!response.ok) throw failure(response.status, await response.text().catch(() => ""));
       noteKeyAccepted(options.apiUrl, options.apiKey);
       if (route === "responses") {
         const reply = await readResponsesStream(response.body, { reasoning: Boolean(options.reasoning), onBytes: resetIdleTimer, onDelta: (text, kind) => onDelta?.(text, kind), fail: failure });
@@ -654,9 +639,8 @@ export function createOpenAIChatRuntime<Config>(options: RuntimeOptions<Config>)
           const joined = !questionAllowed || tools.definitions.length ? await joinLateChatTools(tools, [ASK_USER_TOOL_DEFINITION]) : undefined;
           for (const message of joined ?? []) emit({ ...base(turn.threadId, turnId), type: "runtime.notice", message: safeText(message) });
           native("out", options.nativeLog.outgoing(turn, messages, model, tools.definitions));
-          let attempt = 0;
+          let attempt = 0, roundStartedAt = Date.now();
           let resends = 0;
-          const roundStartedAt = Date.now();
           let completion: Completion;
           const jsonSink = new JsonTextSink(turnJsonMode(turn));
           for (;;) {

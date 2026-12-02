@@ -4,6 +4,7 @@ import {
   CircuitOpenError,
   createCircuitBreaker,
   defaultCircuitBreaker,
+  guardedCall,
   type CircuitBreakerOptions,
 } from "./circuit-breaker.ts";
 
@@ -120,5 +121,22 @@ describe("circuit breaker", () => {
   it("CircuitOpenError names the breaker", () => {
     expect(new CircuitOpenError().name).toBe("CircuitOpenError");
     expect(new CircuitOpenError().message).toContain("temporarily unavailable");
+  });
+
+  it("guardedCall records a 5xx and refuses once the breaker opens", async () => {
+    const breaker = defaultCircuitBreaker();
+    const fail = () => Promise.resolve(new Response("boom", { status: 500 }));
+    for (let i = 0; i < 5; i++) await expect(guardedCall(breaker, fail)).resolves.toBeInstanceOf(Response);
+    let calls = 0;
+    await expect(guardedCall(breaker, () => { calls++; return fail(); })).rejects.toBeInstanceOf(CircuitOpenError);
+    expect(calls).toBe(0);
+  });
+
+  it("guardedCall records a transport throw and a success", async () => {
+    const breaker = defaultCircuitBreaker();
+    await expect(guardedCall(breaker, () => Promise.reject(new Error("reset")))).rejects.toThrow("reset");
+    expect(breaker.failures()).toBe(1);
+    await expect(guardedCall(breaker, () => Promise.resolve(new Response("ok", { status: 200 })))).resolves.toBeInstanceOf(Response);
+    expect(breaker.state()).toBe("closed");
   });
 });

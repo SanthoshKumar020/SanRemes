@@ -108,3 +108,19 @@ export function defaultCircuitBreaker(now?: () => number): CircuitBreaker {
     ...(now ? { now } : {}),
   });
 }
+
+/** One provider call under the breaker: refuses while open, records the outcome, and rethrows the failure. */
+export async function guardedCall(breaker: CircuitBreaker, call: () => Promise<Response>): Promise<Response> {
+  if (!breaker.ok()) throw new CircuitOpenError();
+  const startedAt = Date.now();
+  let response: Response;
+  try {
+    response = await call();
+  } catch (error) {
+    breaker.record("error", Date.now() - startedAt);
+    throw error;
+  }
+  if (response.ok) breaker.succeed(Date.now() - startedAt);
+  else breaker.record(response.status, Date.now() - startedAt);
+  return response;
+}
