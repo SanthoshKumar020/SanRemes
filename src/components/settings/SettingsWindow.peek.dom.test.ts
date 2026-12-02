@@ -38,6 +38,7 @@ vi.mock("../keys/KeysPage", () => ({ KeysPage: marker("keys") }));
 vi.mock("../AutomaticRecoverySettings", () => ({ AutomaticRecoverySettings: marker("backup-model") }));
 vi.mock("../DecisionModelSettings", () => ({ DecisionModelSettings: marker("routing") }));
 vi.mock("../ImageGenerationSettings", () => ({ ImageGenerationSettings: marker("images") }));
+vi.mock("../ConnectorHubSettings", () => ({ ConnectorHubSettings: marker("connector-hub") }));
 vi.mock("../CustomDomainSettings", () => ({ CustomDomainSettings: () => null }));
 vi.mock("../WindowPlaceTitle", () => ({ useWindowPlace: () => null, windowPlaceName: () => "This computer" }));
 
@@ -84,12 +85,12 @@ describe("an Advanced setting found from Simple", () => {
   it("opens on its page, marked, and Default stays on; clearing the search puts it away", async () => {
     flushSync(() => root.render(createElement(SettingsModal)));
     search("routing");
-    expect(hit("routing").textContent).toContain("Advanced");
+    expect(hit("routing").textContent).toContain("Power mode");
     flushSync(() => hit("routing").click());
     expect(fx.section).toBe("ai-models");
     await vi.waitFor(() => expect(body().textContent).toContain("MARKER:routing;"));
     const peek = document.querySelector<HTMLElement>('[data-settings-peek="routing"]')!;
-    expect(peek.textContent).toContain("Advanced setting");
+    expect(peek.textContent).toContain("Power mode only");
     expect(body().textContent).not.toContain("MARKER:backup-model;");
     expect(body().textContent).not.toContain("MARKER:images;");
     expect(fx.setPowerMode).not.toHaveBeenCalled();
@@ -100,16 +101,36 @@ describe("an Advanced setting found from Simple", () => {
     expect(fx.setPowerMode).not.toHaveBeenCalled();
   });
 
+  it("opens Connector Hub from search in Default, marked, and only that section shows", async () => {
+    flushSync(() => root.render(createElement(SettingsModal)));
+    search("connector hub");
+    expect(hit("connector-hub").textContent).toContain("Power mode");
+    flushSync(() => hit("connector-hub").click());
+    expect(fx.section).toBe("ai-models");
+    await vi.waitFor(() => expect(body().textContent).toContain("MARKER:connector-hub;"));
+    const peek = document.querySelector<HTMLElement>('[data-settings-peek="connector-hub"]')!;
+    expect(peek.textContent).toContain("Power mode only");
+    expect(body().textContent).not.toContain("MARKER:backup-model;");
+    expect(body().textContent).not.toContain("MARKER:routing;");
+    expect(body().textContent).not.toContain("MARKER:images;");
+    expect(fx.setPowerMode).not.toHaveBeenCalled();
+
+    search("");
+    expect(body().textContent).not.toContain("MARKER:connector-hub;");
+    expect(fx.section).toBe("ai-models");
+    expect(fx.setPowerMode).not.toHaveBeenCalled();
+  });
+
   it("opens an Advanced row on General with just its section, marked, and clearing the search goes back to General", async () => {
     flushSync(() => root.render(createElement(SettingsModal)));
     search("analytics");
     flushSync(() => hit("analytics").click());
     expect(fx.section).toBe("general");
-    await vi.waitFor(() => expect(document.querySelector('[data-settings-peek="privacy"]')?.textContent).toContain("Advanced setting"));
+    await vi.waitFor(() => expect(document.querySelector('[data-settings-peek="privacy"]')?.textContent).toContain("Power mode only"));
     expect(body().querySelector('[data-settings-block="privacy"]')).not.toBeNull();
     expect(body().querySelector('[data-settings-block="typing-more"]')).toBeNull();
     expect(body().querySelector('[data-settings-block="open-at-login"]')).toBeNull();
-    expect(header().textContent).not.toContain("Advanced setting");
+    expect(header().textContent).not.toContain("Power mode only");
     expect(fx.setPowerMode).not.toHaveBeenCalled();
 
     search("");
@@ -123,7 +144,7 @@ describe("an Advanced setting found from Simple", () => {
     search("general");
     flushSync(() => hit("page:general").click());
     await vi.waitFor(() => expect(body().getAttribute("data-settings-page-body")).toBe("general"));
-    expect(header().textContent).not.toContain("Advanced setting");
+    expect(header().textContent).not.toContain("Power mode only");
     expect(body().querySelector('[data-settings-block="typing"]')).not.toBeNull();
     expect(body().querySelector('[data-settings-block="notifications"]')).not.toBeNull();
     expect(body().querySelector('[data-settings-block="privacy"]')).toBeNull();
@@ -135,7 +156,7 @@ describe("an Advanced setting found from Simple", () => {
     fx.section = "decisionModel";
     flushSync(() => root.render(createElement(SettingsModal)));
     await vi.waitFor(() => expect(body().textContent).toContain("MARKER:routing;"));
-    expect(document.querySelector('[data-settings-peek="routing"]')?.textContent).toContain("Advanced setting");
+    expect(document.querySelector('[data-settings-peek="routing"]')?.textContent).toContain("Power mode only");
     expect(body().textContent).not.toContain("MARKER:backup-model;");
     expect(fx.setPowerMode).not.toHaveBeenCalled();
   });
@@ -147,7 +168,7 @@ describe("an Advanced setting found from Simple", () => {
     await vi.waitFor(() => expect(body().getAttribute("data-settings-page-body")).toBe("privacy-data"));
     expect(body().querySelector('[data-settings-block="storage"]')).not.toBeNull();
     expect(body().querySelector('[data-settings-block="activity"]')).toBeNull();
-    expect(header().textContent).not.toContain("Advanced setting");
+    expect(header().textContent).not.toContain("Power mode only");
     expect(fx.setPowerMode).not.toHaveBeenCalled();
   });
 
@@ -161,7 +182,7 @@ describe("an Advanced setting found from Simple", () => {
     flushSync(() => root.render(createElement(SettingsModal)));
     search("repeat");
     flushSync(() => hit("saved-steps").click());
-    await vi.waitFor(() => expect(document.querySelector('[data-settings-peek="automation"]')?.textContent).toContain("Advanced setting"));
+    await vi.waitFor(() => expect(document.querySelector('[data-settings-peek="automation"]')?.textContent).toContain("Power mode only"));
     expect(body().querySelector('[data-settings-block="automation"]')?.textContent).toContain("Repeat computer tasks without AI");
   });
 });

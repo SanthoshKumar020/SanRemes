@@ -221,6 +221,8 @@ export const SETTINGS_INDEX: readonly SettingsIndexEntry[] = [
   { id: "providers", page: "ai-models", anchor: "providers", labelKey: "settings.ai.providers", topFor: ["ollama", "lm studio", "local model", "model providers"], synonyms: ["models", "engines", "claude", "codex", "sign in", "subscription", "cli", "kimi", "cursor", "hidden providers", "unhide"] },
   { id: "keys", page: "ai-models", anchor: "ai-keys", labelKey: "settings.ai.otherServices", descriptionKey: "settings.ai.otherServicesLine", topFor: ["api keys", "api key"], synonyms: ["keys", "key", "openai", "anthropic", "xai", "openrouter", "router", "base url", "mistral", "groq", "cerebras", "deepseek", "opencode", "composio"] },
   { id: "backup-model", page: "ai-models", anchor: "backup-model", labelKey: "settings.recovery.title", sectionKey: "settings.ai.backupModel", power: true, synonyms: ["backup model", "fallback", "recovery"] },
+  { id: "connector-hub", page: "ai-models", anchor: "connector-hub", labelKey: "settings.connectorHub.title", descriptionKey: "settings.connectorHub.line", power: true,
+    topFor: ["connector hub"], synonyms: ["connector", "connectors", "mcp", "268 apps"] },
   { id: "routing", page: "ai-models", anchor: "routing", labelKey: "settings.ai.routing", power: true, synonyms: ["decision and extraction", "decision", "extraction", "routing", "who answers", "jev", "typesafe", "cloudflare", "workers ai"] },
   { id: "images", page: "ai-models", anchor: "images", labelKey: "settings.ai.images", power: true, synonyms: ["image generation", "images", "generate", "picture"] },
   { id: "json-mode", page: "ai-models", anchor: "json-mode", labelKey: "settings.aiModels.jsonMode", synonyms: ["json mode", "json", "structured output"] },
