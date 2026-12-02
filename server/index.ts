@@ -64,7 +64,8 @@ import {
 import * as checkpoints from "./checkpoints.ts"; import { createCheckpointSeeds } from "./host/checkpoint-seeds.ts";
 import { commandReceipt } from "./commands.ts"; import { moveSavedGrants } from "./mcp-grant-spec.ts";
 import { buildTurnDigest, coverageForDriver, digestCompletedLate, digestPromptLine, renderDigest, toolEvidence } from "./digest.ts";
-import { appendDecision, bindDecisionRetention, decisionRetentionDays, flushDecisionLog, pruneDecisions, withDecisionActor, type DecisionActor, type DecisionVia } from "./decision-log.ts";
+import { appendDecision, bindDecisionRetention, decisionRetentionDays, flushDecisionLog, pruneDecisions, recordTurnUsage, withDecisionActor, type DecisionActor, type DecisionVia } from "./decision-log.ts";
+import { recordSessionIntent, sessionIntent } from "./governance/sessions.ts";
 import { folderToFollow, inMyFolderCwd, validateBotCwd } from "./bot-cwd.ts";
 import { ATTACHMENTS_DIR, attachmentExists, deleteAttachment, keptAttachmentNames, offerAttachmentClear, saveAudio, saveImage } from "./attachments.ts";
 import {
@@ -6465,6 +6466,8 @@ bus.subscribe((event: RuntimeEvent) => {
           requiresExplicitApproval: event.requiresExplicitApproval,
           commandAllowed: Boolean(command && commandAllowlist.matches(asker.id, command)),
           toolAllowed: savedToolGrant(toolAllowKey, asker.alwaysAllow, store.bot(asker.id)?.alwaysAllow), ownFilesRead: !guestDriven && readsOwnFiles(DATA_DIR, asker.id, event), // never in a guest's turn: the folder holds its owner's memory
+          botId: asker.id, threadId: event.threadId,
+          ...(event.command?.command ? { toolArgs: { command: event.command.command } } : {}),
         }))
         : null;
       // Claude accepts --permission-mode auto for any model but silently starts in Manual where auto is unavailable (Haiku 4.5, Sonnet 4.5, an org that disabled it).
@@ -6548,6 +6551,7 @@ bus.subscribe((event: RuntimeEvent) => {
             permission, guestDriven, commandAllowlist: command ?? undefined, allowKey: toolAllowKey ?? undefined,
             held: approvalHeldReason(heldContext) ?? (permission && guestDriven && routineRun ? confinedWhy(event.threadId) : undefined),
             heldCode: approvalHeldNote(heldContext),
+            governance: verdict?.governance,
           }),
         },
       });
@@ -6732,6 +6736,16 @@ bus.subscribe((event: RuntimeEvent) => {
             : internal
               ? { kind: "bot", ...(settledTask?.openedBy?.botId ? { botId: settledTask.openedBy.botId } : {}) }
               : turnTriggers.get(event.threadId) ?? { kind: "owner" },
+        });
+        recordTurnUsage(DATA_DIR, {
+          threadId: event.threadId,
+          botId: bot.id,
+          botName: bot.name,
+          intent: sessionIntent(event.threadId),
+          model: routedModel ?? selection.model,
+          provider: registry.get(selection.instanceId)?.driverKind ?? "unknown",
+          promptTokens: tokens?.input,
+          completionTokens: tokens?.output,
         });
         const digestSettled = completedTurnId ? scheduleTurnDigest({
             botId: bot.id,
@@ -7453,6 +7467,7 @@ async function beginTurn(
   const profile = store.bot(botId); assertBotHere(profile);
   if (!profile) throw Object.assign(new Error("no such bot"), { status: 404 });
   const threadId = opts?.threadId ?? profile.threadId, paused = botHolds.text(botId, threadLanguage(threadId)) ?? starterCaps.pausedText(botId, threadLanguage(threadId), threadId, opts?.automationSource !== undefined || opts?.cardContinuation === true || opts?.continuesRun === true); if (paused) throw Object.assign(new Error(paused), { status: 409, code: botHolds.held(botId) ? BOT_HELD_CODE : BOT_PAUSED_CODE });
+  recordSessionIntent(threadId, text);
   const continuingRoutine = opts?.cardContinuation ? activeRoutineRunForThread(threadId) : null;
   if (continuingRoutine) {
     const onDispatchError = opts?.onDispatchError;

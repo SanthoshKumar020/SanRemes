@@ -259,6 +259,8 @@ const OUTCOME_OF_DECISION: Record<DecisionKind, ActivityOutcome> = {
   "user-undone": "denied",
   "review-would-deny": "denied",
   "card-shown": "waiting",
+  // Per-turn usage attribution is not an approval: the feed filters it out below.
+  "turn-usage": "allowed",
 };
 
 function describeRow(base: Omit<ActivityRow, "app" | "label">, input?: unknown): ActivityRow {
@@ -330,7 +332,7 @@ export function readBotActivity(input: {
   const { dataDir, eventsDir, botId, threadIds, limit } = input;
 
   const runs = threadIds.flatMap((threadId) => readToolRuns(eventsDir, threadId));
-  const decisions = foldDecisions(readDecisions(dataDir, DECISION_SCAN).filter((row) => row.botId === botId));
+  const decisions = foldDecisions(readDecisions(dataDir, DECISION_SCAN).filter((row) => row.botId === botId && row.decision !== "turn-usage"));
 
   const matched = new Set<ActivityRow>();
   const rows: ActivityRow[] = [...runs];

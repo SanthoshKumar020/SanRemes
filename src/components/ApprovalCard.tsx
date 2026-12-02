@@ -19,6 +19,7 @@ import { useCloudGuest } from "@/lib/cloud-guest";
 import { yourComputerAsk } from "@/lib/your-computer";
 import { computerAskWords } from "@/lib/computer-ask";
 import { mcpRequestActionLabel } from "@/lib/mcp-request-label";
+import type { GovernanceHold } from "@/lib/governance";
 import { TriggerCard } from "./TriggerCard";
 import { CardHint } from "./CardHint";
 
@@ -441,6 +442,22 @@ function CompactApprovalRow({
 }
 
 /** A guest on someone's My Cloud sees why the card waits: only that Cloud's owner may answer it. `guest` overrides the session. */
+/** A card the governance gate held: the rule that held it, in plain words, and the scope it applies to. */
+export function GovernanceHoldNote({ hold }: { hold: GovernanceHold }) {
+  return (
+    <div data-governance-hold className="mt-2 rounded-lg border border-warning/30 bg-warning/10 px-3 py-2 text-[13px] text-ink">
+      <div className="flex items-center gap-1.5 font-medium">
+        <ShieldCheck size={14} className="shrink-0 text-warning" aria-hidden="true" />
+        {t("governance.hold.title")}
+      </div>
+      <div className="mt-1 text-ink-secondary">{hold.reason}</div>
+      <div className="mt-1 font-mono text-[12px] text-ink-secondary">
+        {t("governance.hold.rule", { rule: hold.rule })} · {t("governance.hold.scope", { scope: hold.scope })}
+      </div>
+    </div>
+  );
+}
+
 export function CloudGuestApprovalNote({ guest, className }: { guest?: boolean; className?: string }) {
   const known = useCloudGuest();
   if (!(guest ?? known)) return null;
@@ -528,7 +545,8 @@ export function ApprovalCard({
         answeredBelow={Boolean(card.requestId && card.tool && !card.dismissed)}
       />
     );
-    return waiting && card.requestId && card.tool ? <div className="flex w-full flex-col gap-1">{row}<CloudGuestApprovalNote /><CardHint id="spot.approval" /></div> : row;
+    const hold = card.governance ? <GovernanceHoldNote hold={card.governance} /> : null;
+    return waiting && card.requestId && card.tool ? <div className="flex w-full flex-col gap-1">{row}{hold}<CloudGuestApprovalNote /><CardHint id="spot.approval" /></div> : hold ? <div className="flex w-full flex-col">{row}{hold}</div> : row;
   }
 
   return (
@@ -570,6 +588,8 @@ export function ApprovalCard({
       </pre>
 
       {card.skillRequest && <SkillRequestPreview request={card.skillRequest} />}
+
+      {card.governance && <GovernanceHoldNote hold={card.governance} />}
 
       {heldNote && (
         <div className="mt-2 rounded-lg border border-warning/30 bg-warning/10 px-3 py-2 text-[13px] text-warning">

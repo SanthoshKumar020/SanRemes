@@ -128,6 +128,7 @@ export const LEGACY_SETTINGS: Record<Exclude<AppSettingsSection, SettingsPageId>
   botAccess: () => ({ page: "team-defaults", anchor: "bot-access" }),
   // Only an admin has Activity; anyone else lands at the top of Privacy & data.
   activity: (ctx) => (activityWhen(ctx) ? { page: "privacy-data", anchor: "activity" } : { page: "privacy-data" }),
+  governanceAudit: (ctx) => (activityWhen(ctx) ? { page: "privacy-data", anchor: "governance-audit" } : { page: "privacy-data" }),
   backups: () => ({ page: "privacy-data", anchor: "take-out" }),
   workspaces: () => ({ page: "computers" }),
   skills: (ctx) => (ctx.skills ? { page: "team-defaults", anchor: "skills" } : { page: "team-defaults" }),
@@ -251,6 +252,8 @@ export const SETTINGS_INDEX: readonly SettingsIndexEntry[] = [
   { id: "move", page: "privacy-data", anchor: "move", labelKey: "settings.data.move", when: hereOnly, topFor: ["keep here", "move back", "bring back", "move to cloud"] },
   { id: "storage", page: "privacy-data", anchor: "storage", labelKey: "settings.data.storage", power: true, when: adminPage, synonyms: ["attachments", "clear attachments", "event log", "cleanup", "retention"] },
   { id: "activity", page: "privacy-data", anchor: "activity", labelKey: "settings.section.activity", power: true, when: activityWhen, topFor: ["activity", "audit", "audit log"], synonyms: ["history", "who did what"] },
+  { id: "governance-audit", page: "privacy-data", anchor: "governance-audit", labelKey: "settings.section.governanceAudit", power: true, when: activityWhen,
+    topFor: ["governance", "governance audit", "audit log", "hash chain"], synonyms: ["governance", "audit", "decisions", "hash chain", "scope", "model", "tokens"] },
   { id: "safety", page: "privacy-data", anchor: "safety", labelKey: "clarity.safety.title", topFor: ["safety", "safety center"], synonyms: ["permissions", "allowlist", "audit", "approval mode"] },
   { id: "safety-approval", page: "privacy-data", anchor: "safety", labelKey: "clarity.safety.approval.title", descriptionKey: "clarity.safety.approval.line", sectionKey: "clarity.safety.title", synonyms: ["approval mode", "approve", "full access", "ask first"] },
   { id: "safety-allowlist", page: "privacy-data", anchor: "safety", labelKey: "clarity.safety.allowlist.title", descriptionKey: "clarity.safety.allowlist.line", sectionKey: "clarity.safety.title", synonyms: ["allowlist", "commands", "destructive", "run without asking"] },

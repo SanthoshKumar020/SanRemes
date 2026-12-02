@@ -1,0 +1,116 @@
+import { homedir } from "node:os";
+
+import { floorReading } from "../safety-floor.ts";
+import { classifyTool } from "./classify.ts";
+import { touchesConfidential } from "./labels.ts";
+import { getSessionScope } from "./sessions.ts";
+import { getManifest } from "./store.ts";
+import type { GovernanceDecision, GovernanceToolClass, ScopeManifest, SessionScope } from "./types.ts";
+
+/** Classes whose writes and sends the confidential-label rule guards. */
+const LABEL_GUARDED: readonly GovernanceToolClass[] = ["file-write", "file-delete", "send"];
+
+export interface GateInput {
+  botId: string;
+  tool: string;
+  args?: unknown;
+  threadId?: string;
+  manifest?: ScopeManifest;
+  sessionScope?: SessionScope;
+}
+
+/**
+ * The gate itself: fail-closed, so any error, any tool it cannot classify and
+ * any safety-floor hit denies. A manifest's named-tool verdict beats its class
+ * verdict; a confidential label beats an ask, and is allowed only when the
+ * manifest explicitly allows the class and the session scope covers it.
+ */
+export function evaluateGate(input: GateInput): GovernanceDecision {
+  try {
+    return evaluate(input);
+  } catch {
+    return {
+      verdict: "deny",
+      rule: "governance.error",
+      reason: "The governance gate could not decide, so the action was denied.",
+      scope: `bot:${input.botId}`,
+    };
+  }
+}
+
+function evaluate(input: GateInput): GovernanceDecision {
+  const scope = `bot:${input.botId}`;
+  const manifest = input.manifest ?? getManifest(input.botId);
+  const toolClass = classifyTool(input.tool);
+  if (toolClass === null) {
+    return {
+      verdict: "deny",
+      rule: "governance.unknown-tool",
+      reason: `The tool "${input.tool}" is not in the governance catalog, so it was denied.`,
+      scope,
+    };
+  }
+  const floor = floorHit(toolClass, input.args);
+  if (floor) {
+    return {
+      verdict: "deny",
+      rule: "governance.safety-floor",
+      reason: `Blocked by the safety floor: ${floor}. This command is never approved automatically.`,
+      scope,
+    };
+  }
+  const sessionScope = input.sessionScope ?? getSessionScope(input.threadId);
+  if (LABEL_GUARDED.includes(toolClass) && touchesConfidential(input.args, manifest)) {
+    const explicitAllow = manifest.classes[toolClass] === "allow";
+    if (!(explicitAllow && sessionScope?.allowConfidential === true)) {
+      return {
+        verdict: "deny",
+        rule: "governance.confidential-label",
+        reason: "This touches data labelled confidential, and the session scope does not cover it.",
+        scope,
+      };
+    }
+  }
+  const named = manifest.tools?.[input.tool];
+  if (named) {
+    return {
+      verdict: named,
+      rule: `governance.tool.${named}`,
+      reason: named === "allow"
+        ? `The scope manifest allows "${input.tool}".`
+        : named === "deny"
+          ? `The scope manifest denies "${input.tool}".`
+          : `The scope manifest asks a person about "${input.tool}".`,
+      scope,
+    };
+  }
+  const verdict = manifest.classes[toolClass];
+  return {
+    verdict,
+    rule: `governance.class.${toolClass}.${verdict}`,
+    reason: verdict === "allow"
+      ? `The scope manifest allows ${toolClass} tools.`
+      : verdict === "deny"
+        ? `The scope manifest denies ${toolClass} tools.`
+        : `The scope manifest asks a person about ${toolClass} tools.`,
+    scope,
+  };
+}
+
+/** The safety floor's never-list, applied to shell commands whether the floor toggle is on or not. */
+function floorHit(toolClass: GovernanceToolClass, args: unknown): string | null {
+  if (process.platform === "win32") return null;
+  if (toolClass !== "shell") return null;
+  const command = args && typeof args === "object" && !Array.isArray(args)
+    ? (args as Record<string, unknown>).command
+    : undefined;
+  if (typeof command !== "string" || !command.trim()) return null;
+  let reading: ReturnType<typeof floorReading>;
+  try {
+    reading = floorReading(command, process.platform, homedir());
+  } catch {
+    return "a command it could not read";
+  }
+  if (!reading.read) return "a command it could not read";
+  return reading.verdict ? reading.verdict.label : null;
+}
