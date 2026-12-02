@@ -6,6 +6,7 @@ import { cn } from "@/lib/cn";
 import { activeLocale, t, tFromServer } from "@/lib/i18n";
 import type { LocaleKey } from "@/locales";
 import { SkillRequestPreview } from "@/components/SkillRequestPreview";
+import { WorkspaceApplyPreview } from "@/components/WorkspaceApplyPreview";
 import { approvalDetailText, composioActionPhrase, outboundSummary } from "@/lib/approval-summary";
 import { niceDate, niceTime, scheduleLabel } from "@/lib/schedule-label";
 import { cronPresetText, cronText } from "@/lib/cron-text";
@@ -588,6 +589,8 @@ export function ApprovalCard({
       </pre>
 
       {card.skillRequest && <SkillRequestPreview request={card.skillRequest} />}
+
+      {card.workspaceApply && <WorkspaceApplyPreview apply={card.workspaceApply} />}
 
       {card.governance && <GovernanceHoldNote hold={card.governance} />}
 

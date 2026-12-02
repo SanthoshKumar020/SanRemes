@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import { Building2, Users } from "lucide-react";
+import { Building2, Code, FolderOpen, Users } from "lucide-react";
 import type { CompanyRecord } from "../../../shared/company";
 import { activeGrants, companyPack } from "@/lib/company";
 import { openTeamMeeting } from "@/lib/company-meeting";
@@ -7,11 +7,14 @@ import { listCompanies, revokeCompanyConnection } from "@/lib/company-client";
 import { t } from "@/lib/i18n";
 import { openThread, useStore } from "@/state/store";
 import { useShowThreads } from "@/lib/thread-preferences";
+import { CompanyWorkspaceView } from "./CompanyWorkspaceView";
 
 function CompanyRow({ company, onChanged }: { company: CompanyRecord; onChanged: (next: CompanyRecord) => void }) {
   const { state, dispatch } = useStore();
   const showThreads = useShowThreads();
   const [revoking, setRevoking] = useState<string | null>(null);
+  const [showWorkspace, setShowWorkspace] = useState(false);
+  const [vscodeError, setVscodeError] = useState("");
   const group = company.groupId ? state.groups.find((candidate) => candidate.id === company.groupId) : undefined;
   const grants = activeGrants(company);
   const openRoom = () => {
@@ -47,6 +50,11 @@ function CompanyRow({ company, onChanged }: { company: CompanyRecord; onChanged:
               <span className="truncate">{company.bots.map((entry) => entry.role).join(" · ")}</span>
             </p>
           )}
+          {company.workspaceRoot && (
+            <p dir="auto" title={company.workspaceRoot} className="mt-1 truncate font-mono text-[12px] leading-4 text-ink-tertiary">
+              {company.workspaceRoot}
+            </p>
+          )}
           {grants.length > 0 && (
             <ul className="mt-2 flex flex-col gap-1">
               {grants.map((grant) => (
@@ -70,8 +78,38 @@ function CompanyRow({ company, onChanged }: { company: CompanyRecord; onChanged:
           <button type="button" className="ui-button ui-button-sm touch:min-h-10" onClick={(event) => openTeamMeeting(group.id, event.currentTarget)}>
             {t("company.meetTeam")}
           </button>
+          {company.workspaceRoot && (
+            <button type="button" className="ui-button ui-button-sm touch:min-h-10" aria-expanded={showWorkspace}
+              onClick={() => setShowWorkspace((current) => !current)}>
+              {t("company.workspace")}
+            </button>
+          )}
         </div>
       )}
+      {company.workspaceRoot && showWorkspace && (
+        <div className="mt-3 border-t border-hairline pt-3">
+          <CompanyWorkspaceView company={company} onChanged={onChanged} />
+        </div>
+      )}
+      {company.workspaceRoot && window.ogb?.openFolder && (
+        <div className="mt-2 flex flex-wrap gap-2 ps-9">
+          <button type="button" className="ui-button ui-button-sm touch:min-h-10"
+            onClick={() => void window.ogb?.openFolder?.(company.workspaceRoot!)}>
+            <FolderOpen size={14} aria-hidden="true" />{t("company.openFolder")}
+          </button>
+          {window.ogb?.openInVsCode && (
+            <button type="button" className="ui-button ui-button-sm touch:min-h-10"
+              onClick={async () => {
+                setVscodeError("");
+                const result = await window.ogb?.openInVsCode?.(company.workspaceRoot!);
+                if (result && result !== "opened") setVscodeError(t("workspace.vscodeFailed"));
+              }}>
+              <Code size={14} aria-hidden="true" />{t("company.openInVsCode")}
+            </button>
+          )}
+        </div>
+      )}
+      {vscodeError && <p role="alert" className="mt-2 ps-9 text-[12px] leading-4 text-danger">{vscodeError}</p>}
     </li>
   );
 }

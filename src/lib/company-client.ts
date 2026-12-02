@@ -5,7 +5,14 @@ import type {
   CompanyRecord,
   CompanyToolRequest,
   CompanyToolRequestResolveBody,
+  CompanyUpdateBody,
 } from "../../shared/company.ts";
+import type {
+  WorkspaceFileContent,
+  WorkspaceListing,
+  WorkspaceProposalFile,
+  WorkspaceProposalSummary,
+} from "../../shared/workspace.ts";
 
 export async function listCompanies(): Promise<CompanyRecord[]> {
   const body = await api<{ companies?: CompanyRecord[] }>("/api/companies", { background: true });
@@ -25,6 +32,36 @@ export async function acceptCompany(id: string): Promise<CompanyRecord> {
 export async function activateCompany(id: string, input: CompanyActivateBody): Promise<CompanyRecord> {
   const body = await api<{ company: CompanyRecord }>(`/api/companies/${id}/activate`, { method: "POST", body: JSON.stringify(input) });
   return body.company;
+}
+
+export async function updateCompany(id: string, input: CompanyUpdateBody): Promise<CompanyRecord> {
+  const body = await api<{ company: CompanyRecord }>(`/api/companies/${id}`, { method: "PATCH", body: JSON.stringify(input) });
+  return body.company;
+}
+
+export async function listWorkspaceEntries(id: string, rel = ""): Promise<WorkspaceListing> {
+  return api<WorkspaceListing>(`/api/companies/${encodeURIComponent(id)}/workspace?path=${encodeURIComponent(rel)}`, { background: true });
+}
+
+export async function readWorkspaceFile(id: string, rel: string): Promise<WorkspaceFileContent> {
+  return api<WorkspaceFileContent>(`/api/companies/${encodeURIComponent(id)}/workspace/file?path=${encodeURIComponent(rel)}`, { background: true });
+}
+
+export async function listWorkspaceProposals(id: string): Promise<WorkspaceProposalSummary[]> {
+  const body = await api<{ proposals?: WorkspaceProposalSummary[] }>(`/api/companies/${encodeURIComponent(id)}/workspace/proposals`, { background: true });
+  return body.proposals ?? [];
+}
+
+export async function getWorkspaceProposal(id: string, proposalId: string): Promise<{ files: WorkspaceProposalFile[] }> {
+  const body = await api<{ proposal?: { files: WorkspaceProposalFile[] } }>(`/api/companies/${encodeURIComponent(id)}/workspace/proposals/${encodeURIComponent(proposalId)}`, { background: true });
+  return body.proposal ?? { files: [] };
+}
+
+export async function proposeWorkspaceChanges(id: string, files: WorkspaceProposalFile[]): Promise<{ proposalId: string; requestId: string }> {
+  return api<{ proposalId: string; requestId: string }>(`/api/companies/${encodeURIComponent(id)}/workspace/propose`, {
+    method: "POST",
+    body: JSON.stringify({ files }),
+  });
 }
 
 export async function raiseToolRequest(

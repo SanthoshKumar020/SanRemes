@@ -6,10 +6,13 @@ import {
   canRoleUseConnection,
   companyDefaultName,
   companyPack,
+  companySlug,
+  defaultWorkspaceDisplay,
   grantForApp,
   matchPack,
   toolRequestText,
   toolRoles,
+  workspaceFolderNeeded,
 } from "./company";
 
 describe("company packs", () => {
@@ -34,6 +37,25 @@ describe("company packs", () => {
 
   it("marks exactly one required tool per pack", () => {
     for (const pack of COMPANY_PACKS) expect(pack.tools.filter((entry) => entry.required)).toHaveLength(1);
+  });
+});
+
+describe("companySlug and workspace folders", () => {
+  it("slugs a name to folder-safe dashes", () => {
+    expect(companySlug("Acme Tools!")).toBe("acme-tools");
+    expect(companySlug("  spaced   name  ")).toBe("spaced-name");
+    expect(companySlug("!!!")).toBe("company");
+    expect(companySlug("a".repeat(60))).toHaveLength(40);
+  });
+
+  it("shows the default folder under ~/SanRemes/Companies", () => {
+    expect(defaultWorkspaceDisplay("abc-123", "Acme Tools")).toBe("~/SanRemes/Companies/abc-123-acme-tools/");
+  });
+
+  it("asks software and data teams for a folder, and skips marketing", () => {
+    expect(workspaceFolderNeeded("software")).toBe(true);
+    expect(workspaceFolderNeeded("data")).toBe(true);
+    expect(workspaceFolderNeeded("marketing")).toBe(false);
   });
 });
 
