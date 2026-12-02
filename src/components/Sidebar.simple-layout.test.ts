@@ -47,6 +47,7 @@ import { initialState, reducer } from "@/state/store";
 import { BOTS_SECTION_ID, CHANNELS_SECTION_ID, PINNED_SECTION_ID, UNREAD_SECTION_ID, userSectionId } from "@/lib/sidebar-layout";
 import { SIDEBAR_COLLAPSED_SECTIONS_KEY, SIDEBAR_DENSITY_KEY, SIDEBAR_SECTION_ORDER_KEY, SIDEBAR_WIDTH_KEY, SIMPLE_SIDEBAR_SECTION_ORDER_KEY, SIMPLE_SIDEBAR_WIDTH_KEY, setSidebarDensity } from "@/lib/sidebar-preferences";
 import { Sidebar, TeamMenuItems } from "./Sidebar";
+import { NewBotDialog } from "./lazy-screens";
 import { BOT_ROW_DRAG_TYPE } from "@/lib/sidebar-bot-drop";
 import type { BotRowDrag } from "./SidebarBotDrag";
 const drawSidebar = (Sidebar as unknown as { type: (props: import("react").ComponentProps<typeof Sidebar>) => import("react").ReactNode }).type;
@@ -364,7 +365,7 @@ describe("Simple-mode sidebar layout", () => {
     expect(render().tree.some((node) => node.type === SimpleRailFooter)).toBe(false);
   });
 
-  it("New bot makes a bot at once in both modes, Chief of Staff or not; both keep Add department and Templates", () => {
+  it("New bot opens the New bot dialog instead of making a bot at once, in both modes, Chief of Staff or not; both keep Add department and Templates", () => {
     fixture.state = { ...fixture.state, bots: [bot("atlas", { chiefOfStaff: true }), bot("bea")] };
     const openMenu = () => {
       const plus = () => render().tree.find((node) => node.type === "button" && node.props["aria-label"] === "New or share")!;
@@ -372,8 +373,12 @@ describe("Simple-mode sidebar layout", () => {
       const tree = render().tree;
       return (label: string) => tree.find((node) => node.type === "button" && nodes(node.props.children).concat(node).some((part) => Children.toArray(part.props.children).includes(label)));
     };
+    const dialog = () => render().tree.find((node) => node.type === NewBotDialog);
     (openMenu()("New bot")!.props.onClick as () => void)();
-    expect(fixture.dispatch.mock.calls.map(([action]) => action)).toEqual([{ type: "newBot" }]);
+    expect(fixture.dispatch).not.toHaveBeenCalled();
+    expect(dialog(), "the New bot dialog opens so the bot is named before it is made").toBeDefined();
+    (dialog()!.props.onClose as () => void)();
+    expect(dialog(), "closing the dialog makes nothing").toBeUndefined();
     fixture.dispatch.mockClear();
     fixture.values = [];
     fixture.power = true;
@@ -381,7 +386,8 @@ describe("Simple-mode sidebar layout", () => {
     expect(item("Add department")).toBeDefined();
     expect(item("Templates")).toBeDefined();
     (item("New bot")!.props.onClick as () => void)();
-    expect(fixture.dispatch.mock.calls.map(([action]) => action)).toEqual([{ type: "newBot" }]);
+    expect(fixture.dispatch).not.toHaveBeenCalled();
+    expect(dialog()).toBeDefined();
   });
 
   const railSearch = (tree: ReactElement<Props>[]) => tree.find((node) => node.type === "button" && node.props["aria-label"] === "Search bots and messages")!.props.onClick as () => void;
