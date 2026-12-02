@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
-import { Loader2, MicOff, Monitor, User, X } from "lucide-react";
+import { Code, Loader2, MicOff, Monitor, User, X } from "lucide-react";
 
 import { cn } from "@/lib/cn";
 import { t } from "@/lib/i18n";
@@ -18,6 +18,9 @@ import { useSpeech } from "@/lib/tts/useSpeech";
 import { formatTime } from "@/lib/clock-time";
 import { normalizeState } from "@/lib/mascot";
 import { useStore, type Bot, type Group, type Message } from "@/state/store";
+import { listCompanies } from "@/lib/company-client";
+import type { CompanyRecord } from "../../../shared/company";
+import { CompanyWorkspaceView } from "../company/CompanyWorkspaceView";
 import { BotAvatar } from "../Avatar";
 
 const ROUND_WAIT_MS = 120_000;
@@ -126,6 +129,8 @@ export function TeamMeetingView({ group, members }: { group: Group; members: Bot
   const [question, setQuestion] = useState("");
   const [sendError, setSendError] = useState<string | null>(null);
   const [round, setRoundState] = useState<RoundState | null>(null);
+  const [showWorkspace, setShowWorkspace] = useState(false);
+  const [workspaceCompany, setWorkspaceCompany] = useState<CompanyRecord | null>(null);
   const roundRef = useRef<RoundState | null>(null);
   const spokenRef = useRef<Set<string> | null>(null);
   if (spokenRef.current === null) {
@@ -283,12 +288,41 @@ export function TeamMeetingView({ group, members }: { group: Group; members: Bot
             {roundRunning && <Loader2 size={14} className="animate-spin" aria-hidden="true" />}
             {t(roundRunning ? "teamMeeting.statusRound.running" : "teamMeeting.statusRound")}
           </button>
+          <button type="button" className="ui-button ui-button-sm" disabled={showWorkspace}
+            onClick={() => {
+              void listCompanies()
+                .then((companies) => {
+                  const found = companies.find((company) => company.groupId === group.id && company.workspaceRoot) ?? null;
+                  if (!found) return;
+                  setWorkspaceCompany(found);
+                  setShowWorkspace(true);
+                })
+                .catch(() => {});
+            }}>
+            <Code size={14} aria-hidden="true" />
+            {t("teamMeeting.showCode")}
+          </button>
           <button type="button" onClick={endMeeting} className="ui-button ui-button-sm">
             <X size={14} aria-hidden="true" />
             {t("teamMeeting.endMeeting")}
           </button>
         </div>
       </header>
+
+      {showWorkspace && workspaceCompany && (
+        <aside aria-label={t("workspace.title")} className="fixed inset-y-0 right-0 z-40 w-full max-w-[560px] overflow-y-auto border-s border-edge bg-panel p-4 shadow-2xl">
+          <div className="flex items-start justify-between gap-3">
+            <h2 dir="auto" className="min-w-0 truncate text-[17px] font-semibold leading-6 text-ink">{workspaceCompany.name}</h2>
+            <button type="button" aria-label={t("botSettings.simple.close")} onClick={() => setShowWorkspace(false)}
+              className="flex size-8 shrink-0 items-center justify-center rounded-full text-ink-secondary hover:bg-ink/[0.06] hover:text-ink focus-visible:outline focus-visible:outline-2 focus-visible:outline-focus">
+              <X size={16} aria-hidden="true" />
+            </button>
+          </div>
+          <div className="mt-3">
+            <CompanyWorkspaceView company={workspaceCompany} onChanged={setWorkspaceCompany} />
+          </div>
+        </aside>
+      )}
 
       <div className="min-h-0 flex-1 overflow-y-auto px-5 pb-4">
         <div className="mb-3 flex items-center justify-between gap-2 rounded-xl border border-hairline bg-card px-3 py-2">

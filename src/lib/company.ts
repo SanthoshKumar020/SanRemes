@@ -140,6 +140,25 @@ export function toolRoles(pack: CompanyPack, slug: string): string[] {
   return pack.roles.map((role) => role.role).filter((role) => named.includes(role));
 }
 
+/** The folder name for a company: the name lowercased to `a-z0-9` runs joined
+ * by dashes, so `Acme Tools!` becomes `acme-tools`. */
+export function companySlug(name: string): string {
+  const slug = name.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 40);
+  return slug || "company";
+}
+
+/** Whether the pack works in a folder at all: software and data teams write
+ * code and pipelines there; marketing works in documents instead. */
+export function workspaceFolderNeeded(packId: CompanyPackId): boolean {
+  return packId === "software" || packId === "data";
+}
+
+/** The default folder a company works in, shown with `~` for the home folder:
+ * `~/SanRemes/Companies/<company-id>-<slug>/`. */
+export function defaultWorkspaceDisplay(companyId: string, name: string): string {
+  return `~/SanRemes/Companies/${companyId}-${companySlug(name)}/`;
+}
+
 export const companyDefaultName = (goal: string, packId: CompanyPackId): string => {
   const words = goal.trim().split(/\s+/).slice(0, 4).join(" ");
   return words ? `${words} · ${companyPack(packId).label}` : companyPack(packId).label;

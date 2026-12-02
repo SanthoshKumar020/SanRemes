@@ -715,6 +715,8 @@ export interface OptionCardData extends WaitCardField, ComputerAskField, AccessR
   mcpRequest?: McpChangeRequest;
   /** A durable learned-skill proposal. */
   skillRequest?: SkillRequestCardData;
+  /** A workspace file change waiting on the person: the staged proposal's files, reviewed in the Workspace tab before they are written. */
+  workspaceApply?: { companyId: string; proposalId: string; root: string; files: Array<{ path: string; expectedSha256: string | null; newContent: string }> };
   /** A provider's structured question set. */
   questionRequest?: QuestionRequestCardData;
   /** The options are the whole answer: clients offer no free-text reply. */

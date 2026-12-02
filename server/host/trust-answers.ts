@@ -5,9 +5,14 @@ import { json } from "../harness/http.ts";
 import type { OutboundRequestService } from "../outbound-requests.ts";
 import type { Store } from "../store.ts";
 
-/** A proposal a person answers on a card, settled by its own service. */
+/** A proposal a person answers on a card, settled by its own service. A
+ * resolver may refuse with a status, as the workspace apply does when a file
+ * changed after review. */
 interface Remembered {
-  resolve(threadId: string, requestId: string, behavior: string): { ok: true; outcome: string; alreadySettled?: true } | null;
+  resolve(threadId: string, requestId: string, behavior: string):
+    | { ok: true; outcome: string; alreadySettled?: true }
+    | { ok: true; outcome: "unavailable"; status: number; error: string }
+    | null;
 }
 
 export interface TrustAnswerDeps {
@@ -15,6 +20,7 @@ export interface TrustAnswerDeps {
   dataDir: string;
   teamMemoryRequests: Remembered;
   outsideWrites: Remembered;
+  workspaceApplies?: Remembered;
   outboundRequests: OutboundRequestService;
 }
 
@@ -24,8 +30,14 @@ export function createTrustAnswers(deps: TrustAnswerDeps) {
   const DATA_DIR = deps.dataDir;
 
   function resolveAndSendTrust(res: ServerResponse, threadId: string, requestId: string, behavior: "allow" | "deny" | "answer"): boolean {
-    const remembered = teamMemoryRequests.resolve(threadId, requestId, behavior) ?? outsideWrites.resolve(threadId, requestId, behavior);
+    const remembered = teamMemoryRequests.resolve(threadId, requestId, behavior)
+      ?? outsideWrites.resolve(threadId, requestId, behavior)
+      ?? deps.workspaceApplies?.resolve(threadId, requestId, behavior);
     if (remembered) {
+      if ("status" in remembered) {
+        json(res, remembered.status, { error: remembered.error });
+        return true;
+      }
       json(res, 200, remembered);
       return true;
     }

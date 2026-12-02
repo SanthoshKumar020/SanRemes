@@ -42,6 +42,7 @@ export type DecisionSource =
   | "outbound"
   | "team-memory"
   | "outside-write"
+  | "workspace"
   | "app-settings"
   | "auto-review"
   | "auto-review-shadow"

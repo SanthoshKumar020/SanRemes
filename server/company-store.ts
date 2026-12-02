@@ -11,6 +11,7 @@ import type {
   CompanyPackId,
   CompanyRecord,
   CompanyToolRequest,
+  CompanyUpdateBody,
 } from "../shared/company.ts";
 import { toolRequestText } from "../src/lib/company.ts";
 import { writeFileAtomic } from "./atomic.ts";
@@ -134,6 +135,18 @@ export class CompanyStore {
 
   /** The team starts: the room, the role bots, and the connections the
    * person already made, as grants naming the roles that may use each. */
+  /** Bind or rebind the team's working folder. The path itself is validated
+   * by the route; the store only records the normalised root. */
+  update(id: string, body: CompanyUpdateBody): CompanyRecord | { error: string } {
+    const file = this.read();
+    const record = file.companies.find((company) => company.id === id);
+    if (!record) return { error: "no such company" };
+    if (body.workspaceRoot !== undefined) record.workspaceRoot = body.workspaceRoot;
+    record.updatedAt = this.now();
+    this.write(file);
+    return structuredClone(record);
+  }
+
   activate(id: string, body: CompanyActivateBody): CompanyRecord | { error: string } {
     const file = this.read();
     const record = file.companies.find((company) => company.id === id);

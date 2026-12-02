@@ -1,8 +1,10 @@
 import type { IncomingMessage } from "node:http";
+import { homedir } from "node:os";
 import type { RequestAuth } from "../request-auth.ts";
 import type { NeedsYouItem } from "../../shared/today.ts";
 import { toolRequestText } from "../../src/lib/company.ts";
 import type { CompanyStore } from "../company-store.ts";
+import { ensureWorkspaceLayout, normalizeWorkspaceRoot } from "../workspace/paths.ts";
 import { PASS, type RouteHandler } from "./table.ts";
 
 export interface CompanyAuditEvent {
@@ -123,6 +125,23 @@ export function createCompanyRoutes(deps: CompanyRouteDeps): RouteHandler {
       const company = store.get(m[1]!);
       if (company) deps.audit?.({ action: "use", app: entry.app, botId: entry.botId, detail: entry.detail, companyId: company.id, companyName: company.name }, auth, req);
       return json(res, 200, { entry });
+    }
+    m = path.match(COMPANY_ID);
+    if (m && method === "PATCH") {
+      const body = await readBody(req);
+      if (!isObject(body) || typeof body.workspaceRoot !== "string") {
+        return json(res, 400, { error: "workspaceRoot must be a path string" });
+      }
+      let root: string;
+      try {
+        root = normalizeWorkspaceRoot(body.workspaceRoot, homedir());
+      } catch (error) {
+        return json(res, 400, { error: error instanceof Error ? error.message : "that folder cannot be used" });
+      }
+      ensureWorkspaceLayout(root);
+      const updated = store.update(m[1]!, { workspaceRoot: root });
+      if ("error" in updated) return json(res, 400, { error: updated.error });
+      return json(res, 200, { company: updated });
     }
     m = path.match(COMPANY_ID);
     if (m && method === "GET") {

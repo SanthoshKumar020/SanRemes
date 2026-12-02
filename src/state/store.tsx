@@ -103,6 +103,7 @@ export interface OptionCardData extends Pick<WireOptionCard, "fixedOptions" | "l
   undone?: boolean;
   routineRequest?: RoutineRequestCardData;
   skillRequest?: SkillRequestCardData;
+  workspaceApply?: WireOptionCard["workspaceApply"];
   outboundRequest?: { tool: string; app: string | null; calls?: Array<{ app: string | null; label: string }> };
   teamMemoryRequest?: { section: string; entryId: string; kind: string; revision?: string };
   profileRequest?: ProfileRequestCardData;

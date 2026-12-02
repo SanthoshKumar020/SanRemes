@@ -19,6 +19,7 @@ const FILE_WRITE_TOOLS = new Set([
   "append_file",
   "create_file",
   "save_file",
+  "workspace_apply",
 ]);
 
 const FILE_DELETE_TOOLS = new Set(["delete_file", "remove_file"]);
@@ -38,6 +39,11 @@ const COMPUTER_USE_TOOLS = new Set([
 
 /** Credential tools are denied unless a manifest explicitly allows the named tool. */
 export const CREDENTIAL_TOOLS = new Set(["fill_login", "request_sign_in", "request_credential"]);
+
+/** Tools that always ask a person, even when a manifest allows them: a saved login must never be filled without a card. */
+export function isAlwaysAskTool(tool: string): boolean {
+  return CREDENTIAL_TOOLS.has(bareToolName(tool));
+}
 
 const NETWORK_TOOLS = new Set([
   "web_search",

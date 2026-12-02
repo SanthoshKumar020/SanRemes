@@ -240,6 +240,11 @@ interaction in a disposable workspace.
 The [recent files fixture](computer-files.md) mounts the Files panel with synthetic
 digest rows and real message-scoped downloads from a disposable workspace.
 
+The [company workspace fixture](company-workspace.md) binds a folder to a
+company and walks the safe-apply loop end to end: propose a file change, see
+its approval card, approve it, and watch the file change only then, all
+against an isolated fixture server and a temporary folder.
+
 The [Data viewer fixture](data.md) checks real DuckDB loading, querying, export,
 restart persistence, result history and the full renderer's 100,000-row grid
 in a disposable workspace with synthetic data.

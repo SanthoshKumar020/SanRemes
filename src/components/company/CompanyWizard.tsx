@@ -2,16 +2,16 @@ import { useEffect, useRef, useState, type MouseEvent as ReactMouseEvent } from 
 import { createPortal } from "react-dom";
 import { Building2, Check, ChevronRight, ExternalLink, Users, X } from "lucide-react";
 import type { CompanyPackId, CompanyProposal, CompanyRecord } from "../../../shared/company";
-import { COMPANY_PACKS, buildProposal, companyDefaultName, companyPack, matchPack, toolRoles } from "@/lib/company";
+import { COMPANY_PACKS, buildProposal, companyDefaultName, companyPack, defaultWorkspaceDisplay, matchPack, toolRoles, workspaceFolderNeeded } from "@/lib/company";
 import { openTeamMeeting } from "@/lib/company-meeting";
-import { acceptCompany, activateCompany, connectAppUrl, createCompany } from "@/lib/company-client";
+import { acceptCompany, activateCompany, connectAppUrl, createCompany, updateCompany } from "@/lib/company-client";
 import { preloadConnectedApps } from "@/lib/connected-apps";
 import { t } from "@/lib/i18n";
 import { openThread, useStore, api } from "@/state/store";
 import { useShowThreads } from "@/lib/thread-preferences";
 import { useModalDialog } from "@/hooks/use-modal-dialog";
 
-type Step = "goal" | "proposal" | "connect" | "done";
+type Step = "goal" | "proposal" | "folder" | "connect" | "done";
 
 /** Start a company: the goal, the Coordinator's proposal, the tools, then the
  * room. Nothing starts before the person accepts the proposal. */
@@ -31,6 +31,7 @@ export function CompanyWizard({ onClose, onStarted }: { onClose: () => void; onS
   const [starting, setStarting] = useState(false);
   const [progress, setProgress] = useState("");
   const [error, setError] = useState("");
+  const [folder, setFolder] = useState("");
   const [doneGroupId, setDoneGroupId] = useState<string | null>(null);
   const [doneThreadId, setDoneThreadId] = useState<string | null>(null);
 
@@ -68,12 +69,37 @@ export function CompanyWizard({ onClose, onStarted }: { onClose: () => void; onS
       const created = await createCompany({ goal: goal.trim(), name: name.trim() || companyDefaultName(goal.trim(), packId), packId, proposal });
       const accepted = await acceptCompany(created.id);
       setCompany(accepted);
+      setFolder(defaultWorkspaceDisplay(accepted.id, accepted.name));
+      setStep(workspaceFolderNeeded(packId) ? "folder" : "connect");
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : String(cause));
+    } finally {
+      setStarting(false);
+    }
+  };
+
+  const saveFolder = async () => {
+    if (!company) return;
+    setStarting(true);
+    setError("");
+    try {
+      const chosen = folder.trim();
+      if (!chosen) {
+        setError(t("company.folderRequired"));
+        return;
+      }
+      setCompany(await updateCompany(company.id, { workspaceRoot: chosen }));
       setStep("connect");
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : String(cause));
     } finally {
       setStarting(false);
     }
+  };
+
+  const pickFolder = async () => {
+    const chosen = await window.ogb?.pickFolder?.();
+    if (chosen) setFolder(chosen);
   };
 
   const connect = async (slug: string) => {
@@ -124,6 +150,13 @@ export function CompanyWizard({ onClose, onStarted }: { onClose: () => void; onS
         body: JSON.stringify({ name: company.name, memberIds: bots.map((entry) => entry.botId) }),
       });
       if (!room.group?.id) throw new Error(t("company.roomCreateFailed"));
+      if (company.workspaceRoot) {
+        try {
+          await api(`/api/groups/${room.group.id}`, { method: "PATCH", body: JSON.stringify({ cwd: company.workspaceRoot }) });
+        } catch {
+          // The room still works; its folder can be set from the room itself.
+        }
+      }
       const grants = proposal.tools
         .filter((entry) => connected[entry.slug])
         .map((entry) => ({ app: entry.slug, appLabel: entry.label, allowedRoles: toolRoles(pack, entry.slug) }));
@@ -272,6 +305,33 @@ export function CompanyWizard({ onClose, onStarted }: { onClose: () => void; onS
               <button type="button" className="ui-button touch:min-h-10" onClick={() => setStep("goal")} disabled={starting}>{t("company.back")}</button>
               <button type="button" className="ui-button ui-button-primary touch:min-h-10" onClick={() => void accept()} disabled={starting || !proposal.mission.trim() || !proposal.firstMilestone.trim()}>
                 {starting ? t("company.accepting") : t("company.acceptProposal")}
+              </button>
+            </div>
+          </div>
+        )}
+
+        {step === "folder" && company && pack && (
+          <div className="mt-4 flex flex-col gap-4">
+            <p className="text-[13px] leading-[18px] text-ink-secondary">{t("company.folderIntro")}</p>
+            <div>
+              <label htmlFor="company-folder" className="text-[13px] font-medium leading-[18px] text-ink">{t("company.folderTitle")}</label>
+              <p className="mt-0.5 text-[12px] leading-4 text-ink-tertiary">{t("company.folderDefault")}</p>
+              <p dir="auto" className="mt-1 truncate rounded-lg border border-hairline bg-inset px-3 py-2 font-mono text-[13px] text-ink" title={folder}>{folder}</p>
+              <div className="mt-2 flex flex-wrap gap-2">
+                <button type="button" className="ui-button ui-button-sm touch:min-h-10" disabled={!window.ogb?.pickFolder} onClick={() => void pickFolder()}>
+                  {t("company.folderChoose")}
+                </button>
+              </div>
+              <p className="mt-2 text-[12px] leading-4 text-ink-tertiary">{t("company.folderCustom")}</p>
+              <input id="company-folder" dir="auto" value={folder} onChange={(event) => setFolder(event.target.value)}
+                className="mt-1 w-full rounded-lg border border-hairline bg-inset px-3 py-2 font-mono text-[13px] leading-[18px] text-ink placeholder:text-ink-tertiary focus-visible:outline focus-visible:outline-2 focus-visible:outline-focus" />
+            </div>
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <button type="button" className="ui-button ui-button-sm touch:min-h-10" onClick={() => setStep("connect")} disabled={starting}>
+                {t("company.folderSkip")}
+              </button>
+              <button type="button" className="ui-button ui-button-primary touch:min-h-10" onClick={() => void saveFolder()} disabled={starting || !folder.trim()}>
+                {starting ? t("company.folderSaving") : t("company.folderContinue")}
               </button>
             </div>
           </div>

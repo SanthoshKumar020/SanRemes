@@ -1,7 +1,7 @@
 import { homedir } from "node:os";
 
 import { floorReading } from "../safety-floor.ts";
-import { classifyTool } from "./classify.ts";
+import { classifyTool, isAlwaysAskTool } from "./classify.ts";
 import { touchesConfidential } from "./labels.ts";
 import { getSessionScope } from "./sessions.ts";
 import { getManifest } from "./store.ts";
@@ -23,7 +23,8 @@ export interface GateInput {
  * The gate itself: fail-closed, so any error, any tool it cannot classify and
  * any safety-floor hit denies. A manifest's named-tool verdict beats its class
  * verdict; a confidential label beats an ask, and is allowed only when the
- * manifest explicitly allows the class and the session scope covers it.
+ * manifest explicitly allows the class and the session scope covers it. An
+ * always-ask tool asks even when the manifest allows it.
  */
 export function evaluateGate(input: GateInput): GovernanceDecision {
   try {
@@ -72,6 +73,16 @@ function evaluate(input: GateInput): GovernanceDecision {
     }
   }
   const named = manifest.tools?.[input.tool];
+  if (isAlwaysAskTool(input.tool)) {
+    if (named === "allow" || (named === undefined && manifest.classes[toolClass] === "allow")) {
+      return {
+        verdict: "ask",
+        rule: "governance.always-ask",
+        reason: `The tool "${input.tool}" always asks a person, even when the scope manifest allows it.`,
+        scope,
+      };
+    }
+  }
   if (named) {
     return {
       verdict: named,

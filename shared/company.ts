@@ -76,6 +76,8 @@ export interface CompanyRecord {
   packId: CompanyPackId;
   status: CompanyStatus;
   proposal: CompanyProposal;
+  /** The folder the team works in, once bound: every bot change stays inside it. */
+  workspaceRoot?: string;
   /** The role bots, once the company is active. */
   bots: Array<{ role: string; botId: string }>;
   /** The room's group id, once the company is active. */
@@ -85,6 +87,11 @@ export interface CompanyRecord {
   audit: CompanyAuditEntry[];
   createdAt: number;
   updatedAt: number;
+}
+
+export interface CompanyUpdateBody {
+  /** The team's working folder: an absolute path, or one starting with `~`. */
+  workspaceRoot?: string;
 }
 
 export interface CompanyCreateBody {
