@@ -30,13 +30,19 @@ function sidebarBotCount() {
     .count();
 }
 
-// The "+" menu's New bot creates a bot at once from the New bot defaults and
-// opens its chat; no name dialog appears (that dialog belongs to the
-// ready-made bot gallery and to New bot defaults).
+// The "+" menu's New bot opens the New Bot dialog (pre-filled from the New
+// bot defaults); nothing is created until "Create bot" is clicked.
 async function createBot() {
   const before = await sidebarBotCount();
   await page.getByRole("button", { name: "New or share" }).click();
   await page.getByRole("menuitem", { name: "New bot" }).click();
+  const dialog = page.getByRole("dialog", { name: "New bot" });
+  await expect(dialog).toBeVisible();
+  // The name comes pre-filled from the New bot defaults, so Create is
+  // enabled from the start; fill a distinct name for this run.
+  await dialog.getByLabel("Name").fill("E2E bot");
+  await expect(dialog.getByRole("button", { name: "Create bot" })).toBeEnabled();
+  await dialog.getByRole("button", { name: "Create bot" }).click();
   await expect.poll(async () => sidebarBotCount(), { timeout: 60_000 }).toBe(before + 1);
 }
 
@@ -75,26 +81,21 @@ test("Team Meeting opens from a group chat", async () => {
   await page.getByLabel("Group chat name").fill("E2E room");
   await page.locator("div.fixed.inset-0").getByRole("checkbox").first().click();
   await page.getByRole("button", { name: "Create group chat · 1 bot" }).click();
-  // A new room opens on its setup screen; the meeting entry appears only
+  // A new room opens on its setup screen; the header meeting button appears
   // once setup is done. In Default mode the room header is the simple one,
-  // so the meeting opens from the room panel, not a header button.
+  // and it now carries the Team meeting button directly.
   await page.getByRole("button", { name: "Skip for now" }).click();
-  await page.getByRole("button", { name: "Open settings for E2E room" }).click();
-  await page.locator('[data-panel-row="team-meeting"]').click();
+  await page.getByRole("button", { name: "Team meeting" }).click();
   await expect(page.getByTestId("team-meeting")).toBeVisible();
 });
 
 test("Settings → AI & models → Connector Hub", async () => {
   await rail().getByRole("button", { name: "Settings" }).click();
   const settings = page.getByRole("dialog", { name: "Settings" });
-  // Connector Hub is a Power section: in Default mode it renders only when
-  // its anchor is asked for, and settings search has no entry for it, so
-  // turn Power mode on first (Settings → Features).
-  await settings.getByRole("button", { name: "Features" }).click();
-  const power = settings.getByRole("switch", { name: "Power mode" });
-  await power.click();
-  await expect(power).toHaveAttribute("aria-checked", "true");
-  await settings.getByRole("button", { name: "AI & models" }).click();
+  // Connector Hub is a Power section, found from Default by search: choosing
+  // the hit opens it in place, marked, without turning Power mode on.
+  await settings.getByLabel("Search settings").fill("connector hub");
+  await settings.locator('[data-settings-hit="connector-hub"]').click();
   await expect(settings.getByRole("heading", { name: "Connector Hub (268 apps)" })).toBeVisible({ timeout: 30_000 });
 });
 
