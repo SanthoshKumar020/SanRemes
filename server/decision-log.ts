@@ -20,6 +20,7 @@ export type DecisionKind =
   | "user-approved"
   | "user-denied"
   | "user-undone"
+  | "card-expired"
   | "review-would-approve"
   | "review-would-deny"
   | "turn-usage";
@@ -46,6 +47,7 @@ export type DecisionSource =
   | "app-settings"
   | "auto-review"
   | "auto-review-shadow"
+  | "expiry"
   | "governance";
 
 /** Who answered a card: a signed-in session (a portal session's id is its membership grant and is never written), `loopback`, or `worker`. */

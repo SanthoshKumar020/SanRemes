@@ -259,6 +259,8 @@ const OUTCOME_OF_DECISION: Record<DecisionKind, ActivityOutcome> = {
   "user-undone": "denied",
   "review-would-deny": "denied",
   "card-shown": "waiting",
+  // Expired before anyone answered: nothing was granted.
+  "card-expired": "denied",
   // Per-turn usage attribution is not an approval: the feed filters it out below.
   "turn-usage": "allowed",
 };

@@ -81,10 +81,11 @@ export function resolvedCard(card: OptionCardData, resolved: Resolved): OptionCa
   return { ...card, answered: resolved.behavior, dismissed: persistent ? false : resolved.source !== "user", ...(resolved.source === "timeout" && !persistent ? { expired: true } : {}) };
 }
 
-/** Settles a card as its request resolved, the moment it resolves. */
+/** Settles a card as its request resolved, the moment it resolves. An already-expired card stays expired: a late
+ * resolution must not resurrect it as answered. */
 export function settleRequestCard(store: CardStore, resolved: Resolved, messageId: string): void {
   const card = store.messagesFor(resolved.threadId).find((message) => message.id === messageId)?.card;
-  if (card && !card.answered && shouldSettleRequestCard(card, resolved.source)) store.patchMessage(resolved.threadId, messageId, { card: resolvedCard(card, resolved) });
+  if (card && !card.answered && !card.expired && shouldSettleRequestCard(card, resolved.source)) store.patchMessage(resolved.threadId, messageId, { card: resolvedCard(card, resolved) });
 }
 
 /** The reply up to its NEEDS INPUT line; empty when the line is the whole reply. */

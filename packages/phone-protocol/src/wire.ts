@@ -680,6 +680,8 @@ export interface OptionCardData extends WaitCardField, ComputerAskField, AccessR
   /** Terminal: no answer came in time, or this proposal went stale while open (revision mismatch or a superseding
    * request). Nothing can answer it; a fresh proposal is needed, and clients must not offer its options. */
   expired?: boolean;
+  /** Approval cards only: epoch ms after which the card reads expired and takes no answer. */
+  expiresAt?: number;
   /** Stop ended the work that asked: nothing can answer it any more. */
   stopped?: boolean;
   /** Catalog key for held when it is one of the fixed notes. */

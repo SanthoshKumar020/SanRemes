@@ -16,12 +16,19 @@ describe("runtime request-card projection", () => {
     const command = { command: "ls memory", cwd: "/workspace", providerInstanceId: "fixture" };
     expect(runtimeRequestCardFields(event({ approvalScope: "local-computer", allowSession: true }), {
       ...context, commandAllowlist: command, allowKey: "exact-tool", held: "Held note", heldCode: "approval.held.fixture",
-    })).toEqual({
+    }, 1_000)).toEqual({
       subtitle: "ls memory", options: ["Allow", "Deny"],
       requestId: "request", requestType: "permission", tool: "Bash", questionRequest: undefined,
       commandAllowlist: command, allowKey: "exact-tool", allowSession: true,
       held: "Held note", heldCode: "approval.held.fixture", approvalScope: "local-computer",
+      expiresAt: 601_000,
     });
+  });
+
+  it("gives an approval card a 10-minute expiry and a question card none", () => {
+    expect(runtimeRequestCardFields(event(), context, 1_000).expiresAt).toBe(601_000);
+    expect(runtimeRequestCardFields(event({ requestType: "question" }), { permission: false, guestDriven: false }, 1_000))
+      .not.toHaveProperty("expiresAt");
   });
 
   it.each([

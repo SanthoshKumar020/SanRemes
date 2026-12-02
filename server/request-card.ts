@@ -1,5 +1,6 @@
 import type { RuntimeEvent } from "../shared/runtime-events.ts";
 import type { OptionCardData } from "../shared/wire.ts";
+import { APPROVAL_TTL_MS } from "./host/approval-expiry.ts";
 
 type RequestOpened = Extract<RuntimeEvent, { type: "request.opened" }>;
 type RequestCardContext = Pick<OptionCardData, "commandAllowlist" | "allowKey" | "held" | "heldCode" | "governance"> & {
@@ -7,7 +8,7 @@ type RequestCardContext = Pick<OptionCardData, "commandAllowlist" | "allowKey" |
   guestDriven: boolean;
 };
 
-export function runtimeRequestCardFields(event: RequestOpened, context: RequestCardContext): Omit<OptionCardData, "title"> {
+export function runtimeRequestCardFields(event: RequestOpened, context: RequestCardContext, now: number = Date.now()): Omit<OptionCardData, "title"> {
   const { permission, guestDriven } = context;
   const questions = event.questions?.length ? event.questions : undefined;
   return {
@@ -20,6 +21,8 @@ export function runtimeRequestCardFields(event: RequestOpened, context: RequestC
     requestId: event.requestId,
     requestType: permission ? "permission" : "question",
     tool: permission ? event.tool : undefined,
+    // An approval left open must not still be approvable hours later.
+    ...(permission ? { expiresAt: now + APPROVAL_TTL_MS } : {}),
     questionRequest: questions
       ? { version: 1, questions, ...(event.origin === "output" ? { origin: "output" as const } : {}) }
       : undefined,
