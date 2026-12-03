@@ -47,6 +47,6 @@ describe("letterpress skill", () => {
     expect(text).toContain("no source found in the supplied documents");
     expect(text).toContain("POST /api/tts/speak");
     expect(text).toContain("No new audio pipeline is built here");
-    expect(text).toContain("Never invent brand assets");
+    expect(text).toMatch(/Never\s+invent\s+brand\s+assets/);
   });
 });

@@ -24,8 +24,8 @@ own.
 - The person names the output: a deck, a one-pager, a graphic, or an
   audio brief. If they name none, ask; do not guess the format.
 - Brand comes from the person: colours, fonts, logo, and tone, stated
-  in their own words or read from a brand file they point at. Never
-  invent brand assets. With no brand given, the output is plain and
+  in their own words or read from a brand file they point at. Never invent
+  brand assets. With no brand given, the output is plain and
   unbranded, and says so.
 
 ## The tracing rule
