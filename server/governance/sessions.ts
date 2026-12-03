@@ -1,4 +1,5 @@
 import { redactSecretsInText } from "../../shared/redact.ts";
+import { resetMixerTurn } from "../agent-mixer.ts";
 import { APPROVAL_TTL_MS } from "../host/approval-expiry.ts";
 import type { SessionScope } from "./types.ts";
 
@@ -17,6 +18,8 @@ function cleanIntent(text: string): string | undefined {
 /** The turn's declared intent for a thread: the request that started it, truncated and secret-redacted. */
 export function recordSessionIntent(threadId: string, text: string): void {
   if (!threadId || typeof text !== "string") return;
+  // A new turn resets the agent mixer's per-turn line budget for this thread.
+  resetMixerTurn(threadId);
   const previous = scopes.get(threadId);
   scopes.set(threadId, {
     ...previous,

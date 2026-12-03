@@ -926,3 +926,52 @@ describe("lookup_decision", () => {
     expect(result.isError).toBe(true);
   });
 });
+
+describe("readonly guard", () => {
+  it("blocks a write in a read-only session before the governance gate, and lets a read-only shell command run", async () => {
+    const { clearSessionMode, setSessionMode } = await import("../readonly-guard.ts");
+    expect(setSessionMode("thread-ro-call", "read-only")).toBe(true);
+    const calls: string[] = [];
+    const client = {
+      api: async () => { calls.push("api"); return {}; },
+      apiResponse: async () => { calls.push("apiResponse"); return { ok: true, status: 200, body: { exitCode: 0, stdout: "ok\n", stderr: "" } }; },
+    };
+    const blocked = await callTool("vm_exec", { command: "rm -rf build" }, context({ threadId: "thread-ro-call", client }));
+    expect(blocked.isError).toBe(true);
+    expect(blocked.text).toContain("Read-only guard");
+    expect(blocked.text).toContain('Session mode is "read-only"');
+    expect(calls).toEqual([]);
+    const ran = await callTool("vm_exec", { command: "git status" }, context({ threadId: "thread-ro-call", client }));
+    expect(ran.isError).toBeFalsy();
+    expect(ran.text).toContain("exit code 0");
+    expect(calls).toEqual(["apiResponse"]);
+    clearSessionMode("thread-ro-call");
+  });
+});
+
+describe("agent mixer", () => {
+  it("denies a file change when edits are off, naming the edits dial, and queues an asked dependency install", async () => {
+    const { setMixer } = await import("../agent-mixer.ts");
+    allowBot("bot-mixer");
+    expect(setMixer("bot-mixer", { editsAllowed: false })).toBe(true);
+    const calls: string[] = [];
+    const client = {
+      api: async () => { calls.push("api"); return {}; },
+      apiResponse: async () => { calls.push("apiResponse"); return { ok: true, status: 200, body: {} }; },
+    };
+    const blocked = await callTool("shared_computer", { computer_id: "00000000-0000-0000-0000-000000000000", action: "write_file", path: "a.txt", content: "x" }, context({ botId: "bot-mixer", threadId: "thread-mixer", client }));
+    expect(blocked.isError).toBe(true);
+    expect(blocked.text).toContain("Agent Mixer");
+    expect(blocked.text).toContain("dial edits");
+    expect(calls).toEqual([]);
+    expect(setMixer("bot-mixer", { editsAllowed: true, newDependencies: "ask" })).toBe(true);
+    const asked = await callTool("vm_exec", { command: "npm install lodash" }, context({ botId: "bot-mixer", threadId: "thread-mixer", client }));
+    expect(asked.isError).toBeFalsy();
+    expect(asked.text).toContain("review queue");
+    expect(asked.text).toContain("dial new-dependencies");
+    expect(calls).toEqual([]);
+    const queued = listReviews().filter((item) => item.botId === "bot-mixer" && item.tool === "vm_exec");
+    expect(queued).toHaveLength(1);
+    expect(queued[0]!.rule).toBe("agent-mixer.new-dependencies");
+  });
+});

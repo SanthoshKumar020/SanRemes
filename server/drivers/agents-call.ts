@@ -24,6 +24,7 @@ import { checkToolCall } from "../governance/index.ts";
 import { sessionGrantApplies } from "../governance/sessions.ts";
 import { toolClassAllowKey } from "../provider-tool-allow.ts";
 import { delegationGateFor } from "../delegation-gate.ts";
+import { mixerCheck } from "../agent-mixer.ts";
 import { guardAllows } from "../readonly-guard.ts";
 import { recordStanding } from "../standing.ts";
 import { enqueueReview } from "../with-human/review-queue.ts";
@@ -248,6 +249,17 @@ export async function callTool(called: string, input: Json, context: ToolCallCon
   if (gate.verdict === "ask" && !(gate.rule.startsWith("governance.class.") && sessionGrantApplies(THREAD_ID, toolClassAllowKey(name)))) {
     enqueueReview({ kind: "tool-ask", botId: BOT_ID, threadId: THREAD_ID, tool: name, args, rule: gate.rule, reason: gate.reason });
     return { text: `Governance: ${gate.reason} (rule ${gate.rule}) The action was not run. It waits in the review queue for the person to approve or deny it. End this turn and do not retry it; ask again on a later turn, once the person has answered it there.` };
+  }
+  // The agent mixer is the third lock, after Layer C: the four dials on how much a
+  // coding agent may change. A dial that asks files the change in the review queue
+  // like any other ask; a dial that denies names itself in the refusal.
+  const mixer = mixerCheck({ botId: BOT_ID, threadId: THREAD_ID, tool: name, args });
+  if (mixer) {
+    if (mixer.verdict === "ask") {
+      enqueueReview({ kind: "tool-ask", botId: BOT_ID, threadId: THREAD_ID, tool: name, args, rule: `agent-mixer.${mixer.dial}`, reason: mixer.reason });
+      return { text: `Agent Mixer: ${mixer.reason} (dial ${mixer.dial}) The change was not applied. It waits in the review queue for the person to approve or deny it. End this turn and do not retry it; ask again on a later turn, once the person has answered it there.` };
+    }
+    return { text: `Agent Mixer: ${mixer.reason} (dial ${mixer.dial}) The change was not applied. Do not retry it or look for another way to make the same change; tell the person what you were trying to change.`, isError: true };
   }
   const { api, apiResponse } = context.client;
   if (name === "vm_exec") {
