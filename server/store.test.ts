@@ -273,6 +273,24 @@ describe("Store", () => {
     expect(store.sections).not.toContain("Launch");
   });
 
+  it("rejects a rename to an existing name in any case, and allows a case-only rename of itself", () => {
+    const store = new Store(selection);
+    const bot = store.createBot({ section: "Delivery" });
+    store.setBotsSection([], "Existing");
+    expect(store.renameSection("Delivery", "existing")).toContain("already exists");
+    expect(store.renameSection("Delivery", "EXISTING")).toContain("already exists");
+    expect(store.renameSection("Delivery", " Existing ")).toContain("already exists");
+    expect(bot.section).toBe("Delivery");
+    const computers = new TeamComputers(join(DATA_DIR, "team-computers.json"), "5c57ceec-f5aa-4d79-a9c7-0e1f93875e70");
+    const computer = computers.create("Shared desktop");
+    computers.assign(computer.id, "Sales");
+    expect(store.renameSection("Delivery", "sales", computers)).toContain("already exists");
+    expect(store.renameSection("Delivery", "delivery")).toBeUndefined();
+    expect(bot.section).toBe("delivery");
+    expect(store.sections).toContain("delivery");
+    expect(store.sections).not.toContain("Delivery");
+  });
+
   it("restores membership files when a rename cannot save the group registry", () => {
     const store = new Store(selection);
     const bot = store.createBot({ section: "Delivery" });

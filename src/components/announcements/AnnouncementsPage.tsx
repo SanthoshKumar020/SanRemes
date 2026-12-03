@@ -135,9 +135,9 @@ function Replay({ modal, found, whatsNew, onClose }: { modal: HistoryModal; foun
     onClose();
   };
   if (modal === "teams") {
-    const action = teamsAction({ team: state.config?.team, viewer: found.viewer, account: found.account, canAddCloud: found.cloudBridge });
+    const action = teamsAction({ team: state.config?.team, viewer: found.viewer, account: found.account });
     return <TeamsPopup action={action} onStep={step => reportTeams(step, action)} onDone={done}
-      onStart={() => dispatch({ type: "openCloudAdd", source: WHATS_NEW_SOURCES.team })} />;
+      onStart={() => dispatch({ type: "openCreateDepartment" })} />;
   }
   if (modal === "whats-new") {
     if (!whatsNew) return null;

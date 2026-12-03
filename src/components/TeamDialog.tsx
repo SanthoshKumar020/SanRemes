@@ -33,6 +33,7 @@ export function TeamDialog({ section, rename = false, onClose, onRenamed }: {
   const addBotIds = [...picked].filter(id => !initialMembers.current.has(id));
   const removeBotIds = [...initialMembers.current].filter(id => !picked.has(id));
   const unchanged = managing ? !addBotIds.length && !removeBotIds.length : moving && !picked.size;
+  const movingMembers = managing ? addBotIds.length > 0 || removeBotIds.length > 0 : picked.size > 0;
   const save = async () => {
     if (saving || (!moving && !name.trim()) || unchanged) return;
     if (section === undefined && [...(state.sections ?? []), ...state.bots.map((bot) => bot.section), ...state.groups.map((group) => group.section)].includes(name.trim())) {
@@ -90,7 +91,7 @@ export function TeamDialog({ section, rename = false, onClose, onRenamed }: {
         </label>}
         {!rename && <>
           <p className="mb-3 text-[13px] leading-relaxed text-ink-secondary">
-            {managing ? t("team.manageIntro") : moving ? t("team.moveIntro") : t("team.createIntro")} {t("team.moveWarning")}
+            {managing ? t("team.manageIntro") : moving ? t("team.moveIntro") : t("team.createIntro")}{movingMembers ? ` ${t("team.moveWarning")}` : null}
           </p>
           {managing && <button disabled={saving || state.botCreationPending} onClick={createBot}
             className="mb-3 flex items-center gap-1.5 rounded-lg px-3 py-2 text-[13px] text-accent hover:bg-raised disabled:opacity-40">
