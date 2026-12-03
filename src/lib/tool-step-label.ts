@@ -55,6 +55,26 @@ const STEP_KEYS: Record<string, LocaleKey> = {
   mcp: "toolStep.useTool",
 };
 
+const RUNNING_KEYS: Record<string, LocaleKey> = {
+  "toolStep.runCommand": "toolStep.running.runCommand",
+  "toolStep.readFile": "toolStep.running.readFile",
+  "toolStep.writeFile": "toolStep.running.writeFile",
+  "toolStep.editFile": "toolStep.running.editFile",
+  "toolStep.deleteFile": "toolStep.running.deleteFile",
+  "toolStep.searchFiles": "toolStep.running.searchFiles",
+  "toolStep.searchWeb": "toolStep.running.searchWeb",
+  "toolStep.openWebPage": "toolStep.running.openWebPage",
+  "toolStep.lookAtScreen": "toolStep.running.lookAtScreen",
+  "toolStep.useComputer": "toolStep.running.useComputer",
+  "toolStep.useBrowser": "toolStep.running.useBrowser",
+  "toolStep.updatePlan": "toolStep.running.updatePlan",
+  "toolStep.askHelper": "toolStep.running.askHelper",
+  "toolStep.think": "toolStep.running.think",
+  "toolStep.checkTeam": "toolStep.running.checkTeam",
+  "toolStep.manageAutomations": "toolStep.running.manageAutomations",
+  "toolStep.checkAutomations": "toolStep.running.checkAutomations",
+};
+
 function sentence(words: string): string {
   const flat = words.replace(/\s+/g, " ").trim();
   return flat ? flat[0]!.toLocaleUpperCase() + flat.slice(1) : flat;
@@ -67,6 +87,25 @@ export function withWhose(label: string, tool: Pick<StepTool, "whose">): string 
 
 export function toolStepLabel(tool: StepTool): string {
   return withWhose(stepWords(tool), tool);
+}
+
+/** One plain sentence under a step, from the step's own state: what it is doing while it runs, what it finished as. */
+export function toolStepStatusLine(tool: StepTool & { ok?: boolean }, live: boolean): string {
+  if (tool.ok === false) return t("toolStep.status.failed");
+  if (tool.ok === true) return t("toolStep.status.done");
+  if (!live) return t("toolStep.status.waiting");
+  return t(runningKey(tool) ?? "toolStep.status.working");
+}
+
+function runningKey(tool: StepTool): LocaleKey | undefined {
+  if (tool.label) return undefined;
+  if (tool.summary) return RUNNING_KEYS["toolStep.runCommand"];
+  if (isNoticeCode(tool.nameCode)) return undefined;
+  const { name } = tool;
+  if (/\s/.test(name)) return undefined;
+  const bare = name.replace(/^mcp__.+?__(?=.)/, "");
+  if (/(?:^|_)browser_/i.test(bare)) return RUNNING_KEYS["toolStep.useBrowser"];
+  return RUNNING_KEYS[STEP_KEYS[bare.toLowerCase()] ?? ""];
 }
 
 function stepWords(tool: StepTool): string {

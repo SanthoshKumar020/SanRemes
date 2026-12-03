@@ -1,9 +1,10 @@
 import { useEffect, useMemo, useRef, useState, useCallback } from "react";
-import { ChevronRight, Building2, Hand, Inbox, LayoutTemplate, MessageSquarePlus, Monitor, PenLine, Plus, Users, X } from "lucide-react";
+import { Check, ChevronRight, Building2, Hand, Inbox, LayoutTemplate, MessageSquarePlus, Monitor, PenLine, Plus, Users, X } from "lucide-react";
 import { cn } from "@/lib/cn";
 import type { ActivityEntry } from "@/lib/activity";
 import { buildFeedItems, inboxRowToFeedInput, needsYouToFeedInput, type FeedNeedInput } from "@/lib/activity-feed";
 import { firstWinState } from "@/lib/first-win";
+import { focusComposer } from "@/lib/focus-composer";
 import { t } from "@/lib/i18n";
 import { relativeTime } from "@/lib/memory";
 import { onOpenTeamLibrary } from "@/lib/open-team-library";
@@ -191,6 +192,26 @@ export function HomeDashboard() {
     markHomeGuideComputerOpened();
     dispatch({ type: "toggleComputer", open: true, botId: selected.id });
   };
+  const steps = guideSteps(state.bots, state.instances, homeGuideComputerOpened());
+  const stepsDone = [steps.bot, steps.model, steps.message, steps.computer].filter(Boolean).length;
+  const openChatToWrite = () => {
+    const bot = selected ?? bots[0] ?? null;
+    if (!bot) {
+      dispatch({ type: "newBot" });
+      return;
+    }
+    openBot(dispatch, bot, showThreads);
+    requestAnimationFrame(() => {
+      focusComposer();
+    });
+  };
+  type GuideStepKey = "bot" | "model" | "message" | "computer";
+  const guideChecklist: Array<{ key: GuideStepKey; labelKey: LocaleKey; done: boolean; lockedKey?: LocaleKey; action: () => void }> = [
+    { key: "bot", labelKey: "home.guide.createBot", done: steps.bot, action: () => dispatch({ type: "newBot" }) },
+    { key: "model", labelKey: "home.guide.connectModel", done: steps.model, lockedKey: "home.guide.needBot", action: () => dispatch({ type: "toggleAppSettings", open: true, section: "engines" }) },
+    { key: "message", labelKey: "home.guide.sendMessage", done: steps.message, lockedKey: "home.guide.needModel", action: openChatToWrite },
+    { key: "computer", labelKey: "home.guide.openComputer", done: steps.computer, lockedKey: "home.guide.needMessage", action: openComputer },
+  ];
   const dismissGuide = () => {
     dismissHomeGuide();
     setGuideDismissed(true);
@@ -489,7 +510,44 @@ export function HomeDashboard() {
                 <X size={16} aria-hidden="true" />
               </button>
             </div>
-            <ul className="mt-3 flex flex-col gap-2">
+            <p className="mt-1 text-[13px] leading-[18px] text-ink-secondary">{t("home.guide.progress", { done: stepsDone, total: guideChecklist.length })}</p>
+            <ol className="mt-3 flex flex-col gap-1">
+              {guideChecklist.map((step, index) => {
+                const unlocked = guideChecklist.slice(0, index).every((earlier) => earlier.done);
+                const mark = step.done
+                  ? <span aria-hidden="true" className="flex size-6 shrink-0 items-center justify-center rounded-full bg-success/15 text-success"><Check size={14} /></span>
+                  : <span aria-hidden="true" className="flex size-6 shrink-0 items-center justify-center rounded-full bg-raised text-[12px] font-medium text-ink-secondary">{index + 1}</span>;
+                const lines = (
+                  <span className="min-w-0 flex-1">
+                    <span className="block text-[13px] leading-[18px] text-ink">{t(step.labelKey)}</span>
+                    {step.done
+                      ? <span className="block text-[12px] leading-4 text-ink-tertiary">{t("home.guide.done")}</span>
+                      : !unlocked && step.lockedKey
+                        ? <span className="block text-[12px] leading-4 text-ink-tertiary">{t(step.lockedKey)}</span>
+                        : null}
+                  </span>
+                );
+                return (
+                  <li key={step.key}>
+                    {step.done ? (
+                      <div data-guide-step={step.key} className="flex items-start gap-3 py-1">{mark}{lines}</div>
+                    ) : unlocked ? (
+                      <button type="button" data-guide-step={step.key} onClick={step.action}
+                        className="flex w-full items-start gap-3 rounded-lg py-1 text-left focus-visible:outline focus-visible:outline-2 focus-visible:outline-focus">
+                        {mark}{lines}
+                        <ChevronRight size={14} aria-hidden="true" className="mt-1 shrink-0 text-ink-tertiary rtl:-scale-x-100" />
+                      </button>
+                    ) : (
+                      <button type="button" data-guide-step={step.key} disabled
+                        className="flex w-full items-start gap-3 rounded-lg py-1 text-left">
+                        {mark}{lines}
+                      </button>
+                    )}
+                  </li>
+                );
+              })}
+            </ol>
+            <ul className="mt-3 flex flex-col gap-2 border-t border-hairline pt-3">
               {GUIDE_CHOICES.map((choice) => (
                 <li key={choice.id}>
                   <button type="button" onClick={() => startChoice(choice.id)}
