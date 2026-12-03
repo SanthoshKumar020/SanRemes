@@ -16,8 +16,8 @@ import {
 } from "./company";
 
 describe("company packs", () => {
-  it("ships exactly the three starter packs", () => {
-    expect(COMPANY_PACKS.map((pack) => pack.id)).toEqual(["software", "data", "marketing"]);
+  it("ships exactly the five starter packs", () => {
+    expect(COMPANY_PACKS.map((pack) => pack.id)).toEqual(["software", "data", "marketing", "student", "small-business"]);
   });
 
   it("gives the software pack five roles starting with the Coordinator", () => {
@@ -33,6 +33,26 @@ describe("company packs", () => {
   it("gives the marketing pack five roles and Analytics first", () => {
     expect(companyPack("marketing").roles.map((role) => role.role)).toEqual(["Coordinator", "Strategist", "Copywriter", "Designer", "Analyst"]);
     expect(companyPack("marketing").tools[0]).toEqual({ slug: "googleanalytics", label: "Google Analytics", required: true });
+  });
+
+  it("gives the student pack four roles and Google Docs first", () => {
+    expect(companyPack("student").roles.map((role) => role.role)).toEqual(["Resume Reviewer", "Study Planner", "Research Assistant", "Application Writer"]);
+    expect(companyPack("student").tools[0]).toEqual({ slug: "googledocs", label: "Google Docs", required: true });
+    expect(companyPack("student").blurb).toBeTruthy();
+    expect(companyPack("student").firstMilestone).toBeTruthy();
+  });
+
+  it("gives the small-business pack four roles and Stripe first", () => {
+    expect(companyPack("small-business").roles.map((role) => role.role)).toEqual(["Invoicing", "Social Media", "Bookkeeping Assistant", "Customer Support Writer"]);
+    expect(companyPack("small-business").tools[0]).toEqual({ slug: "stripe", label: "Stripe", required: true });
+    expect(companyPack("small-business").blurb).toBeTruthy();
+    expect(companyPack("small-business").firstMilestone).toBeTruthy();
+  });
+
+  it("gives every role a focus line", () => {
+    for (const pack of COMPANY_PACKS) {
+      for (const role of pack.roles) expect(role.focus.trim()).toBeTruthy();
+    }
   });
 
   it("marks exactly one required tool per pack", () => {
@@ -52,10 +72,12 @@ describe("companySlug and workspace folders", () => {
     expect(defaultWorkspaceDisplay("abc-123", "Acme Tools")).toBe("~/SanRemes/Companies/abc-123-acme-tools/");
   });
 
-  it("asks software and data teams for a folder, and skips marketing", () => {
+  it("asks software and data teams for a folder, and skips marketing, student and small-business", () => {
     expect(workspaceFolderNeeded("software")).toBe(true);
     expect(workspaceFolderNeeded("data")).toBe(true);
     expect(workspaceFolderNeeded("marketing")).toBe(false);
+    expect(workspaceFolderNeeded("student")).toBe(false);
+    expect(workspaceFolderNeeded("small-business")).toBe(false);
   });
 });
 
@@ -70,6 +92,18 @@ describe("matchPack", () => {
 
   it("matches a software goal to the software pack", () => {
     expect(matchPack("Build a web app for booking appointments")).toBe("software");
+  });
+
+  it("matches a student goal to the student pack", () => {
+    expect(matchPack("Review my resume and plan my study schedule for the exams")).toBe("student");
+  });
+
+  it("matches a small-business goal to the small-business pack", () => {
+    expect(matchPack("Send invoices and write social posts for my shop")).toBe("small-business");
+  });
+
+  it("still matches a social campaign to marketing, not small-business", () => {
+    expect(matchPack("Launch a social campaign for our new brand")).toBe("marketing");
   });
 
   it("returns null when the goal matches no pack, so the person picks", () => {
@@ -90,6 +124,18 @@ describe("buildProposal", () => {
     const proposal = buildProposal("ship a booking app", "software");
     proposal.roles.pop();
     expect(companyPack("software").roles).toHaveLength(5);
+  });
+
+  it("builds a proposal from the student pack with its four roles", () => {
+    const proposal = buildProposal("review my resume", "student");
+    expect(proposal.roles.map((role) => role.role)).toEqual(["Resume Reviewer", "Study Planner", "Research Assistant", "Application Writer"]);
+    expect(proposal.tools.some((entry) => entry.slug === "googledocs" && entry.required)).toBe(true);
+  });
+
+  it("builds a proposal from the small-business pack with its four roles", () => {
+    const proposal = buildProposal("send invoices for my shop", "small-business");
+    expect(proposal.roles.map((role) => role.role)).toEqual(["Invoicing", "Social Media", "Bookkeeping Assistant", "Customer Support Writer"]);
+    expect(proposal.tools.some((entry) => entry.slug === "stripe" && entry.required)).toBe(true);
   });
 });
 
@@ -114,6 +160,13 @@ describe("toolRoles", () => {
   });
   it("gives an unmapped tool to every seat", () => {
     expect(toolRoles(companyPack("data"), "slack")).toEqual(["Coordinator", "Data Engineer", "Analyst", "QA"]);
+  });
+  it("gives Stripe to the invoicing and bookkeeping seats only", () => {
+    expect(toolRoles(companyPack("small-business"), "stripe")).toEqual(["Invoicing", "Bookkeeping Assistant"]);
+  });
+  it("gives Google Sheets to the bookkeeping seats in the small-business pack and the data seats in the data pack", () => {
+    expect(toolRoles(companyPack("small-business"), "googlesheets")).toEqual(["Invoicing", "Bookkeeping Assistant"]);
+    expect(toolRoles(companyPack("data"), "googlesheets")).toEqual(["Data Engineer", "Analyst"]);
   });
 });
 
