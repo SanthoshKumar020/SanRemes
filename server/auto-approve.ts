@@ -7,6 +7,7 @@ import { supportsApprovalMode, type ApprovalMode } from "../shared/approval-mode
 import { failedTurnTool, type FailedTurnTool } from "../shared/failed-turn.ts";
 import { isOutboundTool } from "../shared/outbound.ts";
 import type { ProviderAdapter, RequestOutcome } from "./contracts.ts";
+import { isAlwaysAskTool } from "./governance/classify.ts";
 import { evaluateGate } from "./governance/engine.ts";
 import { getSessionScope } from "./governance/sessions.ts";
 import type { ScopeManifest } from "./governance/types.ts";
@@ -80,6 +81,7 @@ export type AutoVerdictSource =
   | "full-access"
   | "command-allowlist"
   | "tool-allowlist"
+  | "session-grant"
   | "web-search"
   | "own-files"
   | "native-approval"
@@ -105,6 +107,9 @@ export interface AutoVerdictContext {
   commandAllowed?: boolean;
   /** Exact provider/server/tool/config match against a person's saved MCP tool grant. */
   toolAllowed?: boolean;
+  /** A saved standing grant over the tool's whole class, or one given for this conversation only. */
+  classAllowed?: boolean;
+  sessionAllowed?: boolean;
   /** The request only reads the bot's own files: its SOUL.md, skills, memory and conversation folders. */
   ownFilesRead?: boolean;
   /** The bot the request belongs to: without it the gate has no manifest to consult and is skipped. */
@@ -148,7 +153,11 @@ export function autoVerdict(
       };
     }
     if (decision.verdict === "ask") {
-      gateAsk = { rule: decision.rule, reason: decision.reason, scope: decision.scope };
+      // A class grant answers the gate's ask for that class: the person already decided this kind of work may run.
+      // A deny, a named-tool ask, and the always-ask rule still card: a grant never speaks for those.
+      const answersClassAsk = (context?.classAllowed === true || context?.sessionAllowed === true)
+        && !isAlwaysAskTool(tool) && decision.rule.startsWith("governance.class.");
+      if (!answersClassAsk) gateAsk = { rule: decision.rule, reason: decision.reason, scope: decision.scope };
     }
   }
   const base = baseVerdict(mode, tool, context);
@@ -169,6 +178,11 @@ function baseVerdict(
   if (isOutboundTool(tool)) return { approve: null, source: "outbound-guard" };
   if (context?.commandAllowed) return { approve: `approved ${tool} (saved command)`, source: "command-allowlist" };
   if (context?.toolAllowed) return { approve: `approved ${tool} (always allowed)`, source: "tool-allowlist" };
+  // A tool that always asks is never covered by a class grant, with or without a gate in front of it.
+  if (!isAlwaysAskTool(tool)) {
+    if (context?.classAllowed) return { approve: `approved ${tool} (always allowed)`, source: "tool-allowlist" };
+    if (context?.sessionAllowed) return { approve: `approved ${tool} (allowed for this session)`, source: "session-grant" };
+  }
   if (context?.ownFilesRead) return { approve: `approved ${tool} (its own files)`, source: "own-files" };
   if (mode === "auto" && WEB_SEARCH.has(bareToolName(tool))) {
     return { approve: `approved ${tool} (web search)`, source: "web-search" };
@@ -184,7 +198,8 @@ export function undeliveredApprovalTool(
 ): FailedTurnTool | { name: string; ok: false } {
   if (outcome !== "rejected") return failedTurnTool("could not deliver approval to the provider; retry the task after reconnecting.");
   const grant = source === "command-allowlist" ? "the saved command permission"
-    : source === "tool-allowlist" ? "the saved tool permission" : "Full access";
+    : source === "tool-allowlist" ? "the saved tool permission"
+    : source === "session-grant" ? "the session permission" : "Full access";
   return { name: `The provider rejected this action despite ${grant}.`, ok: false };
 }
 

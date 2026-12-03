@@ -181,3 +181,52 @@ describe("remembering exact command approvals", () => {
     expect(row).not.toContain("<pre");
   });
 });
+
+describe("class grant scopes on the card", () => {
+  const classCard = () => view({ tool: "Bash", commandAllowlist: undefined, allowKey: "tool-class:shell" });
+
+  it("offers once, this session, and always for the tool's class, in plain words", () => {
+    const result = classCard();
+    expect(result.html).toContain("Allow once");
+    expect(result.html).toContain("Deny");
+    expect(result.html).toContain("Allow for this session");
+    expect(result.html).toContain("Always allow");
+    expect(result.html).toContain("Allow shell commands for this session");
+    expect(result.html).toContain("Always allow shell commands");
+    expect(result.html).toContain("Stop asking about shell commands until the session ends");
+    expect(result.html).toContain("Stop asking about shell commands for this bot");
+    expect(result.html).not.toContain("tool-class:shell");
+    const order = ["Allow for this session", "Always allow", "Deny", "Allow once"]
+      .map((label) => result.html.indexOf(`>${label}<`));
+    expect(order).toEqual([...order].sort((a, b) => a - b));
+  });
+
+  it("sends the session choice without saving a standing grant", () => {
+    classCard().buttons.find((button) => button.props["aria-label"] === "Allow shell commands for this session")!.props.onClick!();
+    expect(fixture.dispatch).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({
+      type: "decideRequest", threadId: "thread-1", requestId: "request-1", behavior: "allow",
+      always: true, alwaysAllow: undefined, rememberCommand: undefined,
+    }));
+  });
+
+  it("sends the always choice as the saved class grant", () => {
+    classCard().buttons.find((button) => button.props["aria-label"] === "Always allow shell commands")!.props.onClick!();
+    expect(fixture.dispatch).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({
+      type: "decideRequest", threadId: "thread-1", requestId: "request-1", behavior: "allow",
+      alwaysAllow: { botId: bot.id, key: "tool-class:shell" }, always: undefined, rememberCommand: undefined,
+    }));
+  });
+
+  it("keeps Allow once free of any grant", () => {
+    classCard().buttons.find((button) => button.props.children === "Allow once")!.props.onClick!();
+    expect(fixture.dispatch).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({
+      behavior: "allow", always: undefined, alwaysAllow: undefined, rememberCommand: undefined,
+    }));
+  });
+
+  it("offers no class scopes for a tool outside the grantable classes", () => {
+    const result = view({ tool: "Edit", commandAllowlist: undefined, allowKey: undefined });
+    expect(result.html).toContain("Allow for this session");
+    expect(result.html).not.toContain("Always allow");
+  });
+});

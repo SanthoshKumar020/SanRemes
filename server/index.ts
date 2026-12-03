@@ -53,7 +53,7 @@ import { RoomMemberLock } from "./room-member-lock.ts";
 import { approvalHeldNote, approvalHeldReason, approvalModeForOrigin, autoVerdict, deliverFullAccessApproval, undeliveredApprovalTool } from "./auto-approve.ts"; import { readsOwnFiles } from "./own-file-reads.ts";
 import { bindSafetyFloor, denyAtSafetyFloor, heldAtSafetyFloor, safetyFloorOn } from "./safety-floor-gate.ts";
 import { CommandAllowlistStore, commandAllowlistCandidate } from "./command-allowlist.ts";
-import { providerMcpTool, providerToolAllowKey, providerToolConfig, savedToolGrant } from "./provider-tool-allow.ts";
+import { isClassGrantKey, providerMcpTool, providerToolAllowKey, providerToolConfig, savedToolGrant, toolClassAllowKey } from "./provider-tool-allow.ts";
 import type { CommandAllowlistCandidate, CommandAllowlistResponse } from "../shared/command-allowlist.ts";
 import { claudeAccountInfo } from "./claude-accounts.ts";
 import {
@@ -65,7 +65,7 @@ import * as checkpoints from "./checkpoints.ts"; import { createCheckpointSeeds 
 import { commandReceipt } from "./commands.ts"; import { moveSavedGrants } from "./mcp-grant-spec.ts";
 import { buildTurnDigest, coverageForDriver, digestCompletedLate, digestPromptLine, renderDigest, toolEvidence } from "./digest.ts";
 import { appendDecision, bindDecisionRetention, decisionRetentionDays, flushDecisionLog, pruneDecisions, readDecisions, recordTurnUsage, withDecisionActor, type DecisionActor, type DecisionVia } from "./decision-log.ts";
-import { recordSessionIntent, sessionIntent } from "./governance/sessions.ts";
+import { grantSessionGrant, recordSessionIntent, sessionGrantApplies, sessionIntent } from "./governance/sessions.ts";
 import { folderToFollow, inMyFolderCwd, validateBotCwd } from "./bot-cwd.ts";
 import { ATTACHMENTS_DIR, attachmentExists, deleteAttachment, keptAttachmentNames, offerAttachmentClear, saveAudio, saveImage } from "./attachments.ts";
 import {
@@ -4767,11 +4767,12 @@ async function answerRequest(
   if (instance) {
     try {
       // Only a card that offered "Allow for this session" can keep one: never a guest's turn, a sandbox widening or the person's own computer.
-      outcome = await instance.adapter.respondToRequest(threadId, requestId, { behavior, message, always: always && behavior === "allow" && card?.allowSession === true });
+      outcome = await instance.adapter.respondToRequest(threadId, requestId, { behavior, message, always: always && behavior === "allow" && card?.allowSession === true && !(card?.allowKey && isClassGrantKey(card.allowKey)) });
     } catch {
       outcome = "unavailable";
     }
   }
+  if (always && behavior === "allow" && outcome !== "unavailable" && card?.allowKey && isClassGrantKey(card.allowKey)) grantSessionGrant(threadId, card.allowKey);
   if (remembered && outcome === "allowed-once" && behavior === "allow" && store.bot(remembered.botId)) {
     // Persist only after the provider accepted this exact live request.
     try {
@@ -6461,24 +6462,22 @@ bus.subscribe((event: RuntimeEvent) => {
       const notAsked = !permission && asker && event.requestId ? questionRouting.notAsked({ botId: asker.id, threadId: event.threadId, level: effectiveApprovalMode, question: event.summary }) : undefined;
       if (notAsked !== undefined && asker && event.requestId) { void answerRequest(event.threadId, event.providerInstanceId ?? asker.modelSelection.instanceId, event.requestId, "answer", notAsked); pushMessage({ role: "bot", kind: "activity", tool: { name: serverLine(threadLanguage(event.threadId), "server.questions.notAsked", { question: event.summary.slice(0, 160) }), ok: true } }); break; }
       // Shell descriptors are distinct from computer/MCP permissions: a local desktop must not disable an exact shell grant.
-      const command = permission && asker && event.requestId && !event.requiresExplicitApproval && event.command && !guestDriven
-        ? commandAllowlistCandidate({ ...event.command, providerInstanceId: event.providerInstanceId ?? asker.modelSelection.instanceId })
-        : null;
+      const command = permission && asker && event.requestId && !event.requiresExplicitApproval && event.command && !guestDriven ? commandAllowlistCandidate({ ...event.command, providerInstanceId: event.providerInstanceId ?? asker.modelSelection.instanceId }) : null;
       // Bound to provider and server config, so a switch or edit invalidates the grant; a built-in bridge is named, never its turn token, and a local-computer ask is never remembered.
       const providerInstanceId = asker ? event.providerInstanceId ?? asker.modelSelection.instanceId : "";
-      const providerTool = permission && asker && event.requestId && !event.requiresExplicitApproval && !guestDriven && event.approvalScope !== "local-computer"
-        ? providerMcpTool(event.tool)
-        : null;
+      const providerTool = permission && asker && event.requestId && !event.requiresExplicitApproval && !guestDriven && event.approvalScope !== "local-computer" ? providerMcpTool(event.tool) : null;
       const configuredMcp = providerTool && asker ? providerToolConfig(providerTool.server, engineMcpServers(asker)) : undefined;
-      const toolAllowKey = configuredMcp === undefined
-        ? null
-        : providerToolAllowKey(providerInstanceId, event.tool, configuredMcp);
+      const toolAllowKey = configuredMcp === undefined ? null : providerToolAllowKey(providerInstanceId, event.tool, configuredMcp);
+      const classAllowKey = permission && asker && event.requestId && !event.requiresExplicitApproval && !guestDriven && event.approvalScope !== "local-computer" ? toolClassAllowKey(event.tool) : null;
+      const grantKey = toolAllowKey ?? classAllowKey;
       const verdict = permission && asker && event.requestId
         ? heldAtSafetyFloor(event, autoVerdict(effectiveApprovalMode, event.tool, {
           requiresExplicitApproval: event.requiresExplicitApproval,
           commandAllowed: Boolean(command && commandAllowlist.matches(asker.id, command)),
-          toolAllowed: savedToolGrant(toolAllowKey, asker.alwaysAllow, store.bot(asker.id)?.alwaysAllow), ownFilesRead: !guestDriven && readsOwnFiles(DATA_DIR, asker.id, event), // never in a guest's turn: the folder holds its owner's memory
-          botId: asker.id, threadId: event.threadId,
+          toolAllowed: savedToolGrant(toolAllowKey, asker.alwaysAllow, store.bot(asker.id)?.alwaysAllow),
+          classAllowed: savedToolGrant(classAllowKey, asker.alwaysAllow, store.bot(asker.id)?.alwaysAllow),
+          sessionAllowed: sessionGrantApplies(event.threadId, classAllowKey),
+          ownFilesRead: !guestDriven && readsOwnFiles(DATA_DIR, asker.id, event), botId: asker.id, threadId: event.threadId, // never in a guest's turn: the folder holds its owner's memory
           ...(event.command?.command ? { toolArgs: { command: event.command.command } } : {}),
         }))
         : null;
@@ -6540,7 +6539,7 @@ bus.subscribe((event: RuntimeEvent) => {
             summary,
             decision: "auto-approved",
             source: verdict.source,
-            rule: verdict.source === "tool-allowlist" ? toolAllowKey ?? undefined : undefined,
+            rule: verdict.source === "tool-allowlist" || verdict.source === "session-grant" ? grantKey ?? undefined : undefined,
           });
         })().catch(() => {
           // Never crash or manufacture a new permission request after the provider took our answer.
@@ -6560,7 +6559,7 @@ bus.subscribe((event: RuntimeEvent) => {
                 ? "Approval needed"
                 : "Your bot has a question",
           ...runtimeRequestCardFields(event, {
-            permission, guestDriven, commandAllowlist: command ?? undefined, allowKey: toolAllowKey ?? undefined,
+            permission, guestDriven, commandAllowlist: command ?? undefined, allowKey: grantKey ?? undefined,
             held: approvalHeldReason(heldContext) ?? (permission && guestDriven && routineRun ? confinedWhy(event.threadId) : undefined),
             heldCode: approvalHeldNote(heldContext),
             governance: verdict?.governance,
