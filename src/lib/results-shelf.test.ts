@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import type { Bot, Group, Message } from "@/state/store";
-import { shelfDownload, shelfEntries, tableToCsv } from "./results-shelf";
+import { csvSourceAttachment, markdownTableToTextTable, shelfDownload, shelfEntries, tableToCsv } from "./results-shelf";
 
 const message = (over: Partial<Message> & { id: string }): Message => ({
   role: "bot", kind: "text", at: 1, ...over,
@@ -36,6 +36,68 @@ describe("tableToCsv", () => {
 
   it("drops a single-dash separator row instead of emitting it as data", () => {
     expect(tableToCsv("| a | b |\n|-|-|\n| 1 | 2 |")).toBe("a,b\n1,2");
+  });
+});
+
+describe("markdownTableToTextTable", () => {
+  it("reads the first markdown table as headers and rows", () => {
+    expect(markdownTableToTextTable(TABLE_TEXT)).toEqual({
+      headers: ["order_id", "product"],
+      rows: [["1001", "Wireless Mouse"], ["1002", "Keyboard, \"pro\""]],
+    });
+  });
+
+  it("returns null without a table", () => {
+    expect(markdownTableToTextTable("Just a reply, no table here.")).toBeNull();
+  });
+
+  it("keeps an escaped pipe inside its cell", () => {
+    expect(markdownTableToTextTable("| item | qty |\n| --- | --- |\n| a \\| b | 1 |")).toEqual({
+      headers: ["item", "qty"],
+      rows: [["a | b", "1"]],
+    });
+  });
+});
+
+describe("csvSourceAttachment", () => {
+  const csv = (id: string, at: number, name: string) => message({
+    id, role: "user", at,
+    attachments: [{ kind: "file", path: `/files/${name}`, mime: "text/csv", name }],
+  });
+  it("finds the CSV the person sent before the result", () => {
+    expect(csvSourceAttachment([
+      csv("m1", 1, "sales.csv"),
+      message({ id: "m2", at: 2, text: TABLE_TEXT }),
+    ], "m2")).toEqual({ path: "/files/sales.csv", name: "sales.csv", delimiter: ",", messageId: "m1" });
+  });
+
+  it("ignores files sent after the result, and files that are not tables", () => {
+    expect(csvSourceAttachment([
+      message({ id: "m1", at: 1, text: TABLE_TEXT }),
+      csv("m2", 2, "later.csv"),
+      message({
+        id: "m3", role: "user", at: 3,
+        attachments: [{ kind: "file", path: "/files/report.pdf", mime: "application/pdf", name: "report.pdf" }],
+      }),
+    ], "m1")).toBeNull();
+  });
+
+  it("takes the first CSV when several were sent, and a TSV by its own delimiter", () => {
+    expect(csvSourceAttachment([
+      csv("m1", 1, "first.csv"),
+      message({
+        id: "m2", role: "user", at: 2,
+        attachments: [{ kind: "file", path: "/files/second.tsv", mime: "text/tab-separated-values", name: "second.tsv" }],
+      }),
+      message({ id: "m3", at: 3, text: TABLE_TEXT }),
+    ], "m3")).toEqual({ path: "/files/first.csv", name: "first.csv", delimiter: ",", messageId: "m1" });
+    expect(csvSourceAttachment([
+      message({
+        id: "m1", role: "user", at: 1,
+        attachments: [{ kind: "file", path: "/files/second.tsv", mime: "text/tab-separated-values", name: "second.tsv" }],
+      }),
+      message({ id: "m2", at: 2, text: TABLE_TEXT }),
+    ], "m2")).toEqual({ path: "/files/second.tsv", name: "second.tsv", delimiter: "\t", messageId: "m1" });
   });
 });
 

@@ -6,6 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { setLocale } from "@/lib/i18n";
 import { toLocalTimeInput } from "@/lib/routine-calendar";
+import { parseTableFile } from "@/lib/table-data";
 import type { AppState, Bot, Group, Message } from "@/state/store";
 import { listSavedTemplates } from "@/lib/saved-templates";
 
@@ -57,6 +58,24 @@ const ticks = async (n = 10) => { for (let i = 0; i < n; i++) await Promise.reso
 const anchorClicks: Array<{ href: string; download: string }> = [];
 let anchorClickSpy: ReturnType<typeof vi.spyOn>;
 
+const BEFORE_CSV = "order_id,product\n1001,Wireless Mouse \n1002,Keyboard\n";
+
+/** The table-file worker, run on the test thread: the diff reads the original file through it. */
+class FakeWorker {
+  onmessage: ((event: MessageEvent) => void) | null = null;
+  onerror: (() => void) | null = null;
+  constructor(_url: URL, _options?: { type: string }) {}
+  postMessage(data: { text: string; delimiter: "," | "\t" }) {
+    try {
+      const table = parseTableFile(data.text, data.delimiter);
+      queueMicrotask(() => this.onmessage?.({ data: { table } } as MessageEvent));
+    } catch {
+      queueMicrotask(() => this.onmessage?.({ data: { error: "format" } } as MessageEvent));
+    }
+  }
+  terminate() {}
+}
+
 beforeEach(() => {
   setLocale("en");
   localStorage.clear();
@@ -69,7 +88,10 @@ beforeEach(() => {
   anchorClickSpy = vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(function (this: HTMLAnchorElement) {
     anchorClicks.push({ href: this.href, download: this.download });
   });
-  vi.stubGlobal("URL", { ...URL, createObjectURL: () => "blob:fake", revokeObjectURL: () => {} });
+  vi.spyOn(URL, "createObjectURL").mockReturnValue("blob:fake");
+  vi.spyOn(URL, "revokeObjectURL").mockImplementation(() => {});
+  vi.stubGlobal("Worker", FakeWorker);
+  vi.stubGlobal("fetch", async () => new Response(BEFORE_CSV, { headers: { "content-type": "text/csv" } }));
   window.open = fixture.openWindow as unknown as typeof window.open;
   fixture.state = {
     ...initialState,
@@ -81,7 +103,13 @@ beforeEach(() => {
       },
     },
     bots: [
-      bot({ id: "bot-1", threadId: "t1", name: "Ada", messages: [message({ id: "m2", at: 200, turnCompletedAt: 200, text: TABLE_TEXT })] }),
+      bot({ id: "bot-1", threadId: "t1", name: "Ada", messages: [
+        message({
+          id: "m1", role: "user", at: 150,
+          attachments: [{ kind: "file", path: "/files/sales.csv", mime: "text/csv", name: "sales.csv" }],
+        }),
+        message({ id: "m2", at: 200, turnCompletedAt: 200, text: TABLE_TEXT }),
+      ] }),
       bot({ id: "bot-2", threadId: "t2", name: "Bo", messages: [message({ id: "m3", at: 300, dataResult: { botId: "bot-2", cardId: "c1", title: "Sales by product", kind: "table" } })] }),
       bot({ id: "bot-3", threadId: "t3", name: "Cy", messages: [message({ id: "m4", at: 400, attachments: [{ kind: "file", path: "/files/report.pdf", mime: "application/pdf", name: "report.pdf" }] })] }),
       bot({ id: "bot-4", threadId: "t4", name: "Di", messages: [message({ id: "m5", at: 500, text: "A plain reply with no result." })] }),
@@ -96,6 +124,7 @@ afterEach(async () => {
   await act(async () => root.unmount());
   host.remove();
   anchorClickSpy.mockRestore();
+  vi.restoreAllMocks();
   vi.unstubAllGlobals();
 });
 
@@ -233,6 +262,22 @@ describe("ResultsShelf", () => {
     expect(saved?.sourceTemplateId).toBe("clean-csv");
     expect(saved?.firstTask).toBe("Clean my own sales file. Ask me to attach it, then show me what is messy.");
     expect(saved?.firstTask).not.toContain("attached-file");
+  });
+
+  it("shows the before/after diff on the CSV cleaning result, from the file the person sent", async () => {
+    render();
+    const show = rowButton("Here is the tidy table:", "See what changed");
+    expect(show).not.toBeNull();
+    expect(host.querySelector("[data-csv-diff]")).toBeNull();
+    await act(async () => {
+      click(show);
+      await ticks(50);
+    });
+    expect(host.querySelector("[data-csv-diff]")).not.toBeNull();
+    expect(text()).toContain("1 cells changed");
+    expect(text()).toContain("0 rows added");
+    expect(text()).toContain("1 rows removed");
+    expect(rowButton("Sales by product", "See what changed")).toBeNull();
   });
 
   it("turns a result into a weekly routine from the ask behind it", () => {
