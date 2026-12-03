@@ -61,6 +61,21 @@ jobs:
           fi
       - name: Verify package contents and metadata
         run: node scripts/verify-linux-package.mjs
+      - name: "Gate: the updater feed lists all three artifacts"
+        # The AppImage updater reads latest-linux.yml from the release; a
+        # dispatch artifact without it cannot be attached to a release as-is
+        # (package-win.yml uploads latest.yml and package-mac.yml uploads
+        # latest-mac.yml — this workflow uploaded neither the feed nor a
+        # check on it). Mirror release.yml's assemble expectation exactly.
+        run: |
+          v=$(node -p "require('./package.json').version")
+          feed=release/latest-linux.yml
+          test -f "$feed" || { echo "::error::missing $feed"; exit 1; }
+          for f in "SanRemes-$v-x86_64.AppImage" "SanRemes-$v-amd64.deb" "SanRemes-$v-x86_64.rpm"; do
+            grep -Fq "$f" "$feed" || { echo "::error::$feed does not list $f"; exit 1; }
+            test -f "release/$f" || { echo "::error::missing release/$f"; exit 1; }
+          done
+          echo "--- latest-linux.yml ---"; cat "$feed"
       - name: Match a normal Ubuntu package parent on the ephemeral runner
         run: |
           test ! -L /opt
@@ -156,6 +171,7 @@ jobs:
             release/SanRemes-*-x86_64.rpm
             release/SanRemes-x86_64.rpm
             release/SanRemes.AppImage
+            release/latest-linux.yml
             release/SHA256SUMS-ubuntu-x64.txt
           if-no-files-found: error
           retention-days: 14
