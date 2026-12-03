@@ -1565,7 +1565,7 @@ async function forgetEnvironment(id, purge = false, confirmed = false) {
   }
   sharingController().forget(env);
   remoteMicrophoneRefused.delete(env.origin);
-  const wasActive = environmentsState.activeId === id;
+  const wasActive = environmentsState.activeId === id; let purgeSkipped = false;
   if (purge === true && env.kind === "local") {
     // Never rm -rf "This computer"'s dir; the entry stays until the delete has actually happened.
     if (localSwitchInFlight) return { ok: false, error: "busy" };
@@ -1584,12 +1584,12 @@ async function forgetEnvironment(id, purge = false, confirmed = false) {
         return { ok: false, error: "purge" };
       }
     } else {
-      slog(`forget environment: purge skipped for ${env.dataDir}`);
+      slog(`forget environment: purge skipped for ${env.dataDir}`); purgeSkipped = true;
     }
   }
   persistEnvironments(withoutEnvironment(environmentsState, id)); if (env.kind !== "local") void ownHome?.kick().catch((error) => slog(`own home: ${error?.message ?? error}`));
   if (wasActive) navigateMainWindow(activeOrigin());
-  if (!env.origin) return { ok: true };
+  if (!env.origin) return purgeSkipped ? { ok: true, purge: "skipped", path: env.dataDir } : { ok: true };
   try {
     // Revoke the session on the server while the cookie is still here.
     const response = await session.defaultSession.fetch(`${env.origin}/api/auth/logout`, { method: "POST", credentials: "include", headers: { origin: env.origin }, signal: AbortSignal.timeout(5_000) });

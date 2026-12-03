@@ -6,8 +6,8 @@ summary: [plan](../plans/local-environments.md).
 Creating and switching named local environments is packaged-desktop
 behavior: the control surface cannot drive it, and an unpackaged dev run
 returns `dev` for create and switch (the "Environments on this computer"
-card stays hidden because the bridge reports `packaged: false`). Verify it
-by hand on an installed build, exactly as below.
+card shows no create form or Switch buttons in a dev run because the bridge
+reports `packaged: false`). Verify it by hand on an installed build, exactly as below.
 
 ## Floor: unit tests
 
@@ -109,10 +109,12 @@ Make the **active** environment unbootable:
 
 ## Dev-mode note
 
-Under `pnpm dev:desktop` the feature is intentionally off: the environments
-card does not render, and `environments:create` / local `environments:switch`
-answer `{ ok: false, error: "dev" }`. Remote-server entries keep working in
-dev; only local data-dir switching is packaged-gated.
+Under `pnpm dev:desktop` creating and switching named local environments
+stay off: `environments:create` / local `environments:switch` answer
+`{ ok: false, error: "dev" }`, so the card shows no create form and no
+Switch buttons there. It still lists named environments that exist, with
+Forget, since forgetting works in dev. Remote-server entries keep working
+in dev; only local data-dir switching is packaged-gated.
 
 ## Not proven here
 

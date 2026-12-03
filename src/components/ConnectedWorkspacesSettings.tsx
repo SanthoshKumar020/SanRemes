@@ -2,7 +2,6 @@ import { t } from "@/lib/i18n";
 import { Fragment, useEffect, useRef, useState } from "react";
 import { Laptop, Loader2, Plus } from "lucide-react";
 import { SETTINGS_INPUT, SettingRow, SettingsField, SettingsFoldRow, SettingsGroup, SettingsRows, Switch } from "./SettingsPrimitives";
-import { usePowerMode } from "@/lib/interface-mode";
 import { ComputerSharingSettings } from "./ComputerSharingSettings";
 import { ServerList, type OwnServerSharing } from "./ServerList";
 import { useStore } from "@/state/store";
@@ -14,7 +13,6 @@ type SavedWorkspaces = Awaited<ReturnType<NonNullable<NonNullable<Window["ogb"]>
 
 /** Your computers (the places list, with its label), then Environments on this computer as a section of its own. */
 export function ConnectedWorkspacesSettings({ label, description }: { label?: string; description?: string } = {}) {
-  const power = usePowerMode();
   const [newOpen, setNewOpen] = useState(false);
   const bridge = window.ogb?.environments;
   // Security: the desktop bridge alone is not enough; never offer access the server refuses.
@@ -32,6 +30,7 @@ export function ConnectedWorkspacesSettings({ label, description }: { label?: st
   const [envForget, setEnvForget] = useState<string | null>(null);
   const [envPurge, setEnvPurge] = useState(false);
   const [envError, setEnvError] = useState("");
+  const [envNotice, setEnvNotice] = useState("");
   const pending = useRef(false);
   const generation = useRef(0);
   useEffect(() => {
@@ -60,7 +59,7 @@ export function ConnectedWorkspacesSettings({ label, description }: { label?: st
   }, [bridge]);
   const perform = async (action: () => Promise<unknown>, fail: (message: string) => void = setError) => {
     if (pending.current || !bridge) return;
-    pending.current = true; setBusy(true); setError(""); setEnvError("");
+    pending.current = true; setBusy(true); setError(""); setEnvError(""); setEnvNotice("");
     const current = generation.current;
     try {
       // Security: a successful switch unloads this renderer; never ask for its privileged saved list again after the
@@ -93,7 +92,7 @@ export function ConnectedWorkspacesSettings({ label, description }: { label?: st
           onSwitch={(id) => void perform(async () => { await bridge.switch(id); return true; })} onForget={(id) => void perform(() => bridge.forget(id))} onComputerAccess={setComputerId} />}
       {saved && error && <p role="alert" className="px-4 text-[12px] leading-4 text-danger">{error}</p>}
     </SettingsGroup>
-    {power && saved?.packaged && (
+    {saved && (saved.packaged || locals.length > 0) && (
       <SettingsGroup label={t("connectedWorkspaces.localTitle")} description={t("connectedWorkspaces.localSubtitle")} block="environments">
         <SettingsRows icons>
           {locals.map((entry) => {
@@ -103,13 +102,13 @@ export function ConnectedWorkspacesSettings({ label, description }: { label?: st
               <SettingRow title={envLabel(entry)} leading={<span className="flex size-8 items-center justify-center rounded-full bg-ink/[0.05] text-ink-secondary"><Laptop size={18} aria-hidden="true" /></span>}
                 subtitle={<>{entry.dataDir ?? t("connectedWorkspaces.mainFolder")}{entry.missing && <> · {t("connectedWorkspaces.missing")}</>}</>}>
                 {active ? <span className="text-[13px] leading-5 text-ink-secondary">{t("connectedWorkspaces.current")}</span> : <>
-                  <button type="button" disabled={busy} aria-label={t("connectedWorkspaces.switchTo", { name: entry.name })} className="ui-button"
+                  {saved.packaged && <button type="button" disabled={busy} aria-label={t("connectedWorkspaces.switchTo", { name: entry.name })} className="ui-button"
                     onClick={() => void perform(async () => {
                       if (!await confirmAction(t("connectedWorkspaces.switchConfirm", { name: entry.name }))) return;
                       const result = await bridge.switch(entry.id);
                       if (result && result.ok === false) throw new Error(t("connectedWorkspaces.switchError"));
                       return true;
-                    }, setEnvError)}>{t("connectedWorkspaces.switch")}</button>
+                    }, setEnvError)}>{t("connectedWorkspaces.switch")}</button>}
                   {!forgetEntry && <button type="button" disabled={busy} data-danger="" aria-label={t("connectedWorkspaces.forgetName", { name: entry.name })} className="settings-quiet cursor-pointer"
                     onClick={() => { setEnvForget(entry.id); setEnvPurge(false); }}>{t("connectedWorkspaces.forget")}</button>}
                 </>}
@@ -125,6 +124,7 @@ export function ConnectedWorkspacesSettings({ label, description }: { label?: st
                     <button type="button" disabled={busy} data-danger="" onClick={() => void perform(async () => {
                       const result = envPurge ? await bridge.forget(forgetEntry.id, true) : await bridge.forget(forgetEntry.id);
                       if (result && result.ok === false) throw new Error(t("connectedWorkspaces.forgetError"));
+                      if (result && result.purge === "skipped") setEnvNotice(t("connectedWorkspaces.forgetFolderKept", { path: result.path ?? forgetEntry.dataDir ?? "" }));
                       setEnvForget(null);
                     }, setEnvError)} className="ui-button !bg-danger !text-danger-ink">{t("connectedWorkspaces.forget")}</button>
                   </span>
@@ -132,7 +132,7 @@ export function ConnectedWorkspacesSettings({ label, description }: { label?: st
               )}
             </Fragment>;
           })}
-          <SettingsFoldRow id="new-environment" title={t("connectedWorkspaces.newEnvironment")} open={newOpen} onToggle={() => setNewOpen(!newOpen)}
+          {saved.packaged && (<SettingsFoldRow id="new-environment" title={t("connectedWorkspaces.newEnvironment")} open={newOpen} onToggle={() => setNewOpen(!newOpen)}
             leading={<span aria-hidden="true" className="flex size-8 items-center justify-center rounded-full bg-ink/[0.05] text-ink-secondary"><Plus size={18} /></span>}>
             <form className="flex flex-col gap-3 py-3 pl-[60px] pr-4" onSubmit={(event) => {
               event.preventDefault();
@@ -159,9 +159,10 @@ export function ConnectedWorkspacesSettings({ label, description }: { label?: st
                 {busy && <Loader2 size={14} className="animate-spin" />}{t("connectedWorkspaces.create")}
               </button>
             </form>
-          </SettingsFoldRow>
+          </SettingsFoldRow>)}
         </SettingsRows>
         {envError && <p role="alert" className="px-4 text-[12px] leading-4 text-danger">{envError}</p>}
+        {envNotice && <p role="status" className="px-4 text-[12px] leading-4 text-ink-secondary">{envNotice}</p>}
       </SettingsGroup>
     )}
     {(sharingOffered || ownComputer) && computerWorkspace && <ComputerSharingSettings key={computerWorkspace.id} workspace={computerWorkspace} own={ownComputer} onClose={() => setComputerId(null)} />}
