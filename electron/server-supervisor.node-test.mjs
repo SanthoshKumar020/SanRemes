@@ -390,6 +390,15 @@ test("forgetting a local environment with files kept or purged removes it and an
   assert.equal(purged.calls.dialogs.length, 0);
 });
 
+test("forgetting a local environment whose folder main refuses to delete still forgets it and says the folder was kept", async () => {
+  const kept = { id: "l1", kind: "local", name: "Work", dataDir: "/Users/me/work-data", missing: false };
+  const { calls, context } = runForget({ environments: [kept], activeId: "local" });
+  assert.deepEqual(plain(await context.forgetEnvironment("l1", true)), { ok: true, purge: "skipped", path: "/Users/me/work-data" });
+  assert.deepEqual(calls.rm, []);
+  assert.deepEqual(plain(calls.persisted[0].environments), []);
+  assert.equal(calls.dialogs.length, 0);
+});
+
 test("forgetting a remote environment keeps its sign-out confirmation and answers {ok:true}", async () => {
   const remote = { id: "r1", kind: "remote", name: "Office", origin: "https://box.example", missing: false };
   const { calls, context } = runForget({ environments: [remote], activeId: "r1" });
