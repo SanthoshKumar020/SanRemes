@@ -1,6 +1,7 @@
 import { homedir } from "node:os";
 
 import { floorReading } from "../safety-floor.ts";
+import { standingGate } from "../standing.ts";
 import { classifyTool, isAlwaysAskTool } from "./classify.ts";
 import { touchesConfidential } from "./labels.ts";
 import { getSessionScope } from "./sessions.ts";
@@ -24,11 +25,16 @@ export interface GateInput {
  * any safety-floor hit denies. A manifest's named-tool verdict beats its class
  * verdict; a confidential label beats an ask, and is allowed only when the
  * manifest explicitly allows the class and the session scope covers it. An
- * always-ask tool asks even when the manifest allows it.
+ * always-ask tool asks even when the manifest allows it. An allow that survives
+ * all of that still asks when the bot's standing has not earned the class.
  */
 export function evaluateGate(input: GateInput): GovernanceDecision {
   try {
-    return evaluate(input);
+    const decision = evaluate(input);
+    if (decision.verdict !== "allow") return decision;
+    const toolClass = classifyTool(input.tool);
+    if (toolClass === null) return decision;
+    return standingGate(input.botId, toolClass, decision.verdict) ?? decision;
   } catch {
     return {
       verdict: "deny",
