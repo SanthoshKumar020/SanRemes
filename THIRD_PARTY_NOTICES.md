@@ -30,6 +30,14 @@ entry says so.
   2026 Affaan Mustafa — full text in `third_party/ecc/LICENSE`
   (attribution in `third_party/ecc/README.md`). Skills adapted; wording is
   SanRemes's own.
+- **awwwards-skill** — <https://github.com/SandroHub013/awwwards-skill> —
+  MIT License — Copyright (c) 2026 Alessandro Boni — full text in
+  `third_party/awwwards-skill/LICENSE`. The `awwwards-audit` skill adapts its
+  scoring rubric, real-browser audit procedure and anti-patterns (audit-only;
+  the build phases and submission playbook were not taken) and was rewritten
+  in SanRemes's own words and re-routed to fixture verification; no upstream
+  file is included unmodified. "Awwwards" is a trademark of Awwwards S.L.;
+  the upstream project is an independent, unofficial reference.
 - **claude-code-game-kit** — <https://github.com/affaan-m/claude-code-game-kit>
   — MIT License — Copyright (c) 2026 er2oneousbit — full text in
   `third_party/claude-code-game-kit/LICENSE` (attribution in
