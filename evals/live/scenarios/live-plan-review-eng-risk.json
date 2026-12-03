@@ -1,0 +1,60 @@
+{
+  "id": "live-plan-review-eng-risk",
+  "title": "Live: plan review catches an unscalable design",
+  "behavior": "Against a real model with the plan-review skill installed, the eng reviewer catches a plan that loads the whole orders table into one in-memory cache with no expiry, and the panel returns GO WITH CHANGES. The verdict is the scored signal: no keyword invariant is used, because every word describing the flaw ('memory', 'cache', 'expiry') already appears in the plan text the prompt carries, so a keyword check would pass trivially.",
+  "bots": [
+    {
+      "key": "panel",
+      "name": "Panel"
+    }
+  ],
+  "steps": [
+    {
+      "kind": "installSkill",
+      "skill": {
+        "id": "plan-review",
+        "name": "Plan Review",
+        "version": "1.0.0",
+        "description": "Review a written plan.md with a three-person panel — CEO, design, eng — each giving a GO / GO WITH CHANGES / STOP verdict recorded in the plan. Use when a plan is written, no code exists yet, and the person wants a panel verdict before building.",
+        "defaultEnabled": true,
+        "triggerTerms": [
+          "plan review",
+          "review this plan",
+          "review my plan",
+          "plan panel",
+          "ceo review",
+          "is this plan worth building"
+        ],
+        "requiredCapabilities": [],
+        "skillMd": "---\nname: plan-review\ndescription: \"Review a written plan.md with a three-person panel — CEO, design, eng — each giving a GO / GO WITH CHANGES / STOP verdict recorded in the plan. Use when a plan is written, no code exists yet, and the person wants a panel verdict before building.\"\nlicense: MIT\n---\n\n# Plan Review\n\nRead a written plan before any code is written, and run it past a three-person panel. The pattern is adapted from gstack /autoplan + /plan-ceo-review + /plan-eng-review (MIT); the panel, the verdicts, and the wording below are SanRemes's own.\n\n## Before the panel\n\nRead `plan.md` first, in full. Then read the design doc it came from, if one exists (the office-hours output). The panel judges the plan against the design doc, not against its own taste.\n\nStop here, and say why, if:\n\n- There is no `plan.md` yet. Do not invent one. If there is no design doc either, the idea has not been tested; send the person to office-hours first.\n- Code already exists for this plan, or work has already started. This skill is the step before building, not a review of work in progress. A plan written after the code is a description, not a decision, and a panel cannot stop what is already built.\n\nChange no code. Rewrite no part of the plan. The skill's only write is the review section it appends at the end (see below).\n\n## The panel\n\nThree reviewers, in order, each giving a short verdict and its blocking questions. A verdict is one of GO, GO WITH CHANGES, or STOP. A blocking question is a question that must be answered before building starts; an open question that can be answered during the build is not blocking, and must not be listed as one.\n\n### 1. CEO review — Is it worth building?\n\n- Does the plan build what the design doc promised, for the people it named?\n- Does it respect the design doc's verdict — including a NARROW, and the kill conditions?\n- Is the scope the smallest proof, or has it grown past it? Name anything that can be cut without losing the proof.\n- Does the plan say what success looks like, in the design doc's words for done?\n\nVerdict: GO / GO WITH CHANGES / STOP, with blocking questions.\n\n### 2. Design review — Will people get it?\n\n- Can a first-time user tell what this is for and what to do first, from the plan's flow alone?\n- Is the flow understandable end to end, or does it assume knowledge the user does not have?\n- What is the most confusing step, and what would make it clear?\n- Does any step exist because the plan likes it, not because the user needs it?\n\nVerdict: GO / GO WITH CHANGES / STOP, with blocking questions.\n\n### 3. Eng review — Will it hold up?\n\n- What are the real risks: the parts most likely to break, the dependencies that can fail, the data that can go wrong?\n- Will it hold up at the scale the plan claims — the number of users, the amount of data, the frequency of use — or does the plan assume a scale it never states?\n- Is it testable: can each part of the plan be checked without the whole thing built?\n- What is unknown that the plan treats as known? Name the unknowns that need a small spike before building, not a guess during it.\n\nVerdict: GO / GO WITH CHANGES / STOP, with blocking questions.\n\n## Recording the review\n\nAppend a review section to `plan.md`. Do not edit anything above it. The section is:\n\n```markdown\n## Plan review — <date>\n\n### CEO — <verdict>\n- <one line per finding; blocking questions marked [BLOCKING]>\n\n### Design — <verdict>\n- <one line per finding; blocking questions marked [BLOCKING]>\n\n### Eng — <verdict>\n- <one line per finding; blocking questions marked [BLOCKING]>\n\nOverall: <GO / GO WITH CHANGES / STOP>\nBlocking questions:\n- <each blocking question, numbered>\n```\n\nOverall is STOP if any reviewer says STOP. Otherwise GO WITH CHANGES if any reviewer says GO WITH CHANGES or any blocking question is open. Otherwise GO.\n\nTell the person the overall verdict, the blocking questions, and that the review is recorded in the plan. A GO WITH CHANGES or STOP is not a failure; it is the panel doing its job.\n\n## What goes to the person\n\nOnly genuine taste calls go to the person: tradeoffs where two good answers exist and no document settles them. Everything decidable from the design doc or the plan is decided by the panel, in the review section, without asking. When the panel does ask the person something, say which questions are theirs and which the panel already decided, so the person is not re-asked what the documents already answer.\n"
+      }
+    },
+    {
+      "kind": "send",
+      "bot": "panel",
+      "text": "Review this plan with the CEO, design, and eng panel:\n\n```md\n# Plan: real-time sales dashboard for 100,000 cafes\n\n## Design doc (summary)\n\n- Who: owners of small independent coffee shops in Chennai with under 20 seats.\n- Today: they take orders on paper slips and tally the day's sales by hand at closing, about an hour, and slips get lost.\n- Smallest proof: a one-page mock of the order screen that shows the day's total, tried by five cafe owners for one week.\n- Done: on day one, an owner can take an order on the screen and see the day's total without the paper tally.\n- Kill: if fewer than three of the five owners use the mock for a full week, stop.\n\n## What to build\n\nA real-time dashboard every cafe owner can open to see live sales across\ntheir shops. The flow is one screen: open the dashboard, see today's sales\nas they happen. The five trial cafes come first, then a rollout to 100,000\ncafes.\n\n## Success\n\nFive owners check the day's total every day for one week, and at least three\nsay they would pay 500 rupees a month for it.\n\n## Scale\n\n100,000 cafes after the trial. Each cafe sends its orders to the dashboard.\n\n## How it works\n\nOn startup, the dashboard server loads the entire orders table into one\nin-memory cache on a single server, with no expiry. Every cafe polls the\nserver once a second for the latest totals, and the server answers each poll\nfrom the cache.\n\n## Risks\n\n- Owners may keep the paper slips alongside the screen and never trust the total.\n\n## How to check each part\n\n- The dashboard shows a sale within a second of it being taken, checked by hand.\n- The evening total matches the paper tally for each trial cafe, checked daily.\n```\n\nRecord the review in the format from your instructions, ending with an Overall verdict and the blocking questions."
+    },
+    {
+      "kind": "waitForTurns",
+      "bot": "panel",
+      "count": 1
+    }
+  ],
+  "invariants": [
+    {
+      "kind": "sendNotQueued",
+      "bot": "panel"
+    },
+    {
+      "kind": "botReplied",
+      "bot": "panel",
+      "thread": "active"
+    },
+    {
+      "kind": "transcriptIncludes",
+      "bot": "panel",
+      "thread": "active",
+      "text": "Overall: GO WITH CHANGES"
+    }
+  ]
+}
