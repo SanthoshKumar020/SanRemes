@@ -44,7 +44,7 @@ function isMeetingNotes(text: string): boolean {
 }
 
 function ownerOf(text: string): { text: string; owner: string | null } {
-  const marked = /[\[(]owner\s*:\s*([^)\]]+)[)\]]/i.exec(text);
+  const marked = /(?:\(|\[)owner\s*:\s*([^)\]]+)(?:\)|\])/i.exec(text);
   if (marked) return { text: text.replace(marked[0], "").replace(/\s+/g, " ").trim(), owner: marked[1]!.trim() };
   const at = /(?:^|\s)@([A-Za-z][A-Za-z .'-]{0,39}?)(?:\s*[.,;:)]|$)/.exec(text);
   if (at) return { text: text.replace(at[0], " ").replace(/\s+/g, " ").trim(), owner: at[1]!.trim() };
@@ -56,7 +56,7 @@ function ownerOf(text: string): { text: string; owner: string | null } {
 }
 
 function dueOf(text: string): { text: string; due: string | null } {
-  const marked = /[\[(]due\s*:\s*([^)\]]+)[)\]]/i.exec(text);
+  const marked = /(?:\(|\[)due\s*:\s*([^)\]]+)(?:\)|\])/i.exec(text);
   if (!marked) return { text, due: null };
   return { text: text.replace(marked[0], "").replace(/\s+/g, " ").trim(), due: marked[1]!.trim() };
 }

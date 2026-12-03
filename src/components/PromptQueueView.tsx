@@ -163,7 +163,7 @@ export function PromptQueueView() {
           )}
         </div>
         <div>
-          <button type="button" onClick={addCard} disabled={!prompt.trim() || bots.length === 0} className="ui-button ui-button-sm ui-button-primary">
+          <button type="button" onClick={addCard} disabled={!prompt.trim() || bots.length === 0} className="ui-button ui-button-sm">
             {t("promptQueue.add")}
           </button>
         </div>

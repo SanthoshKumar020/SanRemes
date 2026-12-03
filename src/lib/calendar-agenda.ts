@@ -21,7 +21,11 @@ export interface AgendaDay {
 }
 
 export async function fetchAgendaDay(request: typeof api = api): Promise<AgendaDay> {
-  return request<AgendaDay>("/api/calendar-agenda/today");
+  const day = await request<AgendaDay>("/api/calendar-agenda/today");
+  if (!day || typeof day !== "object" || !Array.isArray(day.events)) {
+    throw new Error("Google Calendar returned a reply the agenda could not read.");
+  }
+  return day;
 }
 
 export async function recordAgendaOutcome(

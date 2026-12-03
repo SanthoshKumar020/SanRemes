@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { agendaTimeLabel, type AgendaEvent } from "./calendar-agenda.ts";
+import { agendaTimeLabel, fetchAgendaDay, type AgendaDay, type AgendaEvent } from "./calendar-agenda.ts";
 
 const timed: AgendaEvent = {
   id: "evt-1",
@@ -22,5 +22,15 @@ describe("calendar-agenda lib", () => {
 
   it("labels a timed event with its local start time", () => {
     expect(agendaTimeLabel(timed)).toContain("4:00");
+  });
+
+  it("refuses a malformed agenda reply instead of crashing the view", async () => {
+    await expect(fetchAgendaDay(async () => ({ date: "2026-12-03" }) as unknown as AgendaDay)).rejects.toThrow(
+      "Google Calendar returned a reply the agenda could not read.",
+    );
+    await expect(fetchAgendaDay(async () => ({ date: "2026-12-03", events: [] }) as AgendaDay)).resolves.toEqual({
+      date: "2026-12-03",
+      events: [],
+    });
   });
 });
