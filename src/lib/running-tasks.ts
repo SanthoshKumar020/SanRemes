@@ -1,7 +1,7 @@
 import { api } from "@/state/store";
 import type { RunningTasksPayload } from "../../shared/running-tasks";
 
-export type { RunningTaskRow, RunningTasksPayload } from "../../shared/running-tasks";
+export type { RunningTaskRow, RunningTasksPayload, Waypoint } from "../../shared/running-tasks";
 
 type Request = <T>(path: string, init?: RequestInit) => Promise<T>;
 

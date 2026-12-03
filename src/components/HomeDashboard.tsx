@@ -19,6 +19,7 @@ import { PrebuiltSystemsGallery } from "./PrebuiltSystemsGallery";
 import { CompanySection } from "./company/CompanySection";
 import { CompanyWizard } from "./company/CompanyWizard";
 import { ActivityFeed } from "./ActivityFeed";
+import { WaypointStrip } from "./WaypointStrip";
 import { FirstWinCard, dismissFirstWin, firstWinDismissed } from "./FirstWinCard";
 import { RecommenderSection } from "./RecommenderSection";
 import { ResultsShelf } from "./ResultsShelf";
@@ -315,6 +316,8 @@ export function HomeDashboard() {
             </div>
           </section>
         )}
+
+        <WaypointStrip />
 
         <section data-home-section="flagship" aria-label={t("company.startCompany")} className="rounded-xl border border-hairline bg-card p-5">
           <h2 className="text-[17px] font-semibold leading-6 text-ink">{t("company.startCompany")}</h2>
