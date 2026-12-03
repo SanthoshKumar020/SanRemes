@@ -69,6 +69,31 @@ describe("ToolActivity in Power mode", () => {
   });
 });
 
+describe("ToolActivity status line", () => {
+  it("puts one plain sentence under a finished step", () => {
+    const html = render({ name: "Read", ok: true, input: "{}" });
+    expect(html).toContain("Read a file");
+    expect(html).toContain("This step is done.");
+  });
+
+  it("puts one plain sentence under a failed step", () => {
+    const html = render({ name: "Edit", ok: false, input: "{}" });
+    expect(html).toContain("Edit a file");
+    expect(html).toContain("This step did not finish.");
+  });
+
+  it("says what a live step is doing, under its label", () => {
+    const html = renderToStaticMarkup(createElement(ToolActivity, { tool: { name: "Bash", summary: "pnpm test", input: "pnpm test" }, live: true }));
+    expect(html).toContain("Run a command");
+    expect(html).toContain("Running the command…");
+  });
+
+  it("says a stalled step has no result to show", () => {
+    const html = render({ name: "Read", input: "{}" });
+    expect(html).toContain("This step has no result to show.");
+  });
+});
+
 describe("ActivityRun", () => {
   const steps = [
     { id: "a", at: 1, role: "bot" as const, kind: "activity" as const, tool: { name: "Bash", ok: true, summary: "ls" } },

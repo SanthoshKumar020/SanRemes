@@ -1,6 +1,30 @@
 import { describe, expect, it } from "vitest";
 import { setLocale } from "./i18n";
-import { toolStepLabel } from "./tool-step-label";
+import { toolStepLabel, toolStepStatusLine } from "./tool-step-label";
+
+describe("toolStepStatusLine", () => {
+  it("says what a running step is doing, in the step's own words", () => {
+    expect(toolStepStatusLine({ name: "Bash", summary: "pnpm test" }, true)).toBe("Running the command…");
+    expect(toolStepStatusLine({ name: "Read" }, true)).toBe("Reading the file…");
+    expect(toolStepStatusLine({ name: "Edit" }, true)).toBe("Saving the change…");
+    expect(toolStepStatusLine({ name: "WebSearch" }, true)).toBe("Searching the web…");
+    expect(toolStepStatusLine({ name: "mcp__omb__computer_batch" }, true)).toBe("Using the screen…");
+    expect(toolStepStatusLine({ name: "agent_browser_click" }, true)).toBe("Using the browser…");
+    expect(toolStepStatusLine({ name: "Think" }, true)).toBe("Thinking…");
+  });
+
+  it("falls back to one plain line for a step with its own wording", () => {
+    expect(toolStepStatusLine({ name: "mcp__agents__mcp_server", label: "Added MCP server linear" }, true)).toBe("Working on this step…");
+    expect(toolStepStatusLine({ name: "mcp__notes__query_database" }, true)).toBe("Working on this step…");
+  });
+
+  it("says what a finished or failed step came to, from its stored result", () => {
+    expect(toolStepStatusLine({ name: "Read", ok: true }, false)).toBe("This step is done.");
+    expect(toolStepStatusLine({ name: "Read", ok: false }, false)).toBe("This step did not finish.");
+    expect(toolStepStatusLine({ name: "Read" }, false)).toBe("This step has no result to show.");
+    expect(toolStepStatusLine({ name: "Read", ok: true }, true)).toBe("This step is done.");
+  });
+});
 
 describe("toolStepLabel", () => {
   it.each([
