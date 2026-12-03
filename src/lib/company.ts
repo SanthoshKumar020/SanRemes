@@ -72,6 +72,42 @@ export const COMPANY_PACKS: readonly CompanyPack[] = [
     ],
     firstMilestone: "First campaign draft, ready to review.",
   },
+  {
+    id: "student",
+    label: "Student",
+    blurb: "Gets the study done and the application sent.",
+    roles: [
+      { role: "Resume Reviewer", focus: "Reviews the resume and sharpens each line." },
+      { role: "Study Planner", focus: "Builds the study plan and the quizzes that check it." },
+      { role: "Research Assistant", focus: "Finds the sources and sums up what matters." },
+      { role: "Application Writer", focus: "Writes the cover letters and applications." },
+    ],
+    tools: [
+      tool("googledocs", "Google Docs", true),
+      tool("googledrive", "Google Drive", false),
+      tool("notion", "Notion", false),
+      tool("gmail", "Gmail", false),
+    ],
+    firstMilestone: "First resume draft reviewed and first study plan ready.",
+  },
+  {
+    id: "small-business",
+    label: "Small business",
+    blurb: "Keeps the shop running, from invoices to replies.",
+    roles: [
+      { role: "Invoicing", focus: "Writes the invoices and chases what is owed." },
+      { role: "Social Media", focus: "Writes the posts that bring customers in." },
+      { role: "Bookkeeping Assistant", focus: "Keeps the books straight and the numbers checked." },
+      { role: "Customer Support Writer", focus: "Answers customers clearly and kindly." },
+    ],
+    tools: [
+      tool("stripe", "Stripe", true),
+      tool("googlesheets", "Google Sheets", false),
+      tool("gmail", "Gmail", false),
+      tool("linkedin", "LinkedIn", false),
+    ],
+    firstMilestone: "First invoice sent and first week of posts ready.",
+  },
 ];
 
 export const companyPack = (id: CompanyPackId): CompanyPack => COMPANY_PACKS.find((pack) => pack.id === id)!;
@@ -80,6 +116,8 @@ const PACK_KEYWORDS: Readonly<Record<CompanyPackId, readonly string[]>> = {
   software: ["app", "software", "website", "web", "code", "saas", "api", "product", "platform", "build", "program", "tool"],
   data: ["data", "pipeline", "etl", "analytics", "dashboard", "warehouse", "sql", "report", "etl", "insights", "metrics", "database"],
   marketing: ["marketing", "campaign", "content", "social", "brand", "seo", "ads", "advertis", "launch", "audience", "growth", "promo"],
+  student: ["student", "study", "exam", "resume", "quiz", "research", "learn", "school", "college", "university", "homework", "course", "tutor", "class"],
+  "small-business": ["invoice", "shop", "store", "small", "business", "owner", "customer", "bookkeep", "billing", "payment", "receipt", "vendor", "retail", "social"],
 };
 
 function scorePack(goal: string, id: CompanyPackId): number {
@@ -88,7 +126,7 @@ function scorePack(goal: string, id: CompanyPackId): number {
 }
 
 /** The starter pack whose words the goal uses most, or null when the goal
- * matches none: the person then picks one of the three. */
+ * matches none: the person then picks one of the packs. */
 export function matchPack(goal: string): CompanyPackId | null {
   let best: CompanyPackId | null = null;
   let bestScore = 0;
@@ -127,11 +165,12 @@ const TOOL_ROLES: Readonly<Record<string, readonly string[]>> = {
   postgres: ["Data Engineer", "Analyst"],
   dbt: ["Data Engineer"],
   metabase: ["Analyst", "Data Engineer", "QA"],
-  googlesheets: ["Analyst", "Data Engineer"],
+  googlesheets: ["Analyst", "Data Engineer", "Bookkeeping Assistant", "Invoicing"],
   googleanalytics: ["Analyst", "Strategist"],
   searchconsole: ["Analyst", "Strategist"],
   linkedin: ["Strategist", "Copywriter"],
   canva: ["Designer", "Copywriter"],
+  stripe: ["Invoicing", "Bookkeeping Assistant"],
 };
 
 export function toolRoles(pack: CompanyPack, slug: string): string[] {
@@ -148,7 +187,8 @@ export function companySlug(name: string): string {
 }
 
 /** Whether the pack works in a folder at all: software and data teams write
- * code and pipelines there; marketing works in documents instead. */
+ * code and pipelines there; marketing, student and small-business teams work
+ * in documents instead. */
 export function workspaceFolderNeeded(packId: CompanyPackId): boolean {
   return packId === "software" || packId === "data";
 }
