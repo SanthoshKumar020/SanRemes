@@ -26,6 +26,7 @@ import { createReviewQueueRoutes } from "./review-queue.ts";
 import { createSavedTemplatesRoutes } from "./saved-templates.ts";
 import { createSessionModeRoutes } from "./session-mode.ts";
 import { createSessionReceiptRoutes } from "./session-receipts.ts";
+import { createSkillLayersRoutes } from "./skill-layers.ts";
 import { createStandingRoutes } from "./standing.ts";
 import { createTelegramNotifyRoutes } from "./telegram-notify.ts";
 
@@ -46,7 +47,7 @@ export interface RouteContext {
 export type RouteHandler = (ctx: RouteContext) => Promise<typeof PASS | void>;
 
 /** Modules with no wiring from index.ts are listed here; index.ts pushes the rest. */
-export const ROUTES: RouteHandler[] = [cloudSyncRoutes, ownMcpHttpRoutes, webPanelRoutes, announcementRoutes, createAdminEnterpriseRoutes(), createAgentCheckpointRoutes(), createAgentMixerRoutes(), createBotGoalsRoutes(), createCalendarAgendaRoutes(), createDecisionLedgerRoutes(), createDelegationGateRoutes(), createEtaRoutes(), createFleetControlRoutes(), createGovernanceRoutes(), createReviewQueueRoutes(), createSavedTemplatesRoutes(), createSessionModeRoutes(), createSessionReceiptRoutes(), createStandingRoutes(), createHeraldRoutes(), createLocalFirstRoutingRoutes(), createMemoryBridgeRoutes(), createModelSyncRoutes(), createNyxRoutes(), createPasskeyGateRoutes(), createTelegramNotifyRoutes()];
+export const ROUTES: RouteHandler[] = [cloudSyncRoutes, ownMcpHttpRoutes, webPanelRoutes, announcementRoutes, createAdminEnterpriseRoutes(), createAgentCheckpointRoutes(), createAgentMixerRoutes(), createBotGoalsRoutes(), createCalendarAgendaRoutes(), createDecisionLedgerRoutes(), createDelegationGateRoutes(), createEtaRoutes(), createFleetControlRoutes(), createGovernanceRoutes(), createReviewQueueRoutes(), createSavedTemplatesRoutes(), createSessionModeRoutes(), createSessionReceiptRoutes(), createSkillLayersRoutes(), createStandingRoutes(), createHeraldRoutes(), createLocalFirstRoutingRoutes(), createMemoryBridgeRoutes(), createModelSyncRoutes(), createNyxRoutes(), createPasskeyGateRoutes(), createTelegramNotifyRoutes()];
 
 /** True means stop routing. A handler that wrote a response but returned PASS still counts as answered. */
 export async function dispatchRoutes(routes: readonly RouteHandler[], ctx: RouteContext): Promise<boolean> {
