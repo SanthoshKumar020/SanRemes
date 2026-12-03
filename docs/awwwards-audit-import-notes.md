@@ -50,3 +50,48 @@ INP < 100ms, 60fps, 44px tap targets, WCAG contrast 4.5:1).
 - No live-browser run was possible here: the skill audits a fixture build
   through SanRemes's browser steps, which need a running app. The user must
   verify on his laptop by asking a bot to audit a site it just built.
+
+## Full import (user corrected pick 2 → 1, 2026-12-03)
+
+Branch `awwwards-audit-skill` continued. The audit skill stays as-is — it
+is the audit entry point. The full `awwwards` skill adds the 8-phase build
+method (concept → art direction → signature moment → build → craft →
+hardening → self-score → submission) from upstream `SKILL.md` plus
+references `02–13, 16–19`, adapted fresh under
+`skills/awwwards/references/` (same numbering as upstream). Phase 6 points
+at the existing `awwwards-audit` skill instead of duplicating the rubric,
+audit procedure or anti-patterns, so `01-scoring.md`, `14-anti-patterns.md`
+and `15-audit.md` are deliberately absent from the `awwwards` references
+directory (asserted in the test).
+
+### Adapted (full skill)
+
+| What | Notes |
+|---|---|
+| `awwwards` SKILL.md | 8 phases, scoring reality, non-negotiables, reference map, verification rule. Page probes go through the CDP evaluate surface (`server/browser/cdp/evaluate.ts`) via the browser steps. |
+| References 02–13, 16–19 | Concept, typography, color/layout, motion, stack, scroll, WebGL, transitions, interactions, performance, accessibility, responsive, submission, video, deepdive, scroll-scrub. The deepdive's evidence collection is public-web research (fetch page text, stack fingerprints); the fixture-only rule governs verification of the user's own app, not studying someone else's published site. The scroll-scrub segment pattern keeps its attribution to oso95/scroll-world (MIT). |
+| Starter template (`assets/templates/starter/`) | `index.html`, `main.js`, `styles.css` written fresh from the documented practices (tokens, single gsap ticker driving Lenis, real-progress skippable preloader, SplitText after `fonts.ready`, one reveal with already-in-view guard, reduced-motion safety net). Example copy and the "Northwind Studio" name are scaffolding and must be replaced; the templates README says so. Runs from CDN import maps for the fixture prototype; production installs via npm. |
+| Pre-flight checklist (`assets/checklists/pre-flight.md`) | Concept/design/motion/performance/accessibility/responsive/technical/submission boxes, rewritten from the references. |
+
+### Skipped
+
+| What | Why |
+|---|---|
+| Upstream `webgl-hero/gl.js` (DOM-synced WebGL layer) | A per-site layer (quads and shaders tuned to the concept), not a generic drop-in. Rewriting ~300 lines of Three.js fresh without a live WebGL run to verify it would ship unverified GPU code; the full pattern is documented in `references/08-webgl.md` and the layer is written per site from it. |
+| Upstream `references/inspiration/` cards (forms.md, microsoft-windows.md) | Analyses of specific sites, not doctrine. Adapting them would mean re-running the deep dive, which needs live-site access; the card format itself is documented in `references/18-deepdive.md` and new cards are written by running it. |
+| Duplicated audit content (01/14/15) | Lives in `awwwards-audit`; Phase 6 delegates to it. |
+
+### Verification (full skill)
+
+- `skills/awwwards-skills.test.ts` (manifest, frontmatter, discovery, slash
+  command, mount phrasing, all 8 phases present, Phase 6 delegates to
+  `awwwards-audit`, all 16 references present with no `chrome-devtools-axi`
+  or live example URL, no duplicated audit references, starter template
+  present and pointed at) run focused on this VM, plus
+  `server/skills-library.test.ts` and `shared/skill-validate.test.ts`
+  focused, and `oxlint --deny-warnings` clean on the new files.
+- `node --check` on the starter `main.js` (ESM) as a syntax check.
+- No live-browser run was possible here: the starter template is unrun, and
+  the skill's build-then-audit loop needs a running app on the user's
+  laptop. First real check: have a bot build a site from the starter in the
+  fixture and run `awwwards-audit` on it.
