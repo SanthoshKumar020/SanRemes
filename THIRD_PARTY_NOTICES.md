@@ -205,7 +205,28 @@ entry says so.
   `third_party/hyperframes/README.md`). Optional local video path: the
   CLI is resolved, never bundled, and the render-job builder plus the
   Local Video System are SanRemes's own TypeScript. Verified live
-  2026-11-30.
+  2026-11-30. The `hyperframes` skill adapts its router, deterministic
+  render contract and CLI loop in SanRemes's own words; no upstream file
+  is included unmodified.
+- **last30days-skill** — <https://github.com/mvanhorn/last30days-skill> —
+  MIT License — Copyright (c) 2026 Matt Van Horn — full text in
+  `third_party/last30days-skill/LICENSE`. The `last30days` skill adapts
+  its engagement-ranked multi-source research method and cited-brief
+  format in SanRemes's own words; the 127-file Python engine is not
+  vendored and no upstream file is included unmodified.
+- **instagram-agent-skill** — <https://github.com/Jakeschincariol/instagram-agent-skill> —
+  MIT License — Copyright (c) 2026 Jake Schincariol — full text in
+  `third_party/instagram-agent-skill/LICENSE`. The `instagram-agent`
+  skill adapts its 13-lane Instagram pack (hook formulas, viral ranking,
+  caption cut, profile rubric, humanizer, DM and repurpose lanes) in
+  SanRemes's own words; its small Python scripts are ported fresh, and
+  no upstream file is included unmodified.
+- **humanizer** — <https://github.com/blader/humanizer> —
+  MIT License — Copyright (c) 2025 Siqi Chen — full text in
+  `third_party/humanizer/LICENSE`. The `humanizer` skill adapts its
+  26-pattern method (from Wikipedia's Signs of AI writing), voice
+  matching and 0–10 scoring in SanRemes's own words; no upstream file
+  is included unmodified.
 - **OpenWhispr** — <https://github.com/OpenWhispr/openwhispr> — MIT —
   Copyright (c) 2025 OpenWhispr. Dictation patterns only, studied from its
   public docs and repository: a global hotkey that dictates into any app,
