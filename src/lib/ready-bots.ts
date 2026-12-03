@@ -3,6 +3,7 @@ import type { MascotBodyId } from "../../shared/mascot-bodies";
 import type { SanRemesColor, ModelSelection } from "../../shared/wire";
 import { t, tFromServer } from "@/lib/i18n";
 import { AGENCY_READY_BOTS, agencyBotManifest, type AgencyDivision } from "./agency-bots/index.ts";
+import { BOTDIRECTORY_READY_BOTS } from "./botdirectory-bots.ts";
 
 export type ReadyBotCategory = "everyday" | "work" | "writing" | "design" | "sales" | "personal";
 
@@ -41,6 +42,7 @@ const paused = (name: string, prompt: string, time: string, weekdays: number[]):
 
 export const READY_BOTS: ReadyBot[] = [
   ...AGENCY_READY_BOTS,
+  ...BOTDIRECTORY_READY_BOTS,
   {
     id: "assistant",
     category: "everyday",
