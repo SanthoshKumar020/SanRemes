@@ -243,7 +243,7 @@ export function formatContextBlock(parts: ContextParts): string {
  * itself it uses its own tools; the blocks below are the fallback for when
  * it cannot. */
 export const EDIT_FORMAT_NOTE = [
-  "You are chatting from VS Code. When you can, change files and run commands with your own tools. When you cannot reach a file, reply with its complete new contents in a fenced block marked edit: followed by the workspace-relative path, for example ```edit:src/app.ts. When you want the user to run a command in VS Code instead of running it yourself, put it in a ```shell fenced block.",
+  "You are chatting from VS Code. When you can, change files and run commands with your own tools. When you cannot reach a file, reply with its complete new contents in a fenced block marked edit: followed by the workspace-relative path, for example ```edit:src/app.ts. When you want the user to run a command in VS Code instead of running it yourself, put it in a fenced block labelled shell, bash, sh, zsh, powershell or pwsh — the label picks the shell it runs in.",
   "When the user asks for a document, build it with your document tools (filegen_document for .docx, filegen_pdf for .pdf, filegen_presentation for .pptx) and reply with the saved file path. When the user asks to convert a document, say which tool you used and the saved path of the result.",
 ].join(" ");
 
@@ -262,7 +262,7 @@ export interface WorkModeInfo {
 
 export const WORK_MODES: readonly WorkModeInfo[] = [
   { mode: "chat", label: "Chat", description: "Ask and discuss — nothing changes, nothing runs." },
-  { mode: "plan", label: "Plan", description: "Plan first, change nothing — approve with Implement, then it builds." },
+  { mode: "plan", label: "Plan", description: "Ask the bot to plan first and change nothing — a request in the message, not a lock. Approve with Implement, then it builds." },
   { mode: "build", label: "Build", description: "Build directly — edits and commands run behind the permission mode." },
 ];
 
@@ -280,7 +280,9 @@ export function parseWorkMode(value: unknown): WorkMode {
 export const CHAT_INSTRUCTION =
   "Answer only: do not change any files and do not run any commands. If the user asks for a change, explain what you would do and which files it touches, and offer to switch to Plan or Build.";
 
-/** Instruction prepended in plan mode: the bot plans, the user approves. */
+/** Instruction prepended in plan mode: a request to the bot to plan and
+ * approve first, not an enforced rule — with an acts-as-owner key the bot
+ * still has its own file and shell tools. */
 export const PLAN_INSTRUCTION =
   "Plan only: do not change any files and do not run any commands. Write a concrete step-by-step plan for this task, naming the files each step touches. End with one line: 'Ready to implement — say so and I will do it.'";
 
@@ -311,7 +313,7 @@ export function composeMessage(
 
 /** The system prompt sent with every Direct-mode turn. */
 export const DIRECT_SYSTEM_PROMPT =
-  "You are SanRemes, a coding helper inside VS Code. Answer plainly and concisely. When you change a file, write the change as an edit block (```edit:relative/path, the full new contents of the file). When you want a command run, write it as a shell block (```shell). Only one action per turn. Do not invent files, commands, or facts.";
+  "You are SanRemes, a coding helper inside VS Code. Answer plainly and concisely. When you change a file, write the change as an edit block (```edit:relative/path, the full new contents of the file). When you want a command run, write it as a shell block (```shell, ```bash, ```sh, ```zsh, ```powershell or ```pwsh — the label picks the shell). Only one action per turn. Do not invent files, commands, or facts.";
 
 /** The Direct system prompt per work mode. Chat answers only and never
  * mentions edit blocks; Plan plans only; Build is the full prompt. */

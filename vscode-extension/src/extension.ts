@@ -112,7 +112,7 @@ import {
   pdfToDocxBytes,
   type DocKind,
 } from "./documents";
-import { isSafeRelativePath, parseEditBlocks, parseShellBlocks } from "./edits";
+import { isSafeRelativePath, parseEditBlocks, parseShellActionData, parseShellBlocks, shellActionData, type ShellLanguage } from "./edits";
 import {
   createFeedbackState,
   feedbackStopNote,
@@ -147,6 +147,7 @@ import {
   setActiveStep,
 } from "./planDocs";
 import { loadRules } from "./rules";
+import { shellInvocation } from "./shellRun";
 import { SessionStore, sessionTitle, type ChatEntry } from "./sessions";
 import { HandoffStore, createHandoff, handoffToBotPrompt, type HandoffNote } from "./sharedMemory";
 import { parseSlash, slashHelp } from "./slash";
@@ -218,7 +219,7 @@ interface Action {
   data?: string;
 }
 
-type Entry = ChatEntry & { actions?: Action[] };
+type Entry = ChatEntry & { id?: string; actions?: Action[] };
 
 interface StoredCheckpoint {
   folder: string;
@@ -319,6 +320,13 @@ class ChatProvider implements vscode.WebviewViewProvider {
    * never fed back. */
   private lastTerminalOutput = "";
   private lastTerminalExitCode: number | null = null;
+  /** Sequence for panel entry ids, so a running command's entry can be
+   * updated in place as its output streams in. */
+  private entrySeq = 0;
+  /** The one SanRemes terminal, reused across Runs so cd and variables
+   * carry over; recreated when it is closed or the shell changes. */
+  private sanremesTerminal: vscode.Terminal | undefined;
+  private sanremesTerminalKey = "";
   private feedback: FeedbackLoopState = createFeedbackState();
   /** Workspace rules + skills block, appended to the system prompt. */
   private rulesBlock = "";
@@ -569,7 +577,7 @@ class ChatProvider implements vscode.WebviewViewProvider {
       this.append(
         "notice",
         mode === "full"
-          ? `Full control on: edits and commands now run without asking. Dangerous commands still ask, and every change is checkpointed — Undo and Rewind still work. ${info.description}`
+          ? `Full control on: the panel's own edits and commands now run without asking. Dangerous commands still ask, and every change is checkpointed — Undo and Rewind still work. The bot's own tools still follow its approval mode in the desktop app. ${info.description}`
           : `Permission mode: ${info.label}. ${info.description}`,
       );
     }
@@ -583,7 +591,7 @@ class ChatProvider implements vscode.WebviewViewProvider {
         detail: entry.description,
         mode: entry.mode,
       })),
-      { placeHolder: "Permission mode — what the panel may do without asking" },
+      { placeHolder: "Panel permission mode — what the panel's own Apply and Run buttons may do without asking" },
     );
     if (!picked) return;
     await this.setPermissionMode(picked.mode, true);
@@ -994,13 +1002,30 @@ class ChatProvider implements vscode.WebviewViewProvider {
     this.post({ type: "setBusy", busy });
   }
 
-  private append(role: Entry["role"], text: string, actions?: Action[]): void {
-    const entry: Entry = { role, text };
+  private append(role: Entry["role"], text: string, actions?: Action[]): string {
+    const id = `entry-${++this.entrySeq}`;
+    const entry: Entry = { id, role, text };
     if (actions && actions.length > 0) entry.actions = actions;
     this.entries.push(entry);
     this.registerActionHandlers(entry);
-    this.post({ type: "append", role, text, actions: entry.actions });
+    this.post({ type: "append", id, role, text, actions: entry.actions });
     this.postTokenMeter();
+    return id;
+  }
+
+  /** Rewrites a live entry's text (and actions) in place, for a running
+   * command whose output streams in. A no-op for an entry that is gone. */
+  private updateEntry(id: string, text: string, actions?: Action[]): void {
+    const entry = this.entries.find((candidate) => candidate.id === id);
+    if (!entry) return;
+    entry.text = text;
+    if (actions && actions.length > 0) {
+      entry.actions = actions;
+      this.registerActionHandlers(entry);
+    } else {
+      delete entry.actions;
+    }
+    this.post({ type: "updateEntry", id, text, actions: entry.actions });
   }
 
   private registerActionHandlers(entry: Entry): void {
@@ -1026,7 +1051,8 @@ class ChatProvider implements vscode.WebviewViewProvider {
       return () => this.rewindTurn(rest.join(":"));
     }
     if (kind === "run") {
-      return () => this.runShellCommand(action.data ?? "");
+      const block = parseShellActionData(action.data ?? "");
+      return () => this.runShellCommand(block.command, block.language);
     }
     if (kind === "apply") {
       return () => this.applyEdit(action.data ?? "");
@@ -2164,14 +2190,14 @@ class ChatProvider implements vscode.WebviewViewProvider {
       const firstLine = block.command.split("\n")[0];
       const label = `Run: ${firstLine.length > 40 ? `${firstLine.slice(0, 37)}…` : firstLine}`;
       if (this.workMode === "build" && modeAllowsShell(this.permissionMode) && !isDestructiveShell(block.command)) {
-        await this.runShellCommand(block.command);
+        await this.runShellCommand(block.command, block.language);
         autoNotes.push(`Ran automatically (${permissionModeInfo(this.permissionMode).label}): ${firstLine}`);
         void this.auditLog.append(
           createAuditEntry({ action: "shell-run", command: block.command, permissionMode: this.permissionMode, threadId: this.threadId, botId: this.sessionTag() }),
         );
       } else if (this.workMode !== "chat") {
         if (this.workMode === "build" && modeAllowsShell(this.permissionMode)) autoNotes.push(`Still asking, even in Full control — this command deletes or reformats: ${firstLine}`);
-        actions.push({ id: `run:${turnId}-${index}`, label, data: block.command });
+        actions.push({ id: `run:${turnId}-${index}`, label, data: shellActionData(block) });
       }
     }
     // Documents the bot says it generated, so the person can open them
@@ -2368,13 +2394,31 @@ class ChatProvider implements vscode.WebviewViewProvider {
     }
   }
 
-  private async runShellCommand(command: string): Promise<void> {
+  /** One SanRemes terminal per working folder and shell, reused across Runs
+   * so cd and variables carry over. A terminal the user closed, or one for
+   * a different folder or shell, is replaced. */
+  private terminalFor(key: string, cwd: string, shellPath: string | undefined): vscode.Terminal {
+    const reuseKey = `${cwd}::${key}`;
+    const existing = this.sanremesTerminal;
+    if (existing && this.sanremesTerminalKey === reuseKey && vscode.window.terminals.includes(existing)) return existing;
+    const terminal = vscode.window.createTerminal({
+      name: "SanRemes",
+      cwd,
+      ...(shellPath ? { shellPath } : {}),
+    });
+    this.sanremesTerminal = terminal;
+    this.sanremesTerminalKey = reuseKey;
+    return terminal;
+  }
+
+  private async runShellCommand(command: string, language: ShellLanguage = "shell"): Promise<void> {
     const trimmed = command.trim();
     if (!trimmed) return;
     const folders = this.workspaceFolders();
     const cwd = folders.length > 0 ? folders[0].uri.fsPath : os.homedir();
     const id = crypto.randomBytes(6).toString("hex");
-    const scriptFile = path.join(os.tmpdir(), `sanremes-cmd-${id}${process.platform === "win32" ? ".ps1" : ".sh"}`);
+    const invocation = shellInvocation(language, process.platform);
+    const scriptFile = path.join(os.tmpdir(), `sanremes-cmd-${id}${invocation.scriptExtension}`);
     const logFile = path.join(os.tmpdir(), `sanremes-cmd-${id}.log`);
     try {
       fs.writeFileSync(scriptFile, trimmed, "utf8");
@@ -2382,19 +2426,11 @@ class ChatProvider implements vscode.WebviewViewProvider {
       this.append("error", `Could not stage the command: ${error instanceof Error ? error.message : "unknown error"}`);
       return;
     }
-    const terminal = vscode.window.createTerminal({
-      name: "SanRemes",
-      cwd,
-      ...(process.platform === "win32" ? { shellPath: "powershell.exe" } : {}),
-    });
+    const terminal = this.terminalFor(invocation.terminalKey, cwd, invocation.shellPath);
     terminal.show();
-    if (process.platform === "win32") {
-      terminal.sendText(`powershell -NoProfile -ExecutionPolicy Bypass -File "${scriptFile}" *> "${logFile}"; "SANREMES_EXIT:$LASTEXITCODE" | Out-File -Append "${logFile}"`);
-    } else {
-      terminal.sendText(`bash "${scriptFile}" > "${logFile}" 2>&1; echo "SANREMES_EXIT:$?" >> "${logFile}"`);
-    }
-    this.append("notice", `Running in the SanRemes terminal:\n${trimmed}`);
-    const started = Date.now();
+    terminal.sendText(invocation.line(scriptFile, logFile));
+    const entryId = this.append("notice", `Running in the SanRemes terminal:\n${trimmed}`);
+    let shown = "";
     const timer = setInterval(() => {
       let content: string | null = null;
       try {
@@ -2402,11 +2438,14 @@ class ChatProvider implements vscode.WebviewViewProvider {
       } catch {
         content = null;
       }
-      const marker = content?.match(/SANREMES_EXIT:(-?\d+)\s*$/m);
-      if (marker && content) {
+      // Only the tail is ever shown, so read no more than that plus the
+      // exit marker: a runaway command must not grow this poll's work.
+      const tail = content?.slice(-(MAX_COMMAND_OUTPUT_CHARS + 1_024)) ?? null;
+      const marker = tail?.match(/SANREMES_EXIT:(-?\d+)\s*$/m);
+      if (marker && tail) {
         clearInterval(timer);
         const exitCode = Number(marker[1]);
-        const output = content
+        const output = tail
           .slice(0, marker.index)
           .replace(/\r\n/g, "\n")
           .trim()
@@ -2414,7 +2453,7 @@ class ChatProvider implements vscode.WebviewViewProvider {
         this.lastTerminalOutput = output;
         this.lastTerminalExitCode = exitCode;
         const lines = [`Command finished (exit ${exitCode}):`, output || "(no output)"].join("\n");
-        this.append("notice", lines, [
+        this.updateEntry(entryId, lines, [
           { id: `send-output:${id}`, label: "Send output to bot", data: `Command output (exit ${exitCode}):\n${output}` },
         ]);
         void this.saveSession();
@@ -2426,9 +2465,16 @@ class ChatProvider implements vscode.WebviewViewProvider {
         }
         return;
       }
-      if (Date.now() - started > 5 * 60_000) {
+      if (tail) {
+        const output = tail.replace(/\r\n/g, "\n").trim().slice(-MAX_COMMAND_OUTPUT_CHARS);
+        if (output !== shown) {
+          shown = output;
+          this.updateEntry(entryId, `Running in the SanRemes terminal:\n${trimmed}\n\n${output}`);
+        }
+      }
+      if (!vscode.window.terminals.includes(terminal)) {
         clearInterval(timer);
-        this.append("notice", "Still running after 5 minutes — check the SanRemes terminal. Its output is not captured once it finishes.");
+        this.updateEntry(entryId, `The SanRemes terminal was closed before this command finished:\n${trimmed}`);
       }
     }, 250);
   }

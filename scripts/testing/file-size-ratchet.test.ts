@@ -19,6 +19,7 @@ const LINES: Record<string, number> = {
   "server/index.ts": 14888,
   "src/state/store.tsx": 3252,
   "electron/main.mjs": 2705,
+  "electron/cloud-account.mjs": 1003, // the empty-Cloud default's guards, and the state's site field
   "server/store.ts": 2256,
   "src/components/Sidebar.tsx": 1657,
   "server/drivers/claude.ts": 2016,

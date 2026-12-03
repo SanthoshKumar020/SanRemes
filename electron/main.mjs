@@ -66,7 +66,7 @@ import { createComputerSharing, isHomeFolder, validateSharedFolders } from "./co
 import { createHostScreenLease } from "./host-screen-lease.mjs";
 import { acquireDataDirLease } from "./data-dir-lease.mjs";
 import { reviveAfterFailedSwitch, switchLocalEnvironment } from "./environment-switch.mjs";
-import { createManagedDesktopClient, createManagedDesktopRelay, createManagedDesktopStore } from "./managed-desktop.mjs";
+import { createManagedDesktopClient, createManagedDesktopRelay, createManagedDesktopStore, managedAdminOrigin } from "./managed-desktop.mjs";
 import { CHECKOUT_SOURCES, cloudMenuSublabel, cloudTarget, createCloudAccountClient as cloudAccountClient, createCloudAccountStore } from "./cloud-account.mjs";
 import { installCloudPlanIpc } from "./cloud-plan-ipc.mjs";
 import { cloudLinkOpensSheet, colorDotIcons, createCloudLook, createCloudReadyNotice, installCloudBuy, lookFile } from "./cloud-buy.mjs"; import { unreadBadgeIcon } from "./color-dot.mjs";
@@ -603,7 +603,7 @@ function ensureManagedDesktop() {
     log: message => slog(message),
   });
   managedDesktop = createManagedDesktopClient({
-    store, platform: process.platform, deviceName: os.hostname().slice(0, 100) || "My computer",
+    store, platform: process.platform, deviceName: os.hostname().slice(0, 100) || "My computer", portalOrigin: managedAdminOrigin(process.env),
     applyConnection: connection => managedDesktopRelay.send(serverProc, connection),
     applyPolicy: policy => managedDesktopRelay.sendPolicy(serverProc, policy),
     migrateIdentity: identity => managedDesktopRelay.sendIdentity(serverProc, identity),
@@ -1565,7 +1565,7 @@ async function forgetEnvironment(id, purge = false, confirmed = false) {
   }
   sharingController().forget(env);
   remoteMicrophoneRefused.delete(env.origin);
-  const wasActive = environmentsState.activeId === id;
+  const wasActive = environmentsState.activeId === id; let purgeSkipped = false;
   if (purge === true && env.kind === "local") {
     // Never rm -rf "This computer"'s dir; the entry stays until the delete has actually happened.
     if (localSwitchInFlight) return { ok: false, error: "busy" };
@@ -1584,12 +1584,12 @@ async function forgetEnvironment(id, purge = false, confirmed = false) {
         return { ok: false, error: "purge" };
       }
     } else {
-      slog(`forget environment: purge skipped for ${env.dataDir}`);
+      slog(`forget environment: purge skipped for ${env.dataDir}`); purgeSkipped = true;
     }
   }
   persistEnvironments(withoutEnvironment(environmentsState, id)); if (env.kind !== "local") void ownHome?.kick().catch((error) => slog(`own home: ${error?.message ?? error}`));
   if (wasActive) navigateMainWindow(activeOrigin());
-  if (!env.origin) return { ok: true };
+  if (!env.origin) return purgeSkipped ? { ok: true, purge: "skipped", path: env.dataDir } : { ok: true };
   try {
     // Revoke the session on the server while the cookie is still here.
     const response = await session.defaultSession.fetch(`${env.origin}/api/auth/logout`, { method: "POST", credentials: "include", headers: { origin: env.origin }, signal: AbortSignal.timeout(5_000) });

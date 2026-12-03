@@ -78,6 +78,9 @@ export function createSidebarSectionRoutes(deps: SidebarSectionRouteDeps): Route
       if (name.length > 60) {
         return json(res, 400, { error: "name must be at most 60 characters" });
       }
+      if (name && store.sections.some(section => section.toLowerCase() === name.toLowerCase())) {
+        return json(res, 409, userError("serverError.department.duplicate"));
+      }
       const botIds = [...new Set(parsed.data.botIds)];
       if (!name && !botIds.length) return json(res, 400, { error: "Department name is required" });
       for (const botId of botIds) {

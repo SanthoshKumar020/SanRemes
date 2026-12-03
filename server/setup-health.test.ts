@@ -14,13 +14,13 @@ const report = (ids: string[]): DoctorReport => ({
 });
 
 describe("groupSetupHealth", () => {
-  it("groups the doctor's nine checks into server, AI key and apps", () => {
+  it("groups the doctor's eleven checks into server, AI key and apps", () => {
     const groups = groupSetupHealth(report([
-      "data-format", "lease", "folders", "registry", "temp-files", "engine-runs", "messages-db", "secret-modes", "settings-file",
+      "data-format", "lease", "folders", "registry", "temp-files", "engine-runs", "messages-db", "secret-modes", "settings-file", "provider", "tools",
     ]));
     expect(groups.map((group) => [group.id, group.checks.map((result) => result.id)])).toEqual([
       ["server", ["data-format", "lease", "folders", "temp-files", "messages-db", "settings-file"]],
-      ["ai-key", ["engine-runs", "secret-modes"]],
+      ["ai-key", ["engine-runs", "secret-modes", "provider", "tools"]],
       ["apps", ["registry"]],
     ]);
   });

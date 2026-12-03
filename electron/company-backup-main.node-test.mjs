@@ -7,6 +7,7 @@ import localOrigin from "./local-origin.cjs";
 import environments from "./environments.cjs";
 import { randomUUID } from "node:crypto";
 import { createCompanyBackupSchedule } from "./company-backup-schedule.mjs";
+import { managedAdminOrigin } from "./managed-desktop.mjs";
 
 // Production main functions without importing Electron main (which would start the app); all IO is synthetic.
 // Windows checkouts can have CRLF line endings; the source checks below match "\n".
@@ -58,6 +59,7 @@ function fixture() {
       return store;
     },
     createManagedDesktopClient: options => { f.onState = options.onState; f.clientOptions = options; return client; },
+    managedAdminOrigin,
     tailnetShare: { recheck: () => { f.tailnetRechecks = (f.tailnetRechecks ?? 0) + 1; } },
     createOrgLibrary: options => { f.libraryOptions = options; return f.library; },
     managedDesktopRelay: { sendLibrary: async (proc, library) => { f.librarySent.push({ proc, library }); } },

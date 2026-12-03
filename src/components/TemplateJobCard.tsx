@@ -1,8 +1,9 @@
 import { useRef, useState } from "react";
-import { Check, Circle, Download, FileUp, FolderUp, Link2, Minus, Pencil, Users, X } from "lucide-react";
+import { Check, Circle, Copy, Download, FileUp, FolderUp, Link2, Minus, Pencil, Users, X } from "lucide-react";
 
 import { SanRemesAvatar } from "@/components/Avatar";
 import { fileAttachmentFromFile, type FileAttachment } from "@/lib/composer-attachments";
+import { useCopyFeedback } from "@/lib/copy-text";
 import { t } from "@/lib/i18n";
 import type { OutcomeTemplate, TemplateInput } from "@/lib/outcome-templates";
 import { readyBot } from "@/lib/ready-bots";
@@ -74,7 +75,7 @@ function statusIcon(status: InputStatus) {
 /** One complete job: its checklist (what it needs, what it does, what you get), the action that collects
  * each input right on the card, and a Start button that stays shut until the required inputs are in — or
  * the person explicitly starts without them, with the gap named in the opening message. */
-export function TemplateJobCard({ template, freshBot, onStarted, onDelete, onSaveEdit, onEdit, onExport, primary }: {
+export function TemplateJobCard({ template, freshBot, onStarted, onDelete, onSaveEdit, onEdit, onExport, shareText, primary }: {
   template: OutcomeTemplate;
   freshBot?: boolean;
   onStarted?: (started: StartedOutcome) => void;
@@ -85,6 +86,8 @@ export function TemplateJobCard({ template, freshBot, onStarted, onDelete, onSav
   /** A saved template's edit and file-share actions: only saved templates carry them. */
   onEdit?: () => void;
   onExport?: () => void;
+  /** A saved template's share text: its `.sanremes-template.json` content, copied for someone else to import. */
+  shareText?: string;
   primary?: boolean;
 }) {
   const { state, dispatch } = useStore();
@@ -101,6 +104,12 @@ export function TemplateJobCard({ template, freshBot, onStarted, onDelete, onSav
   const [editing, setEditing] = useState(false);
   const [editName, setEditName] = useState("");
   const [editFirstTask, setEditFirstTask] = useState("");
+  const { state: copyState, copy } = useCopyFeedback(shareText ?? "");
+  const copyLabel = copyState === "copied"
+    ? t("savedTemplates.copied")
+    : copyState === "failed"
+      ? t("savedTemplates.copyFailed")
+      : t("savedTemplates.copy");
 
   const openEdit = () => {
     setEditName(template.name);
@@ -310,6 +319,12 @@ export function TemplateJobCard({ template, freshBot, onStarted, onDelete, onSav
           <button type="button" onClick={onExport} aria-label={t("savedTemplates.export")} title={t("savedTemplates.export")}
             className="flex size-7 shrink-0 items-center justify-center rounded-full text-ink-secondary transition-colors hover:bg-ink/[0.06] hover:text-ink">
             <Download size={14} aria-hidden="true" />
+          </button>
+        )}
+        {shareText !== undefined && (
+          <button type="button" onClick={copy} aria-label={copyState === "idle" ? t("savedTemplates.copy") : copyLabel} title={copyLabel}
+            className="flex size-7 shrink-0 items-center justify-center rounded-full text-ink-secondary transition-colors hover:bg-ink/[0.06] hover:text-ink">
+            {copyState === "copied" ? <Check size={14} aria-hidden="true" /> : <Copy size={14} aria-hidden="true" />}
           </button>
         )}
         {onDelete && (

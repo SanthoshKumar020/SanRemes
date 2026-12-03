@@ -45,10 +45,13 @@ Only the bot default changes, for new threads and group work. Existing
 threads retain their models, approval levels and allowlists, including legacy
 threads that previously inherited defaults. A provider incompatible with the
 current permission level cancels the entire proposal; setup never silently
-downgrades or elevates execution permissions. New specialists use Ask and
-start with connected apps disabled. Existing peer allowlists remain in force.
+downgrades or elevates execution permissions. A new specialist runs at the
+approval level the plan sets, or the workspace's default when it sets none,
+and starts with the Chief's connected apps. Existing peer allowlists remain in force.
 
 Leadership setup accepts `fields.chiefOfStaff` for new or existing bots. Test promotion in an authorized team, explicit replacement in one batch, denial, a conflicting or newly elected Chief, peer restrictions and loss of scope while the card is open. A demotion removes additional managed-team grants; a promotion does not copy the requesting Chief's grants. Verify reload and a failed `bots.json` write leave roles, grants, and the receipt consistent. `list_team_setup` includes current Chief assignments.
+
+A setup may also carry a department's goal, shared instructions, memory seed and new-bot folder in `sections`: the goal opens the department's shared instructions, the folder is the default each new bot there starts in, and all of it is shown on the review card and applied to the section on acceptance. The instructions and memory dialogs stay the place to change them afterwards. A section's shared instructions are pinned at proposal time, so a change since cancels the setup like a changed bot field; a memory seed that duplicates an accepted fact is refused at proposal time.
 
 For deletion, ask separately:
 

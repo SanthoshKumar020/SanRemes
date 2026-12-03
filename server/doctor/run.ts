@@ -12,16 +12,18 @@ import { engineRunsCheck } from "./checks/engine-runs.ts";
 import { foldersCheck } from "./checks/folders.ts";
 import { leaseCheck } from "./checks/lease.ts";
 import { messagesDbCheck } from "./checks/messages-db.ts";
+import { providerCheck } from "./checks/provider.ts";
 import { registryCheck } from "./checks/registry.ts";
 import { secretModesCheck } from "./checks/secret-modes.ts";
 import { settingsFileCheck } from "./checks/settings-file.ts";
 import { tempFilesCheck } from "./checks/temp-files.ts";
+import { toolsCheck } from "./checks/tools.ts";
 import { pidAlive } from "./files.ts";
 import type { CheckResult, DoctorCheck, DoctorContext, DoctorReport, Finding } from "./types.ts";
 
 /** In this order: the registry looks at temp files before they are moved aside, since one may be its only whole copy. */
 export function defaultChecks(): DoctorCheck[] {
-  return [dataFormatCheck(), leaseCheck(), foldersCheck(), registryCheck(), tempFilesCheck(), engineRunsCheck(), messagesDbCheck(), secretModesCheck(), settingsFileCheck()];
+  return [dataFormatCheck(), leaseCheck(), foldersCheck(), registryCheck(), tempFilesCheck(), engineRunsCheck(), messagesDbCheck(), secretModesCheck(), settingsFileCheck(), providerCheck(), toolsCheck()];
 }
 
 export interface RunDoctorOptions {

@@ -20,17 +20,17 @@ export const PERMISSION_MODES: readonly PermissionModeInfo[] = [
   {
     mode: "ask",
     label: "Ask",
-    description: "Every edit and every command asks first, with an Apply or Run button.",
+    description: "Every edit and command the panel applies asks first, with an Apply or Run button. The bot's own tools follow its approval mode in the desktop app.",
   },
   {
     mode: "always",
     label: "Always allow",
-    description: "File edits apply themselves; commands still ask. Everything is checkpointed and undoable.",
+    description: "File edits the panel applies apply themselves; commands still ask. Everything is checkpointed and undoable. The bot's own tools follow its approval mode in the desktop app.",
   },
   {
     mode: "full",
     label: "Full control",
-    description: "Edits and commands run without asking. Dangerous commands still ask. Use only in a folder you can afford to rebuild.",
+    description: "Edits and commands the panel runs run without asking. Dangerous commands still ask. Use only in a folder you can afford to rebuild. The bot's own tools still follow its approval mode in the desktop app.",
   },
 ];
 
@@ -55,18 +55,45 @@ export function modeAllowsShell(mode: PermissionMode): boolean {
 }
 
 /** Commands that ask in every mode, even Full control: the ones that delete
- * or reformat storage, kill the machine, or rewrite shell startup files.
- * Matched on the command's words, not on flags, so `rm -rf /` and
- * `rm -rf .` are both caught and `rm file.txt` is not. */
+ * or reformat storage, kill the machine, rewrite shell startup files, or
+ * destroy data through a tool (git, docker, kubectl, terraform, SQL).
+ * Matched on the command's words and flags, not on paths, so `rm -rf /` and
+ * `rm -rf .` are both caught and `rm file.txt` is not. A match only asks
+ * first; it never blocks. */
 const DESTRUCTIVE_WORDS: readonly RegExp[] = [
   /\brm\s+[^|;&\n]*-[a-z]*r[a-z]*\b/i,
   /\b(format|mkfs|fdisk|diskpart)\b/i,
-  /\b(del|rmdir)\s+\/[sq]\b/i,
+  /\b(del|rmdir|rd)\s+\/[sq]\b/i,
   /\b(shutdown|reboot|halt|poweroff)\b/i,
   /\b(chmod|chown)\s+.*\s(\/|\/etc|\/usr|\/var)\b/i,
-  />\s*~\/(?:\.bashrc|\.zshrc|\.profile)\b/,
-  /\bgit\s+(push\s+--force|reset\s+--hard|clean\s+-[a-z]*f)\b/i,
+  // A bare `>` truncates the file it names; `>>` appends, `2>&1` only
+  // redirects a stream and `> /dev/null` discards, so none of those is caught.
+  // The `>` must not follow another `>`, or the second half of `>>` would match.
+  /(?:^|[^>])\d?>(?!>)\s*(?!&)(?!\/dev\/null\b)\S/,
+  // Git: force push (`-f`, `--force`, `+ref`), hard reset, force clean in
+  // any flag order (`-fd` as well as `-df`), discarding checkout/restore,
+  // force branch delete.
+  /\bgit\s+push\b[^|;&\n]*?(--force|\s-[a-z]*f\b|\s\+)/i,
+  /\bgit\s+reset\s+--hard\b/i,
+  /\bgit\s+clean\b[^|;&\n]*?(--force|-[a-z]*f[a-z]*\b)/i,
+  /\bgit\s+(checkout|restore)\s+--(\s|$)/i,
+  /\bgit\s+(checkout|restore)\s+\.(\/\S*)?(\s|$)/i,
+  // No /i here: -D force-deletes, -d refuses unmerged branches.
+  /\bgit\s+branch\s+-[a-z]*D\b/,
+  // PowerShell: Remove-Item that recurses or forces; `rd` is covered above.
+  /\bremove-item\b[^|;&\n]*?-(recurse|force)\b/i,
+  /\bfind\b[^|;&\n]*-delete\b/i,
+  /\bdd\b[^|;&\n]*\bof=\S+/i,
+  // Piping a download (or anything) straight into a shell.
+  /\|\s*(sudo\s+)?(sh|bash|zsh|powershell|pwsh|cmd|iex|invoke-expression)\b/i,
+  /\bdocker\s+(system|volume)\s+prune\b/i,
+  /\bkubectl\s+delete\b/i,
+  /\b(terraform|tofu)\s+destroy\b/i,
+  /\b(terraform|tofu)\s+apply\b[^|;&\n]*-destroy\b/i,
+  /\bshred\b/i,
   /\b(drop\s+database|drop\s+table)\b/i,
+  /\bdelete\s+from\b/i,
+  /\btruncate\b/i,
 ];
 
 export function isDestructiveShell(command: string): boolean {

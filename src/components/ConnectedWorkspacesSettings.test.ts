@@ -11,8 +11,6 @@ vi.mock("react", async original => ({ ...await original<typeof import("react")>(
 }));
 const config = vi.hoisted(() => ({ value: {} as Record<string, unknown> }));
 vi.mock("@/state/store", () => ({ useStore: () => ({ state: { config: config.value }, dispatch: () => {} }) }));
-// This computer's environments are an Power section.
-vi.mock("@/lib/interface-mode", async original => ({ ...await original<typeof import("@/lib/interface-mode")>(), usePowerMode: () => true }));
 import { ConnectedWorkspacesSettings } from "./ConnectedWorkspacesSettings";
 
 type Node = ReactElement<{ children?: ReactNode; onClick?: () => void; "aria-label"?: string;
@@ -63,7 +61,7 @@ const textButton = (label: string) => render().nodes.filter(n => n.type === "but
 const forms = () => render().nodes.filter(n => n.type === "form");
 const envFormFields = () => nodes(forms()[0]!.props.children).filter(n => n.type === "input");
 
-it("lists the servers, then local environments (Advanced) with their folders, marking a missing one", async () => {
+it("lists the servers, then local environments with their folders, marking a missing one", async () => {
   await stubEnvironments(); await mount();
   const { html } = render();
   expect(html).toContain("Environments on this computer");
@@ -73,12 +71,21 @@ it("lists the servers, then local environments (Advanced) with their folders, ma
   expect(html).toContain("bots.example.test · HTTPS");
 });
 
-it("hides local environments and the create form in a dev build", async () => {
+it("in a dev build the group lists named environments but offers no create form or switch", async () => {
   await stubEnvironments({ packaged: false }); await mount();
   const { html } = render();
-  expect(html).not.toContain("Environments on this computer");
+  expect(html).toContain("Environments on this computer");
+  expect(html).toContain("/home/me/.sanremes-work");
   expect(html).not.toContain("Choose…");
-  expect(html).not.toContain("/home/me/.sanremes-work");
+  expect(html).not.toContain("New environment");
+  expect(html).not.toContain("Switch to Work");
+  expect(html).toContain('aria-label="Forget Work"');
+});
+
+it("in a dev build with no named environments the group stays hidden", async () => {
+  await stubEnvironments({ packaged: false, environments: [VPS] }); await mount();
+  const { html } = render();
+  expect(html).not.toContain("Environments on this computer");
 });
 
 it("creates an environment with the chosen folder — and without one when the field is left empty", async () => {
@@ -133,6 +140,19 @@ it("asks what to do with the folder when forgetting a local environment, and del
   textButton("Forget")!.props.onClick!();
   await flush();
   expect(environments.forget.mock.calls).toEqual([["env-1"], ["env-2", true]]);
+});
+
+it("a skipped folder delete says the folder was kept", async () => {
+  const environments = stubEnvironments({}, { forget: vi.fn().mockResolvedValue({ ok: true, purge: "skipped", path: "/home/me/work-data" }) });
+  await mount();
+  rowButton("Forget Work")!.props.onClick!();
+  await mount();
+  render().nodes.find(n => n.props["aria-label"]?.startsWith("Also delete this folder"))!.props.onClick!();
+  await mount();
+  textButton("Forget")!.props.onClick!();
+  await flush();
+  expect(environments.forget).toHaveBeenCalledWith("env-1", true);
+  expect(render().html).toContain("Folder kept at /home/me/work-data.");
 });
 
 it("confirms before switching to a local environment, and a failed switch says one generic thing", async () => {

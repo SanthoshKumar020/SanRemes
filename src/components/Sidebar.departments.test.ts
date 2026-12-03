@@ -443,6 +443,15 @@ describe("a department's menu in Simple", () => {
     expect(render().some((node) => node.type === TeamDialog)).toBe(true);
     expect(header("Work").naming).toBeUndefined();
   });
+
+  it("opens the create dialog when the Teams popup asks for a department, and closing it clears the request", () => {
+    expect(render().some((node) => node.type === TeamDialog)).toBe(false);
+    fixture.state = { ...fixture.state, createDepartmentOpen: true };
+    const dialog = render().find((node) => node.type === TeamDialog)!;
+    expect(dialog.props).toEqual({ onClose: expect.any(Function) });
+    (dialog.props as { onClose: () => void }).onClose();
+    expect(actions()).toEqual([{ type: "closeCreateDepartment" }]);
+  });
 });
 
 describe("a bot's menu in Simple", () => {
