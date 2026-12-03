@@ -4,6 +4,7 @@
 import { z } from "zod";
 
 import { taskAttemptSchema, taskStateSchema } from "../../shared/tasks.ts";
+import { recordShadowReview, reviewsFor, shadowArmyBlockers } from "../shadow-army.ts";
 import { failedAttempts, type TasksStore } from "../tasks-store.ts";
 import { rungBlockers } from "../rung.ts";
 import { PASS, type RouteHandler } from "./table.ts";
@@ -23,9 +24,10 @@ const createBody = z.object({
   title: z.string().min(1).max(300),
   goal: z.string().max(5000).optional(),
   assigneeBotId: z.string().max(128).nullable().optional(),
+  shadowReviewRequired: z.boolean().optional(),
 }).strict();
 const claimBody = z.object({ botId: z.string().max(128) }).strict();
-const finishBody = z.object({ botId: z.string().max(128), result: z.string().max(500).optional() }).strict();
+const finishBody = z.object({ botId: z.string().max(128), result: z.string().max(500).optional(), codeRef: z.string().max(256).optional() }).strict();
 const importBody = z.object({
   version: z.literal(1),
   exportedAt: z.number().optional(),
@@ -39,8 +41,18 @@ const importBody = z.object({
 const ACTION = /^([\w-]{1,128})\/(claim|complete|fail|start|requeue)$/u;
 const EXPORT = /^([\w-]{1,128})\/export$/u;
 const TESTS = /^([\w-]{1,128})\/(tests|test-results)$/u;
+const SHADOW = /^([\w-]{1,128})\/(shadow-review|shadow-review-required)$/u;
 const testsBody = z.object({ tests: z.array(z.string().min(1).max(200)).max(50) }).strict();
 const testResultBody = z.object({ test: z.string().min(1).max(200), result: z.enum(["pass", "fail"]) }).strict();
+const shadowReviewBody = z.object({
+  authorModelFamily: z.string().min(1).max(128),
+  reviewerModelFamily: z.string().min(1).max(128),
+  verdict: z.enum(["pass", "fail"]),
+  codeRef: z.string().max(256).optional(),
+  deletedAssertions: z.array(z.string().min(1).max(200)).max(50).optional(),
+  note: z.string().max(500).optional(),
+}).strict();
+const shadowRequiredBody = z.object({ required: z.boolean() }).strict();
 
 export function createTaskQueueRoutes(deps: TaskQueueRouteDeps): RouteHandler {
   const { store } = deps;
@@ -83,6 +95,26 @@ export function createTaskQueueRoutes(deps: TaskQueueRouteDeps): RouteHandler {
     }
     const action = ACTION.exec(path.slice(TASKS_PATH.length + 1));
     if (!action) {
+      const shadow = SHADOW.exec(path.slice(TASKS_PATH.length + 1));
+      if (shadow) {
+        if (method !== "POST") return json(res, 405, { error: "Use POST." });
+        if (!isJson(req)) return json(res, 415, { error: "content-type must be application/json" });
+        const target = store.get(shadow[1]!);
+        if (!target) return json(res, 404, { error: "no such task" });
+        if (shadow[2] === "shadow-review-required") {
+          const body = shadowRequiredBody.safeParse(await readBody(req, 4096));
+          if (!body.success) return json(res, 400, { error: "Send required true or false." });
+          const saved = store.setShadowReviewRequired(shadow[1]!, body.data.required);
+          if (saved === null) return json(res, 404, { error: "no such task" });
+          if (saved === "finished") return json(res, 409, { error: "That task is already finished." });
+          return json(res, 200, { task: saved, ...state() });
+        }
+        const body = shadowReviewBody.safeParse(await readBody(req, 4096));
+        if (!body.success) return json(res, 400, { error: "Send the author and reviewer model families and a pass or fail verdict." });
+        const review = recordShadowReview(shadow[1]!, body.data, store.dataDir);
+        if (!review) return json(res, 400, { error: "That review cannot be recorded." });
+        return json(res, 200, { review, task: store.get(shadow[1]!), ...state() });
+      }
       const tests = TESTS.exec(path.slice(TASKS_PATH.length + 1));
       if (!tests) return json(res, 404, { error: "no such task" });
       if (method !== "POST") return json(res, 405, { error: "Use POST." });
@@ -141,7 +173,7 @@ export function createTaskQueueRoutes(deps: TaskQueueRouteDeps): RouteHandler {
       return json(res, 200, { task: started, ...state() });
     }
     const finished = verb === "complete"
-      ? store.complete(id, body.data.botId, body.data.result)
+      ? store.complete(id, body.data.botId, body.data.result, body.data.codeRef)
       : store.fail(id, body.data.botId, body.data.result);
     if (finished === null) return json(res, 404, { error: "no such task" });
     if (finished === "not-claimed") return json(res, 409, { error: "That task is not claimed.", state: task.state });
@@ -149,6 +181,10 @@ export function createTaskQueueRoutes(deps: TaskQueueRouteDeps): RouteHandler {
     if (finished === "tests-pending") {
       const missing = rungBlockers(store.get(id) ?? { approvedTests: [], testResults: {} });
       return json(res, 409, { error: "The approved tests have not all passed yet.", missing, state: task.state });
+    }
+    if (finished === "review-pending") {
+      const blockers = shadowArmyBlockers(store.get(id) ?? {}, reviewsFor(id, store.dataDir), body.data.codeRef);
+      return json(res, 409, { error: "A second model family must pass the code before this task closes.", blockers, state: task.state });
     }
     return json(res, 200, { task: finished, ...state() });
   };

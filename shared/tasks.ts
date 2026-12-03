@@ -30,6 +30,8 @@ export const taskSchema = z.object({
   approvedTests: z.array(z.string().min(1).max(200)).max(50).optional(),
   /** The latest result per approved test. */
   testResults: z.record(z.string().min(1).max(200), z.enum(["pass", "fail"])).optional(),
+  /** True when a different model family must pass the code before this task closes. */
+  shadowReviewRequired: z.boolean().optional(),
   history: z.array(taskAttemptSchema).max(100).default([]),
   createdAt: z.number(),
   updatedAt: z.number(),

@@ -219,3 +219,38 @@ it("holds completion until the approved tests pass, naming what is missing", asy
   expect(done.status).toBe(200);
   expect(done.body.task.state).toBe("done");
 });
+
+it("holds the close until a different family passes the exact code, then lets it close", async () => {
+  const { api } = await serve();
+  const created = await api("/api/tasks", { method: "POST", body: JSON.stringify({ title: "Ship the fix", shadowReviewRequired: true }) });
+  expect(created.status).toBe(201);
+  expect(created.body.task.shadowReviewRequired).toBe(true);
+  const id = created.body.task.id as string;
+  await api(`/api/tasks/${id}/claim`, { method: "POST", body: JSON.stringify({ botId: "job-bot" }) });
+  const held = await api(`/api/tasks/${id}/complete`, { method: "POST", body: JSON.stringify({ botId: "job-bot", codeRef: "abc" }) });
+  expect(held.status).toBe(409);
+  expect(held.body.blockers[0]).toContain("No second-model review");
+  const recorded = await api(`/api/tasks/${id}/shadow-review`, { method: "POST", body: JSON.stringify({ authorModelFamily: "claude", reviewerModelFamily: "gpt", verdict: "pass", codeRef: "abc" }) });
+  expect(recorded.status).toBe(200);
+  expect(recorded.body.review.verdict).toBe("pass");
+  const wrongCode = await api(`/api/tasks/${id}/complete`, { method: "POST", body: JSON.stringify({ botId: "job-bot", codeRef: "def" }) });
+  expect(wrongCode.status).toBe(409);
+  expect(wrongCode.body.blockers[0]).toContain("code changed since the last passing review");
+  const done = await api(`/api/tasks/${id}/complete`, { method: "POST", body: JSON.stringify({ botId: "job-bot", codeRef: "abc" }) });
+  expect(done.status).toBe(200);
+  expect(done.body.task.state).toBe("done");
+});
+
+it("refuses a bad shadow review and a missing task, and toggles the requirement", async () => {
+  const { api } = await serve();
+  const id = await seed(api, "Ship the fix");
+  expect((await api(`/api/tasks/${id}/shadow-review`, { method: "POST", body: JSON.stringify({ authorModelFamily: "claude", verdict: "pass" }) })).status).toBe(400);
+  expect((await api("/api/tasks/missing/shadow-review", { method: "POST", body: JSON.stringify({ authorModelFamily: "claude", reviewerModelFamily: "gpt", verdict: "pass" }) })).status).toBe(404);
+  const on = await api(`/api/tasks/${id}/shadow-review-required`, { method: "POST", body: JSON.stringify({ required: true }) });
+  expect(on.status).toBe(200);
+  expect(on.body.task.shadowReviewRequired).toBe(true);
+  const off = await api(`/api/tasks/${id}/shadow-review-required`, { method: "POST", body: JSON.stringify({ required: false }) });
+  expect(off.status).toBe(200);
+  expect(off.body.task.shadowReviewRequired).toBeUndefined();
+  expect((await api(`/api/tasks/${id}/shadow-review-required`, { method: "POST", body: JSON.stringify({ required: "yes" }) })).status).toBe(400);
+});

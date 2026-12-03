@@ -9,6 +9,7 @@ import { tasksFileSchema, taskSchema, type Task, type TaskAttempt, type TasksDat
 import { writeFileAtomic } from "./atomic.ts";
 import { rungBlockers } from "./rung.ts";
 import { recordStanding } from "./standing.ts";
+import { reviewsFor, shadowArmyBlockers } from "./shadow-army.ts";
 
 export const TASKS_FILE = "tasks.json";
 
@@ -32,6 +33,7 @@ export interface NewTaskInput {
   title: string;
   goal?: string;
   assigneeBotId?: string | null;
+  shadowReviewRequired?: boolean;
 }
 
 export class TasksStore {
@@ -204,11 +206,31 @@ export class TasksStore {
 
   /** Finishes a task a bot holds: the lock is released and the outcome joins the history.
    * A task with approved tests still unpassed is not done: it stays held, with the missing
-   * tests named, so no bot can call it finished early. */
-  complete(id: string, botId: string, result?: string): Task | null | "not-claimed" | "not-locked-by" | "tests-pending" {
+   * tests named, so no bot can call it finished early. A task that opted into a shadow
+   * review is not done until a different model family has passed the exact code. */
+  complete(id: string, botId: string, result?: string, codeRef?: string): Task | null | "not-claimed" | "not-locked-by" | "tests-pending" | "review-pending" {
     const task = this.get(id);
-    if (task && (task.state === "claimed" || task.state === "running") && task.lockedBy === botId && rungBlockers(task).length > 0) return "tests-pending";
+    if (task && (task.state === "claimed" || task.state === "running") && task.lockedBy === botId) {
+      if (rungBlockers(task).length > 0) return "tests-pending";
+      if (shadowArmyBlockers(task, reviewsFor(id, this.dataDir), codeRef).length > 0) return "review-pending";
+    }
     return this.finish(id, botId, "done", result ?? "completed");
+  }
+
+  /** Turns the shadow-review gate on or off for one task; a finished task cannot change. */
+  setShadowReviewRequired(id: string, required: boolean): Task | null | "finished" {
+    const at = this.now();
+    let saved: Task | null | "finished" = null;
+    this.update((data) => {
+      const task = data.tasks.find((one) => one.id === id);
+      if (!task) return;
+      if (task.state === "done" || task.state === "failed") { saved = "finished"; return; }
+      if (required) task.shadowReviewRequired = true;
+      else delete task.shadowReviewRequired;
+      task.updatedAt = at;
+      saved = structuredClone(task);
+    });
+    return saved;
   }
 
   /** Names the tests the person approved for this task; replacing the list clears results for tests no longer named. */
