@@ -24,6 +24,7 @@ import { checkToolCall } from "../governance/index.ts";
 import { sessionGrantApplies } from "../governance/sessions.ts";
 import { toolClassAllowKey } from "../provider-tool-allow.ts";
 import { delegationGateFor } from "../delegation-gate.ts";
+import { guardAllows } from "../readonly-guard.ts";
 import { recordStanding } from "../standing.ts";
 import { enqueueReview } from "../with-human/review-queue.ts";
 import { callUsageLimitsTool, USAGE_LIMITS_TOOL } from "./agents-usage-tool.ts";
@@ -228,6 +229,12 @@ export async function callTool(called: string, input: Json, context: ToolCallCon
   if (refused) return { text: refused, isError: true };
   const member = agentsCallMember(name, args);
   const { botId: BOT_ID, threadId: THREAD_ID } = context;
+  // The session mode is the first lock: a read-only or plan session never runs a
+  // state-changing tool, whatever the manifest allows. Layer C still decides after it.
+  const guard = guardAllows(THREAD_ID, name, args);
+  if (guard && !guard.allowed) {
+    return { text: `Read-only guard: ${guard.reason} Do not retry it or look for another way to do the same thing; tell the person what you were trying to do.`, isError: true };
+  }
   // The governance gate is the second lock: a deny refuses the call here, where the provider's permission
   // flow never sees it. An ask waits in the review queue instead of running: the agents server is
   // pre-allowed at launch, so the provider's card path never sees these calls and there is no card
