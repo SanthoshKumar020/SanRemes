@@ -14,15 +14,15 @@ afterEach(() => { vi.unstubAllGlobals(); vi.mocked(track).mockClear(); });
 
 describe("Add a Cloud without the desktop's own sign-in", () => {
   it("opens the plan's checkout on the configured Cloud website, tagged with the button that asked", () => {
-    expect(cloudWebHop({ source: "app_onboarding" }, withSite)).toEqual({ url: `${SITE}/pro/buy?src=app_onboarding`, via: "web", plan: "pro" });
-    expect(cloudWebHop({ source: "app_card" }, withSite).url).toBe(`${SITE}/pro/buy?src=app_card`);
-    expect(cloudWebHop({ source: "app_whats_new_pro" }, withSite).url).toBe(`${SITE}/pro/buy?src=app_whats_new_pro`);
+    expect(cloudWebHop({ source: "app_onboarding" }, withSite)!).toEqual({ url: `${SITE}/pro/buy?src=app_onboarding`, via: "web", plan: "pro" });
+    expect(cloudWebHop({ source: "app_card" }, withSite)!.url).toBe(`${SITE}/pro/buy?src=app_card`);
+    expect(cloudWebHop({ source: "app_whats_new_pro" }, withSite)!.url).toBe(`${SITE}/pro/buy?src=app_whats_new_pro`);
     expect(cloudWebHop({ source: "app_whats_new_team" }, withSite)).toEqual({ url: `${SITE}/pro/buy?plan=team&src=app_whats_new_team`, via: "web", plan: "team" });
     for (const source of CLOUD_SOURCES) expect(new URL(cloudWebHop({ source }, withSite)!.url).searchParams.get("src"), source).toBe(source);
   });
 
   it("uses the team's own Cloud page as the checkout's site when that is all that is configured", () => {
-    expect(cloudWebHop({ source: "app_settings" }, { cloudHome: false, teamCloudPage: TEAM_PAGE }).url)
+    expect(cloudWebHop({ source: "app_settings" }, { cloudHome: false, teamCloudPage: TEAM_PAGE })!.url)
       .toBe("https://admin.example.test/pro/buy?src=app_settings");
   });
 
@@ -34,10 +34,10 @@ describe("Add a Cloud without the desktop's own sign-in", () => {
 
   it("Sign in, and anything asked on a Cloud, opens the account's own page on the Cloud website instead of a second checkout", () => {
     expect(cloudWebHop({ source: "app_settings", signIn: true }, withSite)).toEqual({ url: `${SITE}/cloud?src=app_settings`, via: "cloud_page" });
-    expect(cloudWebHop({ source: "app_card" }, { cloudHome: true, teamCloudPage: TEAM_PAGE })).toEqual({ url: `${TEAM_PAGE}?src=app_card`, via: "cloud_page" });
-    expect(cloudWebHop({ source: "app_settings" }, { cloudHome: true, teamCloudPage: TEAM_PAGE }).url)
+    expect(cloudWebHop({ source: "app_card" }, { cloudHome: true, teamCloudPage: TEAM_PAGE })!).toEqual({ url: `${TEAM_PAGE}?src=app_card`, via: "cloud_page" });
+    expect(cloudWebHop({ source: "app_settings" }, { cloudHome: true, teamCloudPage: TEAM_PAGE })!.url)
       .toBe(`${TEAM_PAGE}?src=app_settings`);
-    expect(cloudWebHop({ source: "app_settings", signIn: true }, { cloudHome: false, teamCloudPage: TEAM_PAGE }).url)
+    expect(cloudWebHop({ source: "app_settings", signIn: true }, { cloudHome: false, teamCloudPage: TEAM_PAGE })!.url)
       .toBe(`${TEAM_PAGE}?src=app_settings`);
   });
 
