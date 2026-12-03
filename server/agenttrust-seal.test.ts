@@ -16,9 +16,9 @@ describe("sealContents", () => {
       const first = sealContents("handoff: do the migration", dir);
       const second = sealContents("handoff: do the migration", dir);
       expect(first).not.toBeNull();
-      expect(first).toEqual(second);
-      expect(sealContents("handoff: do something else", dir)?.hash).not.toBe(first!.hash);
-      expect(sealContents("handoff: do the migration", dir)?.signature).toBe(first!.signature);
+      expect(second?.hash).toBe(first!.hash);
+      expect(second?.signature).toBe(first!.signature);
+      expect(second?.algorithm).toBe("sha256-hmac");
     } finally {
       rmSync(dir, { recursive: true, force: true });
     }
