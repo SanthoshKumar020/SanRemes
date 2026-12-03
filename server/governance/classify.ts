@@ -9,6 +9,7 @@ const SHELL_TOOLS = new Set([
   "exec_status",
   "bash",
   "shell",
+  "killshell",
   "COMPOSIO_REMOTE_WORKBENCH",
   "COMPOSIO_REMOTE_BASH_TOOL",
 ]);
@@ -20,6 +21,9 @@ const FILE_WRITE_TOOLS = new Set([
   "create_file",
   "save_file",
   "workspace_apply",
+  "write",
+  "edit",
+  "notebookedit",
 ]);
 
 const FILE_DELETE_TOOLS = new Set(["delete_file", "remove_file"]);
@@ -57,6 +61,7 @@ const NETWORK_TOOLS = new Set([
   "deep_research",
   "fetch",
   "web_fetch",
+  "webfetch",
   "http_request",
 ]);
 
@@ -74,10 +79,42 @@ const READ_TOOLS = new Set([
   "list_unread_notifications",
   "check_app_hosting",
   "meeting_status",
+  "glob",
+  "grep",
+  "bashoutput",
+]);
+
+const AGENTS_READ_TOOLS = new Set(["decide", "extract"]);
+
+const AGENTS_SEND_TOOLS = new Set(["message_person", "report_bug"]);
+
+const AGENTS_OTHER_TOOLS = new Set([
+  "coordinate_bots",
+  "close_thread",
+  "workflow_edit",
+  "unpublish_page",
+  "build_artifact",
+  "manage_room",
+  "generate_image",
+  "retry_thread",
+  "mcp_server",
+  "app_settings",
+  "mark_notifications_read",
+  "use_tool",
+]);
+
+/** Claude native tools that change state without writing a file. */
+const NATIVE_OTHER_TOOLS = new Set([
+  "todowrite",
+  "task",
+  "askuserquestion",
+  "skill",
+  "slashcommand",
 ]);
 
 function bareToolName(tool: string): string {
-  return tool.replace(/^mcp__[^_]+__/, "").toLowerCase();
+  // ACP spells the agents server's tools agents__<tool>; Claude spells them mcp__agents__<tool>.
+  return tool.replace(/^(?:mcp__[^_]+__|agents__?)/, "").toLowerCase();
 }
 
 /**
@@ -93,9 +130,10 @@ export function classifyTool(tool: string): GovernanceToolClass | null {
   if (FILE_DELETE_TOOLS.has(bare)) return "file-delete";
   if (COMPUTER_USE_TOOLS.has(bare) || bare.startsWith("computer_") || bare.startsWith("browser_")) return "computer-use";
   if (CREDENTIAL_TOOLS.has(bare)) return "other";
-  if (isOutboundTool(tool)) return "send";
+  if (isOutboundTool(tool) || AGENTS_SEND_TOOLS.has(bare)) return "send";
   if (NETWORK_TOOLS.has(bare)) return "network";
-  if (READ_TOOLS.has(bare) || isReadOnlyAgentTool(bare) || isReadOnlyTool(tool)) return "read";
+  if (READ_TOOLS.has(bare) || AGENTS_READ_TOOLS.has(bare) || isReadOnlyAgentTool(bare) || isReadOnlyTool(tool)) return "read";
+  if (AGENTS_OTHER_TOOLS.has(bare) || NATIVE_OTHER_TOOLS.has(bare)) return "other";
   if (tool.startsWith("mcp__") || tool.startsWith("COMPOSIO_")) return "other";
   if (/^(list|get|fetch|search|find|retrieve|lookup|view|check|count|show)_/.test(bare)) return "read";
   if (/^(create|update|set|save|append|edit|delete|remove|rename|move|publish|schedule|start|stop|run|share|invite|propose|trigger|memory_|skill_|burst|wait_|check_back|cancel_)/.test(bare)) return "other";

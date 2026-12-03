@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { providerMcpTool, providerToolAllowKey, providerToolConfig, savedToolGrant } from "./provider-tool-allow.ts";
+import { classOfGrantKey, isClassGrantKey, providerMcpTool, providerToolAllowKey, providerToolConfig, savedToolGrant, toolClassAllowKey } from "./provider-tool-allow.ts";
 
 describe("provider MCP tool grants", () => {
   it("parses the server and exact tool from provider-facing names", () => {
@@ -66,5 +66,46 @@ describe("provider MCP tool grants", () => {
     const task = store.createTask(bot.id, "Later Ask thread", false, undefined, undefined, "ask");
     expect(task?.alwaysAllow).toEqual([]);
     expect(savedToolGrant(key, task?.alwaysAllow, store.bot(bot.id)?.alwaysAllow)).toBe(true);
+  });
+});
+
+describe("standing class grants", () => {
+  it("keys a grant on the tool's class for grantable classes", () => {
+    expect(toolClassAllowKey("Bash")).toBe("tool-class:shell");
+    expect(toolClassAllowKey("write_file")).toBe("tool-class:file-write");
+    expect(toolClassAllowKey("delete_file")).toBe("tool-class:file-delete");
+    expect(toolClassAllowKey("fetch")).toBe("tool-class:network");
+    expect(toolClassAllowKey("read_file")).toBe("tool-class:read");
+    expect(toolClassAllowKey("Edit")).toBe("tool-class:file-write");
+    expect(toolClassAllowKey("Write")).toBe("tool-class:file-write");
+  });
+
+  it("keys ACP-spelled tools by the same class, and never a send", () => {
+    expect(toolClassAllowKey("agents__decide")).toBe("tool-class:read");
+    expect(toolClassAllowKey("agents__message_person")).toBeNull();
+    expect(toolClassAllowKey("agents__report_bug")).toBeNull();
+  });
+
+  it("offers no class grant for sends, computer use, always-ask tools, or classes that are never granted as a whole", () => {
+    expect(toolClassAllowKey("mcp__gmail__send_email")).toBeNull();
+    expect(toolClassAllowKey("GMAIL_SEND_EMAIL")).toBeNull();
+    expect(toolClassAllowKey("shared_computer")).toBeNull();
+    expect(toolClassAllowKey("fill_login")).toBeNull();
+    expect(toolClassAllowKey("agents__coordinate_bots")).toBeNull();
+    expect(toolClassAllowKey("definitely_not_a_tool_xyz")).toBeNull();
+  });
+
+  it("reads the class back from a class key and nothing else", () => {
+    expect(classOfGrantKey("tool-class:file-write")).toBe("file-write");
+    expect(classOfGrantKey("tool-class:other")).toBeNull();
+    expect(classOfGrantKey("tool-class:")).toBeNull();
+    expect(classOfGrantKey("provider-tool:claude:linear:list_issues:0123456789abcdef")).toBeNull();
+    expect(isClassGrantKey("tool-class:shell")).toBe(true);
+    expect(isClassGrantKey("provider-tool:claude:linear:list_issues:0123456789abcdef")).toBe(false);
+  });
+
+  it("leaves an ACP-spelled tool without an exact-name key: only mcp__ names parse", () => {
+    expect(providerMcpTool("agents__coordinate_bots")).toBeNull();
+    expect(providerMcpTool("mcp__agents__coordinate_bots")).toEqual({ server: "agents", tool: "coordinate_bots" });
   });
 });
