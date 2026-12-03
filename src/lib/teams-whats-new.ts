@@ -5,9 +5,10 @@ import { TEAMS_NOTICE } from "@/lib/notices";
 import { startTeamUrl, whatsNewAudience } from "@/lib/whats-new";
 import type { WelcomeViewer } from "@/lib/onboarding";
 
-/** The Team plan's checkout on the Cloud website, tagged for this popup on the Cloud's funnel. */
+/** The Team plan's checkout on the Cloud website, tagged for this popup on the Cloud's funnel. Null when no Cloud site
+ * is configured: the popup says so instead of linking anywhere. */
 export const TEAMS_SOURCE = "app_whats_new_teams";
-export const startTeamsUrl = (staging = false) => startTeamUrl(staging).replace(/src=[^&]*/, `src=${TEAMS_SOURCE}`);
+export const startTeamsUrl = (site: string | null | undefined) => startTeamUrl(site)?.replace(/src=[^&]*/, `src=${TEAMS_SOURCE}`) ?? null;
 
 /** What the Teams popup offers this person: on a Team Cloud, its Owner and Admins invite people from the team's People
  * page and its members are only told, as is a desktop whose Cloud sign-in is already in a team; everyone else starts a
@@ -16,7 +17,7 @@ export const startTeamsUrl = (staging = false) => startTeamUrl(staging).replace(
 export type TeamsAction =
   | { kind: "invite"; url: string }
   | { kind: "got-it" }
-  | { kind: "start"; inApp: boolean; url: string };
+  | { kind: "start"; inApp: boolean; url: string | null };
 
 export function teamsAction({ team, viewer, account, canAddCloud }: {
   team: { id: string; cloudPage?: string } | null | undefined;
@@ -33,7 +34,7 @@ export function teamsAction({ team, viewer, account, canAddCloud }: {
   }
   const audience = account === null ? null : whatsNewAudience(account);
   if (audience === "team") return { kind: "got-it" };
-  return { kind: "start", inApp: canAddCloud && audience === "own", url: startTeamsUrl(account?.staging === true) };
+  return { kind: "start", inApp: Boolean(canAddCloud) && audience === "own" && Boolean(account?.site), url: startTeamsUrl(account?.site ?? null) };
 }
 
 export type TeamsStep = "seen" | "invite" | "start_team" | "see_team_plans" | "got_it" | "not_now" | "close";

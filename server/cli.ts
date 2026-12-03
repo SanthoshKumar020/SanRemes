@@ -492,7 +492,7 @@ export async function runLogin(options: CliOptions, io: CliIo = defaultIo()): Pr
     return 1;
   }
   if (!account.controlPlane) {
-    io.error("SANREMES_CONTROL_PLANE_URL is set but is not an https address");
+    io.error("remote sign-in is not configured: set SANREMES_CONTROL_PLANE_URL to the control plane's https address");
     return 1;
   }
   const existing = describeTunnelAccount(account.credentials.read());

@@ -607,6 +607,7 @@
   "teamsNew.invite": "Invite your team",
   "teamsNew.gotIt": "Got it",
   "teamsNew.start": "Start a team",
+  "teamsNew.startUnavailable": "Starting a team needs SanRemes Cloud, which isn't set up here.",
   "teamsNew.seePlans": "See Team plans",
   "announcements.title": "Announcements",
   "announcements.showAgain": "Show again",

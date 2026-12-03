@@ -278,6 +278,13 @@ describe("login and logout against the control plane", () => {
     expect(await runLogin(options(dir, { email: "a@b.test" }), io.io)).toBe(1);
     expect(io.err.join("\n")).toMatch(/SANREMES_CONTROL_PLANE_URL/);
   });
+
+  it("refuses login when no control plane is configured, instead of signing in to a placeholder", async () => {
+    vi.unstubAllEnvs();
+    const io = fakeIo([]);
+    expect(await runLogin(options(dir, { email: "a@b.test" }), io.io)).toBe(1);
+    expect(io.err.join("\n")).toMatch(/not configured.*SANREMES_CONTROL_PLANE_URL/);
+  });
 });
 
 describe("where the pieces are", () => {

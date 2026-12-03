@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { allowedScopes, createEmailSignIn, parseAllowList, signInEnabled } from "./account-signin.ts";
+import { resolveControlPlaneURL } from "./tunnel-account.ts";
 import { startControlPlaneStub } from "./testing/control-plane-stub.ts";
 
 describe("the sign-in allow-list", () => {
@@ -61,5 +62,25 @@ describe("the exchange with the control plane", () => {
     expect(off.enabled()).toBe(false);
     const down = createEmailSignIn({ allow: { admins: ["a@b.test"], members: [] }, env: { ...process.env, SANREMES_CONTROL_PLANE_URL: "http://127.0.0.1:9" } });
     expect(await down.start("a@b.test")).toMatchObject({ ok: false, status: 502 });
+  });
+
+  it("stays off when no control plane is configured, even for welcome addresses, and says so on start", async () => {
+    const unconfigured = createEmailSignIn({ allow: { admins: ["a@b.test"], members: [] }, env: {} });
+    expect(unconfigured.enabled()).toBe(false);
+    const failed = await unconfigured.start("a@b.test");
+    expect(failed).toMatchObject({ ok: false, status: 502 });
+    expect(failed.ok ? "" : failed.error).toMatch(/No control plane is configured/);
+    const invalid = createEmailSignIn({ allow: { admins: ["a@b.test"], members: [] }, env: { SANREMES_CONTROL_PLANE_URL: "ftp://nope" } });
+    expect(invalid.enabled()).toBe(false);
+  });
+});
+
+describe("the control-plane address", () => {
+  it("is empty unless explicitly configured: no placeholder ships, and an invalid override disables remote sign-in", () => {
+    expect(resolveControlPlaneURL({ isPackaged: true, environment: {} })).toBe("");
+    expect(resolveControlPlaneURL({ environment: {} })).toBe("");
+    expect(resolveControlPlaneURL({ isPackaged: true, environment: { SANREMES_CONTROL_PLANE_URL: "ftp://nope" } })).toBe("");
+    expect(resolveControlPlaneURL({ isPackaged: true, environment: { SANREMES_CONTROL_PLANE_URL: "https://accounts.example.test/" } }))
+      .toBe("https://accounts.example.test");
   });
 });

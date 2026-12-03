@@ -59,7 +59,9 @@ export function TeamsPopup({ action, onStep, onStart, onDone }: {
   useEffect(() => {
     onStep("seen");
     const opener = document.activeElement as HTMLElement | null, mine = document.querySelector(TEAMS_POPUP);
-    mine?.querySelector<HTMLElement>("[data-primary] button, button[data-primary]")?.focus();
+    const primary = mine?.querySelector<HTMLElement>("[data-primary] button:not([disabled]), button[data-primary]:not([disabled])");
+    if (primary) primary.focus();
+    else (mine as HTMLElement | null)?.focus();
     return () => {
       const focus = document.activeElement;
       if ((focusLost(focus) || mine?.contains(focus)) && opener?.isConnected && opener !== document.body) opener.focus();
@@ -87,7 +89,9 @@ export function TeamsPopup({ action, onStep, onStart, onDone }: {
       ? <button type="button" className={cn(PRIMARY, "ui-button-lg")} onClick={() => end("got_it")}>{t("teamsNew.gotIt")}</button>
       : action.inApp
         ? <button type="button" className={cn(PRIMARY, "ui-button-lg")} onClick={() => { onStart(); end("start_team"); }}>{t("teamsNew.start")}</button>
-        : <LinkButton url={action.url} label={t("teamsNew.start")} className={cn(PRIMARY, "ui-button-lg gap-1.5")} onOpened={() => end("start_team")} />;
+        : action.url
+          ? <LinkButton url={action.url} label={t("teamsNew.start")} className={cn(PRIMARY, "ui-button-lg gap-1.5")} onOpened={() => end("start_team")} />
+          : <button type="button" disabled className={cn(PRIMARY, "ui-button-lg disabled:opacity-50")}>{t("teamsNew.start")}</button>;
 
   return <div className="ui-scrim fixed inset-0 z-50 flex items-center justify-center p-4 sm:p-6" onMouseDown={event => { if (event.target === event.currentTarget) end("close"); }}>
     <div role="dialog" aria-modal="true" aria-labelledby={TITLE} data-teams-popup={action.kind} tabIndex={-1}
@@ -108,6 +112,7 @@ export function TeamsPopup({ action, onStep, onStart, onDone }: {
             <div data-primary="">{main}</div>
             {action.kind !== "got-it" && <NotNowButton onClick={() => end("not_now")} />}
           </div>
+          {action.kind === "start" && !action.inApp && !action.url && <p className="mt-2 text-[12px] leading-4 text-ink-tertiary">{t("teamsNew.startUnavailable")}</p>}
         </div>
       </div>
       <button type="button" onClick={() => end("close")} aria-label={t("cloudAdd.close")}

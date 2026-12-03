@@ -76,6 +76,19 @@ describe("the Teams popup", () => {
     expect(onDone).toHaveBeenCalledTimes(1);
   });
 
+  it("with no Cloud site configured, Start a team is disabled and says why; Escape still closes it", async () => {
+    const popup = await show({ kind: "start", inApp: false, url: null });
+    const start = [...popup.querySelectorAll("button")].find(button => button.textContent === "Start a team");
+    expect(start?.disabled).toBe(true);
+    expect(popup.textContent).toContain("Starting a team needs SanRemes Cloud, which isn't set up here.");
+    await act(async () => { start?.click(); });
+    expect(onStart).not.toHaveBeenCalled();
+    expect(onStep).toHaveBeenCalledExactlyOnceWith("seen");
+    await key("Escape");
+    expect(onStep).toHaveBeenLastCalledWith("close");
+    expect(onDone).toHaveBeenCalledTimes(1);
+  });
+
   it("the card grows in and four teammates join the bot one after another, all within about 600 ms", async () => {
     const popup = await show({ kind: "got-it" });
     expect(popup.className).toContain("teams-card-in");

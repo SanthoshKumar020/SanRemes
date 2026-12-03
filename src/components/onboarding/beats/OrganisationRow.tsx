@@ -3,7 +3,7 @@ import { Building2, Check } from "lucide-react";
 import type { ManagedDesktopBridge, ManagedDesktopState } from "../../../../electron/managed-desktop.mjs";
 import { productName } from "@/lib/brand";
 import { t } from "@/lib/i18n";
-import { companyModelCount, DEFAULT_ADMIN_ORIGIN } from "@/lib/onboarding";
+import { companyModelCount } from "@/lib/onboarding";
 import { staggerIndex } from "./shared";
 
 export function OrganisationRow({
@@ -76,6 +76,9 @@ export function OrganisationRow({
   if (!connection) return null;
   const count = companyModelCount(connection);
   const name = connection.organization?.name;
+  /** No Admin portal is configured for this install: there is nothing to sign in to, so the row stays hidden. */
+  const portalOrigin = connection.portalOrigin ?? null;
+  if (connection.status === "signed-out" && !portalOrigin) return null;
 
   let body: React.ReactNode;
   let action: React.ReactNode = null;
@@ -90,7 +93,7 @@ export function OrganisationRow({
       <button
         type="button"
         disabled={busy}
-        onClick={() => void perform(() => bridge.begin({ portalOrigin: DEFAULT_ADMIN_ORIGIN }))}
+        onClick={() => void perform(() => bridge.begin({ portalOrigin }))}
         className="shrink-0 rounded-lg bg-accent px-3 py-1.5 text-[13px] font-medium text-white transition-[filter] hover:brightness-110 disabled:opacity-50"
       >
         {busy ? t("organization.working") : t("onboarding.org.signIn")}

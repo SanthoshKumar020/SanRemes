@@ -57,7 +57,7 @@ const flush = async () => {
   for (let i = 0; i < 20; i++) await Promise.resolve();
 };
 const button = (label: string) => render().nodes.find((node) => node.type === "button" && text(node.props.children) === label);
-async function mount(state: ManagedDesktopState = { status: "signed-out" }) {
+async function mount(state: ManagedDesktopState = { status: "signed-out", portalOrigin: "https://admin.example.test" }) {
   vi.mocked(bridge.state).mockResolvedValueOnce(state);
   render();
   const cleanup = fixture.effects[0]!();
@@ -67,7 +67,7 @@ async function mount(state: ManagedDesktopState = { status: "signed-out" }) {
 
 const connecting: ManagedDesktopState = {
   status: "connecting",
-  enrollment: { userCode: "ABCDE-FGHIJ", verificationUri: "https://admin.sanremes.invalid/enroll?code=ABCDE-FGHIJ", expiresAt: Date.now() + 60_000 },
+  enrollment: { userCode: "ABCDE-FGHIJ", verificationUri: "https://admin.example.test/enroll?code=ABCDE-FGHIJ", expiresAt: Date.now() + 60_000 },
 };
 const connected: ManagedDesktopState = {
   status: "connected",
@@ -89,11 +89,11 @@ beforeEach(() => {
   onConnected.mockReset();
   bridge = {
     settingsOpened: vi.fn().mockResolvedValue(true),
-    state: vi.fn().mockResolvedValue({ status: "signed-out" }),
+    state: vi.fn().mockResolvedValue({ status: "signed-out", portalOrigin: "https://admin.example.test" }),
     begin: vi.fn().mockResolvedValue(connecting),
-    cancelEnrollment: vi.fn().mockResolvedValue({ status: "signed-out" }),
+    cancelEnrollment: vi.fn().mockResolvedValue({ status: "signed-out", portalOrigin: "https://admin.example.test" }),
     refresh: vi.fn().mockResolvedValue(connected),
-    disconnect: vi.fn().mockResolvedValue({ status: "signed-out" }),
+    disconnect: vi.fn().mockResolvedValue({ status: "signed-out", portalOrigin: "https://admin.example.test" }),
     onState: vi.fn((callback) => {
       push = callback;
       return unsubscribe;
@@ -120,13 +120,19 @@ describe("organisation sign-in row in the welcome flow", () => {
     expect(fetch).not.toHaveBeenCalled();
   });
 
-  it("signs in to the default Admin once, then follows the browser step to connected", async () => {
+  it("stays hidden when no Admin portal is configured: there is nothing to sign in to", async () => {
+    await mount({ status: "signed-out" });
+    expect(render().html).toBe("");
+    expect(bridge.begin).not.toHaveBeenCalled();
+  });
+
+  it("signs in to the configured Admin once, then follows the browser step to connected", async () => {
     await mount();
     const signIn = button("Sign in")!;
     signIn.props.onClick!();
     signIn.props.onClick!();
     await flush();
-    expect(bridge.begin).toHaveBeenCalledExactlyOnceWith({ portalOrigin: "https://admin.sanremes.invalid" });
+    expect(bridge.begin).toHaveBeenCalledExactlyOnceWith({ portalOrigin: "https://admin.example.test" });
 
     let html = render().html;
     expect(html).toContain("Finish in your browser");
