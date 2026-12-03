@@ -2,8 +2,11 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { Activity, Loader2, Pause, RefreshCw, Square } from "lucide-react";
 
 import { useStoreDispatch } from "@/state/store-select";
+import { useStore } from "@/state/store";
 import { cn } from "@/lib/cn";
 import { t } from "@/lib/i18n";
+import { failedTasks, pausedRoutines, problemRuns, stalledRows } from "@/lib/inflight";
+import { fetchTasks, type Task } from "@/lib/tasks";
 import { formatElapsed } from "@/lib/working-time";
 import { TOOL_PAGE_TITLE, ToolPage, ToolPageActions, ToolPageHeader } from "./ToolPageShell";
 import { fetchRunning, pauseBot, stopBotWork, type RunningTaskRow } from "@/lib/running-tasks";
@@ -27,8 +30,10 @@ export function RunningStateChip({ state }: { state: RunningTaskRow["state"] }) 
 
 /** Everything working right now, in one list: what it is, whose it is, since when, and how to stop it. */
 export function RunningTasksPage() {
+  const { state } = useStore();
   const dispatch = useStoreDispatch();
   const [rows, setRows] = useState<RunningTaskRow[] | null>(null);
+  const [failedTaskList, setFailedTaskList] = useState<Task[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [now, setNow] = useState(() => Date.now());
   const [busy, setBusy] = useState<string | null>(null);
@@ -53,7 +58,23 @@ export function RunningTasksPage() {
     } finally {
       if (loadAbort.current === controller) loadAbort.current = null;
     }
+    try {
+      const { tasks } = await fetchTasks("failed");
+      if (!controller.signal.aborted) setFailedTaskList(failedTasks(tasks));
+    } catch {
+      if (!controller.signal.aborted) setFailedTaskList([]);
+    }
   }, []);
+
+  const stalled = rows === null ? [] : stalledRows(rows, now);
+  const problems = problemRuns(state.routineRuns ?? []);
+  const paused = pausedRoutines(state.routines ?? []);
+  const failedCount = problems.length + paused.length + (failedTaskList ?? []).length;
+  const problemLabel = (run: (typeof problems)[number]) =>
+    run.status === "failed" ? t("running.problemRun.failed")
+      : run.status === "missed" ? t("running.problemRun.missed")
+        : run.goalStatus === "needs-input" ? t("running.problemRun.needsInput")
+          : t("running.problemRun.paused");
 
   useEffect(() => {
     back.current?.focus({ preventScroll: true });
@@ -161,6 +182,51 @@ export function RunningTasksPage() {
               </li>
             ))}
           </ul>
+        )}
+        {stalled.length > 0 && (
+          <section aria-label={t("running.stalled.title")} className="mt-6">
+            <h2 className="text-[15px] font-semibold leading-6 text-ink">{t("running.stalled.title")}</h2>
+            <p className="mt-0.5 text-[12px] leading-4 text-ink-secondary">{t("running.stalled.body")}</p>
+            <ul className="mt-2 flex flex-col gap-2">
+              {stalled.map((row) => (
+                <li key={row.id} className="rounded-xl border border-warning/40 bg-warning/5 px-3.5 py-3">
+                  <button type="button" onClick={() => jump(row)} disabled={!row.threadId}
+                    className={cn("min-w-0 w-full text-left", row.threadId && "hover:underline")}>
+                    <span className="block truncate text-[13px] font-medium text-ink">{row.title}</span>
+                    <span className="mt-0.5 block truncate text-[12px] text-ink-secondary">
+                      {row.botName ?? row.botId}
+                      {` · ${t("running.stalled.waitingFor", { elapsed: formatElapsed(now - row.startedAt) })}`}
+                    </span>
+                  </button>
+                </li>
+              ))}
+            </ul>
+          </section>
+        )}
+        {failedCount > 0 && (
+          <section aria-label={t("running.failedPaused.title")} className="mt-6">
+            <h2 className="text-[15px] font-semibold leading-6 text-ink">{t("running.failedPaused.title")}</h2>
+            <ul className="mt-2 flex flex-col gap-2">
+              {problems.map((run) => (
+                <li key={run.id} className="rounded-xl border border-hairline/60 bg-card px-3.5 py-2.5">
+                  <span className="block truncate text-[13px] font-medium text-ink">{run.routineName}</span>
+                  <span className="mt-0.5 block truncate text-[12px] text-ink-secondary">{problemLabel(run)}</span>
+                </li>
+              ))}
+              {paused.map((routine) => (
+                <li key={routine.id} className="rounded-xl border border-hairline/60 bg-card px-3.5 py-2.5">
+                  <span className="block truncate text-[13px] font-medium text-ink">{routine.name}</span>
+                  <span className="mt-0.5 block truncate text-[12px] text-ink-secondary">{t("running.pausedRoutine")}</span>
+                </li>
+              ))}
+              {(failedTaskList ?? []).map((task) => (
+                <li key={task.id} className="rounded-xl border border-hairline/60 bg-card px-3.5 py-2.5">
+                  <span className="block truncate text-[13px] font-medium text-ink">{task.title}</span>
+                  <span className="mt-0.5 block truncate text-[12px] text-ink-secondary">{t("running.failedTask")}</span>
+                </li>
+              ))}
+            </ul>
+          </section>
         )}
       </div>
     </ToolPage>
