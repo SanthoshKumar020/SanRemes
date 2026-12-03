@@ -23,6 +23,7 @@ import { callWhatChangedTool, WHAT_CHANGED_TOOL } from "./agents-what-changed-to
 import { checkToolCall } from "../governance/index.ts";
 import { sessionGrantApplies } from "../governance/sessions.ts";
 import { toolClassAllowKey } from "../provider-tool-allow.ts";
+import { delegationGateFor } from "../delegation-gate.ts";
 import { enqueueReview } from "../with-human/review-queue.ts";
 import { callUsageLimitsTool, USAGE_LIMITS_TOOL } from "./agents-usage-tool.ts";
 import { callThreadPostTool, THREAD_POST_TOOL } from "./agents-thread-post-tool.ts"; import { callListThreadsTool, closedThreadText, LIST_THREADS_TOOL } from "./agents-list-threads-tool.ts"; import { callRenameThreadTool, RENAME_THREAD_TOOL } from "./agents-thread-title-tool.ts"; import { callWorkflowTool, WORKFLOW_TOOL_NAMES } from "./agents-workflow-tool.ts";
@@ -335,6 +336,10 @@ export async function callTool(called: string, input: Json, context: ToolCallCon
         text: `coordinate_bots takes snake_case arguments: bot_ids (an array of 1-4 teammate ids) and message are required; group_id, reason, rework, title, thread ("standing", "new" or the id of a thread you opened on that teammate), reply ("resume" or "none"), consult (true or false), in_my_folder (true or false), done_when, answers and files (an array of at most 5 file paths) are optional. Received: ${Object.keys(args).join(", ") || "none"}.`,
         isError: true,
       };
+    }
+    if (canonical.consult !== true && delegationGateFor(BOT_ID) === "ask") {
+      enqueueReview({ kind: "delegation", botId: BOT_ID, threadId: THREAD_ID, tool: name, args, rule: "delegation-gate.ask", reason: "Delegation is gated for this bot: a person approves each handoff before it spawns." });
+      return { text: "Delegation is gated for this bot: a person approves each handoff first. This handoff was not sent. It waits in the review queue. End this turn and do not retry it; ask again on a later turn, once the person has answered it there." };
     }
     const answer = await apiResponse("/api/internal/coordinate-bots", { method: "POST", body: JSON.stringify({
       groupId: typeof canonical.group_id === "string" && canonical.group_id.trim() ? canonical.group_id.trim() : undefined, botIds: ids, message: canonical.message,

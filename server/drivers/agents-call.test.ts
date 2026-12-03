@@ -867,3 +867,44 @@ describe("governance ask verdict", () => {
     expect(listReviews().filter((item) => item.botId === "bot-named")).toHaveLength(1);
   });
 });
+
+describe("delegation gate", () => {
+  it("holds a handoff in the review queue instead of sending it", async () => {
+    const { setDelegationGate } = await import("../delegation-gate.ts");
+    allowBot("bot-gated");
+    expect(setDelegationGate("bot-gated", "ask")).toBe(true);
+    const calls: string[] = [];
+    const result = await callTool("coordinate_bots", { bot_ids: ["bot-scout"], message: "Review the draft." }, context({
+      botId: "bot-gated",
+      threadId: "thread-gated",
+      client: {
+        api: async () => { calls.push("api"); return {}; },
+        apiResponse: async () => { calls.push("apiResponse"); return { ok: true, status: 200, body: {} }; },
+      },
+    }));
+    expect(result.isError).toBeFalsy();
+    expect(result.text).toContain("review queue");
+    expect(result.text).toContain("was not sent");
+    expect(calls).toEqual([]);
+    const queued = listReviews().filter((item) => item.kind === "delegation" && item.botId === "bot-gated");
+    expect(queued).toHaveLength(1);
+    expect(queued[0]!.rule).toBe("delegation-gate.ask");
+  });
+
+  it("still sends advice when only consult is asked for", async () => {
+    const { setDelegationGate } = await import("../delegation-gate.ts");
+    allowBot("bot-gated");
+    expect(setDelegationGate("bot-gated", "ask")).toBe(true);
+    const calls: string[] = [];
+    const result = await callTool("coordinate_bots", { bot_ids: ["bot-scout"], message: "What do you think?", consult: true }, context({
+      botId: "bot-gated",
+      threadId: "thread-gated",
+      client: {
+        api: async () => ({}),
+        apiResponse: async () => { calls.push("apiResponse"); return { ok: true, status: 200, body: { receipts: [{ botId: "bot-scout", outcome: "queued", detail: "handed to the coordinator", requestId: "a1" }] } }; },
+      },
+    }));
+    expect(result.isError).toBeFalsy();
+    expect(calls).toEqual(["apiResponse"]);
+  });
+});
