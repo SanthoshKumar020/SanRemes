@@ -69,6 +69,23 @@ it("creates a task and lists it", async () => {
   expect(listed.body.tasks[0].id).toBe(created.body.task.id);
 });
 
+it("keeps the chat a task was assigned from on the task", async () => {
+  const { api } = await serve();
+  const created = await api("/api/tasks", {
+    method: "POST",
+    body: JSON.stringify({
+      title: "Triage the inbox", assigneeBotId: "job-bot",
+      sourceThreadId: "t-main", sourceThreadTitle: "Main chat", sourceKind: "bot", sourceOwnerId: "job-bot",
+    }),
+  });
+  expect(created.status).toBe(201);
+  expect(created.body.task).toMatchObject({
+    sourceThreadId: "t-main", sourceThreadTitle: "Main chat", sourceKind: "bot", sourceOwnerId: "job-bot",
+  });
+  const listed = await api("/api/tasks");
+  expect(listed.body.tasks[0]).toMatchObject({ sourceThreadId: "t-main", sourceKind: "bot" });
+});
+
 it("refuses a task without a title, or for an unknown bot", async () => {
   const { api } = await serve();
   expect((await api("/api/tasks", { method: "POST", body: JSON.stringify({ goal: "No title." }) })).status).toBe(400);

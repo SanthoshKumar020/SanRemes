@@ -79,6 +79,8 @@ import { TranscriptAnnouncer } from "./TranscriptAnnouncer";
 import { dayLabel, localDay } from "@/lib/transcript-derivations";
 import { roomThreadSpeakerId, roomThreadWorking } from "@/lib/room-threads";
 import { RoomQueueList } from "./RoomQueueList";
+import { RoomHandoffQueue } from "./RoomHandoffQueue";
+import { ChatAssignmentsStrip } from "./ChatAssignmentsStrip";
 import { JumpToLatestButton } from "./JumpToLatestButton";
 import { HandoffChip } from "./HandoffReply"; import { TeammateChip } from "./TeammateChip"; import { useTeammates } from "@/state/team-people";
 import { RoomWorkingFolder } from "./RoomWorkingFolder";
@@ -947,6 +949,8 @@ export function GroupView({ group, inForkPanel = false, bare = false }: { group:
             />
           )}
           <RoomQueueList group={group} members={members} />
+          <RoomHandoffQueue messages={group.messages} members={members} />
+          <ChatAssignmentsStrip threadId={group.threadId} />
           {threadSpeaker && !group.dm && members.length > 1 && !group.holds?.[threadSpeaker.id] && (
             <div className="flex justify-start pl-12">
               <button

@@ -30,6 +30,11 @@ export interface NewTaskInput {
   title: string;
   goal?: string;
   assigneeBotId?: string | null;
+  /** The chat the task was assigned from, so the assignee's work links back to it. */
+  sourceThreadId?: string;
+  sourceThreadTitle?: string;
+  sourceKind?: "bot" | "group";
+  sourceOwnerId?: string;
 }
 
 export class TasksStore {
