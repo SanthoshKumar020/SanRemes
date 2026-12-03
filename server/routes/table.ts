@@ -7,6 +7,7 @@ import { cloudSyncRoutes } from "./cloud-sync.ts";
 import { ownMcpHttpRoutes } from "./own-mcp-http.ts";
 import { webPanelRoutes } from "./web-panels.ts";
 import { createAdminEnterpriseRoutes } from "./admin-enterprise.ts";
+import { createAgentCheckpointRoutes } from "./agent-checkpoints.ts";
 import { createBotGoalsRoutes } from "./bot-goals.ts";
 import { createDecisionLedgerRoutes } from "./decision-ledger.ts";
 import { createDelegationGateRoutes } from "./delegation-gate.ts";
@@ -32,7 +33,7 @@ export interface RouteContext {
 export type RouteHandler = (ctx: RouteContext) => Promise<typeof PASS | void>;
 
 /** Modules with no wiring from index.ts are listed here; index.ts pushes the rest. */
-export const ROUTES: RouteHandler[] = [cloudSyncRoutes, ownMcpHttpRoutes, webPanelRoutes, announcementRoutes, createAdminEnterpriseRoutes(), createBotGoalsRoutes(), createDecisionLedgerRoutes(), createDelegationGateRoutes(), createGovernanceRoutes(), createReviewQueueRoutes(), createSavedTemplatesRoutes(), createStandingRoutes()];
+export const ROUTES: RouteHandler[] = [cloudSyncRoutes, ownMcpHttpRoutes, webPanelRoutes, announcementRoutes, createAdminEnterpriseRoutes(), createAgentCheckpointRoutes(), createBotGoalsRoutes(), createDecisionLedgerRoutes(), createDelegationGateRoutes(), createGovernanceRoutes(), createReviewQueueRoutes(), createSavedTemplatesRoutes(), createStandingRoutes()];
 
 /** True means stop routing. A handler that wrote a response but returned PASS still counts as answered. */
 export async function dispatchRoutes(routes: readonly RouteHandler[], ctx: RouteContext): Promise<boolean> {
