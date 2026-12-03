@@ -128,6 +128,7 @@ export { MessageBoundary };
 
 const Bubble = memo(function Bubble({
   message: row,
+  messages,
   emerging = false,
   eagerAttachments = false,
   joinAbove = false,
@@ -145,6 +146,8 @@ const Bubble = memo(function Bubble({
   forked = false,
 }: {
   message: Message;
+  /** The thread, for finding the ask behind a reply. */
+  messages: readonly Message[];
   /** A conversation was forked from this message. */
   forked?: boolean;
   emerging?: boolean;
@@ -406,7 +409,7 @@ const Bubble = memo(function Bubble({
       {Boolean(message.reactions?.length) && <ReactionChips threadId={threadId} message={message} bots={bots} align={user ? "end" : "start"} canReact={canReact} />}
       {peer && expanded && peerLong && <PeerOpenedActions peer={peer} bots={bots} botId={botId} botName={botName} onFold={() => { setExpanded(false); setFolded(true); }} />}
       {forked && <ForkLinks kind="bot" ownerId={botId} threadId={threadId} messageId={message.id} phone={phone} />}
-      {!user && message.autoPick && <AutoPickNote pick={message.autoPick} bots={bots} dispatch={dispatch} />}
+      {!user && message.autoPick && <AutoPickNote pick={message.autoPick} bots={bots} dispatch={dispatch} messageId={message.id} messages={messages} />}
       {forks.length > 1 && (
         <div className="mt-1 flex items-center gap-0.5 pr-1 text-[12px] text-ink-secondary">
           <button
@@ -580,6 +583,7 @@ const MessagesList = memo(function MessagesList({
               return (
                 <Bubble
                   message={m}
+                  messages={messages}
                   emerging={m.id === emergingId}
                   eagerAttachments={m.id === newestMessageId || m.id === newestUserMessageId}
                   joinAbove={layout?.joins[i]?.above}
