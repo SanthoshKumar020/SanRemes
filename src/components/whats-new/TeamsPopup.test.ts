@@ -34,13 +34,13 @@ beforeEach(() => {
 afterEach(async () => { await act(async () => root?.unmount()); root = null; host.remove(); });
 
 describe("the Teams popup", () => {
-  it("each audience has its own buttons: invite for a team's admins, Got it for its members, Start a team and Not now for everyone else", async () => {
-    let popup = await show({ kind: "start", inApp: true, url: "https://cloud.example/pro/buy" });
+  it("each audience has its own buttons: invite for a team's admins, Got it for its members, Add department and Not now for everyone else", async () => {
+    let popup = await show({ kind: "start" });
     expect(popup.getAttribute("role")).toBe("dialog");
     expect(popup.textContent).toContain("SanRemes is better with your team");
-    expect(popup.textContent).toContain("$40 a month for 2 people, $20 for each extra person.");
-    expect(buttons(popup)).toEqual(["Start a team", "Not now", "Close"]);
-    expect(document.activeElement?.textContent, "focus starts at its main button").toBe("Start a team");
+    expect(popup.textContent).not.toContain("a month for 2 people");
+    expect(buttons(popup)).toEqual(["Add department", "Not now", "Close"]);
+    expect(document.activeElement?.textContent, "focus starts at its main button").toBe("Add department");
     await act(async () => { (popup.querySelector("[data-primary] button") as HTMLElement).click(); });
     expect(onStart).toHaveBeenCalled();
     expect(onStep.mock.calls.map(([step]) => step)).toEqual(["seen", "start_team"]);
@@ -54,17 +54,17 @@ describe("the Teams popup", () => {
     expect(buttons(popup)).toEqual(["Invite your team", "Not now", "Close"]);
   });
 
-  it("links no audience to the website's Team plans", async () => {
-    for (const action of [{ kind: "start", inApp: false, url: "https://cloud.example/pro/buy" }, { kind: "got-it" }, { kind: "invite", url: "https://admin.example/people" }] as TeamsAction[]) {
+  it("offers no paid Team plan to any audience: starting a team is the free Add department", async () => {
+    for (const action of [{ kind: "start" }, { kind: "got-it" }, { kind: "invite", url: "https://admin.example/people" }] as TeamsAction[]) {
       const popup = await show(action);
       expect([...popup.querySelectorAll("button")].map(button => button.textContent)).not.toContain("See Team plans");
-      expect(onStep.mock.calls.map(([step]) => step)).not.toContain("see_team_plans");
+      expect(popup.textContent).not.toContain("a month for 2 people");
       await act(async () => root?.unmount()); root = null;
     }
   });
 
   it("Escape closes it, and Tab keeps focus inside", async () => {
-    const popup = await show({ kind: "start", inApp: false, url: "https://cloud.example/pro/buy" });
+    const popup = await show({ kind: "start" });
     const list = [...popup.querySelectorAll<HTMLElement>("button")];
     list.at(-1)!.focus();
     await key("Tab");

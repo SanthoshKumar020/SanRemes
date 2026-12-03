@@ -1685,7 +1685,7 @@ describe("Update SanRemes on your phone", () => {
 });
 
 describe("the Teams What's new", () => {
-  const TITLE = "SanRemes is better with your team", GROK = "Move from Grok Bot";
+  const TITLE = "SanRemes is better with your team";
   const TEAM = { id: "team-acme", name: "Acme", cloudPage: "https://admin.sanremes.invalid/cloud" };
   const steps = () => vi.mocked(track).mock.calls.filter(([event, props]) => event === "whats_new" && (props as { slide: string }).slide === "teams")
     .map(([, props]) => (props as { action: string }).action);
@@ -1716,20 +1716,25 @@ describe("the Teams What's new", () => {
       querySelectorAll: (selector: string) => firstScreen && selector.includes("[data-team-welcome]") ? [{ closest: () => null, checkVisibility: () => true }] : [] });
   });
 
-  it("this computer with no Cloud plan: the Teams popup stays hidden — starting a team would open a website that does not exist yet", async () => {
+  it("this computer with no Cloud plan: the Teams popup shows, and Add department opens the free create dialog", async () => {
     returning(); desk.saved = null; storage.delete(GROK_MOVE_NOTICE); storage.delete(STAR_NOTICE);
     const html = await launch();
-    expect(html).not.toContain(TITLE);
-    expect(steps()).toEqual([]);
-    expect(launchNotice(), "another notice takes the launch").not.toBe(TEAMS_NOTICE);
-    expect(html, "the next notice shows instead").toContain(GROK);
+    expect(html).toContain(TITLE);
+    expect(html).toContain("Add department");
+    expect(html).not.toContain("Start a team");
+    expect(html).not.toContain("a month for 2 people");
+    press("Add department"); await flush();
+    expect(f.dispatch).toHaveBeenCalledWith({ type: "openCreateDepartment" });
+    expect(window.ogb?.openExternal).not.toHaveBeenCalled();
+    expect(steps().filter(step => step !== "seen")).toEqual(["start_team"]);
+    await keptForGood();
   });
 
-  it("a Cloud plan of one's own on this desktop: Start a team opens the app's own Add a Cloud; a desktop already in a team is only told", async () => {
+  it("a Cloud plan of one's own on this desktop: Add department opens the free create dialog; a desktop already in a team is only told", async () => {
     account = paid();
     expect(await launch()).toContain(TITLE);
-    press("Start a team"); await flush();
-    expect(f.dispatch).toHaveBeenCalledWith({ type: "openCloudAdd", source: "app_whats_new_team" });
+    press("Add department"); await flush();
+    expect(f.dispatch).toHaveBeenCalledWith({ type: "openCreateDepartment" });
     expect(window.ogb?.openExternal).not.toHaveBeenCalled();
     await keptForGood();
     storage.delete(TEAMS_NOTICE); desk = desktopMachine(); f.state.config.onboarding.hintsSeen = withTourFinished(undefined);
@@ -1763,14 +1768,16 @@ describe("the Teams What's new", () => {
     await keptForGood();
   });
 
-  it("everyone else in a browser, a personal Cloud's page included: the Teams popup stays hidden — starting a team would open a website that does not exist yet", async () => {
+  it("everyone else in a browser, a personal Cloud's page included: the Teams popup shows, and Add department opens the free create dialog", async () => {
     vi.stubGlobal("window", { addEventListener: vi.fn(), removeEventListener: vi.fn(), open: vi.fn() });
     viewer = { hosted: true, canSave: true, cloudHome: true };
     f.state.config = { ...f.state.config, cloudHome: true, onboarding: { ...f.state.config.onboarding, hintsSeen: [...hints(), CLOUD_WELCOME_DONE] } };
     const html = await launch();
-    expect(html).not.toContain(TITLE);
-    expect(steps()).toEqual([]);
-    expect(launchNotice(), "another notice takes the launch").not.toBe(TEAMS_NOTICE);
+    expect(html).toContain(TITLE);
+    expect(html).toContain("Add department");
+    press("Add department"); await flush();
+    expect(f.dispatch).toHaveBeenCalledWith({ type: "openCreateDepartment" });
+    await keptForGood();
   });
 
   it("never on a branded build, nor a desktop an organization runs", async () => {
@@ -1782,7 +1789,7 @@ describe("the Teams What's new", () => {
     expect(steps()).toEqual([]);
   });
 
-  it("never during onboarding: not with the welcome or the tour open, before a first reply, over a first run's own screens or in the launch the welcome finished; and not after it while starting a team would open a website that does not exist yet", async () => {
+  it("never during onboarding: not with the welcome or the tour open, before a first reply, over a first run's own screens or in the launch the welcome finished; the next launch shows it", async () => {
     f.state.tourOpen = true;
     expect(await launch(), "the tour").not.toContain(TITLE);
     f.state.tourOpen = false; f.state.welcomeOpen = true;
@@ -1794,7 +1801,7 @@ describe("the Teams What's new", () => {
     firstScreen = false; markWelcomeFinished();
     expect(await launch(), "the launch the welcome finished in").not.toContain(TITLE);
     expect(steps()).toEqual([]);
-    expect(await relaunch(), "the next launch").not.toContain(TITLE);
-    expect(steps()).toEqual([]);
+    expect(await relaunch(), "the next launch").toContain(TITLE);
+    expect(steps()).toContain("seen");
   });
 });
