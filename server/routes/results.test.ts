@@ -24,7 +24,7 @@ afterEach(async () => {
 });
 afterAll(async () => { await closeMessageSearch(); closeMessageDb(); });
 
-async function serve(visibleThreads: string[]) {
+async function serve(visibleThreads: string[], extraTables = 0) {
   await closeMessageSearch();
   closeMessageDb();
   rmSync(DATA_DIR, { recursive: true, force: true });
@@ -40,6 +40,9 @@ async function serve(visibleThreads: string[]) {
     id: "m8", at: 800, text: "", from: { botId: "bot-2", name: "Bo", color: "blue" },
     attachments: [{ kind: "image", path: "/files/b.png", mime: "image/png", name: "b.png" }],
   }));
+  for (let index = 0; index < extraTables; index++) {
+    insertMessage("t1", msg({ id: `mx${index}`, at: 1000 + index * 10, text: `Extra table ${index}:\n\n${TABLE}` }));
+  }
   const routes = [createResultsRoutes({
     store: {
       botByThread: (threadId: string) => threadId === "t1" ? { id: "bot-1", name: "Ada" } as never : threadId === "t2" ? { id: "bot-2", name: "Bo" } as never : null,
@@ -94,5 +97,26 @@ describe("GET /api/results", () => {
   it("passes other paths through", async () => {
     const { get } = await serve(["t1"]);
     expect((await get("/api/other")).status).toBe(404);
+  });
+});
+
+describe("GET /api/results/library", () => {
+  it("lists the whole list, past the shelf's ten, newest first", async () => {
+    const { get } = await serve(["t1", "t2", "tg"], 12);
+    const { status, body } = await get("/api/results/library");
+    expect(status).toBe(200);
+    expect(body.entries).toHaveLength(17);
+    expect(body.entries[0]?.messageId).toBe("mx11");
+    expect(body.entries[body.entries.length - 1]?.messageId).toBe("m1");
+    expect((await get("/api/results")).body.entries).toHaveLength(10);
+  });
+
+  it("keeps out threads the caller cannot see", async () => {
+    const { get } = await serve(["t1"], 12);
+    const { body } = await get("/api/results/library");
+    expect(body.entries.map((entry) => entry.messageId)).toEqual(
+      [...Array.from({ length: 12 }, (_, index) => `mx${11 - index}`), "m6", "m2", "m1"],
+    );
+    expect(JSON.stringify(body)).not.toContain("Hidden");
   });
 });

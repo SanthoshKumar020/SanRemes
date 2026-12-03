@@ -6,7 +6,7 @@ import { firstWinState } from "@/lib/first-win";
 import { t } from "@/lib/i18n";
 import { outcomeTemplate } from "@/lib/outcome-templates";
 import { promptForShelfEntry, weeklyRoutineInput } from "@/lib/repeat-weekly";
-import { SHELF_LIMIT, shelfDownload, shelfEntries, type ShelfEntry } from "@/lib/results-shelf";
+import { SHELF_LIMIT, mergeServerEntries, shelfDownload, shelfEntries, type ShelfEntry } from "@/lib/results-shelf";
 import { firstSentPrompt, saveTemplateFromOutcome } from "@/lib/saved-templates";
 import { ResultsLibrary } from "./ResultsLibrary";
 import { useShowThreads } from "@/lib/thread-preferences";
@@ -66,14 +66,7 @@ export function ResultsShelf() {
   }, [clientKey]);
   const entries = useMemo(() => {
     if (!serverEntries) return clientEntries;
-    const templateId = firstWin.status === "ready" ? firstWin.templateId : null;
-    const resultMessageId = firstWin.status === "ready" ? firstWin.resultMessageId : null;
-    const withTemplate = (list: ShelfEntry[]) => templateId && resultMessageId
-      ? list.map((entry) => entry.messageId === resultMessageId ? { ...entry, templateId } : entry)
-      : list;
-    const seen = new Set(serverEntries.map((entry) => entry.id));
-    return withTemplate([...serverEntries, ...clientEntries.filter((entry) => !seen.has(entry.id))])
-      .sort((a, b) => b.at - a.at)
+    return mergeServerEntries(serverEntries, clientEntries, firstWin.status === "ready" ? { templateId: firstWin.templateId, resultMessageId: firstWin.resultMessageId } : undefined)
       .slice(0, SHELF_LIMIT);
   }, [serverEntries, clientEntries, firstWin]);
   const [saved, setSaved] = useState<ReadonlySet<string>>(new Set());

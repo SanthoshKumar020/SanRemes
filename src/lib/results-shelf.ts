@@ -86,6 +86,23 @@ function entriesForMessage(
   return [];
 }
 
+/** The server's entries first, then the loaded chats' entries it did not return, newest first: the
+ * server scans every thread, the client fills in until that fetch lands, and anything it misses. */
+export function mergeServerEntries(
+  serverEntries: readonly ShelfEntry[],
+  clientEntries: readonly ShelfEntry[],
+  firstWin?: { templateId: string | null; resultMessageId: string | null },
+): ShelfEntry[] {
+  const templateId = firstWin?.templateId ?? null;
+  const resultMessageId = firstWin?.resultMessageId ?? null;
+  const withTemplate = (list: ShelfEntry[]) => templateId && resultMessageId
+    ? list.map((entry) => entry.messageId === resultMessageId ? { ...entry, templateId } : entry)
+    : list;
+  const seen = new Set(serverEntries.map((entry) => entry.id));
+  return withTemplate([...serverEntries, ...clientEntries.filter((entry) => !seen.has(entry.id))])
+    .sort((a, b) => b.at - a.at);
+}
+
 /** The completed tables, reports, and draft files across chats, newest first: a bot reply counts only
  * when it carries a result — a data card, a file, or a table — never a plain reply. */
 export function shelfEntries(

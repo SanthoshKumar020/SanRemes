@@ -198,6 +198,27 @@ describe("ResultsShelf", () => {
     expect(text()).toContain("Sales by product");
   });
 
+  it("shows a result that exists only on the server in the library, and opens its unloaded chat", async () => {
+    fixture.api.mockImplementation(async (path: string) => {
+      if (path === "/api/results/library") {
+        return { entries: [{ id: "table:m9", kind: "table", title: "Elsewhere table", detail: "Zed", botId: "bot-9", threadId: "t9", messageId: "m9", at: 900, tableText: TABLE_TEXT }] };
+      }
+      if (path === "/api/results") return { entries: [] };
+      return { path: "/home/user/Downloads/sales.csv" };
+    });
+    render();
+    expect(text()).not.toContain("Elsewhere table");
+    const viewAll = [...host.querySelectorAll("button")].find((node) => node.textContent?.trim() === "View all results") ?? null;
+    click(viewAll);
+    await act(async () => { await ticks(50); });
+    expect(host.querySelector("[data-results-library]")?.textContent).toContain("Elsewhere table");
+    const title = [...host.querySelectorAll("[data-results-library] button")].find((node) => node.textContent?.trim() === "Elsewhere table") ?? null;
+    click(title);
+    expect(fixture.openBot).not.toHaveBeenCalled();
+    expect(fixture.dispatch).toHaveBeenCalledWith({ type: "select", id: "bot-9" });
+    expect(fixture.dispatch).toHaveBeenCalledWith({ type: "focusMessage", threadId: "t9", messageId: "m9" });
+  });
+
   it("keeps the loaded chats' results when the server fetch fails", async () => {
     fixture.api.mockImplementation(async (path: string) => {
       if (path === "/api/results") throw new Error("down");

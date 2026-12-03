@@ -1,5 +1,6 @@
 // The Results shelf's server source: completed tables, reports, and draft files across every thread.
 //   GET    /api/results                    the newest results the caller can see, newest first
+//   GET    /api/results/library            the library's whole list: the shelf's ten are only its head
 // The scan reads the message database, not the loaded chats.
 import { listResultMessages, type ResultMessageRow } from "../message-db.ts";
 import type { VisibleSet } from "../bot-visibility.ts";
@@ -11,6 +12,10 @@ import { PASS, type RouteContext, type RouteHandler } from "./table.ts";
 export const RESULTS_LIMIT = 10;
 /** Rows scanned per request: visibility filtering and table checks drop some, so the scan oversamples. */
 const RESULTS_SCAN = 100;
+/** How many results the library lists: newest first. */
+export const LIBRARY_LIMIT = 200;
+/** Rows scanned per library request: same oversampling as the shelf, scaled to the library's cap. */
+const LIBRARY_SCAN = 2000;
 
 export interface ResultsShelfEntry {
   id: string;
@@ -88,16 +93,21 @@ function entriesForRow(row: ResultMessageRow, owner: { id: string; name: string 
 export function createResultsRoutes(deps: ResultsRouteDeps): RouteHandler {
   return async (ctx: RouteContext) => {
     const { res, path, method, auth, json } = ctx;
-    if (path !== "/api/results" || method !== "GET") return PASS;
-    const visible = deps.visible(auth);
-    const entries: ResultsShelfEntry[] = [];
-    for (const row of listResultMessages(RESULTS_SCAN)) {
-      if (entries.length >= RESULTS_LIMIT) break;
-      if (!visible.thread(row.threadId)) continue;
-      const owner = deps.store.botByThread(row.threadId) ?? deps.store.groupByThread(row.threadId);
-      if (!owner) continue;
-      entries.push(...entriesForRow(row, owner));
-    }
-    return json(res, 200, { entries: entries.slice(0, RESULTS_LIMIT) });
+    if (method !== "GET") return PASS;
+    const collect = (limit: number, scan: number): ResultsShelfEntry[] => {
+      const visible = deps.visible(auth);
+      const entries: ResultsShelfEntry[] = [];
+      for (const row of listResultMessages(scan)) {
+        if (entries.length >= limit) break;
+        if (!visible.thread(row.threadId)) continue;
+        const owner = deps.store.botByThread(row.threadId) ?? deps.store.groupByThread(row.threadId);
+        if (!owner) continue;
+        entries.push(...entriesForRow(row, owner));
+      }
+      return entries.slice(0, limit);
+    };
+    if (path === "/api/results") return json(res, 200, { entries: collect(RESULTS_LIMIT, RESULTS_SCAN) });
+    if (path === "/api/results/library") return json(res, 200, { entries: collect(LIBRARY_LIMIT, LIBRARY_SCAN) });
+    return PASS;
   };
 }
