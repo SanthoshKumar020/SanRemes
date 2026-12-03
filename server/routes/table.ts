@@ -12,6 +12,7 @@ import { createAgentMixerRoutes } from "./agent-mixer.ts";
 import { createBotGoalsRoutes } from "./bot-goals.ts";
 import { createDecisionLedgerRoutes } from "./decision-ledger.ts";
 import { createDelegationGateRoutes } from "./delegation-gate.ts";
+import { createEtaRoutes } from "./eta.ts";
 import { createGovernanceRoutes } from "./governance.ts";
 import { createReviewQueueRoutes } from "./review-queue.ts";
 import { createSavedTemplatesRoutes } from "./saved-templates.ts";
@@ -35,7 +36,7 @@ export interface RouteContext {
 export type RouteHandler = (ctx: RouteContext) => Promise<typeof PASS | void>;
 
 /** Modules with no wiring from index.ts are listed here; index.ts pushes the rest. */
-export const ROUTES: RouteHandler[] = [cloudSyncRoutes, ownMcpHttpRoutes, webPanelRoutes, announcementRoutes, createAdminEnterpriseRoutes(), createAgentCheckpointRoutes(), createAgentMixerRoutes(), createBotGoalsRoutes(), createDecisionLedgerRoutes(), createDelegationGateRoutes(), createGovernanceRoutes(), createReviewQueueRoutes(), createSavedTemplatesRoutes(), createSessionModeRoutes(), createStandingRoutes()];
+export const ROUTES: RouteHandler[] = [cloudSyncRoutes, ownMcpHttpRoutes, webPanelRoutes, announcementRoutes, createAdminEnterpriseRoutes(), createAgentCheckpointRoutes(), createAgentMixerRoutes(), createBotGoalsRoutes(), createDecisionLedgerRoutes(), createDelegationGateRoutes(), createEtaRoutes(), createGovernanceRoutes(), createReviewQueueRoutes(), createSavedTemplatesRoutes(), createSessionModeRoutes(), createStandingRoutes()];
 
 /** True means stop routing. A handler that wrote a response but returned PASS still counts as answered. */
 export async function dispatchRoutes(routes: readonly RouteHandler[], ctx: RouteContext): Promise<boolean> {
