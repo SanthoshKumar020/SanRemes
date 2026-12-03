@@ -7,6 +7,7 @@ import { AttachedFileChip, type MessageAttachmentContext } from "./AttachmentPre
 import { shortPath } from "@/lib/short-path";
 import { t } from "@/lib/i18n";
 import { openBotSettings } from "./bot-panel/panel-link";
+import { ChangesPanel } from "./ChangesPanel";
 
 const MAX_FILES = 20;
 
@@ -140,6 +141,7 @@ export function ComputerFilesPane({ bot }: { bot: Bot }) {
           </ul>
         )}
       </div>
+      <ChangesPanel bot={bot} />
     </div>
   );
 }

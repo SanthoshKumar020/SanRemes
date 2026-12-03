@@ -165,9 +165,14 @@ describe("a bot's page in the chat", () => {
     ]);
   });
 
-  it("shares the version on screen; the card the server patches shows the link with Copy, opens it, and unpublishes it", async () => {
+  it("shares the version on screen only after its review; the card the server patches shows the link with Copy, opens it, and unpublishes it", async () => {
     await render(row(payload()));
     await click("Share", card());
+    expect(posts("/app/publish")).toEqual([]);
+    expect(card().querySelector("[data-page-review]")?.textContent).toContain("Review before publishing");
+    expect(card().querySelector("[data-page-review]")?.textContent).toContain("Pricing · v1");
+    expect(card().querySelector("[data-page-review]")?.textContent).toContain("Anyone with the link can open this page.");
+    await click("Publish", card());
     await settle();
     expect(posts("/app/publish")).toEqual([{ rev: 0 }]);
     await render(row(payload(), LIVE));
@@ -177,6 +182,9 @@ describe("a bot's page in the chat", () => {
     await click("Open in new tab", card());
     expect(openExternal).toHaveBeenCalledWith(LINK);
     await click("Update link", card());
+    expect(posts("/app/publish")).toHaveLength(1);
+    expect(card().querySelector("[data-page-review]")).not.toBeNull();
+    await click("Publish", card());
     await settle();
     expect(card().querySelector("[data-page-link]")?.textContent).toContain("Updated at the same link");
     await click("Unpublish", card());
@@ -186,6 +194,16 @@ describe("a bot's page in the chat", () => {
     expect(card().querySelector("[data-page-link]")).toBeNull();
     expect(card().textContent).toContain("Unpublished. The link no longer opens.");
     expect(button("Open in new tab", card()).disabled).toBe(true);
+  });
+
+  it("cancelling the review shares nothing", async () => {
+    await render(row(payload()));
+    await click("Share", card());
+    expect(card().querySelector("[data-page-review]")).not.toBeNull();
+    await click("Cancel", card());
+    await settle();
+    expect(card().querySelector("[data-page-review]")).toBeNull();
+    expect(posts("/app/publish")).toEqual([]);
   });
 
   it("shows publish_page's link on the page it published", async () => {

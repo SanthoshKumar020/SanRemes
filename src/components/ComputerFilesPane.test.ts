@@ -130,12 +130,17 @@ describe("recent file actions", () => {
   let container: HTMLDivElement;
   const render = (value: Bot) => flushSync(() => root.render(createElement(ComputerFilesPane, { bot: value })));
   const saveButton = (name: string) => container.querySelector<HTMLButtonElement>(`button[aria-label="Save a copy of ${name}"]`);
+  const commitsResponse = () => new Response(JSON.stringify({ state: "not-a-repo", folder: "/workspace" }), {
+    status: 200, headers: { "content-type": "application/json" },
+  });
 
   beforeEach(() => {
     container = document.createElement("div");
     document.body.append(container);
     root = createRoot(container);
-    vi.stubGlobal("fetch", vi.fn());
+    vi.stubGlobal("fetch", vi.fn(async (path: string) =>
+      String(path).includes("/api/git/recent-commits") ? commitsResponse()
+        : new Response("{}", { status: 200, headers: { "content-type": "application/json" } })));
   });
 
   afterEach(() => {
@@ -155,14 +160,16 @@ describe("recent file actions", () => {
     expect(saveButton("unshared.txt")).toBeNull();
     expect(container.textContent).toContain("Not shared");
     expect(container.querySelector('[title="Ask the bot to share a file link in this chat to save a copy."]')).not.toBeNull();
-    expect(fetch).not.toHaveBeenCalled();
+    expect(vi.mocked(fetch).mock.calls.every(([path]) => !String(path).includes("/file"))).toBe(true);
   });
 
   it("downloads through the exact shared message and preserves the original URL", async () => {
     const href = "file:///workspace/release%20notes%231.md";
-    vi.mocked(fetch).mockResolvedValue(new Response("Sample report", {
-      headers: { "content-type": "text/plain", "content-disposition": 'attachment; filename="release.md"' },
-    }));
+    vi.mocked(fetch).mockImplementation(async (path: string) =>
+      String(path).includes("/api/git/recent-commits") ? commitsResponse()
+        : new Response("Sample report", {
+          headers: { "content-type": "text/plain", "content-disposition": 'attachment; filename="release.md"' },
+        }));
     vi.spyOn(URL, "createObjectURL").mockReturnValue("blob:fixture");
     vi.spyOn(URL, "revokeObjectURL").mockImplementation(() => {});
     const download = vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(() => {});
@@ -176,9 +183,11 @@ describe("recent file actions", () => {
   });
 
   it("shows the existing workspace refusal and clears it when switching conversations", async () => {
-    vi.mocked(fetch).mockResolvedValue(new Response(JSON.stringify({
-      error: "outside", code: "outside_workspace",
-    }), { status: 403, headers: { "content-type": "application/json" } }));
+    vi.mocked(fetch).mockImplementation(async (path: string) =>
+      String(path).includes("/api/git/recent-commits") ? commitsResponse()
+        : new Response(JSON.stringify({
+          error: "outside", code: "outside_workspace",
+        }), { status: 403, headers: { "content-type": "application/json" } }));
     const messages = [reply("shared", "[report](/workspace/report.md)"), digest(["/workspace/report.md"])];
     render(bot(messages));
     saveButton("report.md")!.click();
