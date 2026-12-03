@@ -1,8 +1,10 @@
 import { describe, expect, it } from "vitest";
 import { estimateRange, remainingRange, routineDurations, routineRunDurationMs, taskDurations } from "./eta.ts";
 import type { Task } from "../shared/tasks.ts";
+import type { RoutineRun } from "./routines.ts";
 
-const run = (patch: Record<string, unknown>) => ({
+type RunPatch = Partial<Pick<RoutineRun, "routineId" | "status" | "workedMs" | "createdAt" | "finishedAt">>;
+const run = (patch: RunPatch = {}): Pick<RoutineRun, "routineId" | "status" | "workedMs" | "createdAt" | "finishedAt"> => ({
   routineId: "r1", status: "completed", workedMs: undefined, createdAt: 1000, finishedAt: undefined, ...patch,
 });
 
