@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { AlarmClock, CheckCheck, CircleDashed, Clock, Coins, FileText, Hourglass, Inbox, Layers, ListChecks, Pause, ShieldCheck, Timer, Users, Zap } from "lucide-react";
+import { AlarmClock, CheckCheck, CircleDashed, Clock, FileText, Hourglass, Inbox, Layers, ListChecks, Pause, ShieldCheck, Timer, Users, Zap } from "lucide-react";
 import { useStoreDispatch } from "@/state/store-select";
 import { useStore } from "@/state/store";
 import { t } from "@/lib/i18n";
