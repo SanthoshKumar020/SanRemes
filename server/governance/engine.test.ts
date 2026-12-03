@@ -54,6 +54,37 @@ describe("evaluateGate", () => {
     expect(decision.rule).toBe("governance.unknown-tool");
   });
 
+  it("asks, instead of denying as unknown, for the agents catalog's coordination tools", () => {
+    for (const tool of [
+      "coordinate_bots",
+      "mcp__agents__coordinate_bots",
+      "agents__coordinate_bots",
+      "agents_coordinate_bots",
+      "close_thread",
+      "manage_room",
+      "retry_thread",
+      "use_tool",
+      "message_person",
+      "report_bug",
+    ]) {
+      const decision = evaluateGate({ botId: "bot-1", tool, manifest: manifest() });
+      expect(decision.verdict, tool).toBe("ask");
+      expect(decision.rule, tool).not.toBe("governance.unknown-tool");
+    }
+  });
+
+  it("allows the agents catalog's read-only helpers under the default manifest", () => {
+    for (const tool of ["decide", "extract", "agents__decide", "agents__extract", "list_room_targets", "agents__list_room_targets", "list_bots", "agents__list_bots"]) {
+      expect(evaluateGate({ botId: "bot-1", tool, manifest: manifest() }).verdict, tool).toBe("allow");
+    }
+  });
+
+  it("denies an unknown tool under the agents server as unknown-tool", () => {
+    const decision = evaluateGate({ botId: "bot-1", tool: "agents__frobnicate", manifest: manifest() });
+    expect(decision.verdict).toBe("deny");
+    expect(decision.rule).toBe("governance.unknown-tool");
+  });
+
   it("denies credential tools by default and asks even when the manifest allows them", () => {
     expect(evaluateGate({ botId: "bot-1", tool: "fill_login", manifest: manifest() }).verdict).toBe("deny");
     const allowed = manifest({ tools: { fill_login: "allow" } });

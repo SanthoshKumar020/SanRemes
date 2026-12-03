@@ -8,6 +8,7 @@ import { SkillRequestPreview } from "@/components/SkillRequestPreview";
 import { titledCard, titledCardAction, toolLabel } from "./ApprovalCard";
 import { ASK_DARK_PRIMARY, ASK_QUIET_ANSWER, ASK_QUIET_BUTTON, ASK_SECONDARY_BUTTON, AskDetail, AskHeader, AskKickerRow, askPrimary, type Asker } from "./AskCard";
 import { approvalDetailText, outboundSummary } from "@/lib/approval-summary";
+import { grantClassOfKey, grantClassWords } from "@/lib/always-allow-label";
 import { reviewedSkillSha256 } from "../../shared/skill-request";
 import { useOwnerOrAdmin } from "@/lib/use-owner-or-admin";
 import { useInboxOrigin } from "./InboxLine";
@@ -273,7 +274,7 @@ export function PendingApprovalActions({
   const reviewedSha256 = pending.message.card?.skillRequest
     ? reviewedSkillSha256(pending.message.card.skillRequest)
     : undefined;
-  const decide = (behavior: "allow" | "deny", always = false, rememberCommand = false) =>
+  const decide = (behavior: "allow" | "deny", always = false, rememberCommand = false, session = false) =>
     dispatch({
       type: "decideRequest",
       threadId,
@@ -281,8 +282,8 @@ export function PendingApprovalActions({
       behavior,
       message: behavior === "deny" ? "Denied by the user." : undefined,
       reviewedSha256: behavior === "allow" ? reviewedSha256 : undefined,
-      alwaysAllow: always && bot && pending.allowKey ? { botId: bot.id, key: pending.allowKey } : undefined,
-      always: always && !pending.allowKey && pending.allowSession ? true : undefined,
+      alwaysAllow: always && !session && bot && pending.allowKey ? { botId: bot.id, key: pending.allowKey } : undefined,
+      always: always && (session || (!pending.allowKey && pending.allowSession)) ? true : undefined,
       rememberCommand: rememberCommand || undefined,
     });
 
@@ -307,8 +308,15 @@ export function PendingApprovalActions({
       </>
     );
   }
+  const grantClass = grantClassOfKey(pending.allowKey);
+  const grant = grantClass ? grantClassWords(grantClass) : undefined;
+  const session = !durableRequest && grant
+    ? { label: t("approval.action.allowSession"), name: t("approval.action.allowSessionClass", { grant }), hint: t("approval.action.allowSessionClassHint", { grant }), run: () => decide("allow", true, false, true) }
+    : null;
   const always = durableRequest ? null
-    : bot && pending.allowKey
+    : grant
+      ? { label: t("approval.action.alwaysAllow"), name: t("approval.action.alwaysAllowClass", { grant }), hint: t("approval.action.alwaysAllowClassHint", { grant }), run: () => decide("allow", true) }
+      : bot && pending.allowKey
       ? { label: t("approval.action.alwaysAllow"), name: t("approval.action.alwaysAllow"), hint: t("approval.action.stopAsking", { name: bot.name, key: pending.allowKey }), run: () => decide("allow", true) }
       : canRememberCommand && pending.commandAllowlist
         ? { label: t("approval.action.alwaysAllow"), name: t("approval.action.alwaysAllowCommand"), hint: t("approval.action.alwaysAllowCommandHint", { cwd: pending.commandAllowlist.cwd }), run: () => decide("allow", false, true) }
@@ -322,6 +330,18 @@ export function PendingApprovalActions({
     </button>,
   ] : [];
   const primary = showPrimary ? [
+    session && (
+      <button
+        key="session"
+        type="button"
+        onClick={session.run}
+        aria-label={session.name}
+        title={session.hint}
+        className={ASK_QUIET_ANSWER}
+      >
+        {session.label}
+      </button>
+    ),
     always && (
       <button
         key="always"

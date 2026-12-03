@@ -1,6 +1,7 @@
 import { ShieldCheck } from "lucide-react";
 
 import { simpleApprovalName } from "@/lib/approval-mode-options";
+import { alwaysAllowLabel } from "@/lib/always-allow-label";
 import { t } from "@/lib/i18n";
 import { currentTaskBot, type Bot } from "@/state/store";
 import type { ApprovalMode } from "../../../shared/approval-mode";
@@ -63,10 +64,10 @@ export function ApprovalCard({ bot, derived }: { bot: Bot; derived: Derived }) {
             <span className="text-[13px] text-ink-secondary">{t("botAccess.always.title")}</span>
             {alwaysAllow.map((entry) => (
               <div key={entry} className="flex min-w-0 items-center gap-2">
-                <span className="min-w-0 flex-1 truncate font-mono text-[12px] text-ink">{entry}</span>
+                <span className="min-w-0 flex-1 truncate font-mono text-[12px] text-ink">{alwaysAllowLabel(entry)}</span>
                 <TrashButton
                   data-panel-action={`always-allow:${entry}`}
-                  label={t("botAccess.always.remove", { entry })}
+                  label={t("botAccess.always.remove", { entry: alwaysAllowLabel(entry) })}
                   onClick={() => patch({ alwaysAllow: alwaysAllow.filter((key) => key !== entry) })}
                 />
               </div>

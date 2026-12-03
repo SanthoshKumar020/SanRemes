@@ -2,6 +2,8 @@ import { describe, expect, it, vi } from "vitest";
 
 import englishCatalog from "../src/locales/en.json" with { type: "json" };
 
+import { defaultManifest } from "./governance/manifest.ts";
+
 import {
   HELD_NOTE,
   approvalHeldNote,
@@ -131,6 +133,74 @@ describe("autoVerdict", () => {
     expect(autoVerdict("ask", "AskUserQuestion", { ownFilesRead: true })).toEqual({ approve: null, source: "no-grant" });
     expect(autoVerdict("full", "Read", { ownFilesRead: true }).source).toBe("full-access");
     expect(autoVerdict("ask", "Bash", { ownFilesRead: false })).toEqual({ approve: null, source: "no-grant" });
+  });
+});
+
+describe("class grants", () => {
+  it("auto-approves the granted class once, for the session, or always", () => {
+    for (const mode of ["ask", "edits", "auto", "custom"] as const) {
+      expect(autoVerdict(mode, "Bash", { classAllowed: true })).toEqual({
+        approve: "approved Bash (always allowed)",
+        source: "tool-allowlist",
+      });
+      expect(autoVerdict(mode, "Bash", { sessionAllowed: true })).toEqual({
+        approve: "approved Bash (allowed for this session)",
+        source: "session-grant",
+      });
+      expect(autoVerdict(mode, "Bash", {})).toEqual({ approve: null, source: mode === "auto" || mode === "custom" ? "native-approval" : "no-grant" });
+    }
+  });
+
+  it("answers the gate's ask for the granted class, so the next identical request does not card again", () => {
+    const verdict = autoVerdict("ask", "Bash", {
+      botId: "bot-1",
+      manifest: defaultManifest("bot-1"),
+      classAllowed: true,
+      toolArgs: { command: "echo hi" },
+    });
+    expect(verdict.approve).toBe("approved Bash (always allowed)");
+    expect(verdict.source).toBe("tool-allowlist");
+    expect(autoVerdict("ask", "Bash", {
+      botId: "bot-1",
+      manifest: defaultManifest("bot-1"),
+      sessionAllowed: true,
+      toolArgs: { command: "echo hi" },
+    }).source).toBe("session-grant");
+  });
+
+  it("never lets a class grant approve a credential tool, a send, or a sandbox widening", () => {
+    for (const mode of ["ask", "edits", "auto", "custom"] as const) {
+      expect(autoVerdict(mode, "fill_login", { classAllowed: true, sessionAllowed: true }).approve).toBeNull();
+      expect(autoVerdict(mode, "mcp__composio__GMAIL_SEND_EMAIL", { classAllowed: true, sessionAllowed: true }))
+        .toEqual({ approve: null, source: "outbound-guard" });
+      expect(autoVerdict(mode, "Bash", { classAllowed: true, sessionAllowed: true, requiresExplicitApproval: true }).approve).toBeNull();
+    }
+    const alwaysAsk = autoVerdict("full", "fill_login", {
+      botId: "bot-1",
+      manifest: { ...defaultManifest("bot-1"), classes: { ...defaultManifest("bot-1").classes, other: "allow" }, tools: {} },
+      classAllowed: true,
+    });
+    expect(alwaysAsk.approve).toBeNull();
+    expect(alwaysAsk.source).toBe("governance-ask");
+    expect(alwaysAsk.governance?.rule).toBe("governance.always-ask");
+  });
+
+  it("lets a governance deny beat an Always grant: a named deny, and a destructive shell command", () => {
+    expect(autoVerdict("ask", "Bash", {
+      botId: "bot-1",
+      manifest: { ...defaultManifest("bot-1"), tools: { Bash: "deny" } },
+      classAllowed: true,
+      toolArgs: { command: "echo hi" },
+    }).source).toBe("governance-deny");
+    const destructive = autoVerdict("ask", "Bash", {
+      botId: "bot-1",
+      manifest: { ...defaultManifest("bot-1"), classes: { ...defaultManifest("bot-1").classes, shell: "allow" } },
+      classAllowed: true,
+      toolArgs: { command: "rm -rf /" },
+    });
+    expect(destructive.source).toBe("governance-deny");
+    expect(destructive.governance?.rule).toBe("governance.safety-floor");
+    expect(destructive.approve).toBeNull();
   });
 });
 

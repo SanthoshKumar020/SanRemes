@@ -2,6 +2,8 @@
 import { createHash } from "node:crypto";
 
 import { isOutboundTool } from "../shared/outbound.ts";
+import { classifyTool, isAlwaysAskTool } from "./governance/classify.ts";
+import type { GovernanceToolClass } from "./governance/types.ts";
 
 /** The app's own bridges: their launch carries a token for one turn, so a grant names the bridge instead. */
 const BUILTIN_SERVERS: ReadonlySet<string> = new Set(["composio", "own_apps", "agents", "browser", "data", "device", "email", "dweb"]);
@@ -47,4 +49,31 @@ export function providerToolAllowKey(
  * removing it there takes it from both. */
 export function savedToolGrant(key: string | null, ...lists: Array<readonly string[] | undefined>): boolean {
   return key !== null && lists.some((list) => list?.includes(key) === true);
+}
+
+export const CLASS_GRANT_PREFIX = "tool-class:";
+
+/** Classes a person can grant as a whole, in plain words on the card. Sends, computer use and the unclassified rest
+ * stay per-action: no card offers them as a standing grant. */
+const GRANTABLE_CLASSES: ReadonlySet<GovernanceToolClass> = new Set(["shell", "file-write", "file-delete", "network", "read"]);
+
+/** The durable key for a standing grant over a tool's whole class, saved in the bot's always-allowed list like an
+ * exact-tool grant; null when the tool's class is not grantable, always asks, or sends on the person's behalf. */
+export function toolClassAllowKey(tool: string): string | null {
+  const toolClass = classifyTool(tool);
+  if (!toolClass || !GRANTABLE_CLASSES.has(toolClass)) return null;
+  if (isAlwaysAskTool(tool) || isOutboundTool(tool)) return null;
+  return `${CLASS_GRANT_PREFIX}${toolClass}`;
+}
+
+/** The class a standing key grants, or null for any other saved entry. */
+export function classOfGrantKey(key: string): GovernanceToolClass | null {
+  if (!key.startsWith(CLASS_GRANT_PREFIX)) return null;
+  const toolClass = key.slice(CLASS_GRANT_PREFIX.length);
+  return (GRANTABLE_CLASSES as ReadonlySet<string>).has(toolClass) ? toolClass as GovernanceToolClass : null;
+}
+
+/** Whether `key` is a standing class grant, as opposed to an exact-tool grant or any other saved entry. */
+export function isClassGrantKey(key: string): boolean {
+  return classOfGrantKey(key) !== null;
 }
