@@ -908,3 +908,21 @@ describe("delegation gate", () => {
     expect(calls).toEqual(["apiResponse"]);
   });
 });
+
+describe("lookup_decision", () => {
+  it("returns a confirmed ruling instead of the question, and nothing when unruled", async () => {
+    const { confirmReceipt, recordReceipt } = await import("../decision-ledger.ts");
+    const receipt = recordReceipt({ question: "May the bot post to LinkedIn?", ruling: "Yes, drafts only." })!;
+    const before = await callTool("lookup_decision", { question: "May the bot post to LinkedIn?" }, context());
+    expect(before.text).toContain("No confirmed ruling");
+    expect(confirmReceipt(receipt.id)).not.toBeNull();
+    const after = await callTool("lookup_decision", { question: "may the bot post to linkedin" }, context());
+    expect(after.text).toContain("Yes, drafts only.");
+    expect(after.text).toContain("instead of asking again");
+  });
+
+  it("refuses a blank question", async () => {
+    const result = await callTool("lookup_decision", { question: "   " }, context());
+    expect(result.isError).toBe(true);
+  });
+});
