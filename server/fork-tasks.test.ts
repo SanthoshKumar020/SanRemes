@@ -27,14 +27,14 @@ it("carries the messages and their attached files into the fork", async () => {
   const sourceThreadId = bot.threadId;
   store.appendMessage(sourceThreadId, {
     role: "user", kind: "text", text: "Summarise this file",
-    attachments: [{ kind: "file", path: "/tmp/sales.csv", name: "sales.csv" }],
+    attachments: [{ kind: "file", path: "/tmp/sales.csv", name: "sales.csv", mime: "text/csv" }],
   });
   const answer = store.appendMessage(sourceThreadId, { role: "bot", kind: "text", text: "Summary done" });
 
   const fork = store.forkTask(bot.id, sourceThreadId, answer.id);
   const forked = store.activePath(fork!.threadId);
   const question = forked.find((message) => message.text === "Summarise this file");
-  expect(question?.attachments).toEqual([{ kind: "file", path: "/tmp/sales.csv", name: "sales.csv" }]);
+  expect(question?.attachments).toEqual([{ kind: "file", path: "/tmp/sales.csv", name: "sales.csv", mime: "text/csv" }]);
   expect(forked.at(-1)?.text).toBe("Summary done");
 });
 

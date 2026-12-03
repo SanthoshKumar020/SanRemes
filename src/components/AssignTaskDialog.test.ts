@@ -19,12 +19,6 @@ vi.mock("@/lib/tasks", () => ({ createTask: tasksApi.createTask, ASSIGNMENTS_CHA
 
 import { AssignTaskDialog } from "./AssignTaskDialog";
 
-function typeInto(input: HTMLInputElement | HTMLTextAreaElement, value: string) {
-  const proto = input instanceof HTMLTextAreaElement ? HTMLTextAreaElement.prototype : HTMLInputElement.prototype;
-  Object.getOwnPropertyDescriptor(proto, "value")!.set!.call(input, value);
-  input.dispatchEvent(new Event("input", { bubbles: true }));
-}
-
 it("assigns the task to the chosen bot and links it to the chat it came from", async () => {
   vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
   tasksApi.createTask.mockResolvedValue({ task: { id: "task-1" } });

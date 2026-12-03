@@ -55,7 +55,7 @@ export function AssignTaskDialog({ sourceKind, sourceOwnerId, sourceThreadId, so
   const groups = useStoreSelector((state) => state.groups);
   const options = useMemo<AssigneeOption[]>(() => [
     ...bots.map((bot) => ({ key: `bot:${bot.id}`, botId: bot.id, label: bot.name, bot })),
-    ...groups.map((group) => {
+    ...groups.map((group): AssigneeOption | null => {
       const lead = roomLeadBot(group, bots);
       if (!lead) return null;
       return { key: `group:${group.id}`, botId: lead.id, label: group.name, sublabel: lead.name, bot: lead };
