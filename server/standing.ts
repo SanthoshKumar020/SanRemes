@@ -8,7 +8,7 @@ import { join } from "node:path";
 
 import { writeFileAtomic } from "./atomic.ts";
 import { DATA_DIR } from "./config.ts";
-import type { GovernanceToolClass, GovernanceVerdict } from "./governance/types.ts";
+import type { GovernanceDecision, GovernanceToolClass, GovernanceVerdict } from "./governance/types.ts";
 
 export const STANDING_FILE = "standing.json";
 
@@ -144,18 +144,12 @@ export function setStandingEnforced(botId: string, enforced: boolean, dataDir: s
   return true;
 }
 
-export interface StandingGateResult {
-  verdict: "ask";
-  rule: string;
-  reason: string;
-}
-
 /**
  * The standing check on an otherwise-allowed call: null when standing has no opinion
  * (no record, enforcement off, a trusted tier, or a class the tier may run), an ask
  * verdict naming the tier when the bot has not earned that class unsupervised.
  */
-export function standingGate(botId: string, toolClass: GovernanceToolClass, verdict: GovernanceVerdict, dataDir: string = DATA_DIR): StandingGateResult | null {
+export function standingGate(botId: string, toolClass: GovernanceToolClass, verdict: GovernanceVerdict, dataDir: string = DATA_DIR): GovernanceDecision | null {
   if (verdict !== "allow") return null;
   const found = standingFor(botId, dataDir);
   if (!found || !found.record.enforced) return null;
@@ -164,5 +158,6 @@ export function standingGate(botId: string, toolClass: GovernanceToolClass, verd
     verdict: "ask",
     rule: `standing.${found.tier}`,
     reason: `This bot's standing is ${found.tier} (score ${found.record.score}), so ${toolClass} actions ask a person until it earns more trust.`,
+    scope: `bot:${botId}`,
   };
 }

@@ -3,19 +3,19 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 
-import { latestReview, recordShadowReview, reviewsFor, shadowArmyBlockers, shadowPushCheck, type ShadowReview } from "./shadow-army.ts";
+import { latestReview, recordShadowReview, reviewsFor, shadowArmyBlockers, shadowPushCheck, type ShadowReview, type ShadowReviewInput } from "./shadow-army.ts";
 
 function tempDir(): string {
   return mkdtempSync(join(tmpdir(), "sanremes-shadow-"));
 }
 
-const PASS_REVIEW = {
+const PASS_REVIEW: ShadowReviewInput = {
   authorModelFamily: "claude",
   reviewerModelFamily: "gpt",
   verdict: "pass",
   codeRef: "abc123",
   deletedAssertions: [],
-} as const;
+};
 
 describe("recordShadowReview", () => {
   it("stores a review and reads it back, newest last", () => {

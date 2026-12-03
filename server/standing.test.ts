@@ -4,6 +4,7 @@ import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 
 import { defaultManifest } from "./governance/manifest.ts";
+import type { ScopeManifest } from "./governance/types.ts";
 import { evaluateGate } from "./governance/engine.ts";
 import { saveManifest } from "./governance/store.ts";
 import { listStanding, recordStanding, setStandingEnforced, standingFor, standingGate, tierForScore } from "./standing.ts";
@@ -129,7 +130,7 @@ describe("standingGate", () => {
 describe("standing in the governance gate", () => {
   it("downgrades an allowed send to ask for a new enforced bot, and leaves reads alone", () => {
     const botId = `bot-standing-${Date.now()}`;
-    const manifest = { ...defaultManifest(botId), classes: { ...defaultManifest(botId).classes, send: "allow", read: "allow" } };
+    const manifest: ScopeManifest = { ...defaultManifest(botId), classes: { ...defaultManifest(botId).classes, send: "allow", read: "allow" } };
     expect(saveManifest(manifest)).not.toBeNull();
     recordStanding(botId, "clean");
     expect(setStandingEnforced(botId, true)).toBe(true);
@@ -142,7 +143,7 @@ describe("standing in the governance gate", () => {
 
   it("does not touch a bot with no standing record", () => {
     const botId = `bot-standing-clean-${Date.now()}`;
-    const manifest = { ...defaultManifest(botId), classes: { ...defaultManifest(botId).classes, send: "allow" } };
+    const manifest: ScopeManifest = { ...defaultManifest(botId), classes: { ...defaultManifest(botId).classes, send: "allow" } };
     expect(evaluateGate({ botId, tool: "message_person", manifest }).verdict).toBe("allow");
   });
 });
