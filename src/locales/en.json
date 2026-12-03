@@ -3181,6 +3181,8 @@
   "composer.command.skillTag": "skill",
   "composer.busy.team": "The team",
   "composer.limit.switchAi": "Switch AI",
+  "composer.limit.copilotUnavailable": "Copilot Free isn't set up — pick another AI in model settings.",
+  "composer.limit.copilotNeedsAsk": "Switching this bot needs confirmation — pick Copilot Free in model settings.",
   "composer.busy.aBot": "A bot",
   "composer.busy.theBot": "The bot",
   "composer.error.noImages": "The selected responder does not support image attachments.",
