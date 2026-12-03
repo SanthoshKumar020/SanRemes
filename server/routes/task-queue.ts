@@ -5,6 +5,7 @@ import { z } from "zod";
 
 import { taskAttemptSchema, taskStateSchema } from "../../shared/tasks.ts";
 import { failedAttempts, type TasksStore } from "../tasks-store.ts";
+import { rungBlockers } from "../rung.ts";
 import { PASS, type RouteHandler } from "./table.ts";
 
 export const TASKS_PATH = "/api/tasks";
@@ -37,6 +38,9 @@ const importBody = z.object({
 }).strict();
 const ACTION = /^([\w-]{1,128})\/(claim|complete|fail|start|requeue)$/u;
 const EXPORT = /^([\w-]{1,128})\/export$/u;
+const TESTS = /^([\w-]{1,128})\/(tests|test-results)$/u;
+const testsBody = z.object({ tests: z.array(z.string().min(1).max(200)).max(50) }).strict();
+const testResultBody = z.object({ test: z.string().min(1).max(200), result: z.enum(["pass", "fail"]) }).strict();
 
 export function createTaskQueueRoutes(deps: TaskQueueRouteDeps): RouteHandler {
   const { store } = deps;
@@ -78,7 +82,27 @@ export function createTaskQueueRoutes(deps: TaskQueueRouteDeps): RouteHandler {
       return json(res, 200, { version: 1, exportedAt: Date.now(), task });
     }
     const action = ACTION.exec(path.slice(TASKS_PATH.length + 1));
-    if (!action) return json(res, 404, { error: "no such task" });
+    if (!action) {
+      const tests = TESTS.exec(path.slice(TASKS_PATH.length + 1));
+      if (!tests) return json(res, 404, { error: "no such task" });
+      if (method !== "POST") return json(res, 405, { error: "Use POST." });
+      if (!isJson(req)) return json(res, 415, { error: "content-type must be application/json" });
+      if (tests[2] === "tests") {
+        const body = testsBody.safeParse(await readBody(req, 64_000));
+        if (!body.success) return json(res, 400, { error: "Send tests as a list of up to 50 names." });
+        const saved = store.setApprovedTests(tests[1]!, body.data.tests);
+        if (saved === null) return json(res, 404, { error: "no such task" });
+        if (saved === "finished") return json(res, 409, { error: "That task is already finished.", state: task.state });
+        return json(res, 200, { task: saved, ...state() });
+      }
+      const body = testResultBody.safeParse(await readBody(req, 4096));
+      if (!body.success) return json(res, 400, { error: "Send a test name and pass or fail." });
+      const saved = store.recordTestResult(tests[1]!, body.data.test, body.data.result);
+      if (saved === null) return json(res, 404, { error: "no such task" });
+      if (saved === "finished") return json(res, 409, { error: "That task is already finished.", state: task.state });
+      if (saved === "not-approved") return json(res, 409, { error: "That test is not one the person approved for this task." });
+      return json(res, 200, { task: saved, ...state() });
+    }
     const [id, verb] = [action[1]!, action[2]! as "claim" | "complete" | "fail" | "start" | "requeue"];
     if (method !== "POST") return json(res, 405, { error: "Use POST." });
     if (verb === "requeue" && auth.kind === "loopback" && auth.trust === "service") {
@@ -122,6 +146,10 @@ export function createTaskQueueRoutes(deps: TaskQueueRouteDeps): RouteHandler {
     if (finished === null) return json(res, 404, { error: "no such task" });
     if (finished === "not-claimed") return json(res, 409, { error: "That task is not claimed.", state: task.state });
     if (finished === "not-locked-by") return json(res, 409, { error: "That task is locked by another bot.", lockedBy: task.lockedBy });
+    if (finished === "tests-pending") {
+      const missing = rungBlockers(store.get(id) ?? { approvedTests: [], testResults: {} });
+      return json(res, 409, { error: "The approved tests have not all passed yet.", missing, state: task.state });
+    }
     return json(res, 200, { task: finished, ...state() });
   };
 }

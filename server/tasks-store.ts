@@ -7,6 +7,7 @@ import { join } from "node:path";
 import { tasksFileSchema, taskSchema, type Task, type TaskAttempt, type TasksData, type TaskState } from "../shared/tasks.ts";
 
 import { writeFileAtomic } from "./atomic.ts";
+import { rungBlockers } from "./rung.ts";
 
 export const TASKS_FILE = "tasks.json";
 
@@ -198,9 +199,47 @@ export class TasksStore {
     return requeued;
   }
 
-  /** Finishes a task a bot holds: the lock is released and the outcome joins the history. */
-  complete(id: string, botId: string, result?: string): Task | null | "not-claimed" | "not-locked-by" {
+  /** Finishes a task a bot holds: the lock is released and the outcome joins the history.
+   * A task with approved tests still unpassed is not done: it stays held, with the missing
+   * tests named, so no bot can call it finished early. */
+  complete(id: string, botId: string, result?: string): Task | null | "not-claimed" | "not-locked-by" | "tests-pending" {
+    const task = this.get(id);
+    if (task && (task.state === "claimed" || task.state === "running") && task.lockedBy === botId && rungBlockers(task).length > 0) return "tests-pending";
     return this.finish(id, botId, "done", result ?? "completed");
+  }
+
+  /** Names the tests the person approved for this task; replacing the list clears results for tests no longer named. */
+  setApprovedTests(id: string, tests: string[]): Task | null | "finished" {
+    const at = this.now();
+    let saved: Task | null | "finished" = null;
+    this.update((data) => {
+      const task = data.tasks.find((one) => one.id === id);
+      if (!task) return;
+      if (task.state === "done" || task.state === "failed") { saved = "finished"; return; }
+      const kept: Record<string, "pass" | "fail"> = {};
+      for (const test of tests) if (task.testResults?.[test]) kept[test] = task.testResults[test];
+      task.approvedTests = [...new Set(tests.map((test) => test.trim()).filter(Boolean))].slice(0, 50);
+      task.testResults = kept;
+      task.updatedAt = at;
+      saved = structuredClone(task);
+    });
+    return saved;
+  }
+
+  /** Records one approved test's latest result; only a test the person approved can be recorded. */
+  recordTestResult(id: string, test: string, result: "pass" | "fail"): Task | null | "finished" | "not-approved" {
+    const at = this.now();
+    let saved: Task | null | "finished" | "not-approved" = null;
+    this.update((data) => {
+      const task = data.tasks.find((one) => one.id === id);
+      if (!task) return;
+      if (task.state === "done" || task.state === "failed") { saved = "finished"; return; }
+      if (!(task.approvedTests ?? []).includes(test)) { saved = "not-approved"; return; }
+      task.testResults = { ...task.testResults, [test]: result };
+      task.updatedAt = at;
+      saved = structuredClone(task);
+    });
+    return saved;
   }
 
   /** Fails a task a bot holds: the lock is released, so the task can be picked up again. */

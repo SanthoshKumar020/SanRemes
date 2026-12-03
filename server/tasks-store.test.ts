@@ -207,3 +207,48 @@ describe("tasks.json", () => {
     expect(again).toMatchObject({ state: "claimed", lockedBy: "job-bot" });
   });
 });
+
+describe("rung", () => {
+  it("holds a task done until every approved test passes", () => {
+    const { store } = makeStore();
+    const task = store.create({ title: "Ship the fix" });
+    store.claim(task.id, "dev-bot");
+    expect(store.setApprovedTests(task.id, ["unit", "e2e"])).toMatchObject({ approvedTests: ["unit", "e2e"] });
+    expect(store.complete(task.id, "dev-bot")).toBe("tests-pending");
+    expect(store.get(task.id)).toMatchObject({ state: "claimed", lockedBy: "dev-bot" });
+    expect(store.recordTestResult(task.id, "unit", "pass")).toMatchObject({ testResults: { unit: "pass" } });
+    expect(store.complete(task.id, "dev-bot")).toBe("tests-pending");
+    expect(store.recordTestResult(task.id, "e2e", "fail")).toMatchObject({ testResults: { unit: "pass", e2e: "fail" } });
+    expect(store.complete(task.id, "dev-bot")).toBe("tests-pending");
+    expect(store.recordTestResult(task.id, "e2e", "pass")).toMatchObject({ testResults: { unit: "pass", e2e: "pass" } });
+    expect(store.complete(task.id, "dev-bot")).toMatchObject({ state: "done" });
+  });
+
+  it("completes a task with no approved tests as before", () => {
+    const { store } = makeStore();
+    const task = store.create({ title: "Ship the fix" });
+    store.claim(task.id, "dev-bot");
+    expect(store.complete(task.id, "dev-bot")).toMatchObject({ state: "done" });
+  });
+
+  it("refuses a result for a test nobody approved, and tests on a finished task", () => {
+    const { store } = makeStore();
+    const task = store.create({ title: "Ship the fix" });
+    store.claim(task.id, "dev-bot");
+    expect(store.recordTestResult(task.id, "unit", "pass")).toBe("not-approved");
+    store.setApprovedTests(task.id, ["unit"]);
+    expect(store.recordTestResult(task.id, "unit", "pass")).toMatchObject({ state: "claimed" });
+    store.complete(task.id, "dev-bot");
+    expect(store.setApprovedTests(task.id, ["unit"])).toBe("finished");
+    expect(store.recordTestResult(task.id, "unit", "pass")).toBe("finished");
+  });
+
+  it("drops results for tests a new approved list no longer names", () => {
+    const { store } = makeStore();
+    const task = store.create({ title: "Ship the fix" });
+    store.setApprovedTests(task.id, ["unit", "e2e"]);
+    store.recordTestResult(task.id, "unit", "pass");
+    store.recordTestResult(task.id, "e2e", "pass");
+    expect(store.setApprovedTests(task.id, ["unit"])).toMatchObject({ approvedTests: ["unit"], testResults: { unit: "pass" } });
+  });
+});

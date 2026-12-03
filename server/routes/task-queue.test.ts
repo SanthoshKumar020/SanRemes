@@ -200,3 +200,22 @@ it("refuses a malformed task import", async () => {
   expect((await api("/api/tasks/import", { method: "POST", body: JSON.stringify({ version: 1, task: { title: "" } }) })).status).toBe(400);
   expect((await api("/api/tasks/import", { method: "POST", body: JSON.stringify({ version: 1, task: { title: "x", assigneeBotId: "ghost" } }) })).status).toBe(400);
 });
+
+it("holds completion until the approved tests pass, naming what is missing", async () => {
+  const { api } = await serve();
+  const id = await seed(api, "Ship the fix");
+  await api(`/api/tasks/${id}/claim`, { method: "POST", body: JSON.stringify({ botId: "job-bot" }) });
+  const named = await api(`/api/tasks/${id}/tests`, { method: "POST", body: JSON.stringify({ tests: ["unit", "e2e"] }) });
+  expect(named.status).toBe(200);
+  expect(named.body.task.approvedTests).toEqual(["unit", "e2e"]);
+  const blocked = await api(`/api/tasks/${id}/complete`, { method: "POST", body: JSON.stringify({ botId: "job-bot" }) });
+  expect(blocked.status).toBe(409);
+  expect(blocked.body.missing).toEqual(["unit", "e2e"]);
+  const unapproved = await api(`/api/tasks/${id}/test-results`, { method: "POST", body: JSON.stringify({ test: "lint", result: "pass" }) });
+  expect(unapproved.status).toBe(409);
+  await api(`/api/tasks/${id}/test-results`, { method: "POST", body: JSON.stringify({ test: "unit", result: "pass" }) });
+  await api(`/api/tasks/${id}/test-results`, { method: "POST", body: JSON.stringify({ test: "e2e", result: "pass" }) });
+  const done = await api(`/api/tasks/${id}/complete`, { method: "POST", body: JSON.stringify({ botId: "job-bot" }) });
+  expect(done.status).toBe(200);
+  expect(done.body.task.state).toBe("done");
+});
