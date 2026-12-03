@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Download, Pin, PinOff, Search } from "lucide-react";
 
 import { firstWinState } from "@/lib/first-win";
@@ -13,8 +13,9 @@ import {
   unpinLibraryEntry,
   usePinnedLibraryEntries,
 } from "@/lib/results-library";
+import { mergeServerEntries, type ShelfEntry } from "@/lib/results-shelf";
 import { useShowThreads } from "@/lib/thread-preferences";
-import { useStore } from "@/state/store";
+import { api, useStore } from "@/state/store";
 import { openShelfEntry } from "./ResultsShelf";
 
 function download(name: string, blob: Blob): void {
@@ -31,18 +32,35 @@ function download(name: string, blob: Blob): void {
   }
 }
 
-/** Every result across chats, with search, pins and export: pinned results first, then newest first. */
+/** Every result across chats, with search, pins and export: pinned results first, then newest first.
+ * The server lists results across every thread; the loaded chats below fill in until that fetch
+ * lands, and anything it misses. */
 export function ResultsLibrary() {
   const { state, dispatch } = useStore();
   const showThreads = useShowThreads();
   const firstWin = firstWinState(state.bots, state.config?.onboarding);
-  const entries = useMemo(
+  const clientEntries = useMemo(
     () => libraryEntries(
       state.bots,
       state.groups,
       firstWin.status === "ready" ? { templateId: firstWin.templateId, resultMessageId: firstWin.resultMessageId } : undefined,
     ),
     [state.bots, state.groups, firstWin],
+  );
+  const [serverEntries, setServerEntries] = useState<ShelfEntry[] | null>(null);
+  const clientKey = clientEntries.map((entry) => entry.id).join(",");
+  useEffect(() => {
+    let alive = true;
+    api<{ entries: ShelfEntry[] }>("/api/results/library")
+      .then((r) => { if (alive && Array.isArray(r?.entries)) setServerEntries(r.entries); })
+      .catch(() => {});
+    return () => { alive = false; };
+  }, [clientKey]);
+  const entries = useMemo(
+    () => serverEntries
+      ? mergeServerEntries(serverEntries, clientEntries, firstWin.status === "ready" ? { templateId: firstWin.templateId, resultMessageId: firstWin.resultMessageId } : undefined)
+      : clientEntries,
+    [serverEntries, clientEntries, firstWin],
   );
   const pins = usePinnedLibraryEntries();
   const [query, setQuery] = useState("");

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import type { Bot, Group, Message } from "@/state/store";
-import { csvSourceAttachment, markdownTableToTextTable, shelfDownload, shelfEntries, tableToCsv } from "./results-shelf";
+import { csvSourceAttachment, markdownTableToTextTable, mergeServerEntries, shelfDownload, shelfEntries, tableToCsv, type ShelfEntry } from "./results-shelf";
 
 const message = (over: Partial<Message> & { id: string }): Message => ({
   role: "bot", kind: "text", at: 1, ...over,
@@ -161,6 +161,32 @@ describe("shelfEntries", () => {
       { templateId: "clean-csv", resultMessageId: "m2" },
     );
     expect(entries[0]?.templateId).toBe("clean-csv");
+  });
+});
+
+describe("mergeServerEntries", () => {
+  const entry = (over: { id: string; at: number; title?: string; messageId?: string }): ShelfEntry => ({
+    kind: "table", detail: "Ada", botId: "bot-1", threadId: "t1",
+    title: over.title ?? over.id, messageId: over.messageId ?? over.id, ...over,
+  } as unknown as ShelfEntry);
+
+  it("keeps the server's entry over a client duplicate, appends client-only entries, newest first", () => {
+    const merged = mergeServerEntries(
+      [entry({ id: "table:m2", at: 2, title: "Server copy" }), entry({ id: "table:m3", at: 3 })],
+      [entry({ id: "table:m1", at: 1 }), entry({ id: "table:m2", at: 2, title: "Client copy" })],
+    );
+    expect(merged.map((one) => one.id)).toEqual(["table:m3", "table:m2", "table:m1"]);
+    expect(merged[1]?.title).toBe("Server copy");
+  });
+
+  it("marks the first-win result with its template, on either side of the merge", () => {
+    const merged = mergeServerEntries(
+      [entry({ id: "table:m2", at: 2, messageId: "m2" })],
+      [entry({ id: "table:m1", at: 1, messageId: "m1" })],
+      { templateId: "clean-csv", resultMessageId: "m2" },
+    );
+    expect(merged.find((one) => one.messageId === "m2")?.templateId).toBe("clean-csv");
+    expect(merged.find((one) => one.messageId === "m1")?.templateId).toBeUndefined();
   });
 });
 
