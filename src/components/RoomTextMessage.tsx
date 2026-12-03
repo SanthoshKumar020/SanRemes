@@ -26,6 +26,8 @@ import { CopyButton, MESSAGE_ROW, MessageActions, messageActionClass, ReplyActio
 import { ReactAction, ReactionChips } from "./Reactions";
 import { replyAndCopy, roomPin, useBotMessageMenu, userMessageMenu } from "./message-menu";
 import { forkMessageItem, ForkLinks } from "./ForkMessage";
+import { HandoffDialog, handoffMenuItem } from "./HandoffDialog";
+import { AssignTaskDialog, assignTaskMenuItem } from "./AssignTaskDialog";
 import { RawMarkdownView, RawToggleAction } from "./RawMarkdownToggle";
 import { SpeakButton, speakReady } from "./SpeakButton";
 import { SentCitations } from "./CitationUI";
@@ -113,6 +115,10 @@ export const RoomTextMessage = memo(function RoomTextMessage({
   const pin = roomPin({ id: groupId, pinnedMessageId: pinned ? m.id : undefined }, m, dispatch);
   const forkAction = !phone && !dm && m.kind === "text" && !m.id.startsWith("optimistic-")
     ? [forkMessageItem({ kind: "group", ownerId: groupId, threadId, messageId: m.id }, dispatch, working)] : [];
+  const [handoffOpen, setHandoffOpen] = useState(false);
+  const [assignOpen, setAssignOpen] = useState(false);
+  const roomActions = !phone && !dm && m.kind === "text" && !m.id.startsWith("optimistic-")
+    ? [handoffMenuItem(() => setHandoffOpen(true)), assignTaskMenuItem(() => setAssignOpen(true))] : [];
   const botMenu = useBotMessageMenu({
     text: botText,
     botId: speakerBot?.id,
@@ -129,7 +135,7 @@ export const RoomTextMessage = memo(function RoomTextMessage({
   const blocks = useMemo(() => simple && !user && !viewRaw && botText.trim() ? splitReplyBlocks(botText) : null, [simple, user, viewRaw, botText]);
   const tabled = Boolean(blocks?.some((block) => block.kind === "table"));
   const botActions = !user && (
-    <MessageActions side="bot" forceOpen={viewRaw || speaking} menu={[...botMenu, ...forkAction]} contextItems={replyAndCopy(() => onReply(m), botText)}>
+    <MessageActions side="bot" forceOpen={viewRaw || speaking} menu={[...botMenu, ...forkAction, ...roomActions]} contextItems={replyAndCopy(() => onReply(m), botText)}>
       <ReplyAction onReply={() => onReply(m)} />
       {canReact && m.from && <ReactAction threadId={threadId} message={m} />}
       {botText && <CopyButton text={botText} className={messageActionClass} />}
@@ -142,7 +148,7 @@ export const RoomTextMessage = memo(function RoomTextMessage({
       {speaker && <div className="mb-0.5 px-1 text-right text-[13px] [overflow-wrap:anywhere] font-semibold text-ink-secondary">{speaker}</div>}
       <div className={cn("flex w-full items-end gap-1.5", user ? "justify-end" : "justify-start")}>
         {user && (
-          <MessageActions side="user" menu={[...userMessageMenu({ messageId: m.id, pin }), ...forkAction]} contextItems={replyAndCopy(() => onReply(m), display)}>
+          <MessageActions side="user" menu={[...userMessageMenu({ messageId: m.id, pin }), ...forkAction, ...roomActions]} contextItems={replyAndCopy(() => onReply(m), display)}>
             <ReplyAction onReply={() => onReply(m)} />
             {Boolean(display.trim()) && <CopyButton text={display} className={messageActionClass} />}
           </MessageActions>
@@ -240,6 +246,10 @@ export const RoomTextMessage = memo(function RoomTextMessage({
       <ReactionChips threadId={threadId} message={m} bots={members} align={user ? "end" : "start"} canReact={canReact} />
       <ForkLinks kind="group" ownerId={groupId} threadId={threadId} messageId={m.id} phone={phone} />
       {!user && m.routedBy && <RoutedByLine routedBy={m.routedBy} />}
+      {handoffOpen && <HandoffDialog groupId={groupId} threadId={threadId} members={members} contextMessage={m} onClose={() => setHandoffOpen(false)} />}
+      {assignOpen && <AssignTaskDialog sourceKind="group" sourceOwnerId={groupId} sourceThreadId={threadId}
+        sourceThreadTitle={store.state().groups.find((room) => room.id === groupId)?.tasks?.find((task) => task.threadId === threadId)?.title ?? ""}
+        contextText={display} onClose={() => setAssignOpen(false)} />}
     </div>
   );
 }, sameRow);

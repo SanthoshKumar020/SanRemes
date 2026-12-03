@@ -30,6 +30,10 @@ export interface RunningQueueTask {
   lockedBy: string | null;
   lockedAt: number | null;
   updatedAt: number;
+  sourceThreadId?: string;
+  sourceThreadTitle?: string;
+  sourceKind?: "bot" | "group";
+  sourceOwnerId?: string;
 }
 
 export interface RunningBatch {
@@ -101,6 +105,10 @@ export function collectRunningTasks(deps: RunningTasksDeps): RunningTaskRow[] {
       title: task.title,
       startedAt: task.lockedAt ?? task.updatedAt,
       state: task.state === "running" ? "running" : "claimed",
+      ...(task.sourceThreadId && task.sourceOwnerId && task.sourceKind
+        ? { source: { kind: task.sourceKind, ownerId: task.sourceOwnerId, threadId: task.sourceThreadId,
+          title: task.sourceThreadTitle ?? task.title } }
+        : {}),
     });
   }
   for (const batch of deps.batches()) {

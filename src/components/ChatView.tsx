@@ -9,6 +9,8 @@ import { ChatBusyContext, CopyButton, MESSAGE_ROW, MessageActions, messageAction
 import { ReactAction, ReactionChips } from "@/components/Reactions";
 import { replyAndCopy, useBotMessageMenu, userMessageMenu } from "@/components/message-menu";
 import { forkMessageItem, ForkLinks, useForkedMessages } from "@/components/ForkMessage";
+import { AssignTaskDialog, assignTaskMenuItem } from "@/components/AssignTaskDialog";
+import { ChatAssignmentsStrip } from "@/components/ChatAssignmentsStrip";
 import { savesToTeamMemory, TEAM_MEMORY_ITEM, TeamMemorySavesContext } from "@/components/conversation-share/conversation-share";
 import { useSpeech } from "@/lib/tts/useSpeech";
 import { localSystemVoiceActive } from "@/lib/local-voice";
@@ -171,6 +173,9 @@ const Bubble = memo(function Bubble({
   const message = useLiveRow(threadId, row);
   const forkAction = !phone && message.kind === "text" && !message.id.startsWith("optimistic-")
     ? [forkMessageItem({ kind: "bot", ownerId: botId, threadId, messageId: message.id }, dispatch, busy)] : [];
+  const [assignOpen, setAssignOpen] = useState(false);
+  const assignAction = !phone && message.kind === "text" && !message.id.startsWith("optimistic-")
+    ? [assignTaskMenuItem(() => setAssignOpen(true))] : [];
   const remoteClient = window.ogb?.remoteClient?.active === true;
   const peer = peerLine(message) ?? peerRequest(message, botId);
   const user = message.role === "user" && !peer;
@@ -253,7 +258,7 @@ const Bubble = memo(function Bubble({
   const togglePin = () =>
     dispatch({ type: "updateTask", botId, threadId, patch: { pinnedMessageId: pinned ? "" : message.id } });
   const botActions = !user && (
-    <MessageActions side="bot" forceOpen={viewRaw || speaking} menu={simple ? [...replyAndCopy(() => onReply(message), text), ...botMenu, ...forkAction] : [...botMenu, ...forkAction]} contextItems={simple ? undefined : replyAndCopy(() => onReply(message), text)}>
+    <MessageActions side="bot" forceOpen={viewRaw || speaking} menu={simple ? [...replyAndCopy(() => onReply(message), text), ...botMenu, ...forkAction, ...assignAction] : [...botMenu, ...forkAction, ...assignAction]} contextItems={simple ? undefined : replyAndCopy(() => onReply(message), text)}>
       {!simple && <ReplyAction onReply={() => onReply(message)} />}
       {canReact && !peer && <ReactAction threadId={threadId} message={message} />}
       {!simple && text && <CopyButton text={text} className={messageActionClass} />}
@@ -279,6 +284,7 @@ const Bubble = memo(function Bubble({
                 pin: remoteClient ? undefined : { pinned, onToggle: togglePin },
               }),
               ...forkAction,
+              ...assignAction,
             ]}
           >
             {!simple && <ReplyAction onReply={() => onReply(message)} />}
@@ -435,6 +441,9 @@ const Bubble = memo(function Bubble({
           </button>
         </div>
       )}
+      {assignOpen && <AssignTaskDialog sourceKind="bot" sourceOwnerId={botId} sourceThreadId={threadId}
+        sourceThreadTitle={bots.find((bot) => bot.id === botId)?.tasks?.find((task) => task.threadId === threadId)?.title ?? ""}
+        contextText={visibleText} onClose={() => setAssignOpen(false)} />}
     </div>
   );
 });
@@ -1022,6 +1031,7 @@ export const ChatView = memo(function ChatView({ bot: profile, inForkPanel = fal
             answering={popping !== null}
             since={busySince}
           />{presenceVisible && sharedRun.line}
+          <ChatAssignmentsStrip threadId={bot.threadId} />
         </div>
       </div>
 

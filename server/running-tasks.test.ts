@@ -55,6 +55,25 @@ describe("collectRunningTasks", () => {
     expect(collectRunningTasks(deps())).toEqual([]);
   });
 
+  it("links a held task back to the chat it was assigned from", () => {
+    const rows = collectRunningTasks(deps({
+      tasks: () => [
+        { id: "task-1", title: "Draft the reply", state: "claimed", assigneeBotId: "scout", lockedBy: "scout",
+          lockedAt: NOW - 7000, updatedAt: NOW - 7000,
+          sourceThreadId: "t-main", sourceThreadTitle: "Main chat", sourceKind: "bot", sourceOwnerId: "scout" },
+        { id: "task-2", title: "No source", state: "claimed", assigneeBotId: "scribe", lockedBy: "scribe",
+          lockedAt: NOW - 6000, updatedAt: NOW - 6000 },
+      ],
+    }));
+    expect(rows).toHaveLength(2);
+    expect(rows[0]).toMatchObject({
+      kind: "task", title: "Draft the reply",
+      source: { kind: "bot", ownerId: "scout", threadId: "t-main", title: "Main chat" },
+    });
+    expect(rows[0]?.threadId).toBeUndefined();
+    expect(rows[1]).not.toHaveProperty("source");
+  });
+
   it("falls back to the turn's own words when its thread has no title", () => {
     const rows = collectRunningTasks(deps({
       turns: () => [{ botId: "scout", threadId: "t-x", status: "running", text: "  Check   the inbox  ", startedAt: NOW - 100, createdAt: NOW - 100 }],

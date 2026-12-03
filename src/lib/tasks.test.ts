@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("@/state/store", () => ({ api: vi.fn() }));
 
-import { claimTask, completeTask, failTask, fetchTasks, requeueTask, startTask, type Task } from "./tasks";
+import { claimTask, completeTask, createTask, failTask, fetchTasks, requeueTask, startTask, tasksAssignedFrom, type Task } from "./tasks";
 
 const task = (over: Partial<Task> = {}): Task => ({
   id: "task-1",
@@ -51,5 +51,41 @@ describe("task queue endpoints", () => {
     request.mockResolvedValueOnce({ task: task({ state: "queued" }) });
     expect((await requeueTask("task-1", request)).task.state).toBe("queued");
     expect(request).toHaveBeenCalledWith("/api/tasks/task-1/requeue", { method: "POST", body: "{}" });
+  });
+
+  it("creates a task assigned to one bot and linked to the chat it came from", async () => {
+    request.mockResolvedValueOnce({ task: task({ assigneeBotId: "scout", sourceThreadId: "t-main", sourceKind: "bot", sourceOwnerId: "scout", sourceThreadTitle: "Main chat" }) });
+    const created = await createTask({
+      title: "Triage the inbox",
+      goal: "Clear every unread message.",
+      assigneeBotId: "scout",
+      sourceThreadId: "t-main",
+      sourceThreadTitle: "Main chat",
+      sourceKind: "bot",
+      sourceOwnerId: "scout",
+    }, request);
+    expect(created.task).toMatchObject({ sourceThreadId: "t-main", sourceKind: "bot", sourceOwnerId: "scout" });
+    expect(request).toHaveBeenCalledWith("/api/tasks", {
+      method: "POST",
+      body: JSON.stringify({
+        title: "Triage the inbox",
+        goal: "Clear every unread message.",
+        assigneeBotId: "scout",
+        sourceThreadId: "t-main",
+        sourceThreadTitle: "Main chat",
+        sourceKind: "bot",
+        sourceOwnerId: "scout",
+      }),
+    });
+  });
+
+  it("lists only the tasks assigned from one chat", async () => {
+    request.mockResolvedValueOnce({ version: 1, tasks: [
+      task({ id: "task-1", sourceThreadId: "t-main" }),
+      task({ id: "task-2", sourceThreadId: "t-other" }),
+      task({ id: "task-3" }),
+    ] });
+    expect((await tasksAssignedFrom("t-main", request)).map((one) => one.id)).toEqual(["task-1"]);
+    expect(request).toHaveBeenCalledWith("/api/tasks");
   });
 });
