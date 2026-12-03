@@ -16,6 +16,7 @@ import { attachThread, useSystems } from "@/lib/systems";
 import { useSharedGoals } from "@/lib/clarity-goals";
 import { requestTeamView } from "@/lib/team-view";
 import { PrebuiltSystemsGallery } from "./PrebuiltSystemsGallery";
+import { UltimateDashboard } from "./UltimateDashboard";
 import { CompanySection } from "./company/CompanySection";
 import { CompanyWizard } from "./company/CompanyWizard";
 import { ActivityFeed } from "./ActivityFeed";
@@ -318,6 +319,8 @@ export function HomeDashboard() {
         )}
 
         <WaypointStrip />
+
+        <UltimateDashboard />
 
         <section data-home-section="flagship" aria-label={t("company.startCompany")} className="rounded-xl border border-hairline bg-card p-5">
           <h2 className="text-[17px] font-semibold leading-6 text-ink">{t("company.startCompany")}</h2>
