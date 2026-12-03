@@ -1,7 +1,7 @@
 import { api } from "@/state/store";
-import type { ReviewItem, ReviewItemDecision } from "../../shared/review-queue";
+import type { ReviewItem } from "../../shared/review-queue";
 
-export type { ReviewItem, ReviewItemDecision } from "../../shared/review-queue";
+export type { ReviewItem } from "../../shared/review-queue";
 
 type Request = <T>(path: string, init?: RequestInit) => Promise<T>;
 
