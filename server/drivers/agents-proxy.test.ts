@@ -520,8 +520,8 @@ describe("agents-proxy MCP surface", () => {
         expect(description).toContain("Only a pending result requires ending the turn");
       } else {
         expect(description).toContain("It applies at once, with an Undo where possible: read the result before saying it did.");
-        // A Chief's team setup may set a bot's MCP servers, so it names that instead.
-        if (tool === "propose_team_setup") expect(description).toContain("mcpServers sets an existing bot's MCP servers; no other execution permission changes.");
+        // A Chief's team setup may set a bot's approval level, MCP servers and department fields, so it names those instead.
+        if (tool === "propose_team_setup") expect(description).toContain("approvalMode sets a bot's approval level; sections sets a department's goal, shared instructions, memory and new-bot folder. Nothing else changes execution permissions.");
         else expect(description).toContain("It never raises another bot's execution permissions.");
       }
     }
@@ -665,6 +665,9 @@ describe("agents-proxy MCP surface", () => {
       "show_html",
       "publish_page",
       "unpublish_page",
+      "build_artifact",
+      "show_whiteboard",
+      "show_spreadsheet",
       "post_to_room",
       "post_to_thread",
       "create_bot",
@@ -676,9 +679,13 @@ describe("agents-proxy MCP surface", () => {
       "request_credential",
       "request_sign_in",
       "fill_login",
+      "web_search",
+      "deep_research",
       "decide",
       "extract",
       "what_changed",
+      "run_batch",
+      "run_python",
       "message_person",
       "report_bug",
       "share",
