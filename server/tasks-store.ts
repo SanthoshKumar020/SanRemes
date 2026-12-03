@@ -8,6 +8,7 @@ import { tasksFileSchema, taskSchema, type Task, type TaskAttempt, type TasksDat
 
 import { writeFileAtomic } from "./atomic.ts";
 import { rungBlockers } from "./rung.ts";
+import { recordStanding } from "./standing.ts";
 
 export const TASKS_FILE = "tasks.json";
 
@@ -35,12 +36,14 @@ export interface NewTaskInput {
 
 export class TasksStore {
   private readonly file: string;
+  readonly dataDir: string;
   private readonly now: () => number;
   private cache: TasksData | null = null;
   private unreadableWarned = false;
   version = 0;
 
   constructor(options: { dataDir: string; now?: () => number }) {
+    this.dataDir = options.dataDir;
     this.file = join(options.dataDir, TASKS_FILE);
     this.now = options.now ?? Date.now;
     this.reconcileAfterRestart();
@@ -262,6 +265,7 @@ export class TasksStore {
       task.history.push({ at, result, botId });
       finished = structuredClone(task);
     });
+    if (finished && typeof finished === "object") recordStanding(botId, state === "done" ? "clean" : "failed", this.dataDir);
     return finished;
   }
 }
