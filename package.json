@@ -50,6 +50,7 @@
     "bench:runtime-reads": "node --experimental-strip-types scripts/bench-runtime-reads.ts",
     "bench:today": "node --experimental-strip-types scripts/bench-today.ts",
     "bench:browser-stream": "node --experimental-strip-types scripts/bench-browser-stream.ts",
+    "bench:computer-use": "node --experimental-strip-types scripts/bench-computer-use.ts",
     "bench:desktop": "node --experimental-strip-types scripts/bench-desktop.ts",
     "test:watch": "vitest",
     "test:cua": "pnpm build:cua && node scripts/smoke-cua.mjs",
