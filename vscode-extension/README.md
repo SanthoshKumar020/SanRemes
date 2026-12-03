@@ -124,9 +124,11 @@ Settings:
   picks a file to mention. The open file's path and any selection are
   attached automatically (turn off with the settings above). The bug
   button attaches the Problems panel diagnostics for your next message.
-- **Plan mode.** The clipboard button or `/plan` puts the bot in plan
-  mode: it writes a step-by-step plan and changes nothing. An
-  **Implement this plan** button under the plan sends it to build.
+- **Plan mode.** The clipboard button or `/plan` asks the bot to plan:
+  it writes a step-by-step plan and changes nothing. That is a request in
+  the message, not a lock — with an acts-as-owner key the bot still has
+  its own file and shell tools. An **Implement this plan** button under
+  the plan sends it to build.
 - **Diffs.** After a turn, the panel lists the files that changed, with
   **Diff** (VS Code's native diff viewer, before vs after) and **Undo**
   per file.
@@ -134,23 +136,26 @@ Settings:
   the before-state. **Rewind this turn** restores every file as it was
   before that turn. Binary and oversize files are never restored — their
   before-state is not kept, and the panel says so instead of guessing.
-- **Terminal.** When the bot puts a command in a ` ```shell ` block, a
-  **Run** button under the reply runs it in a terminal named SanRemes
-  (PowerShell on Windows, bash elsewhere) and shows the output and exit
-  code in the panel, with a **Send output to bot** button. In Ask mode
-  nothing runs without your click; Always allow and Full control change
-  that (see Permission modes below).
+- **Terminal.** When the bot puts a command in a ` ```shell `, ` ```bash `,
+  ` ```sh `, ` ```zsh `, ` ```powershell ` or ` ```pwsh ` block, a **Run**
+  button under the reply runs it in the one reused terminal named SanRemes
+  (so `cd` and variables carry over) and streams the output into the panel
+  live as it runs, with the exit code and a **Send output to bot** button
+  when it finishes. In Ask mode nothing runs without your click; Always
+  allow and Full control change that (see Permission modes below).
 - **Permission modes.** The shield button in the header (or `/mode`, or
-  the **SanRemes: Set Permission Mode** command) picks what the panel may
-  do without asking, per workspace — Ask (default: every edit and command
-  asks first), Always allow (edits apply automatically inside the
-  workspace; shell commands still ask), Full control (edits and commands
-  run without asking, with a warning strip at the top of the panel).
-  Dangerous commands — recursive deletes, disk formats, `git push
-  --force` / `reset --hard`, `DROP TABLE` — still ask in every mode.
-  Everything auto-applied is logged in the panel and covered by the turn
-  checkpoint, so it stays undoable. The mode is also told to the bot in
-  each message, so it knows what you will auto-approve.
+  the **SanRemes: Set Permission Mode** command) picks what the panel's own
+  Apply and Run buttons may do without asking, per workspace — Ask
+  (default: every edit and command asks first), Always allow (edits apply
+  automatically inside the workspace; shell commands still ask), Full
+  control (edits and commands run without asking, with a warning strip at
+  the top of the panel). It is not a safety lock on the bot: the bot's own
+  tools follow its approval mode in the desktop app, which this shield
+  does not change. Dangerous commands — recursive deletes, disk formats,
+  `git push --force` / `reset --hard`, `DROP TABLE` — still ask in every
+  mode. Everything auto-applied is logged in the panel and covered by the
+  turn checkpoint, so it stays undoable. The mode is also told to the bot
+  in each message, so it knows what you will auto-approve.
 - **Documents.** The file-text button (or `/doc`, or **SanRemes: Make a
   Document from This Chat**) turns the chat into a PDF or a Word document.
   **SanRemes: Convert a Document** turns a `.docx` into a `.pdf` or a
@@ -222,13 +227,13 @@ against the SanRemes repo's own code (`server/bot-api-host.ts`,
 | Agentic coding loop | Done, with a condition | With an acts-as-owner key the bot runs at its own level with its file and shell tools (`botApiThread()` is false for owner threads, so the fence does not apply). With a fenced key the bot can only answer, and edit blocks are the fallback. |
 | File context (@-mentions) | Done | `@path`, `@path:12`, `@path:12-20`; open file path and selection auto-attached; Problems diagnostics on demand. Contents are capped (4,000 chars per file, 12,000 total) to stay under the 20,000-char message limit. |
 | Inline edits + diff view | Done | The bot edits files itself (owner key) and the panel diffs them in VS Code's native viewer; when it cannot reach a file, ` ```edit:path ` blocks apply the same way. |
-| Terminal integration | Done, different surface | Claude Code runs commands in its own terminal and shows output inline. Here a Run button executes the bot's ` ```shell ` block in a visible SanRemes terminal and the output lands in the panel. In Ask mode commands run only on your click; Always allow and Full control auto-run them (destructive commands still ask in every mode). |
+| Terminal integration | Done, different surface | Claude Code runs commands in its own terminal and shows output inline. Here a Run button executes the bot's ` ```shell ` / ` ```bash ` / ` ```sh ` / ` ```zsh ` / ` ```powershell ` / ` ```pwsh ` block in the one reused SanRemes terminal, and the output streams into the panel live as it runs. In Ask mode commands run only on your click; Always allow and Full control auto-run them (destructive commands still ask in every mode). |
 | Checkpoints / undo | Done, client-side | The panel snapshots the workspace before each turn and restores the before-state per file or per turn. Claude Code's checkpoints live in the agent; these live in the extension (globalState, last 8 per thread). Binary/oversize files are not restorable. |
-| Plan mode | Done, client-side | A toggle that instructs the bot to plan and change nothing, then an Implement button. Claude Code's plan mode is a permission mode in the agent; this one is a prompt-level mode in the panel. |
+| Plan mode | Done, client-side | A toggle that asks the bot to plan and change nothing, then an Implement button. Claude Code's plan mode is a permission mode in the agent; this one is only a request in the message — the bot can still change files with its own tools, and nothing in the panel enforces it. |
 | Model selection | Done in Direct mode, not possible in Bot API mode | Direct mode picks a model from one dropdown grouped by provider (Groq, Gemini, OpenAI, Claude, DeepSeek, Grok, Mistral fixed lists + custom ID; Copilot lists the models VS Code sees). The Bot API schema (`shared/bot-api.ts`) has no model field; the model is the bot's setting in the desktop app. Bot switching is supported instead. |
-| Approvals / permissions | Done, panel-side | Ask / Always allow / Full control gate the panel's own Apply/Run paths, with a destructive-command deny list that still asks in every mode and a warning strip in Full control. The bot's own server-side approval mode (default Full in the desktop app) is separate. In-extension *answering* of a bot approval still needs a server route that does not exist: the Bot API would have to expose the pending card (request ID + what it asks) and an owner-only answer route wired through `answerRequest` in `server/index.ts`. The extension's AGENTS.md forbids building it until the server gains that route. |
+| Approvals / permissions | Done, panel-side | Ask / Always allow / Full control gate only the panel's own Apply/Run buttons — they are not a safety lock on the bot, and the shield does not change the bot's own server-side approval mode (default Full in the desktop app). A destructive-command deny list still asks in every mode, with a warning strip in Full control. In-extension *answering* of a bot approval still needs a server route that does not exist: the Bot API would have to expose the pending card (request ID + what it asks) and an owner-only answer route wired through `answerRequest` in `server/index.ts`. The extension's AGENTS.md forbids building it until the server gains that route. |
 | Slash commands | Done, subset | `/new /plan /clear /history /model /usage /retry /mode /doc /help`. Claude Code has more (`/compact`, `/tasks`, `/mcp`, …) that need server features the Bot API does not expose. |
-| Permission modes | Done, panel-side | Ask / Always allow / Full control mirror Claude Code's `default` / `acceptEdits` / `bypassPermissions`, including the deny list and the Full-control warning. Claude Code's modes also gate the agent's own file/shell tools; here the panel mode gates the panel's Apply/Run paths, and the mode is told to the bot in the message footer. |
+| Permission modes | Done, panel-side | Ask / Always allow / Full control mirror Claude Code's `default` / `acceptEdits` / `bypassPermissions`, including the deny list and the Full-control warning. Claude Code's modes also gate the agent's own file/shell tools; here the panel mode gates only the panel's Apply/Run paths and never the bot's own tools, and the mode is told to the bot in the message footer. |
 | Documents | Done, local + bot-side | The panel makes PDFs/DOCXs from the chat, converts DOCX↔PDF and edits documents as text (words survive, layout does not). The bot builds real `.docx` / `.pdf` / `.pptx` with its filegen tools when asked. Claude Code has no built-in document generation; this is a SanRemes extra, not parity. |
 | Video analysis | Partial, honest subset | The panel copies a video in, reads its length/size and keyframes (ffmpeg), shows the frames, and briefs the bot — which writes a document and turns how-to steps into edits. The bot cannot see the frames and there is no transcript: the Bot API takes text only, and no turn transcription tool exists (Whisper lives only in `server/meetings/speech.ts`). A full "watch this tutorial and do it" flow needs a Bot API upload route plus that transcription tool, neither of which exists yet. |
 | Session history | Done, client-side | Threads persist in globalState and reopen from the history button. Claude Code shares history with its CLI; SanRemes threads live on the server, the panel only remembers which ones it opened. |

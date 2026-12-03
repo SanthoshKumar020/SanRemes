@@ -254,7 +254,7 @@
             "completionEvents": [
               "onCommand:sanremes.togglePlan"
             ],
-            "description": "Switch the composer to Plan when a change is big: the bot writes a step-by-step plan and changes nothing until you press Implement this plan.",
+            "description": "Switch the composer to Plan when a change is big: the bot is asked to write a step-by-step plan and change nothing until you press Implement this plan. Plan is a request in the message, not a lock — with an acts-as-owner key the bot still has its own tools.",
             "id": "plan-mode",
             "title": "Plan before you build"
           },
@@ -330,7 +330,7 @@
     "compile": "tsc -p tsconfig.json",
     "compile-tests": "tsc -p tsconfig.test.json",
     "package": "vsce package",
-    "test": "npm run compile-tests && node --test out-test/airgap.test.js out-test/auditLog.test.js out-test/autocomplete.test.js out-test/botApi.test.js out-test/changes.test.js out-test/codeIndex.test.js out-test/context.test.js out-test/copilotChat.test.js out-test/dataEngineer.test.js out-test/desktop.test.js out-test/devBots.test.js out-test/directApi.test.js out-test/documents.test.js out-test/edits.test.js out-test/feedbackLoop.test.js out-test/hub.test.js out-test/imagePaste.test.js out-test/manifest.test.js out-test/onboarding.test.js out-test/permissions.test.js out-test/planDocs.test.js out-test/rules.test.js out-test/sessions.test.js out-test/sharedMemory.test.js out-test/slash.test.js out-test/statusStrip.test.js out-test/templates.test.js out-test/tokenMeter.test.js out-test/video.test.js out-test/walkthrough.test.js out-test/webview.test.js",
+    "test": "npm run compile-tests && node --test out-test/airgap.test.js out-test/auditLog.test.js out-test/autocomplete.test.js out-test/botApi.test.js out-test/changes.test.js out-test/codeIndex.test.js out-test/context.test.js out-test/copilotChat.test.js out-test/dataEngineer.test.js out-test/desktop.test.js out-test/devBots.test.js out-test/directApi.test.js out-test/documents.test.js out-test/edits.test.js out-test/feedbackLoop.test.js out-test/hub.test.js out-test/imagePaste.test.js out-test/manifest.test.js out-test/onboarding.test.js out-test/permissions.test.js out-test/planDocs.test.js out-test/rules.test.js out-test/sessions.test.js out-test/sharedMemory.test.js out-test/slash.test.js out-test/shellRun.test.js out-test/statusStrip.test.js out-test/templates.test.js out-test/tokenMeter.test.js out-test/video.test.js out-test/walkthrough.test.js out-test/webview.test.js",
     "typecheck": "tsc -p tsconfig.json --noEmit"
   },
   "version": "0.6.0",
