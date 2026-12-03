@@ -49,7 +49,12 @@ function checkpointsPath(dataDir: string): string {
 }
 
 function validId(value: unknown): value is string {
-  return typeof value === "string" && value.length > 0 && value.length <= 128 && !/[\u0000-\u001f\u007f]/u.test(value);
+  if (typeof value !== "string" || value.length === 0 || value.length > 128) return false;
+  for (const char of value) {
+    const code = char.codePointAt(0) ?? 0;
+    if (code <= 0x1f || code === 0x7f) return false;
+  }
+  return true;
 }
 
 /** Every checkpoint recorded for one run, in the order they were written; corrupt lines are skipped. */
