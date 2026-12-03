@@ -646,6 +646,7 @@ describe("What's new after the update", () => {
 
   it("no Cloud plan: once, before every other card, a modal with the new Cloud then Team in the Admin's numbers; Get Pro opens Add a Cloud with its tag", async () => {
     returning(); storage.delete(STAR_NOTICE);
+    account = { status: "signed-out", site: "https://cloud.sanremes.invalid" };
     const html = await launch();
     expect(on(html)).toBe("pro");
     for (const text of [PRO, TEAM, "Pro · $49/month + tax · 14-day money-back", "Free for 3 days, then $40/month + tax", "Get Pro", "See the new Cloud", "Start a Team", "Next", "Not now"])
@@ -677,6 +678,7 @@ describe("What's new after the update", () => {
   });
 
   it("See the new Cloud and Start a Team open the Cloud website with their slide's tag, and end it for good", async () => {
+    account = { status: "signed-out", site: "https://cloud.sanremes.invalid" };
     await launch();
     press("See the new Cloud"); await flush();
     expect(window.ogb?.openExternal).toHaveBeenCalledWith("https://cloud.sanremes.invalid/cloud?src=app_whats_new_pro");
