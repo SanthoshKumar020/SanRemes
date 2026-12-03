@@ -2,8 +2,8 @@ import type { CompanyRecord } from "../../../shared/company";
 import type { TurnLive } from "@/state/turn-status";
 import { useTurnLive } from "@/state/turn-status";
 import { turnNowPhrases } from "@/lib/live-activity";
-import { memberLiveStatus, type MeetingGroup, type MeetingMember } from "@/lib/team-meeting";
-import { useStore } from "@/state/store";
+import { memberLiveStatus, type MeetingGroup } from "@/lib/team-meeting";
+import { useStore, type Bot } from "@/state/store";
 import { t } from "@/lib/i18n";
 import { cn } from "@/lib/cn";
 
@@ -36,7 +36,7 @@ export function resolveWorkspaceBotStatuses({ live, action, speakerId, members, 
   live: TurnLive;
   action?: string;
   speakerId?: string | null;
-  members: Array<{ role: string; bot: MeetingMember }>;
+  members: Array<{ role: string; bot: Bot }>;
   group?: MeetingGroup;
 }): WorkspaceBotStatus[] {
   const liveWorking = !live.ended && live.status !== null;
@@ -61,7 +61,7 @@ export function WorkspaceStatusBar({ company, pendingApprovals }: { company: Com
   const activity = turnNowPhrases(live.status, group?.messages.at(-1));
   const members = company.bots
     .map((entry) => ({ role: entry.role, bot: state.bots.find((candidate) => candidate.id === entry.botId) }))
-    .filter((entry): entry is { role: string; bot: MeetingMember } => Boolean(entry.bot));
+    .filter((entry): entry is { role: string; bot: Bot } => Boolean(entry.bot));
   const statuses = resolveWorkspaceBotStatuses({
     live,
     action: activity?.phrases[0],
