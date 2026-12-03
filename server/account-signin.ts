@@ -60,15 +60,19 @@ export function createEmailSignIn(options: {
       ...(options.mailTransport ? { transport: options.mailTransport } : {}) }));
   }
   let client: ControlPlaneClient | null = options.client ?? null;
+  /** A code can only be sent when there is a way to send it: the server's own mail server, an injected client, or an
+   * explicitly configured control plane. With none of those, sign-in stays off rather than failing on every attempt. */
+  const controlPlaneConfigured = (): boolean =>
+    Boolean(options.client) || resolveControlPlaneURL({ isPackaged: true, environment: env }) !== "";
   const controlPlane = (): ControlPlaneClient => {
     if (client) return client;
     const url = resolveControlPlaneURL({ isPackaged: true, environment: env });
-    if (!url) throw new Error("SANREMES_CONTROL_PLANE_URL is set but is not an https address");
+    if (!url) throw new Error("No control plane is configured: set SANREMES_CONTROL_PLANE_URL to its https address");
     client = createControlPlaneClient({ baseURL: url, fetchImpl: options.fetchImpl });
     return client;
   };
   return {
-    enabled: () => signInEnabled(allow()),
+    enabled: () => signInEnabled(allow()) && (Boolean(smtpUrl) || controlPlaneConfigured()),
     async start(rawEmail) {
       const email = normalizeAccountEmail(rawEmail);
       if (!email) return { ok: false, status: 400, ...userError("serverError.email.invalid") };

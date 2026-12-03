@@ -6,7 +6,6 @@ export const APPROVAL_LEVELS_URL = `${APP_REPOSITORY}/blob/main/docs/approval-le
 export const PASSKEY_HELP_URL = `${APP_REPOSITORY}/blob/main/docs/troubleshooting/google-sign-in-cloud-browser.md`;
 export const FEEDBACK_URL = "https://discord.gg/9Wb8MEpXRs";
 export const RELEASES_URL = `${APP_REPOSITORY}/releases`;
-export const CLOUD_PLAN_URL = "https://cloud.sanremes.invalid/cloud";
 /** The Admin's team People page (sanremes-cloud docs/team-seats.md): people, seats and roles are managed there, never in
  * the app. `invite` opens its invite box (Owner and Admins); `seats` its seat stepper (the Owner, whose card pays). */
 export const TEAM_PEOPLE_PAGES = { invite: "people?do=invite", seats: "people?do=seats" } as const;

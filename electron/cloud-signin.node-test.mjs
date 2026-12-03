@@ -227,15 +227,15 @@ test("Windows: a saved sign-in that can be neither read nor removed never locks 
   const start = f.now;
   // Nothing is removed by itself, and clearing isn't offered at once: a file held for a moment at launch (an antivirus scan)
   // would read on the next try.
-  assert.deepEqual(f.client.state(), { status: "unavailable", message: "restore-failed" });
+  assert.deepEqual(f.client.state(), { status: "unavailable", message: "restore-failed", site: f.origin });
   assert.deepEqual(await f.client.emailStart("person@example.test"), { outcome: "blocked", reason: "saved" });
   assert.ok(later.pending, "it is read again meanwhile");
   // Three failed reads by 0:45, and two minutes: offered at the read at 2:45.
   assert.deepEqual((await readUntilOffered(f)).map(at => (at - start) / 1000), [15, 45, 105, 165]);
-  assert.deepEqual(f.client.state(), { status: "unavailable", message: "restore-failed", reset: true });
+  assert.deepEqual(f.client.state(), { status: "unavailable", message: "restore-failed", reset: true, site: f.origin });
   assert.deepEqual(await f.client.emailStart("person@example.test"), { outcome: "blocked", reason: "saved", reset: true });
   assert.equal(f.requests.length, 0, "no code is asked for while it blocks");
-  assert.deepEqual(await f.client.resetSaved(), { status: "signed-out", message: "reset-kept" });
+  assert.deepEqual(await f.client.resetSaved(), { status: "signed-out", message: "reset-kept", site: f.origin });
   assert.equal(later.pending, null, "nothing reads it again this run");
   assert.equal((await f.client.emailStart("person@example.test")).outcome, "sent");
   const verified = await f.client.emailVerify(CODE);
@@ -244,7 +244,7 @@ test("Windows: a saved sign-in that can be neither read nor removed never locks 
   assert.ok(!f.requests.some(row => row.method === "DELETE"), "kept for this run, not revoked");
   assert.equal((await f.client.refresh()).status, "connected", "a sign-in kept in memory is never written again");
   assert.equal(seen.reads, 5);
-  assert.deepEqual(await f.client.signOut(), { status: "signed-out" }, "signing out of it needs nothing on disk");
+  assert.deepEqual(await f.client.signOut(), { status: "signed-out", site: f.origin }, "signing out of it needs nothing on disk");
   assert.equal(f.client.memorySignIn(), null);
 });
 
@@ -254,7 +254,7 @@ test("a system store that can't encrypt: the person clears the saved sign-in and
   assert.equal(f.client.state().reset, undefined);
   await readUntilOffered(f);
   assert.equal(f.client.state().reset, true);
-  assert.deepEqual(await f.client.resetSaved(), { status: "signed-out" }, "removed");
+  assert.deepEqual(await f.client.resetSaved(), { status: "signed-out", site: f.origin }, "removed");
   await f.client.emailStart("person@example.test");
   const verified = await f.client.emailVerify(CODE);
   assert.equal(verified.outcome, "signed-in"); assert.equal(verified.state.unsaved, true);

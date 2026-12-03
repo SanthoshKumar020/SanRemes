@@ -181,7 +181,7 @@ export function fleetCredential(env: NodeJS.ProcessEnv = process.env): string | 
 export async function fleetAccess(options: { credential: string; version?: string; env?: NodeJS.ProcessEnv; fetchImpl?: typeof fetch }): Promise<ManagedTunnelAccess> {
   const env = options.env ?? process.env;
   const controlPlane = resolveControlPlaneURL({ isPackaged: true, environment: env });
-  if (!controlPlane) throw new Error("SANREMES_CONTROL_PLANE_URL is set but is not an https address");
+  if (!controlPlane) throw new Error("No control plane is configured: set SANREMES_CONTROL_PLANE_URL to its https address");
   const client = createControlPlaneClient({ baseURL: controlPlane, fetchImpl: options.fetchImpl });
   try {
     const { endpoint, connectorToken } = await client.ensureEndpoint(options.credential, { appVersion: options.version, kind: "server" });

@@ -59,7 +59,9 @@ export function TeamsPopup({ action, onStep, onStart, onDone }: {
   useEffect(() => {
     onStep("seen");
     const opener = document.activeElement as HTMLElement | null, mine = document.querySelector(TEAMS_POPUP);
-    mine?.querySelector<HTMLElement>("[data-primary] button, button[data-primary]")?.focus();
+    const primary = mine?.querySelector<HTMLElement>("[data-primary] button:not([disabled]), button[data-primary]:not([disabled])");
+    if (primary) primary.focus();
+    else (mine as HTMLElement | null)?.focus();
     return () => {
       const focus = document.activeElement;
       if ((focusLost(focus) || mine?.contains(focus)) && opener?.isConnected && opener !== document.body) opener.focus();

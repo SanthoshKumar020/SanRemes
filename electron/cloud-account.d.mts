@@ -59,6 +59,9 @@ export interface CloudAccountState {
   checkout?: { plan: string; startedAt: number; signIn?: true; link?: true; done?: true };
   /** This app talks to the staging Admin (SANREMES_CLOUD_STAGING=1): test payments, test Clouds. */
   staging?: true;
+  /** The Cloud website this app signs in to, when one is configured; absent otherwise, and then the page hides its
+   * Cloud links instead of opening any address. */
+  site?: string;
   /** Unavailable: the saved sign-in can't be read (`restore-failed`, offered after a few tries) or removed
    * (`signout-storage-failed`); `resetSaved()` clears it so the person can sign in again. */
   reset?: true;
