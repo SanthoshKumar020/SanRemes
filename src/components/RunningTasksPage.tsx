@@ -8,6 +8,7 @@ import { t } from "@/lib/i18n";
 import { failedTasks, pausedRoutines, problemRuns, stalledRows } from "@/lib/inflight";
 import { fetchTasks, type Task } from "@/lib/tasks";
 import { formatElapsed } from "@/lib/working-time";
+import { ShowYourWork } from "./ShowYourWork";
 import { TOOL_PAGE_TITLE, ToolPage, ToolPageActions, ToolPageHeader } from "./ToolPageShell";
 import { fetchRunning, pauseBot, stopBotWork, type RunningTaskRow } from "@/lib/running-tasks";
 
@@ -34,6 +35,7 @@ export function RunningTasksPage() {
   const dispatch = useStoreDispatch();
   const [rows, setRows] = useState<RunningTaskRow[] | null>(null);
   const [failedTaskList, setFailedTaskList] = useState<Task[] | null>(null);
+  const [allTasks, setAllTasks] = useState<Task[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [now, setNow] = useState(() => Date.now());
   const [busy, setBusy] = useState<string | null>(null);
@@ -63,6 +65,12 @@ export function RunningTasksPage() {
       if (!controller.signal.aborted) setFailedTaskList(failedTasks(tasks));
     } catch {
       if (!controller.signal.aborted) setFailedTaskList([]);
+    }
+    try {
+      const { tasks } = await fetchTasks();
+      if (!controller.signal.aborted) setAllTasks(tasks);
+    } catch {
+      if (!controller.signal.aborted) setAllTasks([]);
     }
   }, []);
 
@@ -228,6 +236,7 @@ export function RunningTasksPage() {
             </ul>
           </section>
         )}
+        <ShowYourWork tasks={allTasks ?? []} />
       </div>
     </ToolPage>
   );
