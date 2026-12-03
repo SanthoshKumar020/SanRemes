@@ -85,7 +85,7 @@ describe("tasks.json", () => {
     store.claim(task.id, "job-bot");
     const done = store.complete(task.id, "job-bot", "Inbox cleared, 3 replies drafted.");
     expect(done).toMatchObject({ state: "done", lockedBy: null, lockedAt: null });
-    expect(done !== "not-claimed" && done !== "not-locked-by" && done !== null ? done.history : []).toEqual([
+    expect(done !== "not-claimed" && done !== "not-locked-by" && done !== "tests-pending" && done !== null ? done.history : []).toEqual([
       { at: START, result: "claimed", botId: "job-bot" },
       { at: START, result: "Inbox cleared, 3 replies drafted.", botId: "job-bot" },
     ]);

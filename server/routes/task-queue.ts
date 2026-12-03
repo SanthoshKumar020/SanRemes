@@ -92,14 +92,14 @@ export function createTaskQueueRoutes(deps: TaskQueueRouteDeps): RouteHandler {
         if (!body.success) return json(res, 400, { error: "Send tests as a list of up to 50 names." });
         const saved = store.setApprovedTests(tests[1]!, body.data.tests);
         if (saved === null) return json(res, 404, { error: "no such task" });
-        if (saved === "finished") return json(res, 409, { error: "That task is already finished.", state: task.state });
+        if (saved === "finished") return json(res, 409, { error: "That task is already finished." });
         return json(res, 200, { task: saved, ...state() });
       }
       const body = testResultBody.safeParse(await readBody(req, 4096));
       if (!body.success) return json(res, 400, { error: "Send a test name and pass or fail." });
       const saved = store.recordTestResult(tests[1]!, body.data.test, body.data.result);
       if (saved === null) return json(res, 404, { error: "no such task" });
-      if (saved === "finished") return json(res, 409, { error: "That task is already finished.", state: task.state });
+      if (saved === "finished") return json(res, 409, { error: "That task is already finished." });
       if (saved === "not-approved") return json(res, 409, { error: "That test is not one the person approved for this task." });
       return json(res, 200, { task: saved, ...state() });
     }

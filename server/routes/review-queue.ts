@@ -1,7 +1,8 @@
 // GET /api/review-queue lists what waits on the person; POST /api/review-queue/<id>/approve
 // and /deny records their answer. An approved call is not re-run here: the bot retries it
 // on a later turn, and the queue is the record of what was asked and answered.
-import { decideReview, listReviews, type ReviewItemDecision } from "../with-human/review-queue.ts";
+import { decideReview, listReviews } from "../with-human/review-queue.ts";
+import type { ReviewItemDecision } from "../../shared/review-queue.ts";
 import { PASS, type RouteHandler } from "./table.ts";
 
 const DECIDE = /^\/api\/review-queue\/([\w-]{1,128})\/(approve|deny)$/;
