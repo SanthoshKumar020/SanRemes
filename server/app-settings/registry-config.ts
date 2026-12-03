@@ -66,6 +66,14 @@ export function configEntries(deps: Pick<RegistryDeps, "cfg" | "saveConfig" | "b
       says: (imageGen) => `Image generation: ${fields(imageGen)}. Image prompts go to the chosen provider, off this computer`,
     }),
     section({
+      id: "telemetry.langfuse", label: "Langfuse latency traces", help: "Send masked turn traces (latency, model, token counts) to Langfuse Cloud. Traces never hold message text. Keys are set only in Settings.",
+      where: "analytics",
+      synonyms: ["langfuse", "latency", "traces", "observability", "telemetry"], value: z.object({ enabled: z.boolean() }).strict(), allowed: '{"enabled":true|false}',
+      current: () => ({ enabled: cfg().langfuse?.enabled === true }), read: () => (cfg().langfuse?.enabled === true ? "on" : "off"),
+      patch: ({ enabled }) => ({ langfuse: { enabled } }),
+      says: ({ enabled }) => (enabled ? "Turn on Langfuse latency traces: masked turn traces (latency, model, token counts) go to Langfuse Cloud; traces never hold message text" : "Turn off Langfuse latency traces"),
+    }),
+    section({
       id: "profile.name", label: "Your name", help: "What bots call you.", where: "about-you", synonyms: ["my name", "name", "profile", "about me"],
       value: z.string().trim().max(200), allowed: "your name, or empty to clear", current: () => cfg().profile?.name ?? "", patch: (name) => ({ profile: { name } }),
     }),

@@ -42,6 +42,9 @@ export interface ConfigStatus {
   anthropic?: SavedKey & { everyClaudeBot?: boolean };
   openai?: SavedKey;
   openrouter?: SavedKey;
+  /** Langfuse latency traces: whether the switch is on, whether each key is saved, and the server it reports to.
+   * The keys themselves never come back. */
+  langfuse?: { enabled: boolean; publicKeyConfigured: boolean; secretKeyConfigured: boolean; url?: string };
   openaiCompat?: SavedKey & { url?: string };
   /** what this server is entitled to; Settings shows only what works here.
    * `license` reaches admins only, and only while the key is inside its

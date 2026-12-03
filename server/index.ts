@@ -1373,7 +1373,7 @@ const attributeUsage = createUsageAttribution({ section: (botId) => store.bot(bo
   const cost = tokensReported || row.costUsd !== null ? ledgerCost(row, operatorPrices()) : { costUsd: null };
   const booked = attributeUsage({ ...row, ...cost, ...usageTrace.settle(row.threadId), channel: row.channel ?? usageChannelFor(directRequestOwners.get(row.threadId)), at: new Date().toISOString() });
   // The append is async; noteSpend counts the row from memory until it lands, so the cap check sees it.
-  noteSpend(DATA_DIR, booked, appendUsage(DATA_DIR, booked));
+  noteSpend(DATA_DIR, booked, appendUsage(DATA_DIR, booked)); void import("./langfuse.ts").then(({ recordLangfuseTurn }) => recordLangfuseTurn(cfg.langfuse, booked)).catch(() => {});
   const state = spendState(cfg, DATA_DIR);
   const alert = takeSpendAlert(DATA_DIR, state);
   if (alert && state) {
@@ -11584,7 +11584,7 @@ function configStatus() {
     xResearch: xResearchStatus(), agentReach: { available: agentReachAvailability.available(), ...(agentReachAvailability.version() ? { version: agentReachAvailability.version() } : {}), channels: cfg.agentReach?.channels ?? {} }, connectorHub: { available: connectorHubAvailability.available(), ...(connectorHubAvailability.version() ? { version: connectorHubAvailability.version() } : {}), enabled: (cfg.mcpServers?.[CONNECTOR_HUB_SERVER_NAME] as { enabled?: unknown } | undefined)?.enabled === true, endpoint: connectorHubEndpoint(cfg.connectorHub?.endpoint), tokenConfigured: connectorHubTokenId(cfg.mcpServers?.[CONNECTOR_HUB_SERVER_NAME]) !== undefined }, treg: keyStatus(cfg.treg?.key), postiz: { ...keyStatus(cfg.postiz?.key), ...(cfg.postiz?.url ? { url: cfg.postiz.url } : {}) },
     anthropic: { ...keyStatus(cfg.anthropic?.key), everyClaudeBot: cfg.anthropic?.everyClaudeBot !== false },
     openai: keyStatus(cfg.openai?.key),
-    openrouter: keyStatus(cfg.openrouter?.key),
+    openrouter: keyStatus(cfg.openrouter?.key), langfuse: { enabled: cfg.langfuse?.enabled === true, publicKeyConfigured: Boolean(cfg.langfuse?.publicKey?.trim()), secretKeyConfigured: Boolean(cfg.langfuse?.secretKey?.trim()), ...(cfg.langfuse?.url ? { url: cfg.langfuse.url } : {}) },
     fleet: { available: fleetAvailable(fleetSocketPath()) }, toolGroups: availableToolGroups({ meetings: boat.boatConfigured(cfg), data: dataEngine.installed(), images: imageGenerationReady(cfg), email: emailHost.available() }),
     edition: editionForSettings(editionStatus()),
     budgets: {

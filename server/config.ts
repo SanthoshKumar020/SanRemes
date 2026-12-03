@@ -306,7 +306,7 @@ const appConfigSchema = z.object({
   agentReach: z.object({ channels: z.record(z.string(), z.boolean()).optional() }).optional(),
   /** Connector Hub endpoint the person pointed SanRemes at; the token lives in the Vault, never here. */
   connectorHub: z.object({ endpoint: optionalText }).optional(),
-  groq: z.object({ key: optionalText, url: optionalText }).optional(),
+  groq: z.object({ key: optionalText, url: optionalText }).optional(), langfuse: z.object({ enabled: z.boolean().optional(), publicKey: optionalText, secretKey: optionalText, url: optionalText }).optional(), /** Langfuse Cloud latency traces: masked turn traces, off by default; keys are the project's public/secret pair, url a self-hosted server. */
   greenference: z.object({ key: optionalText }).optional(), modelgo: z.object({ key: optionalText }).optional(),
   meta: z.object({ key: optionalText, url: optionalText }).optional(),
   deepseek: z.object({ key: optionalText }).optional(),
@@ -438,7 +438,7 @@ export interface AppConfig extends HelperConfig {
   xai?: { key?: string; url?: string };
   mistral?: { key?: string };
   cerebras?: { key?: string }; treg?: { key?: string }; /** Agent Reach login channels opted in to, by channel name. */ agentReach?: { channels?: Record<string, boolean> }; /** Connector Hub endpoint; the token lives in the Vault, never here. */ connectorHub?: { endpoint?: string }; /** Postiz: an organisation API key and the server it belongs to (blank: Postiz Cloud). */ postiz?: { key?: string; url?: string };
-  groq?: { key?: string; url?: string };
+  groq?: { key?: string; url?: string }; langfuse?: { enabled?: boolean; publicKey?: string; secretKey?: string; url?: string };
   greenference?: { key?: string }; modelgo?: { key?: string };
   meta?: { key?: string; url?: string };
   /** DeepSeek API key for the DeepSeek Harness engine (`dsh`). */
@@ -888,7 +888,7 @@ export function saveConfig(
   const keepImageModels = keepKeysOutOfImageModels(disk, checkedPatch.imageGen);
   const storedProfiles = storedBrowserProfilesSchema.safeParse(disk.browserProfiles);
   if (storedProfiles.success) disk.browserProfiles = storedProfiles.data;
-  for (const key of ["xai", "anthropic", "mistral", "cerebras", "treg", "agentReach", "connectorHub", "postiz", "groq", "greenference", "modelgo", "meta", "deepseek", "openai", "openrouter", "openaiCompat", "composio", "box", "opencodeGo", "tts", "decider", "imageGen", "live", "profile", "rooms", "mcp", "threads", "context", "memory", "localVm", "features", "budgets", "billing", "decisions", "memoryJournal", "usage", "loopGuard", "onboarding", "browserEngine", "newBots", "safetyFloor"] as const) {
+  for (const key of ["xai", "anthropic", "mistral", "cerebras", "treg", "agentReach", "connectorHub", "postiz", "groq", "langfuse", "greenference", "modelgo", "meta", "deepseek", "openai", "openrouter", "openaiCompat", "composio", "box", "opencodeGo", "tts", "decider", "imageGen", "live", "profile", "rooms", "mcp", "threads", "context", "memory", "localVm", "features", "budgets", "billing", "decisions", "memoryJournal", "usage", "loopGuard", "onboarding", "browserEngine", "newBots", "safetyFloor"] as const) {
     const section = checkedPatch[key];
     if (!section) continue;
     const current = jsonObjectSchema.safeParse(disk[key]);
