@@ -1,5 +1,11 @@
-import { describe, expect, it } from "vitest";
+import { beforeAll, describe, expect, it } from "vitest";
 import { createAboutMe } from "../about-me.ts";
+import { defaultManifest } from "../governance/manifest.ts";
+import { grantSessionGrant } from "../governance/sessions.ts";
+import { saveManifest } from "../governance/store.ts";
+import type { ScopeManifest } from "../governance/types.ts";
+import { toolClassAllowKey } from "../provider-tool-allow.ts";
+import { listReviews } from "../with-human/review-queue.ts";
 import { botMemoryUpdate } from "../memory-forget.ts";
 import { isForgotten } from "../profile-learned.ts";
 import { MEMORY_MAX_LINES, readMemoryFile, readMemoryTopic, writeMemoryFile, writeMemoryTopic } from "../workspace.ts";
@@ -19,6 +25,29 @@ function context(overrides: Partial<ToolCallContext> = {}): ToolCallContext {
     ...overrides,
   };
 }
+
+/** The tests below exercise tools running, so these bots' scopes allow every class; the ask-verdict
+ * tests use their own bots on the default manifest, where those classes ask. */
+const ALLOW_ALL_CLASSES = { shell: "allow", "file-write": "allow", "file-delete": "allow", "computer-use": "allow", send: "allow", network: "allow", read: "allow", other: "allow" } as const;
+const allowBot = (botId: string): void => {
+  const allow: ScopeManifest = { ...defaultManifest(botId), classes: { ...ALLOW_ALL_CLASSES } };
+  expect(saveManifest(allow)).not.toBeNull();
+};
+beforeAll(() => {
+  for (const botId of [
+    "bot-voice",
+    "bot-memory-full",
+    "bot-memory-grown",
+    "bot-memory-hand",
+    "bot-memory-prefer",
+    "bot-memory-forget",
+    "bot-memory-supersede-forgotten",
+    "bot-memory-supersede-stale",
+    "bot-memory-blank-old-text",
+    "bot-memory-append-old-text",
+    "bot-memory-remove",
+  ]) allowBot(botId);
+});
 
 describe("send_voice_note", () => {
   it("refuses a missing or blank note with the shape a retry needs", async () => {
@@ -776,5 +805,65 @@ describe("reset_cloud_computer", () => {
     expect(tool({})).toBeUndefined();
     expect(Object.keys(tool({ SANREMES_MEETINGS: "1" })?.inputSchema.properties ?? {})).toEqual(["why"]);
     expect(Object.keys(tool({ SANREMES_MEETINGS: "1", SANREMES_CHIEF_OF_STAFF: "1" })?.inputSchema.properties ?? {})).toEqual(["why", "for_bot_id"]);
+  });
+});
+
+describe("governance ask verdict", () => {
+  it("queues the call for review instead of running it", async () => {
+    const calls: string[] = [];
+    const result = await callTool("vm_exec", { command: "echo hi" }, context({
+      botId: "bot-ask",
+      threadId: "thread-ask",
+      client: {
+        api: async () => { calls.push("api"); return {}; },
+        apiResponse: async () => { calls.push("apiResponse"); return { ok: true, status: 200, body: {} }; },
+      },
+    }));
+    expect(result.isError).toBeFalsy();
+    expect(result.text).toContain("review queue");
+    expect(result.text).toContain("was not run");
+    expect(calls).toEqual([]);
+    const queued = listReviews().filter((item) => item.tool === "vm_exec" && item.botId === "bot-ask");
+    expect(queued).toHaveLength(1);
+    expect(queued[0]!.decision).toBeNull();
+    expect(queued[0]!.rule).toBe("governance.class.shell.ask");
+  });
+
+  it("runs the call when a live session grant covers its class", async () => {
+    grantSessionGrant("thread-grant", toolClassAllowKey("vm_exec")!);
+    const calls: string[] = [];
+    const result = await callTool("vm_exec", { command: "echo hi" }, context({
+      botId: "bot-ask",
+      threadId: "thread-grant",
+      client: {
+        api: async () => ({}),
+        apiResponse: async (path) => { calls.push(path); return { ok: true, status: 200, body: { exitCode: 0, stdout: "hi\n", stderr: "" } }; },
+      },
+    }));
+    expect(calls).toEqual(["/api/internal/vm-exec"]);
+    expect(result.text).toContain("exit code 0");
+    expect(listReviews().filter((item) => item.tool === "vm_exec" && item.threadId === "thread-grant")).toEqual([]);
+  });
+
+  it("still waits on a named-tool ask even with a session grant", async () => {
+    const named: ScopeManifest = {
+      ...defaultManifest("bot-named"),
+      classes: { shell: "allow", "file-write": "allow", "file-delete": "allow", "computer-use": "allow", send: "allow", network: "allow", read: "allow", other: "allow" },
+      tools: { vm_exec: "ask" },
+    };
+    expect(saveManifest(named)).not.toBeNull();
+    grantSessionGrant("thread-named", toolClassAllowKey("vm_exec")!);
+    const calls: string[] = [];
+    const result = await callTool("vm_exec", { command: "echo hi" }, context({
+      botId: "bot-named",
+      threadId: "thread-named",
+      client: {
+        api: async () => { calls.push("api"); return {}; },
+        apiResponse: async () => { calls.push("apiResponse"); return { ok: true, status: 200, body: {} }; },
+      },
+    }));
+    expect(result.text).toContain("review queue");
+    expect(calls).toEqual([]);
+    expect(listReviews().filter((item) => item.botId === "bot-named")).toHaveLength(1);
   });
 });
