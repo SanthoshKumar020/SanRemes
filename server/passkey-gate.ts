@@ -9,7 +9,7 @@
 // path in this tree is the existing Telegram connector, and a caller that has
 // a chat id wires its sender in as the notifier. Without a notifier the
 // approval simply waits for the existing approval-card / review-queue path.
-import { createPublicKey, randomBytes, sign, verify } from "node:crypto";
+import { createPublicKey, randomBytes, verify } from "node:crypto";
 
 /** An approval waits this long for the phone before it expires. */
 export const PASSKEY_GATE_TTL_MS = 10 * 60_000;

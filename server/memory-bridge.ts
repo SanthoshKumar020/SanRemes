@@ -45,7 +45,7 @@ function isInside(root: string, candidate: string): boolean {
   return rel === "" || (!rel.startsWith(`..${sep}`) && rel !== ".." && !rel.startsWith(".."));
 }
 
-function listMarkdownFiles(root: string, dir: string, out: string[]): void {
+function listMarkdownFiles(dir: string, out: string[]): void {
   let entries;
   try {
     entries = readdirSync(dir, { withFileTypes: true });
@@ -55,7 +55,7 @@ function listMarkdownFiles(root: string, dir: string, out: string[]): void {
   for (const entry of entries) {
     const full = join(dir, entry.name);
     if (entry.isDirectory()) {
-      listMarkdownFiles(root, full, out);
+      listMarkdownFiles(full, out);
     } else if (entry.isFile() && entry.name.toLowerCase().endsWith(".md")) {
       out.push(full);
     }
@@ -111,7 +111,7 @@ export function createMemoryBridge(options: MemoryBridgeOptions = {}): MemoryBri
       if (tokens.length === 0) return [];
       const root = realpathSync(folder.path);
       const files: string[] = [];
-      listMarkdownFiles(root, root, files);
+      listMarkdownFiles(root, files);
       const matches: MemoryBridgeMatch[] = [];
       for (const file of files.sort()) {
         let real: string;

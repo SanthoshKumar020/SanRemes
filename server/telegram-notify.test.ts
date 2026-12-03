@@ -9,11 +9,11 @@ import {
   type TelegramSender,
 } from "./telegram-notify.ts";
 
-function fakeSender(): TelegramSender & { sent: { chatId: string; text: string }[]; edited: { chatId: string; id: number; text: string }[]; pinned: number[]; failNext: boolean } {
+function fakeSender(): TelegramSender & { sent: { chatId: string; text: string }[]; edited: { chatId: string; id: number; text: string }[]; pinned: { chatId: string; id: number }[]; failNext: boolean } {
   const sender = {
     sent: [] as { chatId: string; text: string }[],
     edited: [] as { chatId: string; id: number; text: string }[],
-    pinned: [] as number[],
+    pinned: [] as { chatId: string; id: number }[],
     failNext: false,
     async send(chatId: string, text: string) {
       if (sender.failNext) {
@@ -28,7 +28,7 @@ function fakeSender(): TelegramSender & { sent: { chatId: string; text: string }
       return true;
     },
     async pin(chatId: string, messageId: number) {
-      sender.pinned.push(messageId);
+      sender.pinned.push({ chatId, id: messageId });
       return true;
     },
   };
@@ -69,7 +69,7 @@ describe("createTelegramNotifier", () => {
     const second = await notify.notifyTurnDone("Muse", "done");
     expect(sender.sent).toHaveLength(1);
     expect(sender.edited).toHaveLength(1);
-    expect(sender.pinned).toEqual([first.messageId]);
+    expect(sender.pinned).toEqual([{ chatId: "123", id: first.messageId }]);
     expect(second.edited).toBe(true);
     expect(second.messageId).toBe(first.messageId);
     expect(notify.status().pinnedMessageId).toBe(first.messageId);
