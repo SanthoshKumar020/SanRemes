@@ -33,6 +33,8 @@ export type McpServerListing = (StdioMcpListing | RemoteMcpListing) & {
   offFor?: string[];
   /** Its key was deleted from the Vault. */
   keyOff?: boolean;
+  /** Which of the server's tools a bot may see: exact names to include, globs to exclude. Absent: every tool. */
+  tools?: { include?: string[]; exclude?: string[] };
 };
 
 export function isRemoteMcpListing(server: McpServerListing): server is RemoteMcpListing {

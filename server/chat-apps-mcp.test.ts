@@ -261,6 +261,16 @@ describe("rpc", () => {
     expect(await rpc("m1", "resources/read", { uri: "ui://fake-app/missing.html" })).toEqual({ status: 502, body: { error: { code: -32002, message: "Resource not found" } } });
   }, 30_000);
 
+  it("hides a server's filtered-out tools from the app's tools/list and tools/call", async () => {
+    const { record, rpc } = setup({ servers: { board: { ...board(), enabled: true, tools: { include: ["show_board", "save_board"] } } } });
+    await record();
+    expect(((await rpc("m1", "tools/list")).body.tools as Array<{ name: string }>).map((tool) => tool.name)).toEqual(["show_board", "save_board"]);
+    expect(await rpc("m1", "tools/call", { name: "wipe_board", arguments: {} })).toEqual({
+      status: 403, body: { error: { code: -32602, message: "The bot's tool selection does not include that tool." } },
+    });
+    expect((await rpc("m1", "tools/call", { name: "show_board", arguments: { cards: 5 } })).status).toBe(200);
+  }, 30_000);
+
   it("answers 410 once the server is removed or switched off, and 404 for a row with no server", async () => {
     const { record, rpc, servers, store, row, mcp, bot } = setup();
     await record();

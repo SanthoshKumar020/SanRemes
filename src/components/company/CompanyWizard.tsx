@@ -6,10 +6,13 @@ import { COMPANY_PACKS, buildProposal, companyDefaultName, companyPack, defaultW
 import { openTeamMeeting } from "@/lib/company-meeting";
 import { acceptCompany, activateCompany, connectAppUrl, createCompany, updateCompany } from "@/lib/company-client";
 import { preloadConnectedApps } from "@/lib/connected-apps";
+import { pollConnector } from "@/lib/connector-poll";
 import { t } from "@/lib/i18n";
 import { openThread, useStore, api } from "@/state/store";
 import { useShowThreads } from "@/lib/thread-preferences";
 import { useModalDialog } from "@/hooks/use-modal-dialog";
+
+import { ConnectButton } from "../ConnectButton";
 
 type Step = "goal" | "proposal" | "folder" | "connect" | "done";
 
@@ -28,6 +31,8 @@ export function CompanyWizard({ onClose, onStarted }: { onClose: () => void; onS
   const [company, setCompany] = useState<CompanyRecord | null>(null);
   const [connected, setConnected] = useState<Record<string, boolean>>({});
   const [connecting, setConnecting] = useState<string | null>(null);
+  const pollStop = useRef<(() => void) | null>(null);
+  useEffect(() => () => { pollStop.current?.(); }, []);
   const [starting, setStarting] = useState(false);
   const [progress, setProgress] = useState("");
   const [error, setError] = useState("");
@@ -106,11 +111,17 @@ export function CompanyWizard({ onClose, onStarted }: { onClose: () => void; onS
     setConnecting(slug);
     setError("");
     try {
+      const before = (await preloadConnectedApps(true)).services[slug];
       const url = await connectAppUrl(slug);
       window.open(url, "_blank", "noopener");
+      pollStop.current?.();
+      pollStop.current = pollConnector(before, () => preloadConnectedApps(true).then((inventory) => inventory.services[slug]), (result) => {
+        pollStop.current = null;
+        setConnecting(null);
+        if (result === "connected") void refreshConnections();
+      });
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : String(cause));
-    } finally {
       setConnecting(null);
     }
   };
@@ -354,11 +365,11 @@ export function CompanyWizard({ onClose, onStarted }: { onClose: () => void; onS
                         <Check size={14} aria-hidden="true" />{t("company.connected")}
                       </span>
                     ) : (
-                      <button type="button" className="ui-button ui-button-sm shrink-0 touch:min-h-10" disabled={connecting === entry.slug}
-                        onClick={() => void connect(entry.slug)}>
-                        {connecting === entry.slug ? t("company.connecting") : t("company.connectTool", { app: entry.label })}
-                        <ExternalLink size={14} aria-hidden="true" />
-                      </button>
+                      <ConnectButton label={t("company.connectTool", { app: entry.label })} connectingLabel={t("company.connecting")}
+                        connecting={connecting === entry.slug} onConnect={() => void connect(entry.slug)}
+                        onCancel={() => { pollStop.current?.(); pollStop.current = null; setConnecting(null); }}
+                        icon={<ExternalLink size={14} aria-hidden="true" />}
+                        className="ui-button ui-button-sm shrink-0 touch:min-h-10" />
                     )}
                   </li>
                 );

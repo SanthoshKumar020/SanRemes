@@ -1,7 +1,7 @@
 # Free MCP servers — connect apps without a middleman
 
-SanRemes bots can use MCP servers you add per bot (**Plugins → MCP
-servers → Add server**). This page lists the official, free MCP servers
+SanRemes bots can use MCP servers you add per bot (**Settings →
+Connectors → Add server**). This page lists the official, free MCP servers
 worth adding, so you can connect GitHub, Notion, Slack and Google
 Workspace without paying a broker like Composio and without sharing one
 account's quota across users. The machine-readable list lives in
@@ -25,19 +25,30 @@ account's quota across users. The machine-readable list lives in
 
 ## How to add one
 
-1. Open **Plugins → MCP servers → Add server**.
+1. Open **Settings → Connectors → Add server**.
 2. Paste the server's URL (remote servers) or the `mcpServers` JSON
    block (local servers). SanRemes works out the connection from the
    paste.
-3. Sign in with the provider in the browser when it asks. Tokens go in
-   headers, never in the address.
+3. Sign in with the provider in the browser when it asks. The login
+   opens in your browser and SanRemes waits for the callback; if the
+   callback does not arrive in about 30 seconds, it offers the URL to
+   paste back instead. Tokens go in the Vault, never in the address.
 4. The server turns on once it answers with its tool list
    (*Connected: N tools*). One that does not answer stays off and says
    why.
+5. Choose which tools the bot sees: press **Choose tools** on the
+   server's row, tick the tools you want, and save. Unticked tools are
+   hidden from the bot entirely — they never reach the model. For a
+   large server, the **Exclude** box takes glob patterns (`*` and `?`)
+   to hide whole groups at once.
 
 Choose which bots get each server under **Bot access** on the server's
 card. Bots set to use every enabled MCP server inherit it; bots with an
 explicit selection must include the server by name.
+
+Servers that need no key at all — today only Blender, which runs on
+your own laptop — appear under **No key needed** on the Connectors
+page and add in one tap, with no account and no sign-in.
 
 ## The list
 
@@ -99,6 +110,9 @@ listed here so the limit is visible, not as a working connection.
 
 The Blender MCP server runs on your own laptop alongside Blender
 itself. It is the only entry here that is not a remote URL: add it as
-a stdio server with command `uvx` and argument `mcp-for-blender`.
+a stdio server with command `uvx` and argument `mcp-for-blender`, or
+in one tap from the **No key needed** section on Settings →
+Connectors — no account, no key, and it works only while Blender is
+open.
 The Blender Studio skill pack drives it — full laptop setup, the
 wire protocol and the 26 skills are in `docs/blender-studio.md`.

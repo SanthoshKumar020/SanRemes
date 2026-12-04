@@ -66,7 +66,9 @@ free port and point SanRemes at it instead.
 2. In the same console, mint a **scoped runtime token** whose grants
    cover only the actions that bot needs. Tokens are deny-by-default:
    a token with no `github_*` grants cannot call GitHub at all.
-3. In SanRemes, open **Settings → AI & models → Connector Hub**:
+3. In SanRemes, open **Settings → Connectors → Connector Hub** (a
+   Power section at the bottom of the page — search "connector hub" in
+   Settings to reach it from Default mode):
    check the endpoint (default `http://127.0.0.1:8000/mcp`), paste
    the runtime token, press **Test connection** (it probes the
    connector and counts the tools the token reaches), then turn the

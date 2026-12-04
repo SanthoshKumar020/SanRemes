@@ -190,6 +190,33 @@ describe("Chat MCP session", () => {
     } finally { await session?.close(); await remote.close(); }
   });
 
+  it.each(["http", "sse"] as const)("a server's own include list hides its other tools from the model (%s)", async (transport) => {
+    const remote = await startFakeHttpMcp({ transport, tools: [
+      { name: "read", inputSchema: schema }, { name: "write", inputSchema: schema }, { name: "admin_reset", inputSchema: schema },
+    ] });
+    const controller = new AbortController(); controllers.push(controller);
+    let session: ChatToolSession | undefined;
+    try {
+      session = await mountChatTools({ custom: { mail: { type: transport, url: remote.url, headers: {}, tools: { include: ["read", "write"] } } } }, controller.signal);
+      expect(session.definitions.map((tool) => tool.function.name)).toEqual(["mail_read", "mail_write"]);
+      await expect(session.execute("mail_admin_reset", { value: "blocked" }, controller.signal)).rejects.toThrow("not advertised");
+      expect(remote.calls).toEqual([]);
+    } finally { await session?.close(); await remote.close(); }
+  });
+
+  it("a server's own exclude globs hide matching tools from the model", async () => {
+    const remote = await startFakeHttpMcp({ tools: [
+      { name: "read", inputSchema: schema }, { name: "admin_reset", inputSchema: schema }, { name: "admin_purge", inputSchema: schema },
+    ] });
+    const controller = new AbortController(); controllers.push(controller);
+    let session: ChatToolSession | undefined;
+    try {
+      session = await mountChatTools({ custom: { mail: { type: "http", url: remote.url, headers: {}, tools: { exclude: ["admin_*"] } } } }, controller.signal);
+      expect(session.definitions.map((tool) => tool.function.name)).toEqual(["mail_read"]);
+      await expect(session.execute("mail_admin_reset", { value: "blocked" }, controller.signal)).rejects.toThrow("not advertised");
+    } finally { await session?.close(); await remote.close(); }
+  });
+
   it("rejects corrupt selection before starting any MCP process", async () => {
     const f = fixture();
     await expect(f.mount(false, false, { allow: null } as never)).rejects.toThrow(/tool selection/i);

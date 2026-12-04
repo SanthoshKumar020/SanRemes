@@ -31,6 +31,7 @@ import { capToolList, learnToolCountLimit, shareToolBudget, toolCountLimitFromEr
 import type { ToolSchemaProfile } from "../tool-schema-profile.ts";
 import type { ServerText } from "../../shared/server-text.ts";
 import { allowsTool, canUseMcpServer, parseToolScope, type ToolScope } from "../../shared/tool-scope.ts";
+import { mcpToolAllowed, mcpToolFilterOf, type McpToolFilter } from "../../shared/mcp-tool-filter.ts";
 import { OWN_APPS_SERVER } from "../../shared/own-apps.ts";
 import { CHAT_TOOL_LIMIT, type ToolBudget } from "../../shared/tool-budget.ts";
 
@@ -546,6 +547,7 @@ export async function mountChatTools(integrations: SendTurnInput["integrations"]
   if (!parsed.ok) throw new Error(parsed.error);
   const scope = parsed.scope;
   const servers: Array<[string, Server]> = [];
+  const filters = new Map<string, McpToolFilter | undefined>();
   const observers = new Map<string, AppObserver>();
   const searchable = new Set<string>();
   const eligible = (server: string) => scope === undefined || canUseMcpServer(scope, server);
@@ -587,6 +589,7 @@ export async function mountChatTools(integrations: SendTurnInput["integrations"]
     const stdio = mcpStdioServer(server, { nodeEnv: { ELECTRON_RUN_AS_NODE: "1" }, ...(remote ? { directory: { name, ...(scope ? { toolScope: scope } : {}) } } : {}), ...(apps && remote ? { apps } : {}) });
     if (!stdio) throw new Error("MCP server configuration is invalid");
     if (remote) searchable.add(name);
+    filters.set(name, mcpToolFilterOf(server));
     servers.push([name, { command: stdio.command, args: stdio.args ?? [], env: stdio.env ?? {} }]);
   }
   for (const group of firstOf.values()) if (group.same.length) merged.push(group);
@@ -775,8 +778,9 @@ export async function mountChatTools(integrations: SendTurnInput["integrations"]
       startedAt[index] = client;
       const computer = descriptor === integrations?.localComputer;
       const keeps = (tool: unknown) => !computer || !object(tool) || typeof tool.name !== "string" || listsComputerTool(tool.name, besideBrowser);
-      const include = (tool: unknown) => keeps(tool) && (scope === undefined || (object(tool) && typeof tool.name === "string"
-        && ((searchable.has(name) && isDirectoryTool(tool.name)) || allowsTool(scope, { kind: "mcp", server: name, name: tool.name }))));
+      const include = (tool: unknown) => keeps(tool) && (!object(tool) || typeof tool.name !== "string" || mcpToolAllowed(filters.get(name), tool.name))
+        && (scope === undefined || (object(tool) && typeof tool.name === "string"
+          && ((searchable.has(name) && isDirectoryTool(tool.name)) || allowsTool(scope, { kind: "mcp", server: name, name: tool.name }))));
       const hostComputer = descriptor === integrations?.localComputer && integrations?.localComputer?.scope === "local-computer";
       const host: HostComputerStart | undefined = hostComputer
         ? await startHostComputer(hostComputerKey(descriptor), (record) => client.tools(signal, record, hostComputerMs), include, { quickMs: Math.min(startupMs, HOST_COMPUTER_QUICK_MS), firstMs: startupMs }, signal)

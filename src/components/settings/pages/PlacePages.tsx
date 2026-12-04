@@ -32,7 +32,6 @@ import { ThreadConcurrencySettings } from "../../ThreadConcurrencySettings";
 import { KeysPage } from "../../keys/KeysPage";
 import { KEYS_ANCHOR_FOR_FOCUS } from "../../keys/key-focus";
 import { AgentReachSettings } from "../../AgentReachSettings";
-import { ConnectorHubSettings } from "../../ConnectorHubSettings";
 import { BrowserProfilesRow, NewBotEffortRow } from "../../AppSettingsRows";
 import { useSettingsShell } from "../settings-shell";
 import { PowerPagePart, PowerSection } from "../PowerSection";
@@ -65,7 +64,6 @@ export function AiPage() {
       )}
       <PowerSection anchor="backup-model"><SettingsGroup label={t("settings.ai.backupModel")} block="backup-model"><AutomaticRecoverySettings /></SettingsGroup></PowerSection>
       <PowerSection anchor="agent-reach"><SettingsGroup label={t("settings.agentReach.title")} description={t("settings.agentReach.line")} block="agent-reach"><AgentReachSettings /></SettingsGroup></PowerSection>
-      <PowerSection anchor="connector-hub"><SettingsGroup label={t("settings.connectorHub.title")} description={t("settings.connectorHub.line")} block="connector-hub"><ConnectorHubSettings /></SettingsGroup></PowerSection>
       <PowerSection anchor="routing"><DecisionModelSettings /></PowerSection>
       <PowerSection anchor="images"><ImageGenerationSettings /></PowerSection>
     </AdminOnly>

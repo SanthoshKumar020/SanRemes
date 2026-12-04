@@ -197,7 +197,7 @@ describe("search", () => {
   it("puts AI & models › Providers first for “subscription” (a model subscription)", () => expect(first("subscription")?.id).toBe("providers"));
   it("finds Connector Hub from Default, marked Power mode, first for “connector hub”", () => {
     const simple = fullContext({ power: false });
-    expect(find("connector hub", simple)[0]).toMatchObject({ entry: { id: "connector-hub", page: "ai-models", anchor: "connector-hub" }, power: true });
+    expect(find("connector hub", simple)[0]).toMatchObject({ entry: { id: "connector-hub", page: "connected-apps", anchor: "connector-hub" }, power: true });
     expect(find("connector hub", fullContext())[0]).toMatchObject({ entry: { id: "connector-hub" }, power: undefined });
     for (const query of ["connector", "connectors", "mcp"]) {
       expect(find(query, simple).map((hit) => hit.entry.id), query).toContain("connector-hub");

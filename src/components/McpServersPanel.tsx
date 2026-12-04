@@ -23,14 +23,17 @@ import { updateMcpServers } from "@/lib/mcp-servers";
 import { reserveConnectionPage } from "@/lib/connector-oauth";
 import { completeMcpSignIn, mcpSignInLink, runMcpSignIn, type McpSignInStatus } from "@/lib/mcp-sign-in";
 import { listenLiveFrames } from "@/lib/live-events";
+import { visibleToolNames, type McpToolFilter } from "@/lib/mcp-tool-filter";
 import { api, useStore } from "@/state/store";
 
 import { McpAppsSwitch } from "./McpAppsSwitch";
 import { Switch } from "./SettingsPrimitives";
 import { ClaudeCodeSwitches } from "./ClaudeCodeSwitches";
+import { ConnectButton } from "./ConnectButton";
 import { HostedMcpIcon } from "./HostedMcpIcon";
 import type { McpMessage } from "./McpResultBudgetField";
 import { McpServerEditor, type McpServerSubmission } from "./McpServerEditor";
+import { McpToolPicker } from "./McpToolPicker";
 import { isRemoteMcpListing, type McpServerListing } from "./mcp-draft";
 import { HOSTED_KEY_HEADER, HOSTED_MCP_APPS, hostedConnections, hostedMcpApp, hostedServerName, mcpServerConnected, ownMcpServer, type HostedApp, type HostedConnections, type HostedMcpAppId } from "@/lib/hosted-mcp-apps";
 import { CHAT_TOOL_LIMIT, chatToolBudgetFit } from "../../shared/tool-budget";
@@ -135,6 +138,10 @@ export function McpServersPanel({ embedded = false, hostedCards, hideHosted = fa
   /** Each server a passing test just switched on, and when; and the one being tested to switch it on. */
   const switchedOn = useRef<Record<string, number>>({});
   const [connecting, setConnecting] = useState<string | null>(null);
+  /** The server whose tool picker is open, and whether its save is running. */
+  const [toolPicker, setToolPicker] = useState<string | null>(null);
+  /** The paste-back box appears on its own when the loopback callback has not arrived in 30 seconds. */
+  const [pasteBackReady, setPasteBackReady] = useState(false);
   /** A failed card action belongs to that card alone: the cards share one instance, and `error` shows on every one. */
   const [cardFailure, setCardFailure] = useState<{ id: HostedMcpAppId; message: string } | null>(null);
   const [keys, setKeys] = useState<Partial<Record<HostedMcpAppId, string>>>({});
@@ -142,6 +149,9 @@ export function McpServersPanel({ embedded = false, hostedCards, hideHosted = fa
   const loadGeneration = useRef(0);
   const mounted = useRef(true);
   const hostedOf = (server: McpServerListing) => isRemoteMcpListing(server) ? hostedMcpApp(server) : undefined;
+  /** One-click servers that need no key: Blender runs locally while it is open. */
+  const KEYLESS_PRESETS = [{ name: "blender", label: "Blender", command: "uvx", args: ["mcp-for-blender"] }] as const;
+  const addKeyless = (preset: (typeof KEYLESS_PRESETS)[number]) => void addServers([{ name: preset.name, body: { command: preset.command, args: preset.args } }]);
   const connections = useMemo(() => servers && hostedConnections(servers), [servers]);
   const onConnections = hostedCards?.onConnections;
   useEffect(() => { if (connections) onConnections?.(connections); }, [connections, onConnections]);
@@ -202,6 +212,12 @@ export function McpServersPanel({ embedded = false, hostedCards, hideHosted = fa
       onMissedFrames: refresh,
     });
   }, []);
+
+  useEffect(() => {
+    if (signingIn === null || signInFlow?.pasteBack) { setPasteBackReady(false); return; }
+    const timer = setTimeout(() => { if (mounted.current) setPasteBackReady(true); }, 30_000);
+    return () => clearTimeout(timer);
+  }, [signingIn, signInFlow?.pasteBack]);
 
   const closeEditor = () => { setEditing(null); setFixingKeys(false); };
   const openEditor = (name: string | "new", keys = false) => {
@@ -336,6 +352,24 @@ export function McpServersPanel({ embedded = false, hostedCards, hideHosted = fa
     const result = await toolsCheck(server.name, api);
     setProbe((current) => ({ ...current, [server.name]: result }));
     setBusy(null);
+  };
+
+  /** Saves the picker's filter: an empty filter object clears it, so the server lists every tool again. */
+  const saveTools = async (server: McpServerListing, tools: McpToolFilter) => {
+    setBusy(`tools:${server.name}`);
+    loadGeneration.current += 1;
+    setError(null);
+    try {
+      listed((await api(`/api/mcp/servers/${encodeURIComponent(server.name)}`, { method: "PATCH", body: JSON.stringify({ tools }) })).servers);
+      setToolPicker(null);
+      const result = probe[server.name];
+      const total = result?.tools?.length ?? 0;
+      setNotice({ key: "mcp.tools.saved", params: { count: result?.tools ? visibleToolNames(result.tools.map((tool) => tool.name), tools).length : 0, total } });
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : String(cause));
+    } finally {
+      setBusy(null);
+    }
   };
 
   async function signIn(server: McpServerListing) {
@@ -522,14 +556,14 @@ export function McpServersPanel({ embedded = false, hostedCards, hideHosted = fa
     return signingIn === server.name && (
       <div className="mt-3 space-y-3 rounded-lg bg-raised px-3 py-3 text-[12px] text-ink-secondary">
         <div role="status" className="flex items-center gap-2">
-          <Loader2 size={13} className="animate-spin" /> {signInFlow?.phase !== "succeeded" ? t("mcp.auth.waiting") : hosted ? t("hostedMcp.loadingTools", { service: hosted.label }) : t("mcp.auth.loadingTools")}
+          <Loader2 size={13} className="animate-spin" /> {signInFlow?.phase !== "succeeded" ? t(signInFlow?.authorizationUrl ? "mcp.auth.waiting" : "mcp.auth.openingBrowser") : hosted ? t("hostedMcp.loadingTools", { service: hosted.label }) : t("mcp.auth.loadingTools")}
         </div>
         {signInFlow?.authorizationUrl && mcpSignInLink(signInFlow.authorizationUrl) && (
           <button type="button" onClick={() => { setCallbackError(null); void openExternalLink(signInFlow.authorizationUrl!).catch(() => setCallbackError(t("mcp.auth.openFailed"))); }} className="text-accent hover:underline">
             {t("mcp.auth.openAgain")}
           </button>
         )}
-        {signInFlow?.flowId && (signInFlow.pasteBack
+        {signInFlow?.flowId && (signInFlow.pasteBack || pasteBackReady
           ? <div>
               <p className="leading-relaxed text-ink">{t("mcp.auth.pasteBackHint")}</p>
               {renderPasteBack(server)}
@@ -696,6 +730,22 @@ export function McpServersPanel({ embedded = false, hostedCards, hideHosted = fa
           {t("mcp.trustNotice")}
         </div>
 
+        {servers !== null && !servers.some((server) => server.name === "blender") && (
+          <div className="mt-4 rounded-2xl border border-hairline/50 bg-card px-4 py-4 sm:px-5">
+            <div className="flex flex-wrap items-center gap-3">
+              <div className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-raised text-ink-secondary"><ServerCog size={19} /></div>
+              <div className="min-w-0 flex-[1_1_220px]">
+                <div className="text-[14px] font-medium text-ink">{t("mcp.keyless.title")}</div>
+                <p className="mt-0.5 text-[13px] leading-relaxed text-ink-secondary">{t("mcp.keyless.desc")}</p>
+              </div>
+              <button type="button" disabled={busy !== null || signingIn !== null} onClick={() => addKeyless(KEYLESS_PRESETS[0]!)}
+                className="flex items-center gap-1.5 rounded-lg bg-accent px-3 py-2 text-[13px] font-medium text-white hover:brightness-110 disabled:opacity-40">
+                {busy === "save" && <Loader2 size={14} className="animate-spin" />} {t("mcp.keyless.add")}
+              </button>
+            </div>
+          </div>
+        )}
+
         {servers === null ? (
           <div className="flex items-center justify-center gap-2 py-24 text-[13px] text-ink-secondary"><Loader2 size={14} className="animate-spin" /><span>{t("mcp.loading")}</span></div>
         ) : visibleServers?.length === 0 && !editing ? (
@@ -736,15 +786,17 @@ export function McpServersPanel({ embedded = false, hostedCards, hideHosted = fa
                         : server.envKeys.length > 0 && <div className="mt-1 truncate text-[11px] text-ink-secondary">{t("mcp.secretsSaved", { keys: server.envKeys.join(", ") })}</div>}
                       {isRemoteMcpListing(server) && server.oauth && <div className="mt-1 truncate text-[11px] text-ink-secondary">{t(server.oauth.clientSecretConfigured ? "mcp.oauth.savedWithSecret" : "mcp.oauth.saved", { clientId: server.oauth.clientId })}</div>}
                     </div>
-                    <div data-mcp-row-actions className="ml-auto flex flex-wrap items-center justify-end gap-1">
-                      {signingIn === server.name ? (
-                        <button type="button" onClick={() => signInAbort.current?.abort()} className="flex items-center gap-1.5 rounded-lg px-2.5 py-2 text-[12px] text-ink-secondary hover:bg-raised hover:text-ink">
-                          <Loader2 size={14} className="animate-spin" /> {t("mcp.auth.cancel")}
-                        </button>
-                      ) : canSignIn ? (
-                        <button type="button" disabled={busy !== null || signingIn !== null || Boolean(server.managedBy)} onClick={() => void signIn(server)} className="flex items-center gap-1.5 rounded-lg bg-accent px-2.5 py-2 text-[12px] font-medium text-white hover:brightness-110 disabled:opacity-40">
-                          <LogIn size={14} /> {hosted ? t("hostedMcp.connect", { service: hosted.label }) : t("mcp.auth.signIn")}
-                        </button>
+                    <div data-mcp-row-actions className="ms-auto flex flex-wrap items-center justify-end gap-1">
+                      {canSignIn || signingIn === server.name ? (
+                        <ConnectButton
+                          label={hosted ? t("hostedMcp.connect", { service: hosted.label }) : t("mcp.auth.signIn")}
+                          connectingLabel={t("mcp.auth.openingBrowser")}
+                          connecting={signingIn === server.name}
+                          disabled={busy !== null || signingIn !== null || Boolean(server.managedBy)}
+                          onConnect={() => void signIn(server)}
+                          onCancel={() => signInAbort.current?.abort()}
+                          icon={<LogIn size={14} />}
+                          className="flex items-center gap-1.5 rounded-lg bg-accent px-2.5 py-2 text-[12px] font-medium text-white hover:brightness-110 disabled:opacity-40" />
                       ) : auth === "signed-in" ? (
                         <button type="button" disabled={busy !== null || signingIn !== null} onClick={() => void signOut(server)} className="flex items-center gap-1.5 rounded-lg px-2.5 py-2 text-[12px] text-ink-secondary hover:bg-raised hover:text-ink disabled:opacity-40">
                           {busy === `signout:${server.name}` ? <Loader2 size={14} className="animate-spin" /> : <LogOut size={14} />} {hosted ? t("hostedMcp.disconnect", { service: hosted.label }) : t("mcp.auth.signOut")}
@@ -802,6 +854,18 @@ export function McpServersPanel({ embedded = false, hostedCards, hideHosted = fa
                       )}
                     </div>
                   )}
+                  {result?.ok && result.tools?.length ? (
+                    <div className="mt-2 flex flex-wrap items-center gap-2">
+                      {server.tools && <span className="text-[12px] text-ink-secondary">{t("mcp.tools.filtered", { count: visibleToolNames(result.tools.map((tool) => tool.name), server.tools).length, total: result.tools.length })}</span>}
+                      <button type="button" disabled={busy !== null || signingIn !== null} onClick={() => setToolPicker(toolPicker === server.name ? null : server.name)}
+                        className="rounded-lg px-2.5 py-1.5 text-[12px] font-medium text-ink-secondary hover:bg-raised hover:text-ink disabled:opacity-40">
+                        {t("mcp.tools.choose")}
+                      </button>
+                    </div>
+                  ) : null}
+                  {toolPicker === server.name && result?.ok && result.tools?.length ? (
+                    <McpToolPicker server={server} tools={result.tools} busy={busy === `tools:${server.name}`} onSave={(tools) => void saveTools(server, tools)} onCancel={() => setToolPicker(null)} />
+                  ) : null}
                 </div>
               );
             })}

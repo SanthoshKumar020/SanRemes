@@ -4,6 +4,7 @@ import {
   addDisabledMcpServer,
   listMcpServers,
   MAX_MCP_SERVERS,
+  mcpServerBody,
   mcpServerLimitError,
   mcpSharedServerRoom,
   mcpServerNameError,
@@ -477,5 +478,55 @@ describe("a web connection that is one bot's own", () => {
 
   it("an sse connection can be one bot's own too", () => {
     expect(parseStoredMcpServer("s", { type: "sse", url: "https://s.example/sse", bot: BOT })).toMatchObject({ ok: true, server: { type: "sse", bot: BOT } });
+  });
+});
+
+describe("a server's tool filter", () => {
+  it("stores an include list and an exclude list on stdio and remote servers", () => {
+    expect(parseStoredMcpServer("notes", { command: "npx", tools: { include: ["search", "get_note"] } })).toEqual({
+      ok: true,
+      server: { command: "npx", args: [], env: {}, enabled: true, tools: { include: ["search", "get_note"] } },
+    });
+    expect(parseStoredMcpServer("linear", { type: "http", url: "https://mcp.linear.app/mcp", tools: { exclude: ["admin_*"] } })).toMatchObject({
+      ok: true,
+      server: { type: "http", tools: { exclude: ["admin_*"] } },
+    });
+  });
+
+  it("refuses wildcards in include, bad characters, and unknown keys", () => {
+    expect(parseStoredMcpServer("notes", { command: "npx", tools: { include: ["search_*"] } })).toMatchObject({ ok: false });
+    expect(parseStoredMcpServer("notes", { command: "npx", tools: { include: ["bad name"] } })).toMatchObject({ ok: false });
+    expect(parseStoredMcpServer("notes", { command: "npx", tools: { exclude: ["a/b"] } })).toMatchObject({ ok: false });
+    expect(parseStoredMcpServer("notes", { command: "npx", tools: { only: ["search"] } })).toMatchObject({ ok: false });
+  });
+
+  it("keeps the filter on an edit that omits it, and clears it on an empty one", () => {
+    const existing = parseStoredMcpServer("notes", { command: "npx", tools: { include: ["search"] } });
+    expect(existing.ok).toBe(true);
+    if (!existing.ok) return;
+    expect(parseMcpServerMutation("notes", { command: "npx" }, existing.server)).toMatchObject({
+      ok: true,
+      server: { tools: { include: ["search"] } },
+    });
+    expect(parseMcpServerMutation("notes", { command: "npx", tools: {} }, existing.server)).toMatchObject({
+      ok: true,
+      server: { command: "npx", args: [], env: {}, enabled: true },
+    });
+    const cleared = parseMcpServerMutation("notes", { command: "npx", tools: {} }, existing.server);
+    expect(cleared.ok).toBe(true);
+    if (cleared.ok) expect("tools" in cleared.server).toBe(false);
+  });
+
+  it("exposes the filter in listings and lets the editor body carry it", () => {
+    const listings = listMcpServers({
+      notes: { command: "npx", tools: { include: ["search"] } },
+      plain: { command: "npx" },
+    });
+    expect(listings.find((listing) => listing.name === "notes")).toMatchObject({ tools: { include: ["search"] } });
+    expect(listings.find((listing) => listing.name === "plain")).not.toHaveProperty("tools");
+    expect(mcpServerBody({ command: "npx", tools: { exclude: ["admin_*"] }, unknown: 1 })).toEqual({
+      command: "npx",
+      tools: { exclude: ["admin_*"] },
+    });
   });
 });
