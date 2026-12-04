@@ -15,6 +15,7 @@ import {
   redactPackageSecrets,
   type PackageDocument,
 } from "../shared/package-format.ts";
+import { validatePluginManifest, writePluginFolder } from "../shared/plugin-format.ts";
 import type { TemplateAvatar, TemplateCard, TemplateDetails, TemplateScope } from "../shared/share-card.ts";
 import { manifestDetails, packageDetails } from "../shared/share-details.ts";
 import {
@@ -25,7 +26,6 @@ import {
   readShareFolder,
   SHARE_FOLDER_MAX_BYTES,
   SHARE_FOLDER_MAX_FILES,
-  writeShareFolder,
   type ShareFolder,
   type ShareFolderFiles,
 } from "../shared/share-folder.ts";
@@ -195,13 +195,20 @@ export function writeFolder(dir: string, files: Record<string, string | Uint8Arr
 /** The package a folder holds, re-checked: refused when an edit put a key- or password-shaped value back in. */
 function folderPackage(dir: string, scope: TemplateScope): PackageDocument {
   let folder: ShareFolder;
+  const files = readFolderFromDisk(dir);
   try {
-    folder = readShareFolder(readFolderFromDisk(dir));
+    folder = readShareFolder(files);
   } catch (error) {
     if (error instanceof ShareError) throw new ShareError("This template's folder is gone. Make the template again.", 410);
     throw new ShareError(error instanceof Error ? error.message : "This template's folder can't be read.");
   }
   if (folder.kind !== "package" || folder.scope !== scope) throw new ShareError(`This template's folder no longer holds its ${scope === "bot" ? "bot.md" : "team.md"}.`);
+  try {
+    // A plugin.json beside the manifest must agree with the folder, or the import is refused.
+    validatePluginManifest(files, folder.document);
+  } catch (error) {
+    throw new ShareError(error instanceof Error ? error.message : "This template's plugin.json can't be read.");
+  }
   const secrets = packageSecretFindings(folder.document);
   if (secrets.length) throw new ShareError(`Something in ${secrets[0]} looks like a key or password. Remove it from the template, then try again.`);
   return folder.document;
@@ -394,7 +401,7 @@ export function createShareHost(deps: ShareHostDeps) {
         if (existsSync(templates) && lstatSync(templates).isSymbolicLink()) rmSync(templates, { force: true });
       }
       rmSync(dir, { recursive: true, force: true });
-      writeFolder(dir, writeShareFolder(built.document, target.scope));
+      writeFolder(dir, writePluginFolder(built.document, target.scope));
       const record: TemplateRecord = existing ?? {
         id, scope: target.scope, ...(botId ? { botId } : {}), ...(section !== undefined ? { section } : {}), dir, slug, status: "draft",
         redacted: 0, skipped: [], avatars: [], cards: [], updatedAt: Date.now(),
@@ -438,7 +445,7 @@ export function createShareHost(deps: ShareHostDeps) {
     files(id: string): { slug: string; files: Record<string, string | Uint8Array> } {
       const record = records.get(id);
       if (!record || record.status === "gone") throw new ShareError("This template was deleted.", 404);
-      return { slug: record.slug, files: writeShareFolder(folderPackage(record.dir, record.scope), record.scope) };
+      return { slug: record.slug, files: writePluginFolder(folderPackage(record.dir, record.scope), record.scope) };
     },
 
     async publish(id: string): Promise<TemplateCard> {
@@ -452,7 +459,7 @@ export function createShareHost(deps: ShareHostDeps) {
         if (error instanceof ShareError) return update(record, { status: "failed", error: error.message });
         throw error;
       }
-      const files = writeShareFolder(withoutSkillFiles(document), record.scope);
+      const files = writePluginFolder(withoutSkillFiles(document), record.scope);
       const bytes = Object.values(files).reduce((sum, value) => sum + (typeof value === "string" ? Buffer.byteLength(value) : value.byteLength), 0);
       if (Object.keys(files).length > COMMUNITY_MAX_FILES) return update(record, { status: "failed", error: `A template can have at most ${COMMUNITY_MAX_FILES} files.` }, document);
       if (bytes > COMMUNITY_MAX_BYTES) return update(record, { status: "failed", error: "This template is bigger than 4 MB. Leave out large pictures or skills, then publish again." }, document);

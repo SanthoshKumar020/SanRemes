@@ -114,7 +114,7 @@ describe("templates on a throwaway server", () => {
     const saved = await api("POST", `/api/share/${card.id}/save`, { path: target });
     expect(saved.status, JSON.stringify(saved.body)).toBe(200);
     const files = readTree(saved.body.path);
-    expect(Object.keys(files).sort()).toEqual(["bot.md", "skills/pricing/SKILL.md"]);
+    expect(Object.keys(files).sort()).toEqual(["bot.md", "mcp.json", "plugin.json", "skills/pricing/SKILL.md"]);
     const everything = Object.values(files).join("\n");
     for (const kept of [KEY, MEMORY_MARKER, CHAT_MARKER, MCP_TOKEN, "crm.example.com", "modelSelection", "approval"]) expect(everything).not.toContain(kept);
     expect(files["bot.md"]).toContain("enabledAfterInstall: false");

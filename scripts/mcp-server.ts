@@ -3,6 +3,7 @@
 // for external agents (Hermes, Claude Desktop, Cursor, etc.).
 import readline from "node:readline";
 import { allowedServerOrigin, EXAMPLE_ADDRESS } from "../electron/server-address.mjs";
+import { applyMcpToolFilter, describeMcpToolFilter, parseMcpToolFilterEnv } from "../shared/mcp-tool-filter.ts";
 import { isRecord, projectMessage } from "./mcp-message-projection.ts";
 
 /** A server's base URL: https anywhere, http only on loopback or a private network (LAN, Tailscale). */
@@ -150,7 +151,7 @@ const MUTATING = { readOnlyHint: false, destructiveHint: false, idempotentHint: 
 const DESTRUCTIVE = { readOnlyHint: false, destructiveHint: true, idempotentHint: true, openWorldHint: false } as const;
 const AGENT_ACTION = { readOnlyHint: false, destructiveHint: true, idempotentHint: false, openWorldHint: true } as const;
 
-export const TOOLS: McpToolDefinition[] = [
+const ALL_TOOLS: McpToolDefinition[] = [
   {
     name: "get_system_health",
     description: "Check whether the SanRemes server is reachable.",
@@ -469,6 +470,15 @@ export const TOOLS: McpToolDefinition[] = [
     annotations: DESTRUCTIVE,
   },
 ];
+
+const TOOL_FILTER = parseMcpToolFilterEnv(process.env);
+const { allowed: ALLOWED_TOOL_NAMES, excluded: EXCLUDED_TOOL_NAMES } = applyMcpToolFilter(
+  ALL_TOOLS.map((tool) => tool.name),
+  TOOL_FILTER,
+);
+
+/** The tools this server exposes: the closed surface above, narrowed by SANREMES_MCP_TOOLS / SANREMES_MCP_EXCLUDE. */
+export const TOOLS: McpToolDefinition[] = ALL_TOOLS.filter((tool) => ALLOWED_TOOL_NAMES.includes(tool.name));
 
 function parsePositiveLimit(raw: unknown, fallback = 30, maximum = 200): number {
   const parsed = Math.floor(Number(raw));
@@ -1368,6 +1378,7 @@ export async function processMcpMessage(
  * resolves): what `pnpm mcp`, dist-server/mcp-server.js and `sanremes mcp` run. */
 export function runStdio(): Promise<void> {
   log("SanRemes MCP server running on stdio");
+  if (EXCLUDED_TOOL_NAMES.length > 0) log(describeMcpToolFilter(ALL_TOOLS.length, EXCLUDED_TOOL_NAMES));
   const rl = readline.createInterface({
     input: process.stdin,
     output: process.stdout,

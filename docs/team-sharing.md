@@ -19,6 +19,8 @@ A bot or a whole department can be shared as a **template**: a small folder anyo
   skills/<name>/SKILL.md     every skill, as standard Agent Skills
   skills/<name>/<path>       the scripts and other text files beside a skill, named in bot.md's skillFiles
   avatars/<key>.webp         pictures, at most 64 KB each
+  plugin.json                the plugin manifest (name, tools, skills) — see [plugin-format.md](plugin-format.md)
+  mcp.json                   the client config for driving it over SanRemes-as-MCP-server
 ```
 
 `bot.md` and `team.md` are BotMRR Markdown v2: YAML frontmatter with the template's fields, and a readable body any AI

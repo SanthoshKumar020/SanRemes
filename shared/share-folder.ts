@@ -60,10 +60,11 @@ export function safeFolderPath(path: string): string | null {
   return parts.every((part) => part && part !== "." && part !== ".." && !part.startsWith(".")) ? clean : null;
 }
 
-/** Whether the reader ever opens this path: the manifest, a skill, a file beside one or a picture. Everything else in a
- * folder is ignored. */
+/** Whether the reader ever opens this path: the manifest, a plugin manifest, a skill, a file beside one or a picture.
+ * Everything else in a folder is ignored. */
 export function isShareFolderPath(path: string): boolean {
   return path === MANIFEST_NAMES.bot || path === MANIFEST_NAMES.department || path === LEGACY_MARKDOWN || path === LEGACY_MANIFEST ||
+    path === "plugin.json" ||
     /^[\w.-]+\.sanremes\.json$/.test(path) || SKILL_PATH.test(path) || PICTURE_PATH.test(path) || isSkillFilePath(path);
 }
 

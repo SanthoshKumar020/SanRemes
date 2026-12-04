@@ -89,7 +89,9 @@ describe("a team's own templates", () => {
     expect(existsSync(join(root, "reporter.previous", "marker.txt"))).toBe(true);
     expect(existsSync(join(root, "reporter", "marker.txt"))).toBe(false);
     expect(readdirSync(root).sort()).toEqual(["reporter", "reporter.previous"]);
-    expect(JSON.stringify(readdirSync(join(root, "reporter"), { recursive: true }))).not.toMatch(/library|\.json/);
+    const saved = readdirSync(join(root, "reporter"), { recursive: true }) as string[];
+    expect(saved.filter((name) => name.endsWith(".json")).sort()).toEqual(["mcp.json", "plugin.json"]);
+    expect(saved.join()).not.toMatch(/library/);
   });
 
   it("lists name, kind, who added it and when; imports from it through the folder reader; only an admin removes one", async () => {
@@ -173,7 +175,7 @@ describe("GitHub through the connection", () => {
     expect(published.body).toMatchObject({ kind: "pull_request", url: "https://github.com/acme/playbooks/pull/1", branch: expect.stringMatching(/^sanremes-reporter-[a-f0-9]{6}$/) });
     expect(repo.pulls).toEqual([{ head: published.body.branch, base: "main", title: "Add the Reporter template from SanRemes" }]);
     const branch = repo.branches.get(published.body.branch)!;
-    expect([...branch.keys()].sort()).toEqual(["templates/reporter/bot.md", "templates/reporter/skills/report/SKILL.md", "templates/reporter/skills/report/scripts/report.py"]);
+    expect([...branch.keys()].sort()).toEqual(["templates/reporter/bot.md", "templates/reporter/mcp.json", "templates/reporter/plugin.json", "templates/reporter/skills/report/SKILL.md", "templates/reporter/skills/report/scripts/report.py"]);
     expect(repo.branches.get("main")!.size).toBe(0);
     expect(JSON.stringify(repo.calls)).not.toMatch(/token|authorization|ghp_/i);
     const link = published.body.link as string;
