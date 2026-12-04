@@ -23,7 +23,7 @@ export const session = (email: string) => ({ kind: "session", scopes: ["client"]
 type Task = { threadId: string; title: string; archivedAt?: number; activity?: string; routineRunId?: string };
 type Bot = Partial<Omit<BotRecord, "tasks">> & { id: string; name: string; threadId: string; tasks: Task[] };
 
-export function teamInbox(options: { team?: boolean; representative?: TeamMessagesDeps["inbox"]["representative"]; noChiefFor?: string[]; handed?: Record<string, string>; confined?: string[] } = {}) {
+export function teamInbox(options: { team?: boolean; representative?: TeamMessagesDeps["inbox"]["representative"]; noChiefFor?: string[]; handed?: Record<string, string>; confined?: string[]; scan?: Partial<Pick<TeamMessagesDeps["inbox"], "scanRows" | "dismissScanRow" | "readScanRow" | "readAllScanRows" | "heldRows">> } = {}) {
   const dataDir = mkdtempSync(join(tmpdir(), "sanremes-team-inbox-"));
   const listeners = new Set<(change: StoreChange) => void>();
   const emit = (change: StoreChange) => { for (const listener of listeners) listener(change); };
@@ -120,6 +120,7 @@ export function teamInbox(options: { team?: boolean; representative?: TeamMessag
       handedFrom: (threadId) => options.handed?.[threadId] ?? null,
       notes: (botId) => ({ reporter: "The Q4 report draft is due on Nov 3.", scout: "Cleo's notes.", "bens-sanremes": "Notes only Ben sees." })[botId] ?? "",
       ...(options.representative ? { representative: options.representative } : {}),
+      ...options.scan,
     },
   });
   let team = make();

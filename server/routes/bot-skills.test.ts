@@ -23,7 +23,7 @@ afterEach(async () => {
   await Promise.all(servers.splice(0).map((server) => new Promise((done) => server.close(done))));
 });
 
-async function serve(botId: string) {
+async function serve(botId: string, scanSkill?: (botId: string, name: string) => Promise<{ ok: true; findings: number } | { ok: false; error: string }>) {
   const store = { bot: (id: string) => (id === botId ? { id } : undefined), bots: [] } as unknown as Store;
   const routes = [createBotSkillsRoutes({
     store,
@@ -31,6 +31,7 @@ async function serve(botId: string) {
     listBotSkills: () => [],
     readBotSkillFile: () => null,
     stagedSkillListing: (staged) => staged,
+    ...(scanSkill ? { scanSkill } : {}),
   })];
   const server = createServer(async (req, res) => {
     const url = new URL(req.url ?? "/", "http://localhost");
@@ -76,6 +77,23 @@ describe("importing a skill from GitHub into a bot", () => {
     expect(readFileSync(join(folder, "references", "fields.md"), "utf8")).toBe("# Fields\n");
     expect(readFileSync(join(folder, "assets", "form.pdf"))).toEqual(Buffer.from("%PDF-1.7\n\u0000ÿ"));
     expect(existsSync(join(folder, "shortcut.md"))).toBe(false);
+  });
+});
+
+describe("the built-in security scan", () => {
+  it("scans a skill after it is imported", async () => {
+    const botId = `route-bot-${Math.random().toString(36).slice(2, 10)}`;
+    const scanned: Array<[string, string]> = [];
+    const base = await serve(botId, async (bot, name) => { scanned.push([bot, name]); return { ok: true, findings: 0 }; });
+    const github = fakeGitHub({ "acme/skills": { "skills/pdf-forms/SKILL.md": SKILL } }, { passThrough: fetch });
+    vi.stubGlobal("fetch", github.fetch);
+    const response = await fetch(`${base}/api/bots/${botId}/skills`, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ source: "https://github.com/acme/skills/tree/main/skills/pdf-forms" }),
+    });
+    expect(response.status).toBe(201);
+    expect(scanned).toEqual([[botId, "pdf-forms"]]);
   });
 });
 

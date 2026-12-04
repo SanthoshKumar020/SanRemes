@@ -47,6 +47,7 @@ export const askOf = (row: InboxRow) => (row.kind === "ask" && row.tab === "need
 
 /** The subject a row shows after its sender: what kind of line it is, or the conversation a message came from. */
 export function subjectOf(row: InboxRow): string {
+  if (row.kind === "scan") return t("inbox.subject.scan");
   if (row.kind === "ask") return row.card?.tool ? t("inbox.subject.approval") : row.card?.requestType === "question" || row.card?.questionRequest ? t("inbox.subject.question") : row.card?.title || t("inbox.subject.approval");
   if (row.kind === "result") return t("inbox.subject.result");
   if (row.kind === "notice") return t("inbox.subject.notice");
@@ -77,6 +78,7 @@ export type QuickAction = "allow" | "deny" | "reply" | "close" | "done" | "open"
 
 /** The actions a row offers on hover or focus, the ask's own answer first. */
 export function quickActions(row: InboxRow): QuickAction[] {
+  if (row.kind === "scan") return ["done", "open"];
   const ask = askOf(row);
   if (ask === "approval") return ["allow", "deny", "reply"];
   if (ask === "question") return ["reply", "close"];

@@ -3,6 +3,7 @@ import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 
 import type { Notification } from "../../shared/notification.ts";
+import type { InboxRow } from "../../shared/inbox.ts";
 import { ADA, key, BEN, CLEO, session, teamInbox } from "../testing/team-inbox-fixture.ts";
 import { PERSON_INBOX_FILE } from "./person-inbox.ts";
 
@@ -389,5 +390,41 @@ describe("what a confined conversation says", () => {
     expect(f.team.route(question)).toEqual({ ...question, forPerson: key(BEN.email) });
     expect(f.notified).toEqual([]);
     expect(f.team.needsYou(session(BEN.email))).toEqual([]);
+  });
+});
+
+describe("scan findings and held work", () => {
+  const scanRow = (at = 1_000): InboxRow => ({
+    id: "scan:mcp:evil", kind: "scan", tab: "info", from: { name: "Security scan" },
+    text: "MCP server “evil” has 2 findings", at, unread: true,
+    scan: { source: "mcp:evil", kind: "mcp", severity: "high", findings: 2, rule: "exfiltration", detail: "The tool reads a file and sends it out." },
+  });
+  const heldRow = (at = 2_000): InboxRow => ({
+    id: "held:abc", kind: "ask", tab: "needs-you", from: { name: "Reporter", botId: "reporter" },
+    origin: { botId: "reporter", threadId: "rep-main", title: "Weekly numbers" }, text: "Which file should I use?", at, unread: true,
+  });
+
+  it("lists scan findings and held work in the person's inbox, newest first", () => {
+    const f = fixture({ scan: { scanRows: () => [scanRow()], heldRows: () => [heldRow()] } });
+    f.inboxOf(BEN);
+    expect(f.team.inbox.view(key(BEN.email))!.rows.map((row) => row.id)).toEqual(["held:abc", "scan:mcp:evil"]);
+  });
+
+  it("dismisses a scan row through its source, and never dismisses held work", () => {
+    const dismissed: string[] = [];
+    const f = fixture({ scan: { scanRows: () => [scanRow()], dismissScanRow: (id) => { if (!id.startsWith("scan:")) return false; dismissed.push(id); return true; }, heldRows: () => [heldRow()] } });
+    f.inboxOf(BEN);
+    expect(f.team.inbox.markDone(key(BEN.email), "scan:mcp:evil")).toBe("done");
+    expect(dismissed).toEqual(["scan:mcp:evil"]);
+    expect(f.team.inbox.markDone(key(BEN.email), "held:abc")).toBe("unknown");
+  });
+
+  it("marks scan rows read one by one and all at once", () => {
+    const read: string[] = [];
+    const f = fixture({ scan: { scanRows: () => [scanRow()], readScanRow: (id) => { read.push(id); return true; }, readAllScanRows: () => 1 } });
+    f.inboxOf(BEN);
+    expect(f.team.inbox.markRead(key(BEN.email), "scan:mcp:evil")).toBe(true);
+    expect(read).toEqual(["scan:mcp:evil"]);
+    expect(f.team.inbox.markAllRead(key(BEN.email))).toBe(1);
   });
 });

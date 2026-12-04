@@ -52,6 +52,8 @@ export interface McpServerRouteDeps extends Pick<McpConfigDeps, "cfg" | "session
     removed(kind: "mcp", name: string): void;
     tested(name: string, result: McpProbeResult): Promise<void>;
   };
+  /** A server was added or replaced: scan it in the background, so its findings reach the inbox. */
+  onServerAdded?(name: string): void;
 }
 
 export function createMcpServerRoutes(deps: McpServerRouteDeps): RouteHandler {
@@ -185,7 +187,10 @@ export function createMcpServerRoutes(deps: McpServerRouteDeps): RouteHandler {
       const placed = deps.place ? await deps.place(parsed.server, auth) : { ok: true as const, server: parsed.server };
       if (!placed.ok) return json(res, 409, { error: placed.error });
       const added = config.add(name, placed.server, vaultKeysOf(body, ownsVault()));
-      if (added.status < 300) deps.connectionHealth?.added("mcp", name, auth.kind === "session" ? auth.session.email ?? null : null);
+      if (added.status < 300) {
+        deps.connectionHealth?.added("mcp", name, auth.kind === "session" ? auth.session.email ?? null : null);
+        deps.onServerAdded?.(name);
+      }
       return answer(res, json, added);
     }
 
@@ -194,7 +199,8 @@ export function createMcpServerRoutes(deps: McpServerRouteDeps): RouteHandler {
       if (!String(req.headers["content-type"] ?? "").toLowerCase().startsWith("application/json")) {
         return json(res, 415, { error: "content-type must be application/json" });
       }
-      return answer(res, json, await config.addMany(async () => {
+      const attempted: string[] = [];
+      const imported = await config.addMany(async () => {
         const body = await readBody(req);
         const text = typeof body?.json === "string" ? body.json : "";
         if (auth.kind === "session" && !sessions.isLive(auth.session.id)) {
@@ -208,9 +214,12 @@ export function createMcpServerRoutes(deps: McpServerRouteDeps): RouteHandler {
           const placed = deps.place ? await deps.place(server, auth) : { ok: true as const, server };
           if (!placed.ok) return { status: 409, error: placed.error };
           servers[name] = placed.server;
+          attempted.push(name);
         }
         return { servers };
-      }));
+      });
+      if (imported.status < 300) for (const name of attempted) if (Object.hasOwn(cfg.mcpServers ?? {}, name)) deps.onServerAdded?.(name);
+      return answer(res, json, imported);
     }
 
     const mcpServerRoute = /^\/api\/mcp\/servers\/([a-z][a-z0-9_-]{0,31})$/.exec(path);
@@ -239,7 +248,9 @@ export function createMcpServerRoutes(deps: McpServerRouteDeps): RouteHandler {
       const { vaultKeys: _keys, ...fields } = (body ?? {}) as Record<string, unknown>;
       const parsed = parseMcpServerMutation(name, fields, existing.server);
       if (!parsed.ok) return json(res, 400, { error: parsed.error });
-      return answer(res, json, config.replace(name, parsed.server, vaultKeysOf(body, ownsVault())));
+      const replaced = config.replace(name, parsed.server, vaultKeysOf(body, ownsVault()));
+      if (replaced.status < 300) deps.onServerAdded?.(name);
+      return answer(res, json, replaced);
     }
     return PASS;
   };

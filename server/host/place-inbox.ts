@@ -85,6 +85,16 @@ export interface PlaceInboxDeps {
   /** Conversations resting on the person for a card a running turn does not hold open: a password, a sign-in, an app to
    * connect, or an ask left open after its turn ended. */
   waiting?(): Array<PersonWait & { threadId: string }>;
+  /** Security scan findings as inbox rows, newest first; empty when nothing is flagged. */
+  scanRows?(): InboxRow[];
+  /** Dismiss a scan row: every live finding of its source. False when the row is not a scan row. */
+  dismissScanRow?(id: string): boolean;
+  /** Mark one scan row read. False when the row is not a scan row. */
+  readScanRow?(id: string): boolean;
+  /** Mark every scan row read; how many changed. */
+  readAllScanRows?(): number;
+  /** Work parked on a question for the person, newest first; empty when nothing is held. */
+  heldRows?(): InboxRow[];
   now?: () => number;
 }
 
@@ -206,7 +216,7 @@ export function createPlaceInbox(deps: PlaceInboxDeps) {
   };
 
   function view(auth: RequestAuth): InboxView {
-    const visible: AskRow[] = [...askRows(auth), ...lines.filter((line) => lineFor(auth, line)).map(lineRow)].sort((a, b) => b.at - a.at);
+    const visible: AskRow[] = [...askRows(auth), ...lines.filter((line) => lineFor(auth, line)).map(lineRow), ...(deps.scanRows?.() ?? []), ...(deps.heldRows?.() ?? [])].sort((a, b) => b.at - a.at);
     // What is still active comes first, so settled lines never push it out of the view; settled ones fill the rest.
     const kept = [...visible.filter((row) => row.tab !== "done"), ...visible.filter((row) => row.tab === "done")].slice(0, VIEW_ROWS);
     // An automation's question shows once: its Results-chat copy drops out when the original made it into the view.
@@ -288,6 +298,9 @@ export function createPlaceInbox(deps: PlaceInboxDeps) {
         if (!line.seen) { line.seen = true; save(); }
         return true;
       }
+      if (deps.readScanRow?.(lineId)) return true;
+      // Held work has no read state: the row exists, and it leaves when the work resumes.
+      if (lineId.startsWith("held:")) return (deps.heldRows?.() ?? []).some((row) => row.id === lineId);
       if (!askRows(auth).some((row) => row.id === lineId)) return false;
       if (!seenAsks.has(lineId)) { seenAsks.add(lineId); save(); }
       return true;
@@ -297,6 +310,7 @@ export function createPlaceInbox(deps: PlaceInboxDeps) {
       let changed = 0;
       for (const line of lines) if (!line.seen && lineFor(auth, line)) { line.seen = true; changed++; }
       for (const row of askRows(auth)) if (!seenAsks.has(row.id)) { seenAsks.add(row.id); changed++; }
+      changed += deps.readAllScanRows?.() ?? 0;
       if (changed) save();
       return changed;
     },
@@ -306,6 +320,7 @@ export function createPlaceInbox(deps: PlaceInboxDeps) {
         if (!line.done) { line.done = true; line.seen = true; save(); }
         return "done";
       }
+      if (deps.dismissScanRow?.(lineId)) return "done";
       return askRows(auth).some((row) => row.id === lineId) ? "an ask" : "unknown";
     },
     /** The person opened this conversation: what waited there for them is read. */

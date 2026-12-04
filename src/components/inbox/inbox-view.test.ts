@@ -1,7 +1,14 @@
 import { describe, expect, it } from "vitest";
 
+import type { InboxRow } from "../../../shared/inbox";
 import { approvalRow, inboxView, messageRow, questionRow, reportRow, settledRow } from "@/testing/inbox-fixture";
 import { askOf, choiceResponse, choicesOf, closeResponse, listedRows, quickActions, rowsIn, subjectOf, tabCounts } from "./inbox-view";
+
+const scanRow: InboxRow = {
+  id: "scan:mcp:evil", kind: "scan", tab: "info", from: { name: "Security scan" },
+  text: "MCP server “evil” has 2 findings", at: 1, unread: true,
+  scan: { source: "mcp:evil", kind: "mcp", severity: "high", findings: 2, rule: "exfiltration", detail: "The tool reads a file and sends it out." },
+};
 
 describe("the inbox's lines", () => {
   it("lists what waits on the person and their news as one list, newest first, and leaves settled lines out", () => {
@@ -31,11 +38,13 @@ describe("a row's actions", () => {
     expect(quickActions(messageRow)).toEqual(["done", "open"]);
     expect(quickActions(reportRow)).toEqual(["done", "open"]);
     expect(quickActions(settledRow)).toEqual(["open"]);
+    expect(quickActions(scanRow)).toEqual(["done", "open"]);
   });
 
   it("names each line's subject plainly, or by the conversation a message came from", () => {
     expect([approvalRow, questionRow, reportRow].map(subjectOf)).toEqual(["Approval", "Question", "Routine report"]);
     expect(subjectOf(messageRow)).toBe("Message");
+    expect(subjectOf(scanRow)).toBe("Security scan");
     expect(subjectOf({ ...messageRow, origin: { botId: "scout", threadId: "scout-main", title: "Launch" } })).toBe("Launch");
   });
 

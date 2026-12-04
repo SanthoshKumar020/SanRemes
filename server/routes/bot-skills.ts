@@ -21,6 +21,8 @@ export interface BotSkillsRouteDeps {
   listBotSkills(bot: BotRecord, threadId?: string): SkillListing[];
   readBotSkillFile(bot: BotRecord, name: string): string | null;
   stagedSkillListing(staged: StagedSkillWrite): Omit<StagedSkillWrite, "files" | "baseSha256" | "baseAppliedStageId">;
+  /** The built-in security scan of one skill, run after it is installed or enabled. */
+  scanSkill?(botId: string, name: string): Promise<{ ok: true; findings: number } | { ok: false; error: string }>;
 }
 
 export function createBotSkillsRoutes(deps: BotSkillsRouteDeps): RouteHandler {
@@ -39,6 +41,7 @@ export function createBotSkillsRoutes(deps: BotSkillsRouteDeps): RouteHandler {
       const installed = installSkill(m[1], input.source, [{ path: "SKILL.md", content: input.text }]);
       if ("error" in installed) return json(res, 422, { error: installed.error });
       const scan = await scanInstalledSkill(m[1], input.name);
+      await deps.scanSkill?.(m[1], input.name);
       if (input.enabled) {
         const enabled = setSkillEnabled(m[1], input.name, true);
         if ("error" in enabled) return json(res, 422, { error: enabled.error, skillspector: scan });
@@ -80,6 +83,7 @@ export function createBotSkillsRoutes(deps: BotSkillsRouteDeps): RouteHandler {
       const imported = done.map(({ skill, installed }) => skillImportSummary(installed.name, skill.files, skill.skipped));
       const scans = [];
       for (const { installed } of done) scans.push(await scanInstalledSkill(m![1]!, installed.name));
+      for (const { installed } of done) await deps.scanSkill?.(m![1]!, installed.name);
       return json(res, 201, { installed: done.map(({ installed }) => installed), imported, errors, skillspector: scans });
     }
     m = path.match(/^\/api\/bots\/([\w-]+)\/skills\/([a-z0-9-]+)$/);
@@ -99,6 +103,7 @@ export function createBotSkillsRoutes(deps: BotSkillsRouteDeps): RouteHandler {
         if (scanState === "findings" || scanState === "unscanned") {
           if ((listing as { origin?: string } | undefined)?.origin === "imported") await scanImportedSkill(m[2]!);
           else await scanInstalledSkill(m[1]!, m[2]!);
+          await deps.scanSkill?.(m[1]!, m[2]!);
         }
       }
       // A skill from this computer that none of the bot's own or library skills shadows: this bot's switch for it.

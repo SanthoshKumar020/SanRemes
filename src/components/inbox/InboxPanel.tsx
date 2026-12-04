@@ -46,9 +46,10 @@ export const InboxPanel = memo(function InboxPanel() {
   };
   const reading = panel.reading ? view?.rows.find((row) => row.id === panel.reading) : undefined;
   /** An ask waits for an answer here and a message waits for a reply, so those open in the panel; finished work opens
-   * the conversation it came from, at the message it is about. */
+   * the conversation it came from, at the message it is about; a scan finding opens the MCP servers, where its report is. */
   const open = (row: InboxRow) => {
     readInboxRow(row);
+    if (row.kind === "scan") { run(row, "open"); return; }
     if (row.tab === "needs-you" || row.replies) { readInboxLine(row.id); return; }
     openInChat(row);
   };
