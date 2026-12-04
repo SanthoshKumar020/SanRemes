@@ -13,8 +13,8 @@ export type CustomApi = "systemone" | "decisions" | "chat";
 export type DeciderJob = "roomRouting" | "inboxTriage";
 export const DECIDER_JOBS: readonly DeciderJob[] = ["roomRouting", "inboxTriage"];
 
-/** botDecide: a bot's own `decide` tool call. */
-export type DeciderSeam = DeciderJob | "keyCheck" | "botDecide";
+/** botDecide: a bot's own `decide` tool call. turnRoute: the auto-router's simple/complex classifier. */
+export type DeciderSeam = DeciderJob | "keyCheck" | "botDecide" | "turnRoute";
 
 /** Every failure means "use today's rule". */
 export type DeciderFailure =

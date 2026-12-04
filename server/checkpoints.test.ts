@@ -6,7 +6,7 @@ import { join } from "node:path";
 import { afterAll, describe, expect, it, vi } from "vitest";
 
 // Shadow repos live under DATA_DIR, which server/testing/setup.ts points at a disposable home before config.ts loads.
-import { CHECKPOINTS_DIR, GC_EVERY_COMMITS, diffWorkingTree, prime, refusalReason, release, snapshot } from "./checkpoints.ts";
+import { CHECKPOINTS_DIR, GC_EVERY_COMMITS, diffWorkingTree, listCheckpoints, prime, refusalReason, release, restoreCheckpoint, snapshot } from "./checkpoints.ts";
 import { removeTempDir } from "./testing/cleanup.ts";
 
 const scratchDirs: string[] = [];
@@ -711,4 +711,71 @@ describe("a collection cut short", () => {
     expect(() => userGit(shadow, "fsck", "--connectivity-only", "--no-dangling")).not.toThrow();
     await release(bot, cwd, "dispatch-S");
   }, process.platform === "win32" ? 120_000 : 60_000);
+});
+
+describe("listCheckpoints and restoreCheckpoint", () => {
+  it("lists snapshots newest first, with labels and dates", async () => {
+    const { bot, cwd } = workspace();
+    writeFileSync(join(cwd, "a.txt"), "one");
+    const first = await snapshot(bot, cwd, "first turn", undefined, { pin: "list-A" });
+    writeFileSync(join(cwd, "a.txt"), "two");
+    const second = await snapshot(bot, cwd, "second turn");
+    const listed = await listCheckpoints(bot, cwd);
+    expect(listed.map((entry) => entry.hash)).toEqual([second, first]);
+    expect(listed.map((entry) => entry.label)).toEqual(["second turn", "first turn"]);
+    for (const entry of listed) expect(entry.at).toBeGreaterThan(0);
+    await release(bot, cwd, "list-A");
+  });
+
+  it("returns no checkpoints and refuses a restore for a folder with no shadow", async () => {
+    const { bot, cwd } = workspace();
+    expect(await listCheckpoints(bot, cwd)).toEqual([]);
+    expect(await restoreCheckpoint(bot, cwd, "0".repeat(40))).toBe(false);
+    expect(await listCheckpoints(bot, homedir())).toEqual([]);
+    expect(await restoreCheckpoint(bot, homedir(), "0".repeat(40))).toBe(false);
+  });
+
+  it("restores a changed file's old content and a deleted file, without moving the newest snapshot", async () => {
+    const { bot, cwd } = workspace();
+    writeFileSync(join(cwd, "a.txt"), "before");
+    writeFileSync(join(cwd, "gone.txt"), "kept by the snapshot");
+    const first = await snapshot(bot, cwd, "before the edit");
+    writeFileSync(join(cwd, "a.txt"), "after");
+    unlinkSync(join(cwd, "gone.txt"));
+    expect(await restoreCheckpoint(bot, cwd, first!)).toBe(true);
+    expect(readFileSync(join(cwd, "a.txt"), "utf8")).toBe("before");
+    expect(readFileSync(join(cwd, "gone.txt"), "utf8")).toBe("kept by the snapshot");
+    expect(snapshotsIn(bot, cwd).map((c) => c.hash)).toEqual([first]);
+  });
+
+  it("leaves a file created after the snapshot in place", async () => {
+    const { bot, cwd } = workspace();
+    writeFileSync(join(cwd, "a.txt"), "before");
+    const first = await snapshot(bot, cwd, "before the new file");
+    writeFileSync(join(cwd, "a.txt"), "after");
+    writeFileSync(join(cwd, "new.txt"), "made after the snapshot");
+    expect(await restoreCheckpoint(bot, cwd, first!)).toBe(true);
+    expect(readFileSync(join(cwd, "a.txt"), "utf8")).toBe("before");
+    expect(readFileSync(join(cwd, "new.txt"), "utf8")).toBe("made after the snapshot");
+  });
+
+  it("refuses an unknown hash, a short hash, and a revspec", async () => {
+    const { bot, cwd } = workspace();
+    writeFileSync(join(cwd, "a.txt"), "before");
+    await snapshot(bot, cwd, "only turn");
+    expect(await restoreCheckpoint(bot, cwd, "f".repeat(40))).toBe(false);
+    expect(await restoreCheckpoint(bot, cwd, "deadbeef")).toBe(false);
+    expect(await restoreCheckpoint(bot, cwd, "HEAD~1")).toBe(false);
+    expect(readFileSync(join(cwd, "a.txt"), "utf8")).toBe("before");
+  });
+
+  it("refuses the empty base commit", async () => {
+    const { bot, cwd } = workspace();
+    writeFileSync(join(cwd, "a.txt"), "before");
+    await snapshot(bot, cwd, "only turn");
+    const base = userGit(shadowOf(bot, cwd), "rev-list", "--max-parents=0", "HEAD").trim();
+    expect(base).toMatch(/^[0-9a-f]{40}$/);
+    expect(await restoreCheckpoint(bot, cwd, base)).toBe(false);
+    expect(readFileSync(join(cwd, "a.txt"), "utf8")).toBe("before");
+  });
 });

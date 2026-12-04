@@ -43,7 +43,7 @@ function runsLocalModel(bot: { modelSelection?: { model?: unknown } } | null | u
   const model = bot?.modelSelection?.model;
   if (typeof model === "string" && decodeInjectId(model)) return true;
   const url = (engine?.config as { url?: unknown } | undefined)?.url;
-  return engine?.driverKind === "openai-compat" && typeof url === "string" && onThisNetwork(url);
+  return (engine?.driverKind === "openai-compat" || engine?.driverKind === "ollama") && typeof url === "string" && onThisNetwork(url);
 }
 
 /** The engine a turn runs on, as far as the decision reads it. */
@@ -82,7 +82,7 @@ export interface EngineHost {
   managedPolicyFiles: readonly string[];
 }
 
-const CHAT_RUNTIME_DRIVERS: ReadonlySet<string> = new Set(["cerebras", "greenference", "modelgo", "grok", "groq", "meta", "minimax", "mistral", "openai-compat"]);
+const CHAT_RUNTIME_DRIVERS: ReadonlySet<string> = new Set(["cerebras", "greenference", "modelgo", "grok", "groq", "meta", "minimax", "mistral", "openai-compat", "ollama"]);
 
 /** Whether text may name the agents server: it contains `mcp__agents` (a server merely starting so counts
  * too) or `mcp__` then a wildcard. Security: plain substring tests; no pattern is ever built from config text. */

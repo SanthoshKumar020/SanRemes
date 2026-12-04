@@ -38,6 +38,7 @@ const ENGINES: Readonly<Record<string, EngineRow>> = {
   devinAgent: { resume: true },
   customAcp: { resume: true },
   "openai-compat": CHAT_ROW,
+  ollama: CHAT_ROW,
   grok: CHAT_ROW,
   minimax: CHAT_ROW,
   mistral: CHAT_ROW,

@@ -75,7 +75,7 @@ import { ComposerTokenEstimate } from "./ComposerTokenEstimate";
 import { PendingApprovalActions, PendingApprovalPanel, pendingApprovals } from "./PendingApproval";
 import { CallButton } from "./CallView";
 import { GroupCallButton } from "./GroupCallView";
-import { ApprovalChip, ComposerPlusMenu, GoalToggle } from "./ComposerPlusMenu";
+import { ApprovalChip, ComposerPlusMenu, GoalToggle, PlanToggle } from "./ComposerPlusMenu";
 import { PlaceMark } from "./PlaceChip";
 import type { Place } from "@/lib/place";
 import { PhonePlus } from "./PhonePlus";
@@ -252,7 +252,7 @@ export function Composer({
   const fork = useComposerFork({ ownerId: forkOwnerId, kind: group ? "group" : "bot", threadId,
     branchLeafId: group ? undefined : bot?.activeLeafId ?? undefined, draftId, text, editText, stopDictation });
   const micShown = !locked && !busy && micReady;
-  const [caret, setCaret] = useState(0);
+  const [caret, setCaret] = useState(0); const [planMode, setPlanMode] = useState(false);
   const shellRef = useRef<HTMLDivElement>(null);
   const tall = useTallPill(shellRef, simpleDock);
   const multiline = simpleDock && (tall || text.includes("\n"));
@@ -628,7 +628,7 @@ export function Composer({
       const points = effectiveChannelMode === "goal" ? null : takePointedChips(threadId);
       const page = effectiveChannelMode === "goal" ? undefined : openPageFor(threadId);
       dispatch({
-        type: "send", botId: bot.id, text: body, sendId: sentDraft.sendId, replyToId: replyTo?.id, threadId, dataContext, mode: effectiveChannelMode, mentions: sentDraft.mentions,
+        type: "send", botId: bot.id, text: body, sendId: sentDraft.sendId, replyToId: replyTo?.id, threadId, dataContext, mode: effectiveChannelMode, mentions: sentDraft.mentions, ...(planMode && effectiveChannelMode !== "goal" ? { planMode: true } : {}),
         ...(points ? { pointed: points.pointed } : {}), ...(page ? { openPage: page } : {}), ...(followUp ? { followUp } : {}),
         onError: () => { points?.restore(); restoreDraft(sentDraft); },
       });
@@ -723,7 +723,7 @@ export function Composer({
     }
     setChannelMode((current) => current === "goal" ? "chat" : "goal");
   };
-  const goal = !group?.dm ? { on: effectiveChannelMode === "goal", onToggle: toggleGoal, solo: !group } : undefined;
+  const goal = !group?.dm ? { on: effectiveChannelMode === "goal", onToggle: toggleGoal, solo: !group } : undefined; const plan = group ? undefined : { on: planMode, onToggle: () => setPlanMode((current) => !current) };
 
   return (
     <div className={cn("pointer-events-none relative px-4", simpleDock ? "pb-4" : "pb-3")}>
@@ -795,7 +795,7 @@ export function Composer({
           <div className="flex shrink-0 items-center">
             <PhonePlus
               onAttach={() => fileInput.current?.click()}
-              goal={goal}
+              goal={goal} plan={plan}
               teach={canLearn ? teachTask : undefined}
               approval={approvalChoice && modeBot && { name: modeBot.name, choice: approvalChoice }}
               callBotId={bot && !group ? bot.id : undefined}
@@ -819,9 +819,9 @@ export function Composer({
           />
           {!locked && simpleDock && (
             <div className="flex items-center gap-1 shrink-0">
-              <ComposerPlusMenu onAttach={() => fileInput.current?.click()} goal={goal} teach={canLearn ? teachTask : undefined} />
+              <ComposerPlusMenu onAttach={() => fileInput.current?.click()} goal={goal} plan={plan} teach={canLearn ? teachTask : undefined} />
               {/* Default shows a mode's chip only while it is on, so a choice made in the + menu or the bot panel stays in view. */}
-              {goal?.on && <GoalToggle {...goal} />}
+              {goal?.on && <GoalToggle {...goal} />} {plan?.on && <PlanToggle {...plan} />}
               {approvalChoice && profile && bot && approvalModeFor(bot) !== approvalModeFor(profile) && <ApprovalChip choice={approvalChoice} />}
               {modeBot && <PlaceMark bot={modeBot} task={composerTask} />}
             </div>
@@ -939,7 +939,7 @@ export function Composer({
           />
           {stacked && (
             <ComposerAdvancedTools profile={profile} bot={modeBot} task={composerTask} locked={locked} remoteClient={remoteClient}
-              onAttach={() => fileInput.current?.click()} goal={goal} teach={canLearn ? teachTask : undefined} approval={approvalChoice}
+              onAttach={() => fileInput.current?.click()} goal={goal} plan={plan} teach={canLearn ? teachTask : undefined} approval={approvalChoice}
               callBotId={callShown && bot && !group ? bot.id : undefined}
               onPin={pinPlace} />
           )}

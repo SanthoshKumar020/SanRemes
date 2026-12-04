@@ -43,6 +43,15 @@ describe("localModelsOnce", () => {
     expect(ids(localModelsOnce([latest], direct(other({ url: "http://127.0.0.1:11434/v1", model: "llama3:latest" }))).engines)).toEqual({ claude: [] });
   });
 
+  it("counts a first-class Ollama instance's models the same way, at its bare address", () => {
+    const ollamaDriver = { ollama: { driver: "ollama", config: { url: "http://127.0.0.1:11434", model: "gemma4:26b" } } };
+    expect(once(ollamaDriver)).toEqual({
+      claude: ["claude-sonnet-5", "ollama::qwen3:8b", "lmstudio::gemma4:26b"],
+      codex: ["gpt-5.5"],
+      pi: ["ollama::gemma4:26b"],
+    });
+  });
+
   it("keeps the copies under Claude and Codex when the Other engine has another model, another server, or is off, hidden or unreadable", () => {
     const all = ids([claude, codex, pi]);
     expect(once(other({ ...ollama, model: "llama3:8b" }))).toEqual(all);

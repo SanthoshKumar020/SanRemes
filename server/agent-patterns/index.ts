@@ -1,4 +1,5 @@
 export { evaluateOptimize, type EvaluateOptimizeArgs, type EvaluateOptimizeResult, type Evaluation } from "./evaluator-optimizer.ts";
+export { evaluateOptimizeWithSim, type EvaluateOptimizeWithSimArgs, type EvaluateOptimizeWithSimResult, type SimCandidate, type SimEvaluation } from "./sim-evaluator.ts";
 export { orchestrate, type OrchestrateArgs, type OrchestrateResult, type WorkerAssignment, type WorkerResult } from "./orchestrator.ts";
 export { fanOut, type FanOutResult, type FanOutSummary, type FanOutTask } from "./parallel.ts";
 export {

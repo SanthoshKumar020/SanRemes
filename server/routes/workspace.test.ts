@@ -1,11 +1,13 @@
-import { mkdtempSync, mkdirSync, writeFileSync } from "node:fs";
+import { mkdtempSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import type { IncomingMessage, ServerResponse } from "node:http";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { describe, expect, it } from "vitest";
+import { afterAll, describe, expect, it } from "vitest";
 
 import type { RequestAuth } from "../request-auth.ts";
 import type { DecisionRow } from "../decision-log.ts";
+import { release, snapshot } from "../checkpoints.ts";
+import { removeTempDir } from "../testing/cleanup.ts";
 import { CompanyStore } from "../company-store.ts";
 import { WorkspaceActivityStore } from "../workspace/activity.ts";
 import { WorkspaceCommentStore } from "../workspace/comments.ts";
@@ -171,5 +173,47 @@ describe("workspace routes", () => {
     const fx = fixture();
     const { out } = await fx.call("/api/companies", "GET");
     expect(out).toBe(PASS);
+  });
+});
+
+describe("workspace checkpoints", () => {
+  const checkpointDirs: string[] = [];
+  afterAll(async () => {
+    for (const dir of checkpointDirs) await removeTempDir(dir);
+  });
+
+  it("lists a bot folder's checkpoints newest first and restores one", async () => {
+    const fx = fixture();
+    const cwd = mkdtempSync(join(tmpdir(), "sanremes-ws-ckpt-"));
+    checkpointDirs.push(cwd);
+    writeFileSync(join(cwd, "a.txt"), "before");
+    const first = await snapshot("b1", cwd, "first turn", undefined, { pin: "route-A" });
+    writeFileSync(join(cwd, "a.txt"), "after");
+    const second = await snapshot("b1", cwd, "second turn");
+    const listed = await fx.call(`/api/workspaces/checkpoints?botId=b1&cwd=${encodeURIComponent(cwd)}`, "GET");
+    expect(listed.sent[0]?.status).toBe(200);
+    const body = listed.sent[0]?.body as { checkpoints: Array<{ hash: string; label: string; at: number }> };
+    expect(body.checkpoints.map((entry) => entry.hash)).toEqual([second, first]);
+    expect(body.checkpoints.map((entry) => entry.label)).toEqual(["second turn", "first turn"]);
+    const restored = await fx.call("/api/workspaces/checkpoints/restore", "POST", { botId: "b1", cwd, hash: first });
+    expect(restored.sent[0]?.status).toBe(200);
+    const restoredBody = restored.sent[0]?.body as { restored: boolean } | undefined;
+    expect(restoredBody?.restored).toBe(true);
+    expect(readFileSync(join(cwd, "a.txt"), "utf8")).toBe("before");
+    await release("b1", cwd, "route-A");
+  });
+
+  it("refuses bad input, an unknown bot, and a forged hash", async () => {
+    const fx = fixture();
+    expect((await fx.call("/api/workspaces/checkpoints", "GET")).sent[0]?.status).toBe(400);
+    expect((await fx.call("/api/workspaces/checkpoints?botId=nope&cwd=/tmp", "GET")).sent[0]?.status).toBe(404);
+    const forged = await fx.call("/api/workspaces/checkpoints/restore", "POST", { botId: "b1", cwd: "/tmp", hash: "f".repeat(40) });
+    expect(forged.sent[0]?.status).toBe(200);
+    const forgedBody = forged.sent[0]?.body as { restored: boolean } | undefined;
+    expect(forgedBody?.restored).toBe(false);
+    const short = await fx.call("/api/workspaces/checkpoints/restore", "POST", { botId: "b1", cwd: "/tmp", hash: "abc" });
+    expect(short.sent[0]?.status).toBe(400);
+    const unknownBot = await fx.call("/api/workspaces/checkpoints/restore", "POST", { botId: "nope", cwd: "/tmp", hash: "f".repeat(40) });
+    expect(unknownBot.sent[0]?.status).toBe(404);
   });
 });

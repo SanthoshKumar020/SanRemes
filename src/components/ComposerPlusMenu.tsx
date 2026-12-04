@@ -46,6 +46,24 @@ export function GoalToggle({ onToggle, solo = false }: { on: boolean; onToggle: 
 
 const check = <Check size={15} className="shrink-0 text-accent" aria-hidden="true" />;
 
+/** Plan mode, shown while it is on: its name and a × that turns it off. */
+export function PlanToggle({ onToggle }: { on: boolean; onToggle: () => void }) {
+  const off = t("composer.plan.off");
+  return (
+    <button
+      type="button"
+      data-plan-chip
+      aria-label={off}
+      title={off}
+      onClick={onToggle}
+      className="flex h-7 items-center gap-1 whitespace-nowrap rounded-full border border-accent/35 bg-accent/10 px-2.5 text-[13px] text-accent transition-colors hover:bg-accent/15"
+    >
+      {t("composer.plan.aria")}
+      <X size={12} aria-hidden="true" />
+    </button>
+  );
+}
+
 /** The thread's approval level, the same choices the Advanced composer's shield offers: the level shown and its menu.
  * Default names the levels as the bot panel does. */
 function approvalMenu(choice: ApprovalChoice, simple: boolean) {
@@ -132,7 +150,7 @@ export function ApprovalChip({ choice, quiet = false }: { choice: ApprovalChoice
  * The composer's round +: create something new, attach files, Work until done (Finish together in a group) and Teach a task. A phone's + and
  * Power mode's also hold the thread's approval level, the call mode and where the bot works.
  */
-export function ComposerPlusMenu({ onAttach, goal, teach, approval, callBotId, extraItems = [], circle = false, quiet = false }: {
+export function ComposerPlusMenu({ onAttach, goal, plan, teach, approval, callBotId, extraItems = [], circle = false, quiet = false }: {
   onAttach: () => void;
   /** Starts a /learn draft in the field, where the composer offers /learn. */
   teach?: () => void;
@@ -143,6 +161,7 @@ export function ComposerPlusMenu({ onAttach, goal, teach, approval, callBotId, e
   /** Power mode's footer: a bare + that opens the full menu, submenus included. */
   quiet?: boolean;
   goal?: { on: boolean; onToggle: () => void; solo?: boolean };
+  plan?: { on: boolean; onToggle: () => void };
   approval?: { name: string; choice: ApprovalChoice };
   /** The bot whose call button the call mode starts, as that button's own mode menu did. */
   callBotId?: string;
@@ -169,6 +188,14 @@ export function ComposerPlusMenu({ onAttach, goal, teach, approval, callBotId, e
       active: goal.on,
       trailing: goal.on ? check : undefined,
       onSelect: goal.onToggle,
+    } satisfies SidebarMenuItem] : []),
+    ...(plan ? [{
+      key: "plan",
+      label: t("composer.plan.aria"),
+      icon: <ListChecks size={16} />,
+      active: plan.on,
+      trailing: plan.on ? check : undefined,
+      onSelect: plan.onToggle,
     } satisfies SidebarMenuItem] : []),
     ...(teach ? [{ key: "teach", label: t("composer.teachTask"), icon: <GraduationCap size={16} />, onSelect: teach } satisfies SidebarMenuItem] : []),
     ...extraItems,

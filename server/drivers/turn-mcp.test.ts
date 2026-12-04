@@ -92,6 +92,25 @@ describe("the MCP servers a Kimi Code turn gets", () => {
   });
 });
 
+describe("the MCP servers of a turn whose request clearly names one tool group", () => {
+  it("drops the unselected groups' servers and keeps the core and custom ones", () => {
+    const servers = acpMcpServers(turn({ text: "schedule a meeting with Priya tomorrow" }));
+    expect(servers.map((server) => server.name)).toEqual(["agents", "browser", "notes"]);
+  });
+
+  it("mounts everything when the request names no group clearly", () => {
+    const servers = acpMcpServers(turn({ text: "email me the meeting notes" }));
+    expect(servers.map((server) => server.name)).toEqual(["agents", "browser", "data", "notes"]);
+    expect(servers.find((server) => server.name === "notes")).toEqual({ name: "notes", command: "npx", args: ["-y", "notes-mcp"], env: [{ name: "NOTES_KEY", value: "k" }] });
+  });
+
+  it("lets the owner's own selection win over the request's match", () => {
+    const servers = acpMcpServers(turn({ text: "send an email to the team",
+      toolScope: { allow: ["mcp:agents:*", "mcp:browser:*", "mcp:data:*", "mcp:notes:*"] } }));
+    expect(servers.map((server) => server.name)).toEqual(["agents", "browser", "data", "notes"]);
+  });
+});
+
 describe("the MCP servers of a turn whose model takes a limited number of tools", () => {
   const env = (server: ReturnType<typeof acpMcpServers>[number]) =>
     Object.fromEntries(("env" in server ? server.env : []).map(({ name, value }) => [name, value]));

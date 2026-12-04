@@ -97,7 +97,7 @@ describe("which engines a turn is bridged on", () => {
   // and everything else the engine reads about a tool's name can be read too.
   it.each([
     // the chat-completions runtime, by every driver that runs on it
-    ["openai-compat"], ["cerebras"], ["greenference"], ["modelgo"], ["grok"], ["groq"], ["meta"], ["minimax"], ["mistral"],
+    ["openai-compat"], ["ollama"], ["cerebras"], ["greenference"], ["modelgo"], ["grok"], ["groq"], ["meta"], ["minimax"], ["mistral"],
   ])("bridges %s", (driverKind) => {
     expect(engineBridgeRefusal(ON, { driverKind }, {}, HOST)).toBeNull();
     expect(agentsToolBridgeEnv(ON, bot, { driverKind }, {})).toEqual(on);
@@ -533,6 +533,10 @@ describe("a bot on a local model gets the bridge without the switch", () => {
 
   it.each(["http://127.0.0.1:1234/v1", "http://192.168.1.20:8080/v1", "http://mac-studio.local:11434/v1"])("on a server at %s", (url) => {
     expect(agentsToolBridgeRefusal({}, {}, onServer(url), {})).toBeNull();
+  });
+
+  it("on a first-class Ollama instance, whose server is local by construction", () => {
+    expect(agentsToolBridgeRefusal({}, {}, { driverKind: "ollama", config: { url: "http://127.0.0.1:11434" } }, {})).toBeNull();
   });
 
   it("picked from a local server, on the chat engine", () => {

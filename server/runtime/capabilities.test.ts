@@ -34,6 +34,7 @@ const EXPECTED: Record<string, EngineCapabilities> = {
   devinAgent: bare,
   customAcp: bare,
   "openai-compat": chat,
+  ollama: chat,
   grok: chat,
   minimax: chat,
   mistral: chat,
@@ -79,7 +80,8 @@ describe("replaysTranscriptNatively", () => {
       : entry.name.endsWith(".ts") && !entry.name.endsWith(".test.ts") ? [join(dir, entry.name)] : []);
   const chatKinds = sources(root).flatMap((file) => {
     const text = readFileSync(file, "utf8");
-    if (!text.includes("createOpenAIChatRuntime(")) return [];
+    // The Ollama driver shares the OpenAI-compatible factory instead of calling the runtime itself.
+    if (!text.includes("createOpenAIChatRuntime(") && !text.includes("createOpenAICompatInstance(")) return [];
     const kind = /driverKind: "([^"]+)"/.exec(text)?.[1] ?? /DRIVER_KIND = "([^"]+)"/.exec(text)?.[1];
     expect(kind, `${file} calls createOpenAIChatRuntime but declares no readable driverKind`).toBeDefined();
     return [kind!];
