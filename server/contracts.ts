@@ -342,6 +342,12 @@ export interface ProviderAdapter {
    * - "indeterminate": maybe delivered; the caller must NOT re-queue, or it could run twice.
    * A driver that cannot read an attached image refuses the whole steer. */
   steer?(threadId: ThreadId, text: string, images?: readonly TurnImageInput[]): Promise<SteerOutcome>;
+  /** Switch the model of the running turn, mid-task: the turn's next model call runs on
+   * `model` (and `effort`, when the driver takes one per call), the task keeps its
+   * transcript and continues. "switched": the live turn took it. "refused": no live
+   * turn, or the driver cannot switch one; the caller keeps the switch for the
+   * thread's next turn instead. A driver without this method always refuses. */
+  switchModel?(threadId: ThreadId, model: string, effort?: EffortLevel): Promise<SwitchModelOutcome>;
   hasSession(threadId: ThreadId): boolean;
   /** The local process running this thread's engine, while there is one: a long tool call's own processes are under it. */
   enginePid?(threadId: ThreadId): number | undefined;
@@ -395,6 +401,9 @@ export type EngineCompactResult =
   | { ok: false; reason: string };
 
 export type SteerOutcome = "steered" | "refused" | "indeterminate";
+
+/** Outcome of `ProviderAdapter.switchModel`: the live turn took the new model, or it did not. */
+export type SwitchModelOutcome = "switched" | "refused";
 
 export interface ProviderSnapshot {
   /** Separate, explicitly authorized ChatGPT-plan billing (not Codex login). */

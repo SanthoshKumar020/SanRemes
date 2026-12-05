@@ -12166,6 +12166,7 @@ ROUTES.push(createChannelRoutes({
 }));
 const taskRoutes = createTaskRoutes({
   store, threadRead: teamMessages.seen, modelSwitched: noTerminal.modelSwitched,
+  modelSwitch: { runningTurnInstance, engineSwitchNeedsAsk, language: threadLanguage },
   cloudHome: Boolean(CLOUD_HOME),
   desktopManaged: DESKTOP_MANAGED,
   hostedWorkspace: HOSTED_WORKSPACE,

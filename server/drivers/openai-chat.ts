@@ -132,10 +132,8 @@ interface RuntimeOptions<Config> extends EffortRequestOptions {
 }
 const usageFrom = (usage: CompletionJson["usage"]): Usage | null => {
   const cachedInput = usage?.prompt_tokens_details?.cached_tokens;
-  return usage
-    ? { input: usage.prompt_tokens ?? 0, output: usage.completion_tokens ?? 0,
-        ...(typeof cachedInput === "number" && Number.isFinite(cachedInput) && cachedInput >= 0 ? { cachedInput } : {}) }
-    : null;
+  return usage ? { input: usage.prompt_tokens ?? 0, output: usage.completion_tokens ?? 0,
+    ...(typeof cachedInput === "number" && Number.isFinite(cachedInput) && cachedInput >= 0 ? { cachedInput } : {}) } : null;
 };
 
 const completionUsage = (json: CompletionJson) => json.usage ?? json.x_groq?.usage;
@@ -211,6 +209,8 @@ export function createOpenAIChatRuntime<Config>(options: RuntimeOptions<Config>)
     asides: string[];
     /** Set once the turn stops taking rounds: a later steer goes to the next turn instead. */
     ending: boolean;
+    /** A model switch parked mid-turn, applied at the next round boundary. */
+    pendingModel?: { model: string; effort?: EffortLevel };
   }>();
   const reasoningReplayRejected = new Set<string>();
   const routes = createModelRoutes(options.apiUrl);
@@ -468,8 +468,7 @@ export function createOpenAIChatRuntime<Config>(options: RuntimeOptions<Config>)
     signal?: AbortSignal,
     onDelta?: (delta: string, kind: "assistant_text" | "reasoning_text") => void,
     tools: ChatToolDefinition[] = [],
-    onUsage?: TextGenerationOptions["onUsage"], variant?: string, threadId?: string,
-    effort?: EffortLevel, jsonMode?: boolean,
+    onUsage?: TextGenerationOptions["onUsage"], variant?: string, threadId?: string, effort?: EffortLevel, jsonMode?: boolean,
   ): Promise<Completion> => {
     for (;;) {
       let replied = false;
@@ -512,10 +511,7 @@ export function createOpenAIChatRuntime<Config>(options: RuntimeOptions<Config>)
     const system = halves.stable ?? turn.system;
     return [
       ...(system ? [{ role: "system" as const, content: system }] : []),
-      ...transcript.map((message, index) => ({
-        role: message.role,
-        content: replay.content.get(index) ?? message.text,
-      })),
+      ...transcript.map((message, index) => ({ role: message.role, content: replay.content.get(index) ?? message.text })),
       { role: "user", content },
     ];
   };
@@ -583,7 +579,7 @@ export function createOpenAIChatRuntime<Config>(options: RuntimeOptions<Config>)
     });
     let resolveDone!: () => void;
     const done = new Promise<void>((resolve) => { resolveDone = resolve; });
-    const turnEntry = { abort, turnId, done, approval, asides: [] as string[], ending: false };
+    const turnEntry = { abort, turnId, done, approval, asides: [] as string[], ending: false, pendingModel: undefined as { model: string; effort?: EffortLevel } | undefined };
     active.set(turn.threadId, turnEntry);
     emit({ ...base(turn.threadId, turnId), type: "turn.started" });
 
@@ -631,6 +627,8 @@ export function createOpenAIChatRuntime<Config>(options: RuntimeOptions<Config>)
           abort.signal.throwIfAborted();
             // Between rounds, never inside a tool batch.
           unread = turnEntry.asides.splice(0);
+          const pending = turnEntry.pendingModel;
+          if (pending) { turnEntry.pendingModel = undefined; model = pending.model; turn.effort = pending.effort; turn.variant = undefined; }
           if (unread.length) {
             messages.push({ role: "user", content: unread.join("\n\n") });
             deliveredAsides.push(...unread);
@@ -932,6 +930,11 @@ export function createOpenAIChatRuntime<Config>(options: RuntimeOptions<Config>)
    * that cannot see them is not offered it, even when the provider's tools include it. Browser tools stay:
    * they work by text, through the page's snapshot and element refs. */
   const defaultSeesImages = options.imageInput?.(options.models().default) ?? true;
+  const stopTurns = async () => {
+    const turns = [...active.values()];
+    for (const turn of turns) turn.abort.abort();
+    await Promise.all(turns.map((turn) => turn.done));
+  };
   return {
     instanceId: input.instanceId,
     driverKind: options.driverKind,
@@ -975,12 +978,14 @@ export function createOpenAIChatRuntime<Config>(options: RuntimeOptions<Config>)
         running.asides.push(text);
         return "steered";
       },
-      hasSession: (threadId) => active.has(threadId),
-      stopAll: async () => {
-        const turns = [...active.values()];
-        for (const turn of turns) turn.abort.abort();
-        await Promise.all(turns.map((turn) => turn.done));
+      switchModel: async (threadId, model, effort) => {
+        const running = active.get(threadId);
+        if (!running || running.ending || (options.tools !== false && options.toolUse?.(model) === false)) return "refused";
+        running.pendingModel = { model, ...(effort ? { effort } : {}) };
+        return "switched";
       },
+      hasSession: (threadId) => active.has(threadId),
+      stopAll: stopTurns,
       onEvent: (listener) => {
         listeners.add(listener);
         return () => listeners.delete(listener);
@@ -994,11 +999,6 @@ export function createOpenAIChatRuntime<Config>(options: RuntimeOptions<Config>)
       if (toolCalls.length) throw new ChatProtocolError("provider returned tool calls to a text-only helper");
       return text.trim() ? text : reasoning;
     },
-    dispose: async () => {
-      const turns = [...active.values()];
-      for (const turn of turns) turn.abort.abort();
-      await Promise.all(turns.map((turn) => turn.done));
-      listeners.clear();
-    },
+    dispose: async () => { await stopTurns(); listeners.clear(); },
   };
 }

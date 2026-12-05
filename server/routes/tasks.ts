@@ -11,6 +11,8 @@ import type { RoutineManager } from "../routines.ts";
 import { taskCreationKey } from "../send-idempotency.ts";
 import type { SkillReview } from "../skill-review.ts";
 import { isProjectEmoji, type BotRecord, type Store, type TaskRecord } from "../store.ts";
+import { effectiveSwitchSelection } from "../model-switch.ts";
+import { serverLine } from "../server-lines.ts";
 import { readProjectWorkspace } from "../projects/workspace.ts";
 import { parseSurface } from "../surface.ts";
 import type { ThreadStarters } from "../thread-starters.ts";
@@ -31,7 +33,7 @@ export interface TaskRouteDeps {
   store: Pick<Store,
     | "bot" | "bots" | "taskByThread" | "project" | "projectBotForTask" | "patchTask" | "patchProject" | "tasks"
     | "switchTaskModel" | "switchTask" | "retitleTask" | "reorderProjects" | "refreshTaskPermissions" | "messagesTail"
-    | "messagesFor" | "deleteTasks" | "deleteProject" | "createTask" | "forkTask" | "createProject">;
+    | "messagesFor" | "deleteTasks" | "deleteProject" | "createTask" | "forkTask" | "createProject" | "appendMessage">;
   /** On a Cloud home only the owner changes how a bot asks for approval. */
   cloudHome: boolean;
   /** The desktop app owns this server, so a loopback caller is its owner. */
@@ -77,6 +79,13 @@ export interface TaskRouteDeps {
   threadRead?(auth: RequestAuth, threadId: string): void;
   /** A conversation's model changed (host/no-terminal.ts); `routinesFollow`: the bot's own model changed with it. */
   modelSwitched?(botId: string, threadId: string, before: ModelSelection, after: ModelSelection, routinesFollow: boolean): void;
+  /** What a mid-task model switch needs: the engine actually running the thread, the Ask check for an
+   * engine switch, and the language the switch line is written in. */
+  modelSwitch?: {
+    runningTurnInstance(bot: BotRecord, threadId: string): ProviderInstance | null | undefined;
+    engineSwitchNeedsAsk(mode: ApprovalMode, from: ModelSelection, to: ModelSelection): boolean;
+    language(threadId: string): string | undefined;
+  };
 }
 
 /** `deleteTasks`: the same deletion for the server's own use (a person leaving a Team Cloud, host/team-member-left.ts). */
@@ -424,6 +433,42 @@ export function createTaskRoutes(deps: TaskRouteDeps): RouteHandler & { deleteTa
         : store.patchTask(m[1], m[2], patch)!;
       if (patch.modelSelection) deps.modelSwitched?.(m[1], m[2], current.modelSelection, patch.modelSelection, body.updateBotDefault === true);
       return json(res, 200, { task: wireTask(task, store.bot(m[1])!.modelSelection, undefined, readProjectWorkspace(store.project(m[1], task.projectId)).model), bot: publicBot(store.bot(m[1])!) } satisfies TaskResponse);
+    }
+    // Mid-task model switch: the thread keeps the new model, and a turn already running on it
+    // moves to it live when its engine can. A switch never moves the bot's default, and an
+    // engine switch that needs Ask is refused while the turn runs, as on the PATCH path.
+    m = path.match(/^\/api\/bots\/([\w-]+)\/tasks\/([\w-]+)\/switch-model$/);
+    if (m && method === "POST") {
+      const body = await readBody(req);
+      const current = store.projectBotForTask(m[1], m[2]);
+      if (!current) return json(res, 404, { error: "no such task" });
+      const notYours = cloudThreadRefusal(auth, m[2]);
+      if (notYours) return json(res, 403, { error: notYours });
+      const checked = checkedModelSelection(body.modelSelection, { selection: current.modelSelection, busy: false }, body.requireAvailableModel === true);
+      if (!checked.ok) return json(res, checked.status, refusalBody(checked));
+      const wanted = checked.selection;
+      const busy = threadBusy(current.id, current.threadId);
+      if (deps.modelSwitch?.engineSwitchNeedsAsk(approvalModeFor(current), current.modelSelection, wanted)) {
+        return json(res, 400, { error: "Confirm switching this model with Ask permissions first (resetApprovalToAsk)" });
+      }
+      const live = deps.modelSwitch?.runningTurnInstance(current, current.threadId);
+      const sameEngine = live?.instanceId === wanted.instanceId;
+      const offered = sameEngine ? live?.models.options.find((option) => option.id === wanted.model)?.effortLevels : undefined;
+      const { selection, effortDropped } = effectiveSwitchSelection(wanted, offered);
+      const unchanged = selection.instanceId === current.modelSelection.instanceId && selection.model === current.modelSelection.model
+        && selection.effort === current.modelSelection.effort && selection.variant === current.modelSelection.variant;
+      if (unchanged) return json(res, 200, { applied: busy ? "live" : "next-turn", selection, effortDropped });
+      let applied: "live" | "next-turn" = "next-turn";
+      if (busy && sameEngine && live?.adapter.switchModel) {
+        applied = await live.adapter.switchModel(current.threadId, selection.model, selection.effort).catch(() => "refused" as const) === "switched" ? "live" : "next-turn";
+      }
+      const updated = store.switchTaskModel(m[1], m[2], selection, false, false, { ...hostedModels?.resetTask(current.modelSelection, selection) });
+      if (!updated) return json(res, 404, { error: "no such task" });
+      deps.modelSwitched?.(m[1], m[2], current.modelSelection, selection, false);
+      const modelLabel = live?.models.options.find((option) => option.id === selection.model)?.label ?? selection.model;
+      store.appendMessage(current.threadId, { role: "bot", kind: "activity",
+        tool: { name: `notice: ${serverLine(deps.modelSwitch?.language(current.threadId), applied === "live" ? "server.modelSwitch.live" : "server.modelSwitch.nextTurn", { model: modelLabel })}`, ok: true } });
+      return json(res, 200, { applied, selection, effortDropped });
     }
     if (m && method === "DELETE") {
       const bot = store.bot(m[1]);

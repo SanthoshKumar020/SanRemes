@@ -185,3 +185,38 @@ export function pickSessionModel(
   }
   return { turn, variant, reportedModel, accountModels, staleProcess, notice, ...(noticeText ? { noticeText } : {}) };
 }
+
+/** Switch the model of a live session, mid-turn: `session/set_model` when the agent lists
+ * models the legacy way, `session/set_config_option` when the model is a config option.
+ * The switch is confirmed against the session's own config result; anything the agent
+ * refuses, or any session that is not running a turn, comes back "refused" and the caller
+ * keeps the switch for the thread's next turn instead of pretending the live turn moved. */
+export async function switchLiveAcpModel(
+  session: Pick<AcpSession, "acp" | "closing" | "current" | "dead" | "sessionConfigResult" | "sessionId"> | undefined,
+  selection: AcpModelSelection | undefined,
+  displayName: string,
+  model: string,
+  timeoutMs: number,
+): Promise<"switched" | "refused"> {
+  if (!session?.current || !session.sessionId || session.closing || session.dead) return "refused";
+  const controls = new SessionModelControls({
+    selection,
+    variants: false,
+    displayName,
+    model: () => model,
+    reportedModel: () => model,
+    state: () => session.sessionConfigResult,
+    store: (result) => { session.sessionConfigResult = result; },
+    report: () => {},
+  });
+  try {
+    await controls.select(
+      (method, params, timeout, receive) => session.acp.request(method, params, timeout, receive),
+      session.sessionId,
+      timeoutMs,
+    );
+  } catch {
+    return "refused";
+  }
+  return "switched";
+}

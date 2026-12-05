@@ -316,7 +316,7 @@ describe("ModelPicker trigger", () => {
       const markup = renderToStaticMarkup(createElement(ModelPicker, { bot: { ...bot(), busy: true }, threadId }));
       expect(tooltipLines(markup)).toEqual([
         "Codex · GPT-5.6",
-        `Stop this ${threadId ? "thread" : "bot"}'s turn before changing its model`,
+        threadId ? "Switches the running turn to this model." : "Stop this bot's turn before changing its model",
       ]);
     }
   });
@@ -326,7 +326,7 @@ describe("ModelPicker trigger", () => {
     const markup = renderToStaticMarkup(createElement(ModelPicker, { bot: { ...bot("high"), busy: true }, threadId: "independent-thread" }));
     expect(tooltipLines(markup)).toEqual([
       "Codex · GPT-5.6 · High effort",
-      "Stop this thread's turn before changing its model",
+      "Switches the running turn to this model.",
     ]);
   });
 

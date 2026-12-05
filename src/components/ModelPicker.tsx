@@ -347,10 +347,6 @@ export function ModelPicker({
     if (open) ((hasOfficialModels || customOnly) && !modelsAwaitEngine(railInstance) ? refreshLocalInstances : () => refreshModels(displayedInstanceId))();
   }, [open, refreshLocalInstances]);
 
-  useEffect(() => {
-    if (bot.busy) setOpen(false);
-  }, [bot.busy]);
-
   usePopoverDismiss(open, inside, () => setOpen(false));
 
   const close = (refocus: boolean) => {
@@ -578,7 +574,7 @@ export function ModelPicker({
     : selection.model;
   const followLine = follows === true ? `\n${t("model.followsBot", { name: profile.name })}` : follows === false ? `\n${t("model.ownModel")}` : "";
   const attentionLine = !power && attention ? `\n${attention}` : "";
-  const busyLine = bot.busy ? `\n${t(threadId ? "model.threadBusy" : "model.busy")}` : "";
+  const busyLine = bot.busy ? `\n${t(threadId ? "model.switchLive" : "model.busy")}` : "";
 
   const triggerProps = {
     ref: triggerRef,

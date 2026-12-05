@@ -482,7 +482,7 @@ describe("a model the organization turned off", () => {
 });
 
 describe("while the bot is working", () => {
-  it("opens to the reasoning level only, saves a pick for the next message, and keeps the model locked", async () => {
+  it("opens to the reasoning level only, saves a pick for the next message, and offers the model switch", async () => {
     const busy = { ...scout(), busy: true };
     fixture.bots = [busy];
     render(busy);
@@ -490,11 +490,12 @@ describe("while the bot is working", () => {
     await openWith("click");
     const panel = menu()!.querySelector<HTMLElement>("[data-model-busy]")!;
     expect(panel.textContent).toContain("Reasoning level applies from the next message");
-    expect(panel.textContent).toContain("Stop this thread's turn before changing its model");
+    expect(panel.textContent).toContain("Switches the running turn to this model.");
     expect(panel.textContent).toContain("The bot's model: this thread, groups, and every thread that uses the bot's model.");
     expect(menu()!.querySelector("[data-simple-models]")).toBeNull();
-    for (const option of three) expect(menu()!.textContent).not.toContain(option.label);
-    const effort = panel.querySelector<HTMLSelectElement>("select")!;
+    const model = panel.querySelector<HTMLSelectElement>('select[aria-label="Model"]')!;
+    expect([...model.options].map((option) => option.textContent)).toEqual(three.map((option) => option.label));
+    const effort = panel.querySelector<HTMLSelectElement>('select[aria-label="Reasoning effort"]')!;
     effort.value = "high";
     flushSync(() => effort.dispatchEvent(new Event("change", { bubbles: true })));
     expect(fixture.dispatch).toHaveBeenLastCalledWith(expect.objectContaining({
@@ -510,7 +511,7 @@ describe("while the bot is working", () => {
     await openWith("click");
     const panel = menu()!.querySelector<HTMLElement>("[data-model-busy]")!;
     expect(panel.textContent).toContain("This thread only. It keeps this model when the bot's model changes.");
-    const effort = panel.querySelector<HTMLSelectElement>("select")!;
+    const effort = panel.querySelector<HTMLSelectElement>('select[aria-label="Reasoning effort"]')!;
     effort.value = "high";
     flushSync(() => effort.dispatchEvent(new Event("change", { bubbles: true })));
     const sent = fixture.dispatch.mock.lastCall![0];
