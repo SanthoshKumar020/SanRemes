@@ -147,6 +147,10 @@ cancellation is honored while a tool is waiting.
 return the stored message's `messageId` and `at`, or `queued: true` when the message waits behind the turn
 running there.
 
+`create_task` takes the same optional `send_id`: sending again with the same id returns the original task
+instead of a second conversation. When the server does not apply it, the result carries a `retryWarning`
+saying a retry may create another conversation.
+
 ## Narrowing the tools
 
 By default the server exposes all 20 tools above. Two environment variables narrow it further, for a

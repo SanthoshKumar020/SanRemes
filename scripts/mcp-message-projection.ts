@@ -74,3 +74,15 @@ export function projectMessage(message: Record<string, any>) {
     ...(message.kind === "screen" ? { hasImage: Boolean(message.hasImage || message.png) } : {}),
   };
 }
+
+/** What the server's 202 receipt says about a send: the message it stored,
+ * or that it waits behind the running turn. */
+export function sendReceipt(receipt: unknown) {
+  const body = isRecord(receipt) ? receipt : {};
+  const message = isRecord(body.message) ? body.message : undefined;
+  return {
+    ...(message && typeof message.id === "string" ? { messageId: message.id, at: message.at } : {}),
+    ...(body.queued === true ? { queued: true, queueId: body.queueId, ...(typeof body.at === "number" ? { at: body.at } : {}) } : {}),
+    ...(body.steered === true ? { steered: true } : {}),
+  };
+}

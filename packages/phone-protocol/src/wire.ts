@@ -34,7 +34,7 @@ import type { WebhookAttempt, WebhookTrigger } from "./webhooks.ts";
 import type { PublishedPageCard } from "./published-page.ts";
 import type { InboxItem, InboxTask } from "./inbox.ts";
 import type { LiveCallRecord, LiveCallState } from "./live-call-wire.ts";
-import type { ForkOrigin, TaskClosedBy, TaskOpenedBy } from "./task-provenance.ts";
+import type { ForkOrigin, TaskClosedBy, TaskCreation, TaskOpenedBy } from "./task-provenance.ts";
 /** What a team bot's main chat is called, beside each person's own chats. */
 export const SHARED_CHAT_TITLE = "Shared chat";
 
@@ -115,12 +115,10 @@ export interface BotMovedTo {
 }
 
 /** One task = one conversation with its own context, thread and provider session. */
-export interface WireTask extends InboxTask, HandoffStatusField {
+export interface WireTask extends InboxTask, HandoffStatusField, TaskCreation {
   /** Outstanding handoffs, not an active provider turn. */
   waitingForTeammates?: boolean;
   threadId: string;
-  /** The completed message whose visible history seeded this conversation. */
-  origin?: ForkOrigin;
   title: string;
   createdAt: number;
   /** The first message already drove a title attempt for this thread, so a

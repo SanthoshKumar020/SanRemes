@@ -1,10 +1,10 @@
 #!/usr/bin/env node
 // Model Context Protocol (MCP) server for SanRemes over JSON-RPC 2.0 stdio,
 // for external agents (Hermes, Claude Desktop, Cursor, etc.).
-import readline from "node:readline";
 import { allowedServerOrigin, EXAMPLE_ADDRESS } from "../electron/server-address.mjs";
+import { readStdioLines } from "../server/stdio-lines.ts";
 import { applyMcpToolFilter, describeMcpToolFilter, parseMcpToolFilterEnv } from "../shared/mcp-tool-filter.ts";
-import { isRecord, projectMessage } from "./mcp-message-projection.ts";
+import { isRecord, projectMessage, sendReceipt } from "./mcp-message-projection.ts";
 
 /** A server's base URL: https anywhere, http only on loopback or a private network (LAN, Tailscale). */
 export function validateBaseUrl(url: string): string {
@@ -329,13 +329,14 @@ const ALL_TOOLS: McpToolDefinition[] = [
   },
   {
     name: "create_task",
-    description: "Create and activate a fresh conversation task for a bot or user-created channel.",
+    description: "Create and activate a conversation for a bot or user-created channel, or return the conversation from an earlier keyed request.",
     inputSchema: {
       type: "object",
       properties: {
         target_type: { type: "string", enum: ["bot", "channel"] },
         target_id: { type: "string" },
         title: { type: "string", description: "Optional task title." },
+        send_id: { type: "string", description: "Optional ID (16-80 letters, digits, - or _). Reuse it for the same target to recover the original task. Send the message separately." },
       },
       required: ["target_type", "target_id"],
       additionalProperties: false,
@@ -750,16 +751,6 @@ function sendIdArg(args: Record<string, unknown>): { sendId?: string } {
 
 /** What the server's 202 receipt says about a send: the message it stored,
  * or that it waits behind the running turn. */
-function sendReceipt(receipt: unknown) {
-  const body = isRecord(receipt) ? receipt : {};
-  const message = isRecord(body.message) ? body.message : undefined;
-  return {
-    ...(message && typeof message.id === "string" ? { messageId: message.id, at: message.at } : {}),
-    ...(body.queued === true ? { queued: true, queueId: body.queueId } : {}),
-    ...(body.steered === true ? { steered: true } : {}),
-  };
-}
-
 /** Hooks a caller can give a long tool call (the sanremes CLI streams progress). */
 export interface ToolCallHooks {
   /** Each new state of the job a wait watches. */
@@ -1003,7 +994,8 @@ export async function handleToolCall(
       const targetId = idArg(args, "target_id");
       const title = optionalStringArg(args, "title", { max: 80 });
       const route = taskRoute(args.target_type, targetId);
-      const result = await fetcher(route, { method: "POST", body: JSON.stringify(title ? { title } : {}) });
+      const { sendId } = sendIdArg(args);
+      const result = await fetcher(route, { method: "POST", body: JSON.stringify({ title, sendId }) });
       if (!isRecord(result?.task) || typeof result.task.threadId !== "string") {
         throw new Error("SanRemes did not return the created task");
       }
@@ -1013,6 +1005,7 @@ export async function handleToolCall(
         targetType: args.target_type,
         targetId,
         task: projectTask(result.task, activeTaskId),
+        ...(sendId && !result.task.creationKey ? { retryWarning: "The server created the task without applying send_id. Retrying create_task may create another conversation." } : {}),
       };
     }
 
@@ -1379,15 +1372,9 @@ export async function processMcpMessage(
 export function runStdio(): Promise<void> {
   log("SanRemes MCP server running on stdio");
   if (EXCLUDED_TOOL_NAMES.length > 0) log(describeMcpToolFilter(ALL_TOOLS.length, EXCLUDED_TOOL_NAMES));
-  const rl = readline.createInterface({
-    input: process.stdin,
-    output: process.stdout,
-    terminal: false,
-  });
-
   const activeRequests = new Set<Promise<void>>();
 
-  rl.on("line", (line) => {
+  const onLine = (line: string) => {
     const task = (async () => {
       try {
         const response = await processMcpMessage(line);
@@ -1402,9 +1389,9 @@ export function runStdio(): Promise<void> {
     task.finally(() => {
       activeRequests.delete(task);
     });
-  });
+  };
 
-  return new Promise((closed) => rl.on("close", async () => {
+  return new Promise((closed) => readStdioLines(process.stdin, onLine, async () => {
     for (const controller of activeMcpControllers) {
       controller.abort(new DOMException("Request cancelled", "AbortError"));
     }
@@ -1412,7 +1399,7 @@ export function runStdio(): Promise<void> {
       await Promise.allSettled(Array.from(activeRequests));
     }
     // Do not force an exit here: stdout may still be flushing the final
-    // JSON-RPC frame. With stdin and readline closed, Node exits naturally
+    // JSON-RPC frame. With stdin closed, Node exits naturally
     // once that buffered write has drained.
     process.exitCode = 0;
     closed();

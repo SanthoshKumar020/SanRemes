@@ -72,6 +72,15 @@ describe("MCP JSON-RPC protocol", () => {
     expect(response.result.tools.every((tool: any) => tool.annotations)).toBe(true);
   });
 
+  it("refuses forbidden tools at the call boundary, not just in the list", async () => {
+    for (const name of ["approve_request", "grant_approval", "delete_bot", "delete_channel", "get_credentials", "get_api_key", "update_settings", "reset_cloud_computer", "stop_computer", "list_secrets"]) {
+      const response = JSON.parse((await processMcpMessage(JSON.stringify({
+        jsonrpc: "2.0", id: 4, method: "tools/call", params: { name, arguments: {} },
+      })))!);
+      expect(response.error).toMatchObject({ code: -32602, message: expect.stringMatching(/Unknown tool/) });
+    }
+  });
+
   it("requires the MCP initialize identity and capabilities fields", async () => {
     const response = JSON.parse((await processMcpMessage(JSON.stringify({
       jsonrpc: "2.0", id: 20, method: "initialize", params: { protocolVersion: "2025-11-25" },
@@ -324,6 +333,15 @@ describe("MCP tool execution", () => {
     await expect(handleToolCall("rename_task", {
       target_type: "bot", target_id: "bot-1", task_id: "task-1", title: "Renamed",
     }, fetcher)).rejects.toThrow("SanRemes did not return the renamed task");
+  });
+
+  it("returns the created task and a retry warning when the server ignores send_id", async () => {
+    const fetcher = vi.fn(async () => ({ task: { threadId: "legacy-thread" } }));
+    const result = await handleToolCall("create_task", {
+      target_type: "bot", target_id: "bot-1", send_id: "retry-new-task-01",
+    }, fetcher);
+    expect(result).toMatchObject({ success: true, task: { taskId: "legacy-thread" }, retryWarning: expect.stringMatching(/another conversation/) });
+    expect(fetcher).toHaveBeenCalledTimes(1);
   });
 
   it("searches with encoded, bounded parameters", async () => {
@@ -675,12 +693,12 @@ describe("waiting on a conversation's job", () => {
       sent.push(JSON.parse(String(init?.body)));
       return path.startsWith("/api/bots/")
         ? { ok: true, threadId: "task-1", message: { id: "msg-1", at: 1234, text: "Go" } }
-        : { ok: true, queued: true, queueId: "q-1", threadId: "room-1" };
+        : { ok: true, queued: true, queueId: "q-1", threadId: "room-1", at: 1235 };
     });
     expect(await handleToolCall("send_bot_message", { bot_id: "bot-1", text: "Go", send_id: "run-0123456789abcdef" }, fetcher))
       .toEqual({ success: true, botId: "bot-1", taskId: "task-1", messageId: "msg-1", at: 1234 });
     expect(await handleToolCall("send_channel_message", { channel_id: "channel-1", text: "Go", send_id: "run-0123456789abcdef" }, fetcher))
-      .toEqual({ success: true, channelId: "channel-1", taskId: "room-1", queued: true, queueId: "q-1" });
+      .toEqual({ success: true, channelId: "channel-1", taskId: "room-1", queued: true, queueId: "q-1", at: 1235 });
     expect(sent).toEqual([{ text: "Go", threadId: "task-1", sendId: "run-0123456789abcdef" }, { text: "Go", threadId: "room-1", sendId: "run-0123456789abcdef" }]);
     await expect(handleToolCall("send_bot_message", { bot_id: "bot-1", text: "Go", send_id: "short" }, fetcher)).rejects.toThrow("send_id must be");
     expect(sent).toHaveLength(2);

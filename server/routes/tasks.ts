@@ -8,6 +8,7 @@ import type { Handoffs } from "../delta-context.ts";
 import type { hostedModelPolicy } from "../hosted-models.ts";
 import { ownerOrAdmin, type RequestAuth } from "../request-auth.ts";
 import type { RoutineManager } from "../routines.ts";
+import { taskCreationKey } from "../send-idempotency.ts";
 import type { SkillReview } from "../skill-review.ts";
 import { isProjectEmoji, type BotRecord, type Store, type TaskRecord } from "../store.ts";
 import { readProjectWorkspace } from "../projects/workspace.ts";
@@ -191,6 +192,13 @@ export function createTaskRoutes(deps: TaskRouteDeps): RouteHandler & { deleteTa
       if (body.select !== undefined && typeof body.select !== "boolean") return json(res, 400, { error: "select must be a boolean" });
       const bot = store.bot(m[1]);
       if (!bot) return json(res, 404, { error: "no such bot" });
+      const creationKey = taskCreationKey(body.sendId, bot.id, auth, actorKey);
+      const existing = creationKey && store.tasks(bot.id).find(task => task.creationKey === creationKey);
+      if (existing) {
+        const refusal = cloudThreadRefusal(auth, existing.threadId);
+        if (refusal) return json(res, 403, { error: refusal });
+        return json(res, 200, { bot: publicBot(bot), task: wireTask(existing, bot.modelSelection, undefined, readProjectWorkspace(store.project(bot.id, existing.projectId)).model) } satisfies TaskResponse);
+      }
       let cwd: string | undefined;
       if (body.cwd !== undefined) {
         // Choosing where its file tools run takes the same authority as editing the bot's folder.
@@ -219,7 +227,7 @@ export function createTaskRoutes(deps: TaskRouteDeps): RouteHandler & { deleteTa
       }
       // Who opened it decides who may answer its cards on a shared workspace, and on a team who sees it at all.
       const task = store.createTask(bot.id, typeof body.title === "string" ? body.title : undefined, body.select !== false, body.projectId, undefined, body.approvalMode, undefined, cwd,
-        auth.kind === "session" ? (created) => threadStarters.set(created.threadId, actorKey(auth)) : undefined, body.incognito === true);
+        auth.kind === "session" ? (created) => threadStarters.set(created.threadId, actorKey(auth)) : undefined, body.incognito === true, creationKey);
       if (!task) return json(res, 500, { error: "couldn't create that task" });
       if (body.incognito === true) markThreadIncognito(task.threadId, bot.id);
       madeThread(bot.id, task.threadId);

@@ -225,6 +225,17 @@ describe("Store", () => {
     expect(readFileSync(join(DATA_DIR, "groups.json"), "utf8")).toBe(groups);
   });
 
+  it("stores a task creation key and keeps it off unkeyed tasks", () => {
+    const store = new Store(selection);
+    const bot = store.createBot({ name: "Keyed" });
+    const keyed = store.createTask(bot.id, "Keyed task", true, undefined, undefined, undefined, undefined, undefined, undefined, undefined, "key-abc")!;
+    expect(keyed.creationKey).toBe("key-abc");
+    expect(store.tasks(bot.id).find((task) => task.threadId === keyed.threadId)?.creationKey).toBe("key-abc");
+    const plain = store.createTask(bot.id, "Plain task")!;
+    expect(plain.creationKey).toBeUndefined();
+    expect(toWireTask(keyed, bot.modelSelection).creationKey).toBe("key-abc");
+  });
+
   it("renames populated teams without changing members, conversations, grants or computer identity", () => {
     const store = new Store(selection);
     const chief = store.createBot({ section: "Delivery" });
