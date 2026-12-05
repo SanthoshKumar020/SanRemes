@@ -17,6 +17,7 @@ import { readProjectWorkspace } from "../projects/workspace.ts";
 import { parseSurface } from "../surface.ts";
 import type { ThreadStarters } from "../thread-starters.ts";
 import { titleConversationExcerpt, type ThreadTitleSource } from "../thread-title.ts";
+import { parseTopicAccessMode } from "../topic-access.ts";
 import type { MessagePage } from "./channels.ts";
 import { bulkDeleteThreadIds, type BulkDeleteRefusal } from "./bulk-delete.ts";
 import { FORK_BUSY, FORK_NO_TEXT, parseForkRequest } from "./fork-request.ts";
@@ -290,7 +291,7 @@ export function createTaskRoutes(deps: TaskRouteDeps): RouteHandler & { deleteTa
       if (!body || typeof body !== "object" || Array.isArray(body)) return json(res, 400, { error: "body must be a JSON object" });
       const current = store.projectBotForTask(m[1], m[2]);
       if (!current) return json(res, 404, { error: "no such task" });
-      const allowed = new Set(["title", "projectId", "modelSelection", "updateBotDefault", "resetApprovalToAsk", "approvalMode", "autoApprove", "requireAvailableModel", "pinnedMessageId", "acknowledgeLocalAuto", "archivedAt", "pinned", "snoozedUntil", "surface", "refreshPermissions", "link"]);
+      const allowed = new Set(["title", "projectId", "modelSelection", "updateBotDefault", "resetApprovalToAsk", "approvalMode", "autoApprove", "requireAvailableModel", "pinnedMessageId", "acknowledgeLocalAuto", "archivedAt", "pinned", "snoozedUntil", "surface", "refreshPermissions", "link", "accessMode"]);
       if (Object.keys(body).some((key) => !allowed.has(key))) return json(res, 400, { error: "unsupported thread setting" });
       const notYours = cloudThreadRefusal(auth, m[2]);
       if (notYours) return json(res, 403, { error: notYours });
@@ -388,6 +389,12 @@ export function createTaskRoutes(deps: TaskRouteDeps): RouteHandler & { deleteTa
           patch.surface = parseSurface(body.surface);
           patch.surfaceSource = "user";
         } else return json(res, 400, { error: "surface must be cloud, vm, local, browser, or null to follow the bot" });
+      }
+      if (body.accessMode !== undefined) {
+        if (threadBusy(current.id, current.threadId)) return json(res, 409, { error: "Stop this thread before changing its access mode." });
+        const access = parseTopicAccessMode(body.accessMode);
+        if (!access) return json(res, 400, { error: "accessMode must be restricted or full" });
+        patch.accessMode = access;
       }
       if (body.pinnedMessageId !== undefined) {
         if (body.pinnedMessageId === null || body.pinnedMessageId === "") patch.pinnedMessageId = undefined;

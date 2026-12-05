@@ -1,11 +1,12 @@
 import { useMemo, useState, type JSX } from "react";
-import { Bug, Copy, Cpu, Download, Gauge, LayoutTemplate, ListChecks, MessagesSquare, Monitor, MoreHorizontal, RotateCcw, Search, Share, SlidersHorizontal, SquarePen, UserPlus, UserRound, Users } from "lucide-react";
+import { Bug, Copy, Cpu, Download, Gauge, LayoutTemplate, ListChecks, MessagesSquare, Monitor, MoreHorizontal, RotateCcw, Search, Share, Shield, SlidersHorizontal, SquarePen, UserPlus, UserRound, Users } from "lucide-react";
 import { currentTaskBot, openBotThread, visibleMessages, type Bot } from "@/state/store";
 import { usePowerMode } from "@/lib/interface-mode";
 import { useShowThreads } from "@/lib/thread-preferences";
 import { requestChatFind, useChatFindOpen } from "@/lib/chat-find";
 import { usageSummary } from "@/lib/chat-usage-summary";
 import { SESSION_MODES, sessionModeLabelKey, useSessionMode } from "@/lib/session-mode";
+import { TOPIC_ACCESS_MODES, isTopicAccessMode, topicAccessLabelKey, useTopicAccess } from "@/lib/topic-access";
 import {
   copyTranscriptToClipboard,
   downloadMarkdownTranscript,
@@ -46,6 +47,8 @@ export function useChatMoreItems(profile: Bot, phoneHeader = false): { items: Si
   const hasMessages = messages.length > 0;
   const contextAction = useContextAction();
   const { mode: turnMode, setMode: setTurnMode } = useSessionMode(bot.threadId);
+  const taskAccess = profile.tasks?.find((task) => task.threadId === bot.threadId)?.accessMode;
+  const { mode: topicAccess, setMode: setTopicAccess } = useTopicAccess(profile.id, bot.threadId, isTopicAccessMode(taskAccess) ? taskAccess : undefined);
   const atFreshStart = messages.at(-1)?.compaction?.fresh === true;
   const transcript = () => conversationTranscript({ threadId: bot.threadId, hasMore: bot.hasMore, activeLeafId: bot.activeLeafId, title: bot.name, messages, botName: bot.name, isGroup: false });
   const side = useConversationSide(profile);
@@ -142,6 +145,19 @@ export function useChatMoreItems(profile: Bot, phoneHeader = false): { items: Si
         label: t(sessionModeLabelKey(mode)),
         checked: turnMode === mode,
         onSelect: () => { void setTurnMode(mode).catch(() => dispatch({ type: "error", message: t("chat.turnMode.setFailed") })); },
+      })),
+      onSelect: () => {},
+    } satisfies SidebarMenuItem,
+    {
+      key: "topic-access",
+      label: t("chat.topicAccess"),
+      icon: <Shield size={16} />,
+      value: t(topicAccessLabelKey(topicAccess)),
+      submenu: TOPIC_ACCESS_MODES.map((mode) => ({
+        key: `topic-access:${mode}`,
+        label: t(topicAccessLabelKey(mode)),
+        checked: topicAccess === mode,
+        onSelect: () => { void setTopicAccess(mode).catch(() => dispatch({ type: "error", message: t("chat.topicAccess.setFailed") })); },
       })),
       onSelect: () => {},
     } satisfies SidebarMenuItem,

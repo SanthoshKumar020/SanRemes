@@ -26,6 +26,7 @@ import { toolClassAllowKey } from "../provider-tool-allow.ts";
 import { delegationGateFor } from "../delegation-gate.ts";
 import { mixerCheck } from "../agent-mixer.ts";
 import { guardAllows } from "../readonly-guard.ts";
+import { topicAccessAllows, topicAccessReadOutside, type TopicAccessScope } from "../topic-access.ts";
 import { recordStanding } from "../standing.ts";
 import { enqueueReview } from "../with-human/review-queue.ts";
 import { callUsageLimitsTool, USAGE_LIMITS_TOOL } from "./agents-usage-tool.ts";
@@ -51,6 +52,8 @@ export interface ToolCallContext {
   externalRuntime: boolean;
   // Presentation only: the server still authenticates and scopes every call.
   sharedComputers: boolean;
+  /** This thread's access scope when Restricted; absent means Full. */
+  topicAccess?: TopicAccessScope;
   client: HarnessClient;
 }
 
@@ -67,6 +70,8 @@ export function toolCallContextFromEnv(env: NodeJS.ProcessEnv): ToolCallContext 
     threadId: env.SANREMES_THREAD_ID ?? "",
     externalRuntime: env.SANREMES_EXTERNAL_RUNTIME === "1",
     sharedComputers: profile.sharedComputers,
+    ...(env.SANREMES_TOPIC_ACCESS === "restricted" && env.SANREMES_TOPIC_FOLDER
+      ? { topicAccess: { mode: "restricted" as const, folder: env.SANREMES_TOPIC_FOLDER, readOutside: topicAccessReadOutside(profile.botId) } } : {}),
     client: harnessClientFromEnv(env),
   };
 }
@@ -236,7 +241,13 @@ export async function callTool(called: string, input: Json, context: ToolCallCon
   if (guard && !guard.allowed) {
     return { text: `Read-only guard: ${guard.reason} Do not retry it or look for another way to do the same thing; tell the person what you were trying to do.`, isError: true };
   }
-  // The governance gate is the second lock: a deny refuses the call here, where the provider's permission
+  // A Restricted topic is the second lock: file + shell work stays inside its
+  // project folder, whatever the mode allows. Layer C still decides after it.
+  const access = topicAccessAllows(context.topicAccess, name, args);
+  if (access && !access.allowed) {
+    return { text: `Topic access: ${access.reason} Do not retry it or look for another way to do the same thing; tell the person what you were trying to do.`, isError: true };
+  }
+  // The governance gate is the third lock: a deny refuses the call here, where the provider's permission
   // flow never sees it. An ask waits in the review queue instead of running: the agents server is
   // pre-allowed at launch, so the provider's card path never sees these calls and there is no card
   // channel in this process. A live session grant for the tool's class answers a class ask, as it does
@@ -250,7 +261,7 @@ export async function callTool(called: string, input: Json, context: ToolCallCon
     enqueueReview({ kind: "tool-ask", botId: BOT_ID, threadId: THREAD_ID, tool: name, args, rule: gate.rule, reason: gate.reason });
     return { text: `Governance: ${gate.reason} (rule ${gate.rule}) The action was not run. It waits in the review queue for the person to approve or deny it. End this turn and do not retry it; ask again on a later turn, once the person has answered it there.` };
   }
-  // The agent mixer is the third lock, after Layer C: the four dials on how much a
+  // The agent mixer is the fourth lock, after Layer C: the four dials on how much a
   // coding agent may change. A dial that asks files the change in the review queue
   // like any other ask; a dial that denies names itself in the refusal.
   const mixer = mixerCheck({ botId: BOT_ID, threadId: THREAD_ID, tool: name, args });

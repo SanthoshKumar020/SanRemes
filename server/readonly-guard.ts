@@ -37,7 +37,7 @@ const READONLY_GIT_SUBCOMMANDS = new Set([
 /** Shell metacharacters that let one command smuggle in another, or write somewhere. */
 const COMMAND_METACHARACTERS = /[;&<>`$()\\\n]/u;
 
-function bareToolName(tool: string): string {
+export function bareToolName(tool: string): string {
   return tool.replace(/^(?:mcp__[^_]+__|agents__?)/, "").toLowerCase();
 }
 

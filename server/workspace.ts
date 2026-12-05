@@ -91,8 +91,12 @@ export function ensureWorkspace(botId: string, language?: string): string {
   return dir;
 }
 
+export function workspaceDirFor(botId: string, dataDir: string): string {
+  return join(dataDir, "workspaces", botId);
+}
+
 export function workspaceDir(botId: string): string {
-  return join(WORKSPACES_DIR, botId);
+  return workspaceDirFor(botId, DATA_DIR);
 }
 
 /** One per bot, for every thread: its working folder's Claude Code settings, else its own folder's. */

@@ -161,6 +161,9 @@ export interface WireTask extends InboxTask, HandoffStatusField, TaskCreation {
    * person picked this thread's model. Derived at projection, never stored. */
   followsBotModel?: boolean;
   approvalMode?: ApprovalMode;
+  /** File + shell work in this thread stays inside its project folder
+   * ("restricted") or runs with the bot's normal scope ("full", absent). */
+  accessMode?: "restricted" | "full";
   autoApprove?: boolean;
   alwaysAllow?: string[];
   unread?: boolean; /** Marked unread by the person with it open: the newest message then ("" for none). Being on screen alone does not read it until a reply follows; opening it, writing in it or a new reply ends the mark. */ heldUnread?: string;

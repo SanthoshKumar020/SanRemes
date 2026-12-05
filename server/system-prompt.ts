@@ -10,6 +10,7 @@ import { isConversational, type ReplyStyle } from "../shared/reply-style.ts";
 import { REPLY_HABITS_PROMPT } from "./reply-habits.ts";
 import { DEFAULT_BEHAVIOUR_PROMPT } from "./default-behaviour.ts";
 import type { SessionMode } from "./readonly-guard.ts";
+import { topicAccessPrompt, type TopicAccessScope } from "./topic-access.ts";
 
 export type PromptPart = { id: string; label: string; text: string };
 export type PromptSection = PromptPart & { bytes: number };
@@ -104,13 +105,14 @@ export function buildSystemPrompt(
   soul: string,
   parts: PromptPart[],
   agents?: { env?: Record<string, string | undefined> },
-  opts?: { replyStyle?: ReplyStyle; rules?: string; mode?: SessionMode },
+  opts?: { replyStyle?: ReplyStyle; rules?: string; mode?: SessionMode; topicAccess?: TopicAccessScope },
 ): { text: string; sections: PromptSection[]; stable: string; volatile: string; roster: string } {
   const ordered: PromptPart[] = [
     { id: "persona", label: "Identity", text: persona },
     { id: "every-bot-rules", label: "Rules for every bot", text: everyBotRulesPrompt(opts?.rules) },
     { id: "soul", label: "Standing instructions (SOUL.md)", text: soulSystemPrompt(soul) },
     { id: "mode", label: "Turn mode", text: modePrompt(opts?.mode) },
+    { id: "topic-access", label: "Topic access", text: topicAccessPrompt(opts?.topicAccess) },
     // Right after the soul: on a direct turn, ahead of every section that names a tool.
     { id: "tool-bridge", label: "Tool search", text: agentsToolBridged(agents) ? AGENTS_TOOL_BRIDGE_PROMPT : "" },
     { id: "reply-style", label: "Reply style", text: replyStylePrompt(opts?.replyStyle) },

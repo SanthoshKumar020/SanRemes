@@ -4,6 +4,7 @@
 // when it calls it.
 import { AGENTS_PROXY_ENV } from "./agents-bridge-switch.ts";
 import { roleToolEnv } from "./chief-level.ts";
+import type { TopicAccessMode } from "./topic-access.ts";
 import { TOOLS_OFF_ENV } from "../shared/tool-groups.ts";
 
 /** The facts of a conversation that decide its agents tools. A settings change may change them; a turn never does. */
@@ -16,6 +17,9 @@ export interface AgentsConversation {
   teamComputer: boolean;
   /** Only bots or automation drive it (`botDrivenConversation`): no turn in it is a person's own message to pick a computer for. */
   botDriven?: boolean;
+  /** This thread's access scope when Restricted: the mode and the folder its
+   * file + shell work is confined to. Absent (or Full) means no confinement. */
+  topicAccess?: { mode: TopicAccessMode; folder: string };
   /** `x`: a research credential is held (a treg key or a plan's); `research`: research works for it too; `agentReach`:
    * the agent-reach CLI is installed on this computer; `appHosting`: the plan's included app hosting reaches this
    * server. */
@@ -41,6 +45,8 @@ export function agentsServerEnv(conversation: AgentsConversation, turn: AgentsTu
     SANREMES_HARNESS_URL: harnessUrl,
     SANREMES_BOT_ID: bot.id,
     SANREMES_THREAD_ID: conversation.threadId,
+    ...(conversation.topicAccess?.mode === "restricted"
+      ? { SANREMES_TOPIC_ACCESS: "restricted", SANREMES_TOPIC_FOLDER: conversation.topicAccess.folder } : {}),
     SANREMES_COMMS_TOKEN: bearer(turn),
     SANREMES_SKILL_AUTHORING_ENABLED: flag(host.skillAuthoring),
     SANREMES_SKILL_BURGER: flag(host.skillBurger !== false),
