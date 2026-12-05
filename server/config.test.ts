@@ -14,6 +14,7 @@ import { cacheUntilConfigChanges,
   customMcpServers,
   engineLaunches,
   DATA_DIR,
+  DEFAULT_RECALL_TOKEN_BUDGET,
   ensureDirs,
   instanceConfigs,
   isValidSshAlias,
@@ -26,6 +27,7 @@ import { cacheUntilConfigChanges,
   parseStoredConfig,
   persistableInstanceConfigs,
   roomTurnTimeoutMinutes,
+  recallTokenBudget,
   mcpCallTimeoutMinutes,
   threadEventLogMaxBytes,
   threadEventLogRetentionDays,
@@ -2479,5 +2481,14 @@ describe("a key the desktop app hands the server as an environment variable", ()
   ])("reaches its engine: %s", (variable, instanceId, engineEnv) => {
     vi.stubEnv(variable, `fixture-${variable}`);
     expect(instanceConfigs(loadConfig())[instanceId]?.environment?.[engineEnv]).toBe(`fixture-${variable}`);
+  });
+});
+
+describe("recallTokenBudget", () => {
+  it("defaults to 1,500 tokens and clamps to 200–8,000", () => {
+    expect(recallTokenBudget({})).toBe(DEFAULT_RECALL_TOKEN_BUDGET);
+    expect(recallTokenBudget({ memory: { recallTokenBudget: 3_000 } })).toBe(3_000);
+    expect(recallTokenBudget({ memory: { recallTokenBudget: 10 } })).toBe(200);
+    expect(recallTokenBudget({ memory: { recallTokenBudget: 99_000 } })).toBe(8_000);
   });
 });

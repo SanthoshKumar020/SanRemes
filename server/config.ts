@@ -386,6 +386,8 @@ const appConfigSchema = z.object({
     captureQuietMs: z.number().int().min(1_000).max(24 * 60 * 60_000).optional(),
     /** Local hour (0-23) after which the nightly tidy-up runs. */
     tidyHour: z.number().int().min(0).max(23).optional(),
+    /** Estimated-token budget for the per-turn recalled memory pack. */
+    recallTokenBudget: z.number().int().min(200).max(8_000).optional(),
   }).strict().optional(),
   threads: threadsConfigSchema.optional(), /** Burst mode on an open-source install; a Cloud's plan sets it instead. `maxParallel`: burst threads running at once (default 10). */ burst: z.object({ maxParallel: z.number().int().min(1).max(100).optional() }).strict().optional(),
   /** Minimum days of decision-log month files kept; SANREMES_DECISION_RETENTION_DAYS wins. */
@@ -468,7 +470,7 @@ export interface AppConfig extends HelperConfig {
   mcp?: { callTimeoutMinutes?: number };
   threads?: { maxConcurrentPerBot: number; eventLogMaxBytes?: number; eventLogRetentionDays?: number }; burst?: { maxParallel?: number };
   context?: { rebuildBytes?: number; compactAt?: number; autoCompact?: boolean; roomCompactAt?: number; roomSessions?: boolean; replayToolHistory?: boolean };
-  memory?: { captureQuietMs?: number; tidyHour?: number };
+  memory?: { captureQuietMs?: number; tidyHour?: number; recallTokenBudget?: number };
   localVm?: { mode?: "shared" | "per-bot" | "pool"; maxInstances?: number; idleTimeoutMinutes?: number; preserveInstalledApps?: boolean; memoryGb?: number; cpus?: number };
   features?: { skillAuthoring?: boolean; skillReview?: boolean; skillReviewSteps?: number; showToolCalls?: boolean; browser?: boolean; sharedComputers?: boolean; claudeUserMcp?: boolean; claudeUserSkills?: boolean; llmThreadTitles?: boolean; smartSetupChoices?: boolean; autoRecall?: boolean; skillsLibrary?: boolean; shareLearnedSkills?: "off" | "ask" | "auto"; roomMemoryCapture?: boolean; parallelRoomJobs?: boolean; acpPlanLines?: boolean; agentsToolBridge?: boolean; savedSteps?: boolean; cloudComputerAutoReplace?: boolean; skillBurger?: boolean; threadTabs?: boolean; roomFeed?: boolean; teamBoard?: boolean; jobBot?: boolean };
   onboarding?: { completedAt?: string; version?: number; reelSeen?: boolean; hintsSeen?: string[]; firstTurnAt?: string };
@@ -634,6 +636,16 @@ export function captureQuietMs(cfg: AppConfig): number {
 
 export function tidyHour(cfg: AppConfig): number {
   return cfg.memory?.tidyHour ?? DEFAULT_TIDY_HOUR;
+}
+
+export const DEFAULT_RECALL_TOKEN_BUDGET = 1_500;
+export const MIN_RECALL_TOKEN_BUDGET = 200;
+export const MAX_RECALL_TOKEN_BUDGET = 8_000;
+
+export function recallTokenBudget(cfg: AppConfig): number {
+  const raw = cfg.memory?.recallTokenBudget;
+  const value = typeof raw === "number" && Number.isFinite(raw) ? Math.round(raw) : DEFAULT_RECALL_TOKEN_BUDGET;
+  return Math.min(MAX_RECALL_TOKEN_BUDGET, Math.max(MIN_RECALL_TOKEN_BUDGET, value));
 }
 
 export function showToolCallsEnabled(cfg: AppConfig): boolean {

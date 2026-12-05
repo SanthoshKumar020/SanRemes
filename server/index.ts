@@ -170,7 +170,7 @@ import {
   skillAuthoringEnabled,
   skillReviewEnabled,
   skillReviewSteps,
-  autoRecallEnabled,
+  autoRecallEnabled, recallTokenBudget,
   captureQuietMs,
   roomMemoryCaptureEnabled,
   tidyHour,
@@ -1195,8 +1195,8 @@ function autoRecallPrompt(bot: BotRecord, threadId: string, message: string, opt
         return id === bot.threadId ? "your main chat" : "an earlier chat";
       },
       author: (hit) => (hit.role === "user" ? hit.peer ?? personOf(opts.userName, typeof opts.userName === "string" ? {} : store.messagesFor(hit.threadId).find((line) => line.id === hit.messageId) ?? {}) : hit.from ?? bot.name),
-    });
-    if (recalled) console.log(`auto-recall: ${bot.name} (${bot.id}) got ${recalled.notes} note and ${recalled.conversations} conversation passage(s) in ${threadId}`);
+    }, { tokenBudget: recallTokenBudget(cfg), summaryText });
+    if (recalled) console.log(`auto-recall: ${bot.name} (${bot.id}) got ${recalled.notes} note and ${recalled.conversations} conversation passage(s), ${recalled.tokens} tokens, citations [${recalled.citations.map((c) => c.n).join(",")}] in ${threadId}`);
     if (!summaryText) return recalled?.text ?? "";
     return recalled ? `${summaryText}\n\n${recalled.text}` : summaryText;
   } catch (err) {
@@ -11634,7 +11634,7 @@ function configStatus() {
       sharedComputers: sharedComputersEnabled(cfg),
       claudeUserMcp: claudeUserMcpEnabled(cfg),
       claudeUserSkills: claudeUserSkillsEnabled(cfg),
-      autoRecall: autoRecallEnabled(cfg),
+      autoRecall: autoRecallEnabled(cfg), recallTokenBudget: recallTokenBudget(cfg),
       roomMemoryCapture: roomMemoryCaptureEnabled(cfg),
       parallelRoomJobs: parallelRoomJobsEnabled(cfg),
       savedSteps: savedStepsEnabled(cfg), savedStepsHere: savedSteps.here(), skillBurger: skillBurgerEnabled(cfg), threadTabs: cfg.features?.threadTabs === true, roomFeed: cfg.features?.roomFeed === true, teamBoard: CLOUD_TEAM ? cfg.features?.teamBoard === true : undefined, jobBot: cfg.features?.jobBot === true,

@@ -3,7 +3,8 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { DATA_DIR } from "./config.ts";
 import { closeMessageDb, recallMatchTerm, recallTerms } from "./message-db.ts";
-import { buildRecall, enoughMatches, memoryPassages, RECALL_CLOSE, RECALL_OPEN, recallQuery, renderRecall, topicPassages } from "./recall.ts";
+import { buildRecall, enoughMatches, memoryPassages, rankRecallPassages, RECALL_CLOSE, RECALL_OPEN, recallQuery, renderRecall, topicPassages } from "./recall.ts";
+import { estimateTokens } from "./token-estimate/estimate.ts";
 import { appendMemoryLog, searchMemoryFiles, writeMemoryFile, writeMemoryTopic, WORKSPACES_DIR } from "./workspace.ts";
 
 const BOT = "bot-recall-test";
@@ -76,10 +77,32 @@ describe("the recalled block", () => {
 
   it("drops passages past the cap and renders nothing when none fit", () => {
     const long = { source: "memory" as const, label: "memory/x.md", snippet: "y".repeat(500) };
-    const block = renderRecall([long, long, long], RECALL_OPEN.length + 700)!;
+    const block = renderRecall([long, long, long], { maxChars: RECALL_OPEN.length + 700 })!;
     expect(block.notes).toBe(1);
-    expect(renderRecall([long], 100)).toBeNull();
+    expect(renderRecall([long], { maxChars: 100 })).toBeNull();
     expect(renderRecall([])).toBeNull();
+  });
+
+  it("caps the pack by tokens and reports the citations it handed over", () => {
+    const passages = [
+      { source: "memory" as const, label: "memory/a.md", snippet: "alpha " + "x ".repeat(60) },
+      { source: "memory" as const, label: "memory/b.md", snippet: "beta " + "y ".repeat(60) },
+      { source: "conversation" as const, label: 'chat "Plans"', snippet: "gamma " + "z ".repeat(60) },
+    ];
+    const full = renderRecall(passages)!;
+    expect(full.citations).toEqual([
+      { n: 1, label: "memory/a.md", source: "memory" },
+      { n: 2, label: "memory/b.md", source: "memory" },
+      { n: 3, label: 'chat "Plans"', source: "conversation" },
+    ]);
+    expect(full.tokens).toBe(estimateTokens(full.text));
+    const half = renderRecall(passages, { maxTokens: full.tokens - 100 })!;
+    expect(half.citations.length).toBeLessThan(full.citations.length);
+    expect(half.tokens).toBeLessThanOrEqual(full.tokens - 100);
+  });
+
+  it("tells the model to cite passage numbers", () => {
+    expect(RECALL_OPEN).toContain("cite its number like [1]");
   });
 });
 
@@ -200,5 +223,42 @@ describe("recall across memory layers (a Team Cloud)", () => {
     // Without memoryIds a bot reads its own folder only, as before.
     expect(recall([], "any plant or drinks?")).toContain("Fernando");
     expect(recall([], "any plant or drinks?")).not.toContain("oolong");
+  });
+});
+
+describe("token-budgeted recall", () => {
+  beforeEach(() => {
+    closeMessageDb();
+    rmSync(DATA_DIR, { recursive: true, force: true });
+    rmSync(WORKSPACES_DIR, { recursive: true, force: true });
+  });
+
+  it("ranks the best-matching passage first", () => {
+    const ranked = rankRecallPassages([
+      { source: "memory" as const, label: "memory/beta.md", snippet: "Harbor noted once." },
+      { source: "memory" as const, label: "memory/alpha.md", snippet: "Harbor budget ferry schedule." },
+    ], "harbor budget ferry schedule");
+    expect(ranked.map((p) => p.label)).toEqual(["memory/alpha.md", "memory/beta.md"]);
+  });
+
+  it("spends a small budget on the best match and reports the citations", () => {
+    writeMemoryTopic(BOT, "alpha.md", "Harbor budget ferry schedule. ".repeat(20));
+    writeMemoryTopic(BOT, "beta.md", "Harbor noted once. ".repeat(20));
+    const input = { botId: BOT, message: "harbor budget ferry schedule", threadIds: [], label: () => "", author: () => "" };
+    const full = buildRecall(input);
+    expect(full?.text).toContain("Harbor budget ferry schedule");
+    expect(full?.text).toContain("Harbor noted once");
+    const alphaLine = full!.text.split("\n").find((line) => line.includes("memory/alpha.md"))!;
+    const budget = estimateTokens(`${RECALL_OPEN}\n\n${RECALL_CLOSE}`) + estimateTokens(alphaLine) + 1;
+    const small = buildRecall(input, { tokenBudget: budget });
+    expect(small?.citations).toEqual([{ n: 1, label: "memory/alpha.md", source: "memory" }]);
+    expect(small?.text).toContain("Harbor budget ferry schedule");
+    expect(small?.text).not.toContain("Harbor noted once");
+    expect(small!.tokens).toBeLessThanOrEqual(budget);
+  });
+
+  it("spends nothing when the budget is zero", () => {
+    writeMemoryTopic(BOT, "alpha.md", "Harbor budget ferry schedule.\n");
+    expect(buildRecall({ botId: BOT, message: "harbor budget ferry schedule", threadIds: [], label: () => "", author: () => "" }, { tokenBudget: 0 })).toBeNull();
   });
 });
