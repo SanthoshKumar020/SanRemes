@@ -2,18 +2,22 @@ import { describe, expect, it } from "vitest";
 
 import type { Routine, RoutineRun } from "./routines";
 import {
+  addMonths,
   atLocalTime,
   formatGmtOffset,
   intervalAnchorForSave,
   nextIntervalForSave,
   nextIntervalAnchor,
   fromLocalDateAndTime,
+  monthRange,
+  monthRangeLabel,
   packCalendarCollisions,
   projectedRoutineItems,
   scheduleAt,
   slotAt,
   snapMinutes,
   startOfDay,
+  startOfMonth,
   startOfWeek,
   toLocalDateInput,
   toLocalTimeInput,
@@ -421,6 +425,49 @@ describe("calendarRangeLabel", () => {
       expect(label(new Date(2026, 4, 3), 1)).toBe("3 de maio de 2026");
       expect(label(new Date(2026, 4, 3), 7)).toBe("3 – 9 de maio de 2026");
       expect(label(new Date(2026, 11, 29), 7)).toBe("29 de dez. de 2026 – 4 de jan. de 2027");
+    } finally {
+      setLocale("en");
+    }
+  });
+});
+
+describe("month range", () => {
+  it("starts a month on its first day and steps by whole months", () => {
+    expect(startOfMonth(new Date(2026, 11, 5, 9, 30).getTime())).toBe(new Date(2026, 11, 1).getTime());
+    expect(addMonths(new Date(2026, 11, 15).getTime(), 1)).toBe(new Date(2027, 0, 15).getTime());
+    expect(addMonths(new Date(2026, 11, 15).getTime(), -1)).toBe(new Date(2026, 10, 15).getTime());
+  });
+
+  it("covers a mid-week month with Monday-start weeks, including the neighbouring days", () => {
+    const range = monthRange(new Date(2026, 11, 5).getTime());
+    expect(range.start).toBe(new Date(2026, 11, 1).getTime());
+    expect(range.end).toBe(new Date(2027, 0, 1).getTime());
+    expect(range.weeks).toEqual([
+      new Date(2026, 10, 30).getTime(),
+      new Date(2026, 11, 7).getTime(),
+      new Date(2026, 11, 14).getTime(),
+      new Date(2026, 11, 21).getTime(),
+      new Date(2026, 11, 28).getTime(),
+    ]);
+  });
+
+  it("covers a four-week month with exactly four weeks", () => {
+    const range = monthRange(new Date(2027, 1, 10).getTime());
+    expect(range.start).toBe(new Date(2027, 1, 1).getTime());
+    expect(range.end).toBe(new Date(2027, 2, 1).getTime());
+    expect(range.weeks).toEqual([
+      new Date(2027, 1, 1).getTime(),
+      new Date(2027, 1, 8).getTime(),
+      new Date(2027, 1, 15).getTime(),
+      new Date(2027, 1, 22).getTime(),
+    ]);
+  });
+
+  it("names the month in the app language", () => {
+    expect(monthRangeLabel(new Date(2026, 11, 5).getTime())).toBe("December 2026");
+    try {
+      setLocale("pt-br");
+      expect(monthRangeLabel(new Date(2026, 11, 5).getTime())).toBe("dezembro de 2026");
     } finally {
       setLocale("en");
     }

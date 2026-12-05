@@ -47,6 +47,33 @@ export function startOfWeek(at: number): number {
   return date.getTime();
 }
 
+export function startOfMonth(at: number): number {
+  const date = new Date(startOfDay(at));
+  date.setDate(1);
+  return date.getTime();
+}
+
+export function addMonths(at: number, months: number): number {
+  const date = new Date(startOfDay(at));
+  date.setMonth(date.getMonth() + months);
+  return date.getTime();
+}
+
+/** The month containing `at`: its first day, the first day of the next month, and the
+ * Monday-start weeks covering it, including the neighbouring months' days that fill
+ * the first and last week rows. */
+export function monthRange(anchor: number): { start: number; end: number; weeks: number[] } {
+  const start = startOfMonth(anchor);
+  const end = addMonths(start, 1);
+  const weeks: number[] = [];
+  for (let week = startOfWeek(start); week < end; week = addDays(week, 7)) weeks.push(week);
+  return { start, end, weeks };
+}
+
+export function monthRangeLabel(anchor: number): string {
+  return new Date(startOfMonth(anchor)).toLocaleDateString(intlLocale(), { month: "long", year: "numeric" });
+}
+
 export function atLocalTime(day: number, time: string): number {
   const [hour, minute] = time.split(":").map(Number);
   const date = new Date(day);

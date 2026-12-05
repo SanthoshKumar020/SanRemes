@@ -6,7 +6,7 @@ import type { CalendarCall } from "@/lib/calendar-calls";
 import { cn } from "@/lib/cn";
 import { botInDepartment } from "@/lib/department-filter";
 import { activeLocale, t } from "@/lib/i18n";
-import { addDays, calendarRangeLabel, projectCalls, projectedRoutineItems, scheduleAt, startOfDay, startOfWeek } from "@/lib/routine-calendar";
+import { addDays, addMonths, calendarRangeLabel, monthRange, monthRangeLabel, projectCalls, projectedRoutineItems, scheduleAt, startOfDay, startOfMonth, startOfWeek } from "@/lib/routine-calendar";
 import { resetMarkers, useEngineLimits, type ResetMarker } from "@/lib/limit-resets";
 import { automationsFrom, automationStatus } from "@/lib/automations";
 import type { RoutineRun } from "@/lib/routines";
@@ -16,6 +16,7 @@ import { useStoreDispatch, useStoreSelector } from "@/state/store-select";
 import { useRoutineRunsFrom } from "@/state/older-routine-runs";
 import { schedulableBots, useTeamPeople } from "@/state/team-people";
 import { CalendarGrid, EventDetails, EventEditor, QuickComposer, type CalendarEventItem, type EventKind, type EventSeed } from "../RoutineCalendarPage";
+import { MonthGrid } from "../routines/MonthGrid";
 import type { ResetDrop } from "../routines/LimitResetMarkers";
 
 const NO_BOTS: Bot[] = [];
@@ -32,7 +33,8 @@ export function AutomationsCalendar({ botFilter, department = "all", selectedAut
   const routines = useStoreSelector((state) => state.routines), routineRuns = useStoreSelector((state) => state.routineRuns);
   const bots = useBotsApartFromTurns(), groups = useGroupsApartFromTurns(), dispatch = useStoreDispatch();
   const routinesOnly = window.ogb?.remoteClient?.active === true;
-  const [days, setDays] = useState<1 | 7>(() => (window.innerWidth < 640 ? 1 : 7));
+  const [view, setView] = useState<"day" | "week" | "month">(() => (window.innerWidth < 640 ? "day" : "week"));
+  const days = view === "day" ? 1 : 7;
   const [anchor, setAnchor] = useState(() => startOfDay(Date.now()));
   const [calls, setCalls] = useState<CalendarCall[]>([]);
   const [quick, setQuick] = useState<EventSeed | null>(null);
@@ -43,8 +45,9 @@ export function AutomationsCalendar({ botFilter, department = "all", selectedAut
   // The details and the editors read each bot's threads, so while one is open the calendar follows every change to the bots.
   const liveBots = useStoreSelector((state) => selected || quick || editor ? state.bots : NO_BOTS);
   const routineBots = schedulableBots(liveBots.filter((bot) => !bot.hidden), useTeamPeople(), editor?.botIds[0]);
-  const rangeStart = days === 7 ? startOfWeek(anchor) : startOfDay(anchor);
-  const rangeEnd = addDays(rangeStart, days);
+  const month = useMemo(() => monthRange(anchor), [anchor]);
+  const rangeStart = view === "month" ? month.start : days === 7 ? startOfWeek(anchor) : startOfDay(anchor);
+  const rangeEnd = view === "month" ? month.end : addDays(rangeStart, days);
   useRoutineRunsFrom(rangeStart);
   const markers = resetMarkers(useEngineLimits(), rangeStart, rangeEnd);
 
@@ -143,23 +146,29 @@ export function AutomationsCalendar({ botFilter, department = "all", selectedAut
   return (
     <div className="@container/routines relative flex min-h-0 flex-1 flex-col">
       <div className="flex flex-wrap items-center gap-2 border-b border-hairline/30 px-4 py-2">
-        <button type="button" onClick={() => setAnchor((current) => addDays(current, -days))} className="rounded-md p-1.5 text-ink-secondary hover:bg-raised hover:text-ink" aria-label={t("routines.previous")}><ChevronLeft size={16} /></button>
-        <button type="button" onClick={() => setAnchor((current) => addDays(current, days))} className="rounded-md p-1.5 text-ink-secondary hover:bg-raised hover:text-ink" aria-label={t("routines.next")}><ChevronRight size={16} /></button>
-        <div className="min-w-0 truncate px-1 text-[14px] font-medium text-ink" aria-live="polite">{calendarRangeLabel(rangeStart, days)}</div>
+        <button type="button" onClick={() => setAnchor((current) => view === "month" ? addMonths(current, -1) : addDays(current, -days))} className="rounded-md p-1.5 text-ink-secondary hover:bg-raised hover:text-ink" aria-label={t("routines.previous")}><ChevronLeft size={16} /></button>
+        <button type="button" onClick={() => setAnchor((current) => view === "month" ? addMonths(current, 1) : addDays(current, days))} className="rounded-md p-1.5 text-ink-secondary hover:bg-raised hover:text-ink" aria-label={t("routines.next")}><ChevronRight size={16} /></button>
+        <div className="min-w-0 truncate px-1 text-[14px] font-medium text-ink" aria-live="polite">{view === "month" ? monthRangeLabel(anchor) : calendarRangeLabel(rangeStart, days)}</div>
         <button type="button" onClick={() => setAnchor(startOfDay(Date.now()))} className="rounded-lg border border-hairline/50 px-2.5 py-1 text-[12px] font-medium text-ink hover:bg-raised">{t("routines.today")}</button>
         <div role="group" className="ml-auto flex items-center rounded-lg border border-hairline/50 bg-panel p-0.5" aria-label={t("routines.view.label")}>
-          <button type="button" aria-pressed={days === 1} onClick={() => setDays(1)} className={segment(days === 1)}>{t("routines.view.day")}</button>
-          <button type="button" aria-pressed={days === 7} onClick={() => setDays(7)} className={segment(days === 7)}>{t("routines.view.week")}</button>
+          <button type="button" aria-pressed={view === "day"} onClick={() => setView("day")} className={segment(view === "day")}>{t("routines.view.day")}</button>
+          <button type="button" aria-pressed={view === "week"} onClick={() => setView("week")} className={segment(view === "week")}>{t("routines.view.week")}</button>
+          <button type="button" aria-pressed={view === "month"} onClick={() => setView("month")} className={segment(view === "month")}>{t("routines.view.month")}</button>
         </div>
         {error && <button type="button" onClick={() => setError("")} className="w-full text-left text-[12px] text-danger">{error}</button>}
       </div>
       <div className="relative flex min-h-0 flex-1">
-        {!liveSelected && <div className="hidden shrink-0 @min-[1040px]/routines:block"><CalendarSidebar bots={visibleBots} anchor={anchor} onSelectDate={selectDate} locale={activeLocale()} /></div>}
-        <CalendarGrid anchor={rangeStart} days={days} items={items} bots={bots} groups={groups} selectedId={selectedId}
-          onOpen={openItem}
-          onCreate={(seed) => { setSelected(null); setQuick(seed); }}
-          onMove={(item, at) => void moveEvent(item, at)} onResize={(item, duration) => void resizeEvent(item, duration)}
-          markers={markers} onDropOnReset={(drop, marker) => void dropOnReset(drop, marker)} />
+        {!liveSelected && view !== "month" && <div className="hidden shrink-0 @min-[1040px]/routines:block"><CalendarSidebar bots={visibleBots} anchor={anchor} onSelectDate={selectDate} locale={activeLocale()} /></div>}
+        {view === "month" ? (
+          <MonthGrid anchor={startOfMonth(anchor)} items={items} bots={bots} groups={groups} selectedId={selectedId}
+            onOpen={openItem} onSelectDay={(day) => { setAnchor(startOfDay(day)); setView("day"); }} />
+        ) : (
+          <CalendarGrid anchor={rangeStart} days={days} items={items} bots={bots} groups={groups} selectedId={selectedId}
+            onOpen={openItem}
+            onCreate={(seed) => { setSelected(null); setQuick(seed); }}
+            onMove={(item, at) => void moveEvent(item, at)} onResize={(item, duration) => void resizeEvent(item, duration)}
+            markers={markers} onDropOnReset={(drop, marker) => void dropOnReset(drop, marker)} />
+        )}
         {liveSelected && (
           <div className="absolute inset-y-0 right-0 z-30 flex shadow-2xl @min-[760px]/routines:static @min-[760px]/routines:shadow-none">
             <EventDetails key={`${liveSelected.kind}:${liveSelected.id}`} item={liveSelected} bots={liveBots} onClose={() => setSelected(null)} onEdit={editSelected} onOpenRun={openRun}
