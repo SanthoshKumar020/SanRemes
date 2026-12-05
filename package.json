@@ -33,6 +33,7 @@
     "pair": "node --experimental-strip-types server/sanremes.ts pair",
     "dev:server": "node --experimental-strip-types server/dev-server.ts",
     "mcp": "node --experimental-strip-types scripts/mcp-server.ts",
+    "gepa-evolve": "node --experimental-strip-types scripts/gepa-evolve.ts",
     "control:sanremes": "node --experimental-strip-types scripts/control-sanremes.ts",
     "shots": "node --experimental-strip-types scripts/shots.ts",
     "eval": "node --experimental-strip-types evals/runners/run-evals.ts",
