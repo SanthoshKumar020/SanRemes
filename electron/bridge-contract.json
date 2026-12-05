@@ -160,6 +160,7 @@
   "openFolder",
   "openHtmlInBrowser",
   "openInVsCode",
+  "vscodeStatus",
   "openInstallTerminal",
   "openLogsFolder",
   "organization",
