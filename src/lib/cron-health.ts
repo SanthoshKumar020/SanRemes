@@ -28,25 +28,33 @@ export function scheduleBucket(schedule: RoutineSchedule): ScheduleBucket {
   return "other";
 }
 
+const ENDED_STATUSES = ["completed", "failed", "missed", "cancelled"] as const;
+/** The only outcomes a health row can report: only ended runs are considered. */
+export type CronHealthStatus = (typeof ENDED_STATUSES)[number];
+
 export interface CronHealthRow {
   routineId: string;
   name: string;
   bucket: ScheduleBucket;
   enabled: boolean;
-  lastStatus: RoutineRun["status"] | null;
+  lastStatus: CronHealthStatus | null;
   lastAt: number | null;
   consecutiveFailures: number;
 }
 
-const ENDED = new Set<RoutineRun["status"]>(["completed", "failed", "missed", "cancelled"]);
+const ENDED = new Set<RoutineRun["status"]>(ENDED_STATUSES);
+
+type EndedRun = RoutineRun & { status: CronHealthStatus };
+
+const isEndedRun = (run: RoutineRun): run is EndedRun => ENDED.has(run.status);
 
 export function cronHealthOf(
   routines: readonly Routine[],
   runs: readonly RoutineRun[],
 ): CronHealthRow[] {
-  const ended = new Map<string, RoutineRun[]>();
+  const ended = new Map<string, EndedRun[]>();
   for (const run of runs) {
-    if (!ENDED.has(run.status) || isCountedSkip(run)) continue;
+    if (!isEndedRun(run) || isCountedSkip(run)) continue;
     const rows = ended.get(run.routineId);
     if (rows) rows.push(run); else ended.set(run.routineId, [run]);
   }

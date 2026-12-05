@@ -10,7 +10,7 @@ const facts: MemoryWikiFact[] = [
   { id: "b", subject: "preferences", predicate: "prefers", value: "morning standups", source: "turn:2", capturedAt: Date.parse("2026-12-02T09:00:00Z") },
 ];
 
-const apiMock = vi.fn(async () => ({ facts }));
+const apiMock = vi.fn(async (..._args: unknown[]) => ({ facts }));
 
 vi.mock("@/state/store", async (original) => {
   const actual = await original<typeof import("@/state/store")>();

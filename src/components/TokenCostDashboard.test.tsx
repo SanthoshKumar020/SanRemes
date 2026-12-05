@@ -19,7 +19,7 @@ const traces: TraceListResponse = {
   ],
 };
 
-const apiMock = vi.fn(async (path: string) => (path.startsWith("/api/usage/traces") ? traces : summary));
+const apiMock = vi.fn(async (path: string, _init?: RequestInit) => (path.startsWith("/api/usage/traces") ? traces : summary));
 
 vi.mock("@/state/store", async (original) => {
   const actual = await original<typeof import("@/state/store")>();

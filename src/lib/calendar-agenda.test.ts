@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import type { api } from "@/state/store";
 
 import { agendaTimeLabel, fetchAgendaDay, type AgendaDay, type AgendaEvent } from "./calendar-agenda.ts";
 
@@ -25,10 +26,10 @@ describe("calendar-agenda lib", () => {
   });
 
   it("refuses a malformed agenda reply instead of crashing the view", async () => {
-    await expect(fetchAgendaDay(async () => ({ date: "2026-12-03" }) as unknown as AgendaDay)).rejects.toThrow(
+    await expect(fetchAgendaDay((async () => ({ date: "2026-12-03" }) as unknown as AgendaDay) as unknown as typeof api)).rejects.toThrow(
       "Google Calendar returned a reply the agenda could not read.",
     );
-    await expect(fetchAgendaDay(async () => ({ date: "2026-12-03", events: [] }) as AgendaDay)).resolves.toEqual({
+    await expect(fetchAgendaDay((async () => ({ date: "2026-12-03", events: [] }) as AgendaDay) as unknown as typeof api)).resolves.toEqual({
       date: "2026-12-03",
       events: [],
     });

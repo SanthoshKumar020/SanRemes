@@ -8,18 +8,20 @@ import type { Task } from "../../shared/tasks";
 const NOW = 1_700_000_000_000;
 
 function row(overrides: Partial<RunningTaskRow> & { id: string }): RunningTaskRow {
-  return { kind: "turn", botId: "bot-1", state: "waiting", title: "Wait", startedAt: NOW, ...overrides };
+  return { kind: "turn", botId: "bot-1", botName: null, state: "waiting", title: "Wait", startedAt: NOW, ...overrides };
 }
 
 function run(overrides: Partial<RoutineRun> & { id: string }): RoutineRun {
   return {
     routineId: "routine-1",
     routineName: "Morning brief",
+    target: "bot",
     botId: "bot-1",
-    runOn: "app",
+    runOn: "sanremes",
     scheduledFor: NOW,
     status: "completed",
     manual: false,
+    createdAt: NOW,
     ...overrides,
   };
 }

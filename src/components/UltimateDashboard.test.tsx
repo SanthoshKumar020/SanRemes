@@ -7,7 +7,7 @@ import type { Action, AppState } from "@/state/store";
 
 let state: AppState;
 let dispatched: Action[] = [];
-const apiMock = vi.fn(async (path: string) => {
+const apiMock = vi.fn(async (path: string, _init?: RequestInit) => {
   if (path.startsWith("/api/review-queue")) return { now: 20_000, items: [{ id: "q1" }, { id: "q2" }] };
   if (path.startsWith("/api/decision-ledger")) return { now: 20_000, receipts: [{ id: "d1", confirmedAt: null }, { id: "d2", confirmedAt: 1000 }] };
   if (path.startsWith("/api/running")) return { now: 20_000, rows: [{ kind: "turn", id: "r1", botId: "b1", botName: "Ada", title: "Draft", startedAt: 5000, state: "running", threadId: "th1" }], waypoints: [{ id: "w1" }] };

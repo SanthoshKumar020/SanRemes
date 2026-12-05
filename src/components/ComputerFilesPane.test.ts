@@ -165,7 +165,7 @@ describe("recent file actions", () => {
 
   it("downloads through the exact shared message and preserves the original URL", async () => {
     const href = "file:///workspace/release%20notes%231.md";
-    vi.mocked(fetch).mockImplementation(async (path: string) =>
+    vi.mocked(fetch).mockImplementation(async (path: RequestInfo | URL) =>
       String(path).includes("/api/git/recent-commits") ? commitsResponse()
         : new Response("Sample report", {
           headers: { "content-type": "text/plain", "content-disposition": 'attachment; filename="release.md"' },
@@ -183,7 +183,7 @@ describe("recent file actions", () => {
   });
 
   it("shows the existing workspace refusal and clears it when switching conversations", async () => {
-    vi.mocked(fetch).mockImplementation(async (path: string) =>
+    vi.mocked(fetch).mockImplementation(async (path: RequestInfo | URL) =>
       String(path).includes("/api/git/recent-commits") ? commitsResponse()
         : new Response(JSON.stringify({
           error: "outside", code: "outside_workspace",

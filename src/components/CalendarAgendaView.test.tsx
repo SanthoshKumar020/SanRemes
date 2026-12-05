@@ -12,10 +12,10 @@ const day = {
   ],
 };
 
-const apiMock = vi.fn(async (path: string, options?: { method?: string; body?: string }) => {
+const apiMock = vi.fn(async (path: string, options?: RequestInit) => {
   if (path === "/api/calendar-agenda/today") return structuredClone(day);
   if (path === "/api/calendar-agenda/outcome" && options?.method === "POST") {
-    const body = JSON.parse(options.body ?? "{}") as { eventId: string; outcome: string };
+    const body = JSON.parse(typeof options.body === "string" ? options.body : "{}") as { eventId: string; outcome: string };
     const event = day.events.find((one) => one.id === body.eventId);
     if (event) event.outcome = body.outcome as "done" | "interrupted" | "cancelled";
     return { outcome: { eventId: body.eventId, outcome: body.outcome } };
