@@ -28,6 +28,7 @@ import { HOST_COMPUTER_QUICK_MS, HOST_COMPUTER_READY, hostComputerDidNotStart, h
 import { withHostFiles } from "../local-computer.ts";
 import { READ_OPEN_PAGE_ONLY, readsAroundBrowser } from "../browser-tool-shape.ts";
 import { capToolList, learnToolCountLimit, shareToolBudget, toolCountLimitFromError } from "../tool-count-limit.ts";
+import { capRankedTools, rankTools } from "../tool-search.ts";
 import type { ToolSchemaProfile } from "../tool-schema-profile.ts";
 import type { ServerText } from "../../shared/server-text.ts";
 import { allowsTool, canUseMcpServer, parseToolScope, type ToolScope } from "../../shared/tool-scope.ts";
@@ -111,6 +112,8 @@ export interface ChatToolMountOptions {
   notice?: (line: { message: string; text: ServerText }) => void;
   background?: boolean;
   onSettled?: (server: string) => void;
+  /** The turn's message: when the tools overflow the model's limit, the servers whose tools match it keep their share. */
+  query?: string;
 }
 const DEFAULT_CALL_MS = 10 * 60_000;
 const FRAME_BYTES = 2 * 1024 * 1024;
@@ -682,10 +685,21 @@ export async function mountChatTools(integrations: SendTurnInput["integrations"]
     const wanted = [...offeredTools, ...configured].reduce((sum, server) => sum + server.tools.length, 0);
     const searchRoom = configured.some((server) => server.tools.length) && wanted > room ? DIRECTORY_TOOL_COUNT : 0;
     // The agents server keeps its whole list first; configured servers fit in what the built-ins leave.
-    const shares = limit === null ? undefined : shareToolBudget(offeredTools.map(({ origin, tools }, index) => ({ name: String(index), tools: tools.length, agents: origin.agents }))
-      .sort((a, b) => Number(b.agents) - Number(a.agents)), room - searchRoom);
+    // With a query, the servers whose tools match it keep their share before the rest, in mount order;
+    // without one the shares fall back to mount order, as before.
+    const query = options.query?.trim();
+    const ranked = query && limit !== null
+      ? await Promise.all(offeredTools.map(({ tools }) => rankTools(query, tools.map((entry) => entry.tool))))
+      : undefined;
+    const order = offeredTools.map((_, index) => index).sort((a, b) =>
+      Number(offeredTools[b]!.origin.agents) - Number(offeredTools[a]!.origin.agents)
+      || (ranked?.[b]?.length ?? 0) - (ranked?.[a]?.length ?? 0)
+      || a - b);
+    const shares = limit === null ? undefined : shareToolBudget(order.map((index) => ({
+      name: String(index), tools: offeredTools[index]!.tools.length, agents: offeredTools[index]!.origin.agents,
+    })), room - searchRoom);
     for (const [index, { origin, tools: listed }] of offeredTools.entries()) {
-      const tools = capToolList(listed, shares?.get(String(index)));
+      const tools = ranked ? capRankedTools(listed, ranked[index]!, shares?.get(String(index))) : capToolList(listed, shares?.get(String(index)));
       if (tools.length < listed.length) {
         trimmed.push({ server: origin.server, listed: tools.length, of: listed.length });
         console.warn(`chat-mcp: "${origin.server}" listed ${tools.length} of ${listed.length} tools to fit the model's ${limit}-tool limit`);

@@ -7,7 +7,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { augmentedPath } from "../env-path.ts";
 import { MESSAGE_FILE_MAX_BYTES } from "../message-file.ts";
 import { Ajv2020 } from "ajv/dist/2020.js";
-import { ChatMcpClient, ChatToolSessionError, SAVED_RESULTS_FOLDER, SAVED_RESULTS_KEPT, agentsStartupMs, chatMcpEnvironment, chatToolNotices, directServers, joinLateChatTools, mcpStartupMs, mountChatTools, trimmedToolsNotice, type ChatToolDefinition, type ChatToolSession } from "./chat-mcp-tools.ts";
+import { ChatMcpClient, ChatToolSessionError, SAVED_RESULTS_FOLDER, SAVED_RESULTS_KEPT, agentsStartupMs, chatMcpEnvironment, chatToolNotices, directServers, joinLateChatTools, mcpStartupMs, mountChatTools, trimmedToolsNotice, type ChatToolDefinition, type ChatToolMountOptions, type ChatToolSession } from "./chat-mcp-tools.ts";
 import { EXECUTOR_LIKE_TOOLS } from "../testing/executor-like-tools.ts";
 import type { ToolScope } from "../../shared/tool-scope.ts";
 import type { SendTurnInput } from "../contracts.ts";
@@ -989,10 +989,10 @@ describe("Chat MCP tool limit", () => {
     dirs.push(dir);
     return server;
   }
-  async function mount(integrations: NonNullable<Parameters<typeof mountChatTools>[0]>) {
+  async function mount(integrations: NonNullable<Parameters<typeof mountChatTools>[0]>, options: ChatToolMountOptions = {}) {
     const controller = new AbortController();
     controllers.push(controller);
-    const session = await mountChatTools(integrations, controller.signal, true);
+    const session = await mountChatTools(integrations, controller.signal, true, undefined, undefined, undefined, undefined, undefined, undefined, options);
     sessions.push(session);
     return { session, names: session.definitions.map((tool) => tool.function.name) };
   }
@@ -1039,6 +1039,23 @@ describe("Chat MCP tool limit", () => {
       expect(session.trimmed).toEqual([{ server: "data", listed: 2, of: 5 }, { server: "email", listed: 0, of: 20 }, { server: "device", listed: 0, of: 23 }]);
       expect(trimmedToolsNotice(session.trimmed)).toBe(`"data" listed 2 of 5 tools, "email" listed 0 of 20 tools, "device" listed 0 of 23 tools to fit the model's 128-tool limit; the rest are left out of this turn.`);
       expect(trimmedToolsNotice([])).toBeUndefined();
+    } finally { warn.mockRestore(); }
+  });
+
+  it("keeps the tools the turn's message is about when built-ins overflow", async () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    try {
+      const { session, names } = await mount(windowsTurn(51, {
+        composio: catalog(syntheticToolNames("router", 14)),
+        email: catalog(syntheticToolNames("mail", 20)),
+        device: catalog(syntheticToolNames("phone", 23)),
+      }), { query: "send mail" });
+      expect(names).toHaveLength(127);
+      expect(names).toEqual(expect.arrayContaining(syntheticToolNames("email_mail", 20)));
+      expect(names).toEqual(expect.arrayContaining(syntheticToolNames("agents_agent", 51)));
+      expect(names.filter((name) => name.startsWith("data_"))).toEqual([]);
+      expect(session.trimmed).toContainEqual({ server: "data", listed: 0, of: 5 });
+      expect(session.trimmed).not.toContainEqual(expect.objectContaining({ server: "email" }));
     } finally { warn.mockRestore(); }
   });
 
