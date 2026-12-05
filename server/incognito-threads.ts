@@ -3,6 +3,7 @@ import { join } from "node:path";
 
 import { writeFileAtomic } from "./atomic.ts";
 import { DATA_DIR } from "./config.ts";
+import { isTemporaryThread } from "./temporary-threads.ts";
 
 export const INCOGNITO_THREADS_FILE = "incognito-threads.json";
 
@@ -112,9 +113,10 @@ export function incognitoThreadIdsForBot(botId: string): string[] {
   return incognitoThreads.idsForBot(botId);
 }
 
-/** A turn writes no memory and no journal entry for one of these threads. */
+/** A turn writes no memory and no journal entry for one of these threads.
+ * Temporary chats are never recorded either, so they skip memory too. */
 export function skipMemoryForThread(threadId: string): boolean {
-  return isIncognitoThread(threadId);
+  return isIncognitoThread(threadId) || isTemporaryThread(threadId);
 }
 
 export function withoutIncognitoThreads<T extends { threadId: string }>(items: readonly T[], registry: IncognitoThreads = incognitoThreads): T[] {

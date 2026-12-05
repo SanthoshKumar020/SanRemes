@@ -5,6 +5,7 @@ import { join } from "node:path";
 
 import { NATIVE_DIR } from "../config.ts";
 import { redactSecrets } from "../redact.ts";
+import { isTemporaryThread } from "../temporary-threads.ts";
 import { capThreadLog, currentThreadLogCap } from "../thread-log-rotation.ts";
 
 const INLINE_DATA_CHARS = 1024;
@@ -89,6 +90,8 @@ export function appendNative(threadId: string, entry: { dir: "in" | "out"; sourc
 export function flushNativeLog(threadId: string): void {
   const lines = take(threadId);
   if (!lines) return;
+  // A temporary chat is never saved: its held native lines are dropped, not written.
+  if (isTemporaryThread(threadId)) return;
   const file = join(NATIVE_DIR, `${threadId}.ndjson`);
   try {
     appendFileSync(file, lines.join(""), { mode: 0o600 });

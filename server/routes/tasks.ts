@@ -225,9 +225,12 @@ export function createTaskRoutes(deps: TaskRouteDeps): RouteHandler & { deleteTa
       if (body.incognito !== undefined && typeof body.incognito !== "boolean") {
         return json(res, 400, { error: "incognito must be a boolean" });
       }
+      if (body.temporary !== undefined && typeof body.temporary !== "boolean") {
+        return json(res, 400, { error: "temporary must be a boolean" });
+      }
       // Who opened it decides who may answer its cards on a shared workspace, and on a team who sees it at all.
       const task = store.createTask(bot.id, typeof body.title === "string" ? body.title : undefined, body.select !== false, body.projectId, undefined, body.approvalMode, undefined, cwd,
-        auth.kind === "session" ? (created) => threadStarters.set(created.threadId, actorKey(auth)) : undefined, body.incognito === true, creationKey);
+        auth.kind === "session" ? (created) => threadStarters.set(created.threadId, actorKey(auth)) : undefined, body.incognito === true, creationKey, body.temporary === true);
       if (!task) return json(res, 500, { error: "couldn't create that task" });
       if (body.incognito === true) markThreadIncognito(task.threadId, bot.id);
       madeThread(bot.id, task.threadId);

@@ -7,6 +7,7 @@ import { flushNativeLog } from "../drivers/native.ts";
 import { redactSecrets } from "../redact.ts";
 import { batchSaves } from "../save-batch.ts";
 import { capThreadLog, currentThreadLogCap } from "../thread-log-rotation.ts";
+import { isTemporaryThread } from "../temporary-threads.ts";
 import { newId, type ProviderAdapter, type ProviderInstance, type RuntimeEvent, type RuntimeEventListener } from "../contracts.ts";
 import { LiveSteps } from "./live-steps.ts";
 import { ProgressGate } from "./progress-gate.ts";
@@ -252,6 +253,13 @@ export class EventBus {
     const events = items.map((item) => item.event);
     const lines = items.map((item) => item.line);
     if (warning) lines.unshift(JSON.stringify(warning));
+    // A temporary chat is never saved: its turn events stay in the live stream only.
+    if (isTemporaryThread(threadId)) {
+      if (warning) this.pendingLogWarnings.delete(threadId);
+      const queuedWarning = this.queuedLogWarnings.get(threadId);
+      if (queuedWarning && events.includes(queuedWarning)) this.queuedLogWarnings.delete(threadId);
+      return;
+    }
     const file = join(EVENTS_DIR, `${threadId}.ndjson`);
     try {
       await this.appendLog(file, lines.join("\n") + "\n", { mode: 0o600 });

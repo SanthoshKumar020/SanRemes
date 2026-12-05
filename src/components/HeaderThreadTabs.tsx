@@ -3,6 +3,7 @@ import { Pin, Plus, X } from "lucide-react";
 import { cn } from "@/lib/cn";
 import { t } from "@/lib/i18n";
 import { isIncognitoThread } from "@/lib/incognito-threads";
+import { isTemporaryThread } from "@/lib/temporary-threads";
 import { nextRename } from "@/lib/rename";
 import { localizedTaskTitle } from "@/lib/task-title";
 import { useFeature } from "@/lib/use-feature";
@@ -95,6 +96,11 @@ function Strip({ bot, tabs }: { bot: Bot; tabs: ThreadTab[] }) {
       const next = neighbourOf(tabs, tab.threadId);
       if (next) dispatch({ type: "switchTask", botId: bot.id, threadId: next });
     }
+    // A temporary chat is discarded when its tab closes: nothing about it is kept.
+    if (isTemporaryThread(bot, tab.threadId)) {
+      dispatch({ type: "deleteTask", botId: bot.id, threadId: tab.threadId });
+      return;
+    }
     dispatch({ type: "updateTask", botId: bot.id, threadId: tab.threadId, patch: { archivedAt: Date.now() } });
     setToast({ text: t("sidebar.threads.hidden"), undo: () => dispatch({ type: "updateTask", botId: bot.id, threadId: tab.threadId, patch: { archivedAt: null } }) });
   };
@@ -182,6 +188,7 @@ function Strip({ bot, tabs }: { bot: Bot; tabs: ThreadTab[] }) {
                     <span aria-hidden="true" className="invisible col-start-1 row-start-1 truncate font-medium">{title}</span>
                   </span>
                   {isIncognitoThread(bot, tab.threadId) && <span className="shrink-0 text-[11px] leading-4 text-ink-tertiary">{t("task.incognito")}</span>}
+                  {isTemporaryThread(bot, tab.threadId) && <span className="shrink-0 text-[11px] leading-4 text-ink-tertiary">{t("task.temporary")}</span>}
                 </span>
               )}
               {renaming === tab.threadId ? null : !closable ? <span aria-hidden="true" className="ms-1 size-5 shrink-0" /> : (

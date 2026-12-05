@@ -3672,6 +3672,8 @@
   "task.newShort": "New thread",
   "task.newIncognitoShort": "New incognito thread",
   "task.incognito": "Incognito",
+  "task.newTemporaryShort": "New temporary chat",
+  "task.temporary": "Temporary",
   "task.sharedChat": "Shared chat",
   "task.untitledConversation": "New conversation",
   "task.untitledChat": "Untitled chat",

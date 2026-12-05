@@ -282,6 +282,8 @@ export interface WireBot extends DefaultBotFields, BotAccessFields {
   tasks?: WireTask[];
   /** Threads of this bot opened incognito; nothing from them is ever recorded. */
   incognitoThreadIds?: string[];
+  /** Threads of this bot opened as temporary chats; they live only in memory and vanish on restart. */
+  temporaryThreadIds?: string[];
   projects?: BotProject[];
   name: string;
   title: string;

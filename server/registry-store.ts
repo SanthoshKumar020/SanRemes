@@ -70,9 +70,9 @@ export function persistedPin<T extends { pinned?: boolean }>(task: T): T {
   return rest as T;
 }
 
-/** What bots.json holds of one bot: live state (busy, activity, a turn's start) is never saved. */
+/** What bots.json holds of one bot: live state (busy, activity, a turn's start) is never saved. Temporary chats are never saved either: they live only in this server run. */
 export const persistedBot = ({ busy: _busy, activity: _activity, ...bot }: BotRecord) => ({ ...bot,
-  tasks: bot.tasks?.map(({ busy: _taskBusy, activity: _taskActivity, turnStartedAt: _taskTurnStarted, ...task }) => persistedPin(task)),
+  tasks: bot.tasks?.filter((task) => !task.temporary).map(({ busy: _taskBusy, activity: _taskActivity, turnStartedAt: _taskTurnStarted, ...task }) => persistedPin(task)),
 });
 
 export const persistedBots = (bots: readonly BotRecord[]) => bots.map(persistedBot);

@@ -367,7 +367,7 @@ import {
   pruneAllMemoryJournals,
   type MemoryJournalEntry,
 } from "./memory-journal.ts";
-import { incognitoThreadIdsForBot, skipMemoryForThread } from "./incognito-threads.ts";
+import { incognitoThreadIdsForBot, skipMemoryForThread } from "./incognito-threads.ts"; import { temporaryThreadIdsForBot } from "./temporary-threads.ts";
 import {
   readSections,
   sectionContextKey,
@@ -2864,7 +2864,7 @@ const wireBot = (bot: BotRecord, onlyThreadId?: string): WireBot => {
   const awaiting = threadsAwaitingTeammates();
   return { ...visible, waitingForTeammates: awaiting.has(bot.threadId) && !threadBusy(bot.id, bot.threadId),
     mainThreadId: botMainThread(bot.id),
-    incognitoThreadIds: incognitoThreadIdsForBot(bot.id),
+    incognitoThreadIds: incognitoThreadIdsForBot(bot.id), temporaryThreadIds: temporaryThreadIdsForBot(bot.id),
     avatarUrl: visible.avatarUrl ?? null, ...(tasks ? { tasks: (onlyThreadId === undefined ? tasks : tasks.filter((task) => task.threadId === onlyThreadId)).map((task) => wireTask(task, bot.modelSelection, awaiting, readProjectWorkspace(store.project(bot.id, task.projectId)).model)) } : {}) };
 };
 
@@ -2892,7 +2892,7 @@ function systemPromptParts(system: SystemRecord | undefined, botId: string, proj
 const wireTrustedApprovalBot = (bot: NonNullable<ReturnType<typeof store.bot>>) => {
   const { resumeCursors: _resumeCursors, tasks, approvalGrant: _approvalGrant, lastProfileRequestId: _lastProfileRequestId, lastTeamSetupReceipt: _lastTeamSetupReceipt, packageBase: _packageBase, assignedSkills: _assignedSkills, mainThreadChoice: _mainThreadChoice, mainThreadKept: _mainThreadKept, home: _home, ...rest } = bot;
   const awaiting = threadsAwaitingTeammates();
-  return { ...rest, approvalMode: approvalModeFor(rest), mainThreadId: botMainThread(bot.id), incognitoThreadIds: incognitoThreadIdsForBot(bot.id), avatarUrl: rest.avatarUrl ?? null, ...(tasks ? { tasks: tasks.map((task) => wireTask(task, bot.modelSelection, awaiting, readProjectWorkspace(store.project(bot.id, task.projectId)).model)) } : {}) };
+  return { ...rest, approvalMode: approvalModeFor(rest), mainThreadId: botMainThread(bot.id), incognitoThreadIds: incognitoThreadIdsForBot(bot.id), temporaryThreadIds: temporaryThreadIdsForBot(bot.id), avatarUrl: rest.avatarUrl ?? null, ...(tasks ? { tasks: tasks.map((task) => wireTask(task, bot.modelSelection, awaiting, readProjectWorkspace(store.project(bot.id, task.projectId)).model)) } : {}) };
 };
 
 function previewSystemPrompt(bot: BotRecord) {
