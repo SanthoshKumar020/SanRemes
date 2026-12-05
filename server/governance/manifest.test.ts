@@ -16,6 +16,14 @@ describe("defaultManifest", () => {
       other: "ask",
     });
     expect(manifest.tools).toEqual({
+      coordinate_bots: "allow",
+      propose_profile: "allow",
+      propose_team_setup: "allow",
+      propose_bot_deletion: "allow",
+      create_bot: "allow",
+      skill_manage: "allow",
+      trigger: "allow",
+      delete_trigger: "allow",
       fill_login: "deny",
       request_sign_in: "deny",
       request_credential: "deny",

@@ -93,6 +93,8 @@ const VERBS: Record<string, { options: ParseArgsOptionsConfig; positionals: numb
   "threads list": { options: {}, positionals: 1 },
   "threads clear": { options: CAREFUL, positionals: 1 },
   "threads delete": { options: CAREFUL, positionals: MANY },
+  "threads archive": { options: { "dry-run": { type: "boolean" } }, positionals: MANY },
+  "threads unarchive": { options: { "dry-run": { type: "boolean" } }, positionals: MANY },
   "computers list": { options: {}, positionals: 0 },
   "computers start": { options: { "dry-run": { type: "boolean" } }, positionals: 1 },
   "computers sleep": { options: { "dry-run": { type: "boolean" } }, positionals: 1 },
@@ -157,7 +159,8 @@ export const HEADLESS_VERBS: ReadonlySet<string> = new Set(Object.keys(VERBS).ma
 /** Verbs that change something; control-sanremes refuses them on a discovered server. */
 export const MUTATING_VERBS: ReadonlySet<string> = new Set([
   "send", "send-channel", "run", "interrupt", "new-bot", "new-channel", "set-model", "edit", "team apply", "engine set", "token create", "token revoke",
-  "bots delete", "bots pause", "bots resume", "bots stop", "stop", "threads clear", "threads delete", "computers start", "computers sleep",
+  "bots delete", "bots pause", "bots resume", "bots stop", "stop", "threads clear", "threads delete", "threads archive", "threads unarchive",
+  "computers start", "computers sleep",
 ]);
 
 export type Flags = Record<string, string | boolean | string[] | undefined>;
@@ -169,7 +172,7 @@ export interface ParsedCommand {
 }
 
 const SUBCOMMANDS = new Map([["team", ["apply", "export"]], ["engine", ["set", "list"]], ["token", ["create", "list", "revoke"]],
-  ["threads", ["list", "clear", "delete"]], ["computers", ["list", "start", "sleep"]]]);
+  ["threads", ["list", "clear", "delete", "archive", "unarchive"]], ["computers", ["list", "start", "sleep"]]]);
 /** `bots` alone still lists them, as it always has. */
 const OPTIONAL_SUBCOMMANDS = new Map([["bots", ["list", "get", "delete", "pause", "resume", "stop"]]]);
 

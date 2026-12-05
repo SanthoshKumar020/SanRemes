@@ -27,12 +27,27 @@ export const DEFAULT_CLASS_VERDICTS: Record<GovernanceToolClass, GovernanceVerdi
 export const MAX_MANIFEST_TOOLS = 200;
 export const MAX_MANIFEST_LABELS = 200;
 
+/** First-party coordination and proposal tools, allowed by default: each surfaces its own confirmation (a proposal
+ * receipt with Undo, or the delegation gate for handoffs), and the other class has no in-flow grant, so leaving them
+ * at ask would card every handoff and proposal with no way to make it stop. Names are the resolved ones the gate
+ * sees: create_trigger and manage_trigger arrive as trigger, a manage_trigger delete as delete_trigger. */
+export const DEFAULT_TOOL_VERDICTS: Record<string, GovernanceVerdict> = {
+  coordinate_bots: "allow",
+  propose_profile: "allow",
+  propose_team_setup: "allow",
+  propose_bot_deletion: "allow",
+  create_bot: "allow",
+  skill_manage: "allow",
+  trigger: "allow",
+  delete_trigger: "allow",
+};
+
 export function defaultManifest(botId: string): ScopeManifest {
   return {
     botId,
     version: 1,
     classes: { ...DEFAULT_CLASS_VERDICTS },
-    tools: { fill_login: "deny", request_sign_in: "deny", request_credential: "deny" },
+    tools: { ...DEFAULT_TOOL_VERDICTS, fill_login: "deny", request_sign_in: "deny", request_credential: "deny" },
     updatedAt: new Date().toISOString(),
   };
 }

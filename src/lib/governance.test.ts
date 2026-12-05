@@ -29,4 +29,20 @@ describe("governance helpers", () => {
     expect(manifest.tools?.fill_login).toBe("deny");
     expect(manifest.version).toBe(1);
   });
+
+  it("allows the first-party coordination and proposal tools by default, like the server", () => {
+    const manifest = defaultScopeManifest("b1");
+    for (const tool of [
+      "coordinate_bots",
+      "propose_profile",
+      "propose_team_setup",
+      "propose_bot_deletion",
+      "create_bot",
+      "skill_manage",
+      "trigger",
+      "delete_trigger",
+    ]) {
+      expect(manifest.tools?.[tool], tool).toBe("allow");
+    }
+  });
 });

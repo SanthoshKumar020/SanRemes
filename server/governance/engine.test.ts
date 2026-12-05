@@ -56,7 +56,6 @@ describe("evaluateGate", () => {
 
   it("asks, instead of denying as unknown, for the agents catalog's coordination tools", () => {
     for (const tool of [
-      "coordinate_bots",
       "mcp__agents__coordinate_bots",
       "agents__coordinate_bots",
       "agents_coordinate_bots",
@@ -71,6 +70,30 @@ describe("evaluateGate", () => {
       expect(decision.verdict, tool).toBe("ask");
       expect(decision.rule, tool).not.toBe("governance.unknown-tool");
     }
+  });
+
+  it("allows the first-party coordination and proposal tools under the default manifest", () => {
+    for (const tool of [
+      "coordinate_bots",
+      "propose_profile",
+      "propose_team_setup",
+      "propose_bot_deletion",
+      "create_bot",
+      "skill_manage",
+      "trigger",
+      "delete_trigger",
+    ]) {
+      const decision = evaluateGate({ botId: "bot-1", tool, manifest: manifest() });
+      expect(decision.verdict, tool).toBe("allow");
+      expect(decision.rule, tool).toBe("governance.tool.allow");
+    }
+  });
+
+  it("lets a stored manifest still ask about a coordination tool the default allows", () => {
+    const stored = manifest({ tools: { coordinate_bots: "ask" } });
+    const decision = evaluateGate({ botId: "bot-1", tool: "coordinate_bots", manifest: stored });
+    expect(decision.verdict).toBe("ask");
+    expect(decision.rule).toBe("governance.tool.ask");
   });
 
   it("allows the agents catalog's read-only helpers under the default manifest", () => {

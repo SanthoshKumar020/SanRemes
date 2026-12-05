@@ -62,7 +62,9 @@ const VERDICT_RANK: Record<GovernanceVerdict, number> = { deny: 0, ask: 1, allow
 export const isMorePermissive = (from: GovernanceVerdict, to: GovernanceVerdict): boolean =>
   VERDICT_RANK[to] > VERDICT_RANK[from];
 
-/** A bot with no saved manifest starts asking first, except reads and network, which the server's defaults allow. */
+/** A bot with no saved manifest starts asking first, except reads and network, which the server's defaults allow.
+ * The named allows mirror the server's default manifest: first-party coordination and proposal tools surface their
+ * own confirmation, so the generic other-class ask would card every handoff and proposal with no way to stop it. */
 export function defaultScopeManifest(botId: string): ScopeManifest {
   return {
     botId,
@@ -77,7 +79,19 @@ export function defaultScopeManifest(botId: string): ScopeManifest {
       read: "allow",
       other: "ask",
     },
-    tools: { fill_login: "deny", request_sign_in: "deny", request_credential: "deny" },
+    tools: {
+      coordinate_bots: "allow",
+      propose_profile: "allow",
+      propose_team_setup: "allow",
+      propose_bot_deletion: "allow",
+      create_bot: "allow",
+      skill_manage: "allow",
+      trigger: "allow",
+      delete_trigger: "allow",
+      fill_login: "deny",
+      request_sign_in: "deny",
+      request_credential: "deny",
+    },
     updatedAt: new Date(0).toISOString(),
   };
 }

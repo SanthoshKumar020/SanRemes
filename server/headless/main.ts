@@ -66,10 +66,14 @@ sanremes bots stop (BOT… | --team NAME | --all) [--dry-run] [--yes]
   threads: `sanremes threads list BOT
 sanremes threads clear BOT [--dry-run] [--yes]          delete every conversation (the bot keeps one new, empty one)
 sanremes threads delete BOT THREAD… [--dry-run] [--yes]
+sanremes threads archive BOT THREAD… [--dry-run]       hide conversations from the sidebar; unarchive brings them back
+sanremes threads unarchive BOT THREAD… [--dry-run]
   A conversation that is working is kept: stop it first.`,
-  "threads list": "sanremes threads list BOT\n  A bot's conversations; * marks the one it has open.",
+  "threads list": "sanremes threads list BOT\n  A bot's conversations; * marks the one it has open, archived ones are marked.",
   "threads clear": "sanremes threads clear BOT [--dry-run] [--yes]\n  Delete all of a bot's conversations; it keeps one new, empty one. Prints the list and asks first.",
   "threads delete": "sanremes threads delete BOT THREAD… [--dry-run] [--yes]\n  Delete some of a bot's conversations, by id (threads list shows them). Prints the list and asks first.",
+  "threads archive": "sanremes threads archive BOT THREAD… [--dry-run]\n  Hide some of a bot's conversations from the sidebar, by id (threads list shows them). Reversible with threads unarchive.",
+  "threads unarchive": "sanremes threads unarchive BOT THREAD… [--dry-run]\n  Bring back conversations hidden with threads archive, by id (threads list shows them).",
   computers: `sanremes computers list                 where each bot works, and its cloud computer's state
 sanremes computers start BOT            create or wake a bot's cloud computer (the bot must be set to Cloud computer)
 sanremes computers sleep BOT            put it to sleep; it wakes when the bot needs it`,
@@ -172,6 +176,7 @@ const VERBS: Record<string, (ctx: VerbContext) => Promise<VerbOutcome>> = {
   login: loginVerb, logout: logoutVerb, whoami: whoamiVerb, use: useVerb, servers: serversVerb, status: statusVerb,
   "bots list": list, "bots get": botsVerb, "bots delete": botsVerb, "bots pause": botsVerb, "bots resume": botsVerb, "bots stop": botsVerb,
   stop: stopVerb, "threads list": threadsVerb, "threads clear": threadsVerb, "threads delete": threadsVerb,
+  "threads archive": threadsVerb, "threads unarchive": threadsVerb,
   "computers list": computersVerb, "computers start": computersVerb, "computers sleep": computersVerb,
 };
 
