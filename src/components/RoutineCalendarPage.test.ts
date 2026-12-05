@@ -19,9 +19,14 @@ vi.mock("./DesktopCapabilities", async (importOriginal) => ({
   useDesktopCapabilities: () => ({ capabilities: { host: {}, dictation: { available: false } }, ready: true }),
 }));
 vi.mock("@/lib/analytics", () => ({ track: vi.fn() }));
+vi.mock("@/lib/interface-mode", async (importOriginal) => ({
+  ...await importOriginal<typeof import("@/lib/interface-mode")>(),
+  usePowerMode: () => true,
+}));
 
 const { initialState } = await import("@/state/store");
 const { TriggersPage: RoutinesPage } = await import("./TriggersPage");
+const { RoutineEditor } = await import("./RoutineCalendarPage");
 
 const bot: Bot = {
   id: "runner", threadId: "execution", name: "Runner", title: "", description: "", color: "green",
@@ -76,5 +81,31 @@ describe("failures on the Automations page", () => {
     fixture.state = { ...initialState, bots: [bot], routines: [routine("broken", "Broken report")], routineRuns: [failed, { ...failed, id: "f0", scheduledFor: 50, createdAt: 50 }],
       routinesFocus: { section: "logs", runStatus: "problems", nonce: 1 } };
     expect(markupOf()).toContain("Needs you: It didn&#x27;t finish the last 2 times.");
+  });
+});
+
+describe("the routine editor's safety settings", () => {
+  const routine = (id: string, name: string, extra: { timeoutMinutes?: number; overlap?: "skip" | "queue" } = {}) => ({
+    id, name, prompt: `Write the ${name.toLowerCase()}.`, target: "bot" as const, botId: bot.id, runOn: "sanremes" as const, enabled: true,
+    schedule: { type: "daily" as const, time: "09:00", weekdays: [1, 2, 3, 4, 5] }, durationMinutes: 30, nextRunAt: Date.now() + 3_600_000, createdAt: 0, updatedAt: 0,
+    ...extra,
+  });
+  const editorMarkup = (candidate: ReturnType<typeof routine>) => {
+    function Capture() { return RoutineEditor({ routine: candidate, bots: [bot], onClose: vi.fn() }); }
+    return renderToStaticMarkup(createElement(Capture));
+  };
+  const selectedOption = (markup: string, label: string, value: string) =>
+    new RegExp(`<select[^>]*aria-label="${label}"[^>]*>[\\s\\S]*?<option value="${value}" selected`).test(markup);
+
+  it("shows the routine's own run limit and overlap choice", () => {
+    const markup = editorMarkup(routine("limited", "Limited digest", { timeoutMinutes: 45, overlap: "queue" }));
+    expect(selectedOption(markup, "Routine safety limit", "45")).toBe(true);
+    expect(selectedOption(markup, "If the previous run is still working", "queue")).toBe(true);
+  });
+
+  it("falls back to the default limit and skipping when the routine sets neither", () => {
+    const markup = editorMarkup(routine("plain", "Plain digest"));
+    expect(selectedOption(markup, "Routine safety limit", "")).toBe(true);
+    expect(selectedOption(markup, "If the previous run is still working", "skip")).toBe(true);
   });
 });

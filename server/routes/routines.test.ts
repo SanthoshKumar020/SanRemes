@@ -120,6 +120,14 @@ describe("the routine routes", () => {
     expect((await call("DELETE", "/api/routines/nope")).answer![1]).toBe(404);
   });
 
+  it("patches a routine's run limit and overlap choice", async () => {
+    const { manager, call } = setup();
+    const { answer } = await call("PATCH", "/api/routines/r1", { timeoutMinutes: 45, overlap: "queue" });
+    expect(answer![1]).toBe(200);
+    expect(answer![2].routine).toMatchObject({ id: "r1", timeoutMinutes: 45, overlap: "queue" });
+    expect(manager.update).toHaveBeenCalledWith("r1", { timeoutMinutes: 45, overlap: "queue" });
+  });
+
   it("marks runs seen and cancels one", async () => {
     const { call } = setup();
     expect((await call("POST", "/api/routine-runs/seen-all")).answer![1]).toBe(200);
