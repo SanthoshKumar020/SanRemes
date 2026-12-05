@@ -6,7 +6,9 @@ import { useEffect, useState } from "react";
 import type { RowDetail } from "../../../shared/skill-burger/run-view";
 import { cn } from "@/lib/cn";
 import { t } from "@/lib/i18n";
+import { randomUuid } from "@/lib/random-uuid";
 import { fetchBurgerRuns, keepBurgerFix, type BurgerRunRecord } from "@/lib/skill-burger";
+import { useStoreDispatch } from "@/state/store-select";
 
 const QUIET = "text-[11px] text-ink-tertiary";
 
@@ -53,6 +55,13 @@ const ago = (at: number) => {
 export function RunHistory({ name, botId, threadId, refreshKey }: { name: string; botId: string; threadId: string; refreshKey: string }) {
   const [runs, setRuns] = useState<BurgerRunRecord[] | null>(null);
   const [kept, setKept] = useState<"idle" | "saving" | "done" | "error">("idle");
+  const [resuming, setResuming] = useState<string | null>(null);
+  const dispatch = useStoreDispatch();
+  const resume = (run: BurgerRunRecord) => {
+    if (resuming) return;
+    setResuming(run.run);
+    dispatch({ type: "send", botId, text: t("skillBurger.run.resumeInterruptedSend", { run: run.run, name }), sendId: randomUuid(), threadId });
+  };
   useEffect(() => {
     let current = true;
     void fetchBurgerRuns(name).then((found) => { if (current) setRuns(found); });
@@ -87,9 +96,15 @@ export function RunHistory({ name, botId, threadId, refreshKey }: { name: string
             <li key={run.run} className="flex min-w-0 items-center gap-1.5">
               {run.status === "ok" ? <Check size={12} aria-hidden="true" className="shrink-0 text-success" /> : run.status === "failed" ? <XCircle size={12} aria-hidden="true" className="shrink-0 text-danger" /> : <span aria-hidden="true" className="size-3 shrink-0" />}
               <span className="min-w-0 flex-1 truncate">
-                {run.status === "ok" ? t("skillBurger.run.historyOk") : run.status === "failed" ? t("skillBurger.run.historyFailed", { step: run.failed?.label || run.failed?.step || "" }) : t("skillBurger.run.historyWaiting")}
+                {run.status === "ok" ? t("skillBurger.run.historyOk") : run.status === "failed" ? t("skillBurger.run.historyFailed", { step: run.failed?.label || run.failed?.step || "" }) : run.status === "interrupted" ? t("skillBurger.run.historyInterrupted") : t("skillBurger.run.historyWaiting")}
                 {run.defaults?.length ? <span className={QUIET}>{" · "}{t("skillBurger.run.historyReused", { names: run.defaults.join(", ") })}</span> : null}
               </span>
+              {run.status === "interrupted" && run.threadId === threadId && (
+                <button type="button" onClick={() => resume(run)} disabled={resuming === run.run}
+                  className="shrink-0 rounded-md px-1.5 py-0.5 text-[11px] font-medium text-accent-text outline-none hover:bg-ink/[0.04] focus-visible:ring-2 focus-visible:ring-accent/60 disabled:text-ink-tertiary">
+                  {t("skillBurger.run.resumeInterrupted")}
+                </button>
+              )}
               <span className={cn(QUIET, "shrink-0")}>{ago(run.at)}</span>
             </li>
           ))}

@@ -7,8 +7,9 @@ import { onCase, type Workflow } from "../../../shared/skill-burger/format";
 import { RUN_STEP_MARK, type RunMessage } from "../../../shared/skill-burger/layers";
 import { latestRun, runView } from "../../../shared/skill-burger/run-view";
 
-const fixture = vi.hoisted(() => ({ api: vi.fn() }));
+const fixture = vi.hoisted(() => ({ api: vi.fn(), dispatch: vi.fn() }));
 vi.mock("@/state/api", () => ({ api: (...args: unknown[]) => fixture.api(...args) }));
+vi.mock("@/state/store-select", () => ({ useStoreDispatch: () => fixture.dispatch }));
 
 const { SkillBurgerSlot } = await import("./SkillBurgerSlot");
 
@@ -44,6 +45,7 @@ const button = (text: string) => [...host.querySelectorAll("button")].find((node
 
 beforeEach(() => {
   fixture.api.mockReset();
+  fixture.dispatch.mockReset();
   fixture.api.mockImplementation(async (path: string) => (path.includes("?runner=") ? { workflow } : {}));
   host = document.createElement("div");
   document.body.append(host);
@@ -138,4 +140,23 @@ it("asks for a burger's inputs in one form, filled with the saved values, and ru
   await act(async () => host.querySelector<HTMLFormElement>("[data-burger-run-inputs]")!.requestSubmit());
   expect(ran).toEqual([{ site: "https://example.org" }]);
   expect(host.querySelector("[data-burger-run-inputs]")).toBeNull();
+});
+
+it("shows an interrupted run with a Resume button, only in the thread it ran in", async () => {
+  const runs = [
+    { run: "11111111-1111-4111-8111-111111111111", botId: "scout", threadId: "t1", at: Date.now(), status: "interrupted", steps: [] },
+    { run: "22222222-2222-4222-8222-222222222222", botId: "scout", threadId: "t2", at: Date.now(), status: "interrupted", steps: [] },
+  ];
+  fixture.api.mockImplementation(async (path: string) => (path.includes("?runner=") ? { workflow } : path.endsWith("/runs") ? { runs } : {}));
+  await render([ask, step("s1", "done"), step("d1", "done", { case: "support" }), step("c1", "done"), step("s2", "done")]);
+  await act(async () => { await Promise.resolve(); });
+  await act(async () => { await Promise.resolve(); });
+  expect(host.textContent).toContain("Interrupted mid-run");
+  expect([...host.querySelectorAll("button")].filter((node) => node.textContent === "Resume")).toHaveLength(1);
+  await act(async () => button("Resume")!.click());
+  expect(fixture.dispatch).toHaveBeenCalledWith(expect.objectContaining({
+    type: "send", botId: "scout", threadId: "t1",
+    text: "Resume the interrupted run 11111111-1111-4111-8111-111111111111 of “files-new-support-email” from where it stopped.",
+  }));
+  expect(fixture.dispatch.mock.calls[0]![0].sendId).toEqual(expect.any(String));
 });

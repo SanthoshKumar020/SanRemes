@@ -1,16 +1,19 @@
-import { mkdtempSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { createServer, type Server } from "node:http";
 import type { AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, expect, it } from "vitest";
 
-import { workflowSchema } from "../../shared/skill-burger/format.ts";
+import { workflowSchema, type Workflow } from "../../shared/skill-burger/format.ts";
 import { RUN_STEP_MARK } from "../../shared/skill-burger/layers.ts";
 import { runText } from "../drivers/agents-workflow-tool.ts";
 import { json, readBody } from "../harness/http.ts";
 import type { RequestAuth } from "../request-auth.ts";
 import { dispatchRoutes } from "../routes/table.ts";
+import { createRunHistory } from "./history.ts";
+import { RUN_STATE_TTL_MS } from "./run-state.ts";
+import type { RunState } from "./runner.ts";
 import { createSkillBurgerRuns, type BurgerTurn, type StepEvent } from "./runs.ts";
 import { saveWorkflowSkill } from "./store.ts";
 
@@ -19,7 +22,7 @@ afterEach(async () => {
   await Promise.all(servers.splice(0).map((server) => new Promise((done) => server.close(done))));
 });
 
-async function serve() {
+async function serve(seed?: (dir: string, workflow: Workflow, botId: string) => void) {
   const root = mkdtempSync(join(tmpdir(), "burger-runs-"));
   const bot = `run-burger-${Math.random().toString(36).slice(2, 10)}`;
   const events: StepEvent[] = [];
@@ -33,6 +36,7 @@ async function serve() {
     ],
   });
   saveWorkflowSkill({ workflow, origin: bot, botIds: [bot], root });
+  if (seed) seed(root, workflow, bot);
   const runs = createSkillBurgerRuns({
     dataDir: root, root,
     executors: () => ({
@@ -51,7 +55,7 @@ async function serve() {
   await new Promise<void>((ready) => server.listen(0, "127.0.0.1", ready));
   const base = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
   const post = async (path: string, body: unknown) => (await fetch(`${base}${path}`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) })).json() as Promise<Record<string, any>>;
-  return { post, events, calls, bot, actAs: (id: string) => { as = id; }, teamCloud: () => { mayEdit = false; } };
+  return { post, events, calls, bot, dir: root, actAs: (id: string) => { as = id; }, teamCloud: () => { mayEdit = false; } };
 }
 
 it("runs a bot's Skill Burger, hands its AI step back, and goes on once the bot resumes it", async () => {
@@ -92,4 +96,30 @@ it("runs a burger saved from one bot from any other bot, and on a Team Cloud a b
   expect(await h.post("/api/internal/skill-burgers/resume", { run: paused.run, response: "Fine." })).toMatchObject({ ok: true, status: "ok" });
   h.teamCloud();
   expect((await h.post("/api/internal/skill-burgers/edit", { name: "email-the-sheet", action: "set_when", step: "s3", when: { $step: "s1", op: "exists" } })).error).toMatch(/whoever saved it/);
+});
+
+it("recovers a run cut off mid-run as interrupted, resumes it from its next step, and leaves no checkpoint once it finishes", async () => {
+  const run = "11111111-1111-4111-8111-111111111111";
+  const stale = "33333333-3333-4333-8333-333333333333";
+  const file = (h: { dir: string }, id = run) => join(h.dir, "skill-burger-runs", `${id}.json`);
+  const h = await serve((dir, workflow, botId) => {
+    const state: RunState = {
+      id: run, name: "email-the-sheet", botId, threadId: "t1", sha256: "x", workflow, args: { to: "a@example.com" },
+      results: { s1: { state: "done", output: { rows: [[1]] } } }, status: "running", createdAt: Date.now(),
+    };
+    mkdirSync(join(dir, "skill-burger-runs"), { recursive: true });
+    writeFileSync(join(dir, "skill-burger-runs", `${run}.json`), JSON.stringify(state));
+    writeFileSync(join(dir, "skill-burger-runs", `${stale}.json`), JSON.stringify({ ...state, id: stale, createdAt: Date.now() - RUN_STATE_TTL_MS - 1_000 }));
+  });
+  expect(JSON.parse(readFileSync(file(h), "utf8")).status).toBe("interrupted");
+  expect(existsSync(file(h, stale))).toBe(false);
+  expect(createRunHistory(join(h.dir, "skill-burger-runs")).list("email-the-sheet")).toMatchObject([{ run, status: "interrupted" }]);
+  const paused = await h.post("/api/internal/skill-burgers/resume", { run, response: "" });
+  expect(paused).toMatchObject({ ok: true, status: "needs_input", requiresInput: { type: "ai_step", step: "s2" } });
+  expect(JSON.parse(readFileSync(file(h), "utf8")).status).toBe("paused");
+  expect(h.calls).toEqual([]);
+  const done = await h.post("/api/internal/skill-burgers/resume", { run, response: "One row." });
+  expect(done).toMatchObject({ ok: true, status: "ok" });
+  expect(h.calls).toEqual(['GMAIL_SEND_EMAIL {"to":"a@example.com","body":"One row."}']);
+  expect(existsSync(file(h))).toBe(false);
 });

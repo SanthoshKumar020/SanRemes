@@ -1,6 +1,7 @@
 // Paused Skill Burger runs, one small file each, found by the run's id. Security invariant: a resume is taken once (the
 // file is moved aside before the run goes on, so two resumes of one pause never both run its side effects), only by the
-// bot that started it, and only within a day.
+// bot that started it, and only within a day. A checkpoint of a run still going is never taken: its run owns it until it
+// pauses, fails, finishes, or the server restarts and recovery marks it interrupted.
 import { mkdirSync, readFileSync, readdirSync, renameSync, rmSync, statSync } from "node:fs";
 import { join } from "node:path";
 
@@ -48,14 +49,15 @@ export function createRunStates(dir: string, now: () => number = Date.now) {
       }
       return newest;
     },
-    /** The paused run, taken so nobody else can resume it; null when it is gone, too old, or another bot's. */
+    /** The paused run, taken so nobody else can resume it; null when it is gone, too old, another bot's, or a checkpoint
+     * of a run still going. */
     take(id: string, botId: string): RunState | null {
       if (!ID.test(id)) return null;
       const read = (path: string): RunState | null => {
         try { return JSON.parse(readFileSync(path, "utf8")) as RunState; } catch { return null; }
       };
       const seen = read(file(id));
-      if (!seen || seen.botId !== botId || now() - seen.createdAt > RUN_STATE_TTL_MS) return null;
+      if (!seen || seen.botId !== botId || seen.status === "running" || now() - seen.createdAt > RUN_STATE_TTL_MS) return null;
       const taken = `${file(id)}.taken-${now()}`;
       try {
         renameSync(file(id), taken);
@@ -67,6 +69,24 @@ export function createRunStates(dir: string, now: () => number = Date.now) {
       } finally {
         rmSync(taken, { force: true });
       }
+    },
+    /** Every saved run, newest first: recovery reads it at startup. */
+    list(): RunState[] {
+      const out: RunState[] = [];
+      try {
+        for (const name of readdirSync(dir)) {
+          if (!name.endsWith(".json") || name === "history.json") continue;
+          try { out.push(JSON.parse(readFileSync(join(dir, name), "utf8")) as RunState); } catch { /* Not a run's file. */ }
+        }
+      } catch {
+        // Nothing saved yet.
+      }
+      return out.sort((a, b) => b.createdAt - a.createdAt);
+    },
+    /** A finished run's file, if any: a run that ended leaves nothing to resume. */
+    discard(id: string): void {
+      if (!ID.test(id)) return;
+      rmSync(file(id), { force: true });
     },
   };
 }

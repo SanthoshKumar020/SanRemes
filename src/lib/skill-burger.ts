@@ -114,7 +114,7 @@ export interface BurgerRunRecord {
   botId: string;
   threadId: string;
   at: number;
-  status: "ok" | "failed" | "waiting" | "cancelled";
+  status: "ok" | "failed" | "waiting" | "cancelled" | "interrupted";
   steps: Array<{ id: string; label: string; state: string }>;
   failed?: { step: string; label: string; error: string };
   defaults?: string[];

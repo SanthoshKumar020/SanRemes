@@ -47,8 +47,12 @@ export interface RunState {
   workflow: Workflow;
   args: Record<string, unknown>;
   results: Record<string, StepResult>;
-  /** The step the bot was handed, and where the run goes on from. */
-  waiting: { step: string; type: HandedType };
+  /** What the run is waiting on, if anything: "paused" on the bot, "failed" on a step that failed, "running" on nothing
+   * yet (a checkpoint of progress so far), "interrupted" on the server dying mid-run. */
+  status?: "running" | "paused" | "failed" | "interrupted";
+  /** The step the bot was handed, and where the run goes on from. Absent on a checkpoint: the run goes on from the
+   * first step with no result. */
+  waiting?: { step: string; type: HandedType };
   /** A delegate step under way: who does each part, the hand-offs out, the replies so far. */
   delegation?: DelegationState & { step: string };
   createdAt: number;
@@ -226,7 +230,7 @@ export async function runFrom(state: Omit<RunState, "waiting" | "createdAt"> & {
     if (type !== "teammates" && type !== "review") results[step.id] = { state: "handed", ...(missing ? { case: missing.case, output: { case: missing.case } } : {}) };
     if (type !== "missing_case") deps.events.started(id, name, step);
     const { delegation: _old, ...rest } = state as typeof state & { delegation?: unknown };
-    deps.save({ ...rest, results, waiting: { step: step.id, type }, ...(extra.delegation ? { delegation: extra.delegation } : {}), createdAt: now() });
+    deps.save({ ...rest, results, status: "paused", waiting: { step: step.id, type }, ...(extra.delegation ? { delegation: extra.delegation } : {}), createdAt: now() });
     const input = step.kind === "ai" || step.kind === "decide" ? step.input : undefined;
     const value = extra.input ?? (input ? resolve(input, args, results) : undefined);
     return envelope({
@@ -239,10 +243,17 @@ export async function runFrom(state: Omit<RunState, "waiting" | "createdAt"> & {
       },
     });
   };
+  /** A step cut off mid-execution may have partly run; resume runs it again, so side-effecting steps should be idempotent
+   * where it matters. */
+  const checkpoint = () => {
+    const { delegation: _old, ...rest } = state as typeof state & { delegation?: unknown };
+    deps.save({ ...rest, results, status: "running", createdAt: now() });
+  };
+
   /** A failed step stops the run, and the run can go on from it once the bot has fixed the cause. Nothing is retried by itself. */
   const fail = (step: WorkflowStep, type: NonNullable<RunEnvelope["error"]>["type"], message: string, detail?: StepDetail): RunEnvelope => {
     end(step, { state: "failed", error: message, ...(detail ? { detail } : {}) });
-    deps.save({ ...state, results, waiting: { step: step.id, type: "failed" }, createdAt: now() });
+    deps.save({ ...state, results, status: "failed", waiting: { step: step.id, type: "failed" }, createdAt: now() });
     return envelope({ ok: false, error: { type, message: type === "timeout" ? message : `"${step.label}" failed: ${message}`, step: step.id, resumeToken: id } });
   };
 
@@ -266,9 +277,14 @@ export async function runFrom(state: Omit<RunState, "waiting" | "createdAt"> & {
   for (let index = state.from; index < workflow.steps.length; index += 1) {
     const step = workflow.steps[index]!;
     if (deps.signal?.aborted) return envelope({ status: "cancelled" });
-    if (now() - started > RUN_TIMEOUT_MS) return envelope({ ok: false, error: { type: "timeout", message: "The run went past its time limit.", step: step.id } });
+    if (now() - started > RUN_TIMEOUT_MS) {
+      results[step.id] = { state: "failed", error: "The run went past its time limit." };
+      deps.save({ ...state, results, status: "failed", waiting: { step: step.id, type: "failed" }, createdAt: now() });
+      return envelope({ ok: false, error: { type: "timeout", message: "The run went past its time limit.", step: step.id, resumeToken: id } });
+    }
     if (step.when && !holds(step.when, results)) {
       end(step, { state: caseOf(step) ? "not_taken" : "skipped" });
+      checkpoint();
       continue;
     }
     if (step.kind === "decide") {
@@ -276,6 +292,7 @@ export async function runFrom(state: Omit<RunState, "waiting" | "createdAt"> & {
       if (!ruled) return hand(step, "decide");
       deps.events.started(id, name, step);
       end(step, { state: "done", case: ruled, output: { case: ruled } });
+      checkpoint();
       const missing = takeCase(workflow, index, ruled);
       if (missing) return hand(step, "missing_case", { decide: step.id, case: ruled });
       continue;
@@ -297,6 +314,7 @@ export async function runFrom(state: Omit<RunState, "waiting" | "createdAt"> & {
       return hand(step, "check", undefined, { prompt: `Check this step's result against: "${check.says}". Resume with "pass", or "fail: <why>".`, input: asText(output) });
     }
     end(step, { state: "done", output, ...(check?.rule ? { detail: { check: { passed: true, says: check.says } } } : {}) });
+    checkpoint();
   }
   const last = [...workflow.steps].reverse().find((step) => results[step.id]?.state === "done" && results[step.id]?.output !== undefined);
   return envelope({ status: "ok", ...(last ? { output: results[last.id]!.output } : {}) });
@@ -362,12 +380,16 @@ const refused = (state: RunState, message: string, step?: string): RunEnvelope =
  * be one of its cases. */
 export async function resumeRun(state: RunState, response: string, deps: RunDeps): Promise<RunEnvelope> {
   const { workflow, results, waiting } = state;
+  const goOn = (from: number) => runFrom({ ...state, results, from }, deps);
+  if (!waiting) {
+    const from = workflow.steps.findIndex((step) => !results[step.id]);
+    return goOn(from === -1 ? workflow.steps.length : from);
+  }
   const index = workflow.steps.findIndex((step) => step.id === waiting.step);
   const step = workflow.steps[index];
   if (!step) return refused(state, "This run's saved steps changed; start it again.");
-  const goOn = (from: number) => runFrom({ ...state, results, from }, deps);
   const ask = (type: HandedType, prompt: string, extra: Partial<RunState> = {}, input?: string): RunEnvelope => {
-    deps.save({ ...state, results, ...extra, waiting: { step: step.id, type }, createdAt: Date.now() });
+    deps.save({ ...state, results, ...extra, status: "paused", waiting: { step: step.id, type }, createdAt: Date.now() });
     return { protocolVersion: 1, ok: true, status: "needs_input", run: state.id, steps: [], requiresInput: { type, step: step.id, label: step.label, prompt, resumeToken: state.id, ...(input ? { input: clip(redactSecretsInText(input), HANDED_INPUT_MAX) } : {}) } };
   };
   if (waiting.type === "failed") {
@@ -384,7 +406,7 @@ export async function resumeRun(state: RunState, response: string, deps: RunDeps
     const why = verdict.replace(/^fail[:\s-]*/i, "").slice(0, ERROR_MAX) || "it didn't meet its check";
     results[step.id] = { state: "failed", error: why, detail: { check: { passed: false, says: checkRule(step)?.says ?? "", why } } };
     deps.events.ended(state.id, state.name, step, results[step.id]!);
-    deps.save({ ...state, results, waiting: { step: step.id, type: "failed" }, createdAt: Date.now() });
+    deps.save({ ...state, results, status: "failed", waiting: { step: step.id, type: "failed" }, createdAt: Date.now() });
     return { protocolVersion: 1, ok: false, run: state.id, steps: [], error: { type: "step_failed", message: `"${step.label}" didn't pass its check: ${why}`, step: step.id, resumeToken: state.id } };
   }
   if (step.kind === "delegate" && (waiting.type === "teammates" || waiting.type === "review" || waiting.type === "missing_bot")) {
@@ -428,7 +450,7 @@ export async function resumeRun(state: RunState, response: string, deps: RunDeps
     if (!sent.ok) {
       results[step.id] = { state: "failed", error: clip(sent.error, ERROR_MAX) };
       deps.events.ended(state.id, state.name, step, results[step.id]!);
-      deps.save({ ...state, results, waiting: { step: step.id, type: "failed" }, createdAt: Date.now() });
+      deps.save({ ...state, results, status: "failed", waiting: { step: step.id, type: "failed" }, createdAt: Date.now() });
       return { protocolVersion: 1, ok: false, run: state.id, steps: [], error: { type: "step_failed", message: `"${step.label}" couldn't send the work back: ${clip(sent.error, ERROR_MAX)}`, step: step.id, resumeToken: state.id } };
     }
     const next = { ...delegation, round: delegation.round + 1, requests: sent.requests };
@@ -446,7 +468,7 @@ export async function resumeRun(state: RunState, response: string, deps: RunDeps
     deps.events.ended(state.id, state.name, step, results[step.id]!);
     if (takeCase(workflow, index, chosen)) {
       results[step.id] = { state: "handed", case: chosen, output: { case: chosen } };
-      deps.save({ ...state, results, waiting: { step: step.id, type: "missing_case" }, createdAt: Date.now() });
+      deps.save({ ...state, results, status: "paused", waiting: { step: step.id, type: "missing_case" }, createdAt: Date.now() });
       return {
         protocolVersion: 1, ok: true, status: "needs_input", run: state.id, steps: [],
         requiresInput: { type: "missing_case", step: step.id, label: step.label, prompt: handedPrompt(step, "missing_case", { decide: step.id, case: chosen }), resumeToken: state.id },

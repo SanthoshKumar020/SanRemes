@@ -10,7 +10,7 @@ import { PASS, type RouteHandler } from "../routes/table.ts";
 import { applyEdit, editSchema, editUndo } from "./edit.ts";
 import { createExecutors, type ExecutorContext } from "./executors.ts";
 import { createRunHistory } from "./history.ts";
-import { createRunStates } from "./run-state.ts";
+import { createRunStates, RUN_STATE_TTL_MS } from "./run-state.ts";
 import { resumeRun, startRun, type RunDeps, type RunEnvelope, type StepExecutors, type StepResult } from "./runner.ts";
 import { findWorkflowSkill, replaceWorkflowSkill } from "./store.ts";
 import { burgerTurn, type BurgerHostDeps, type CallingTurn } from "./turn-host.ts";
@@ -78,6 +78,13 @@ function stepEvents(turn: BurgerTurn, open: Map<string, Set<string>>): RunDeps["
 export function createSkillBurgerRuns(deps: { dataDir: string; root?: string; host?: BurgerHostDeps; executors?: (turn: BurgerTurn) => StepExecutors }) {
   const states = createRunStates(join(deps.dataDir, "skill-burger-runs"));
   const history = createRunHistory(join(deps.dataDir, "skill-burger-runs"));
+  // At startup no run is going, so a checkpoint that still says "running" is a run the server died on.
+  for (const found of states.list()) {
+    if (found.status !== "running") continue;
+    if (Date.now() - found.createdAt > RUN_STATE_TTL_MS) { states.discard(found.id); continue; }
+    states.save({ ...found, status: "interrupted" });
+    history.recordInterrupted({ name: found.name, botId: found.botId, threadId: found.threadId }, found);
+  }
   const open = new Map<string, Set<string>>();
   const runDeps = (turn: BurgerTurn): RunDeps => ({
     exec: deps.executors?.(turn) ?? createExecutors({ botId: turn.botId, cwd: turn.cwd, internal: turn.internal, ...(turn.connected ? { connected: turn.connected } : {}) }),
@@ -86,6 +93,7 @@ export function createSkillBurgerRuns(deps: { dataDir: string; root?: string; ho
   });
   const finished = (turn: BurgerTurn, name: string | undefined, envelope: RunEnvelope) => {
     if (envelope.status !== "needs_input") open.delete(envelope.run);
+    if (envelope.status === "ok" || envelope.status === "cancelled") states.discard(envelope.run);
     if (name) history.record({ name, botId: turn.botId, threadId: turn.threadId }, envelope);
     return envelope;
   };
@@ -105,7 +113,7 @@ export function createSkillBurgerRuns(deps: { dataDir: string; root?: string; ho
       const parsed = resumeBody.safeParse(body);
       if (!parsed.success) return json(res, 400, { error: "Resume needs the run's token and your response." });
       const state = states.take(parsed.data.run, turn.botId);
-      if (!state) return json(res, 404, { error: "That run can't be resumed: it finished, was resumed already, or is more than a day old." });
+      if (!state) return json(res, 404, { error: "That run can't be resumed: it finished, was resumed already, is still going, or is more than a day old." });
       return json(res, 200, finished(turn, state.name, await resumeRun({ ...state, threadId: turn.threadId }, parsed.data.response, runDeps(turn))));
     }
     if (path === UNDO_PATH) {

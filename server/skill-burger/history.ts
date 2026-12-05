@@ -6,7 +6,7 @@ import { join } from "node:path";
 
 import { writeFileAtomic } from "../atomic.ts";
 import { RUN_STATE_TTL_MS } from "./run-state.ts";
-import type { RunEnvelope } from "./runner.ts";
+import type { RunEnvelope, RunState } from "./runner.ts";
 
 export const RUNS_KEPT = 12;
 const NAMES_KEPT = 200;
@@ -18,7 +18,7 @@ export interface RunRecord {
   threadId: string;
   startedAt: number;
   at: number;
-  status: "ok" | "failed" | "waiting" | "cancelled";
+  status: "ok" | "failed" | "waiting" | "cancelled" | "interrupted";
   steps: Array<{ id: string; label: string; state: string }>;
   /** The step a failed run stopped at, and why. */
   failed?: { step: string; label: string; error: string };
@@ -72,11 +72,32 @@ export function createRunHistory(dir: string, now: () => number = Date.now) {
         // A run never fails because its history couldn't be written.
       }
     },
+    /** A run the server found cut off mid-run at startup: it shows as interrupted, with the steps it had done, until the
+     * bot resumes it or a day passes. */
+    recordInterrupted(context: { name: string; botId: string; threadId: string }, state: RunState): void {
+      try {
+        const ledger = read();
+        const runs = ledger[context.name] ?? [];
+        const before = runs.find((one) => one.run === state.id);
+        if (before?.status === "interrupted") return;
+        const record: RunRecord = {
+          run: state.id, name: context.name, botId: context.botId, threadId: context.threadId,
+          startedAt: before?.startedAt ?? now(), at: now(), status: "interrupted",
+          steps: state.workflow.steps.map((step) => ({ id: step.id, label: step.label, state: state.results[step.id]?.state ?? "waiting" })),
+          ...(before?.defaults ? { defaults: before.defaults } : {}),
+          ...(before?.fixedBy ? { fixedBy: before.fixedBy } : {}),
+        };
+        ledger[context.name] = [record, ...runs.filter((one) => one.run !== state.id)].slice(0, RUNS_KEPT);
+        write(ledger);
+      } catch {
+        // A run never fails because its history couldn't be written.
+      }
+    },
     /** The burger's recent runs, newest first, by the bots in `botIds` (every bot when absent). */
     list(name: string, botIds?: ReadonlySet<string>): RunRecord[] {
       // A run still waiting after its pause can no longer be resumed (a day) never finished: it shows as stopped.
       return (read()[name] ?? []).filter((one) => !botIds || botIds.has(one.botId))
-        .map((one) => (one.status === "waiting" && now() - one.at > RUN_STATE_TTL_MS ? { ...one, status: "cancelled" as const } : one));
+        .map((one) => ((one.status === "waiting" || one.status === "interrupted") && now() - one.at > RUN_STATE_TTL_MS ? { ...one, status: "cancelled" as const } : one));
     },
   };
 }

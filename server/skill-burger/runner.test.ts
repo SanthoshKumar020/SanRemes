@@ -190,3 +190,67 @@ it("fills args from defaults and the request, and passes them to commands only t
   expect(argEnv({ to: "b", n: 3 })).toEqual({ SANREMES_ARG_TO: "b", SANREMES_ARG_N: "3" });
   expect(resolve({ a: [{ $arg: "to" }, { $step: "s1", path: "x.0" }] }, { to: "b" }, { s1: { state: "done", output: { x: ["y"] } } })).toEqual({ a: ["b", "y"] });
 });
+
+describe("checkpoints", () => {
+  const three = () => wf([
+    app("s1", "GMAIL_FETCH_EMAILS", {}),
+    app("s2", "LINEAR_CREATE_ISSUE", {}),
+    app("s3", "SLACK_SEND_MESSAGE", {}),
+  ]);
+  const checkpoint = (results: Record<string, RunState["results"][string]>): RunState => ({
+    id: "11111111-1111-4111-8111-111111111111", name: "test-burger", botId: "bot-1", threadId: "t1", sha256: "x",
+    workflow: three(), args: {}, results, status: "interrupted", createdAt: 1_000,
+  });
+
+  it("saves after every step that completes, with no waiting, while the run is going", async () => {
+    const h = harness();
+    const done = await h.start(three());
+    expect(done).toMatchObject({ ok: true, status: "ok" });
+    expect(h.saved.map((save) => [save.status, Object.keys(save.results)])).toEqual([
+      ["running", ["s1"]],
+      ["running", ["s1", "s2"]],
+      ["running", ["s1", "s2", "s3"]],
+    ]);
+    expect(h.saved.every((save) => save.waiting === undefined)).toBe(true);
+  });
+
+  it("resumes an interrupted checkpoint from the first step with no result, without re-running done steps", async () => {
+    const h = harness();
+    const done = await resumeRun(checkpoint({ s1: { state: "done", output: {} } }), "", h.deps);
+    expect(done).toMatchObject({ ok: true, status: "ok" });
+    expect(h.calls.map((call) => (call.input as { tool: string }).tool)).toEqual(["LINEAR_CREATE_ISSUE", "SLACK_SEND_MESSAGE"]);
+    expect(done.steps.map((step) => [step.id, step.state])).toEqual([["s1", "done"], ["s2", "done"], ["s3", "done"]]);
+  });
+
+  it("finishes at once when every step in the checkpoint already ran", async () => {
+    const h = harness();
+    const done = await resumeRun(checkpoint({ s1: { state: "done", output: {} }, s2: { state: "done", output: {} }, s3: { state: "done", output: {} } }), "", h.deps);
+    expect(done).toMatchObject({ ok: true, status: "ok" });
+    expect(h.calls).toEqual([]);
+  });
+
+  it("saves a run that pauses for the bot as paused, with the step it is waiting on", async () => {
+    const h = harness({ app: async (input) => { h.calls.push({ kind: "app", input }); return { ok: true, output: { subject: "Can I buy 10 seats?" } }; } });
+    const paused = await h.start(wf([
+      app("s1", "GMAIL_FETCH_EMAILS", {}),
+      { id: "d1", kind: "decide", label: "Kind", cases: ["support", "sales"], prompt: "Which?" },
+      app("s2", "SLACK_SEND_MESSAGE", {}),
+    ]));
+    expect(paused.requiresInput).toMatchObject({ type: "decide", step: "d1" });
+    expect(h.saved.at(-1)).toMatchObject({ status: "paused", waiting: { step: "d1", type: "decide" } });
+  });
+
+  it("saves a run past its time limit as failed, with a token to resume it", async () => {
+    vi.useFakeTimers();
+    try {
+      const slow = harness({ shell: (input) => new Promise((done) => input.signal.addEventListener("abort", () => done({ ok: false, error: "killed" }))) });
+      const running = slow.start(wf([{ id: "s1", kind: "shell", label: "Slow", run: "sleep 999", timeoutMs: 2_000 }]));
+      await vi.advanceTimersByTimeAsync(2_001);
+      const result = await running;
+      expect(result).toMatchObject({ ok: false, error: { type: "timeout", step: "s1", resumeToken: result.run } });
+      expect(slow.saved.at(-1)).toMatchObject({ status: "failed", waiting: { step: "s1", type: "failed" } });
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+});
