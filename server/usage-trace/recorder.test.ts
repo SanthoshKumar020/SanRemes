@@ -237,6 +237,17 @@ describe("trace recorder", () => {
     expect(live.spans.find((span) => span.kind === "step")).toMatchObject({ running: true, tokens: { input: 800, output: 60, cachedInput: 700, reasoning: 20 } });
   });
 
+  it("takes an Ollama turn's running total into one step, where a per-call engine would split it", () => {
+    const recorder = createTraceRecorder({ dataDir: dataDir(), now: () => T0 + 3_000 });
+    recorder.observe(started("ollama", "t1", 0, "ollama"));
+    recorder.observe(usage("ollama", "t1", 500, { itemId: "msg_1", input: 1_000, output: 100, cachedInput: 200, reasoning: 30 }, "ollama"));
+    recorder.observe(usage("ollama", "t1", 1_500, { itemId: "msg_2", input: 1_800, output: 160, cachedInput: 900, reasoning: 50 }, "ollama"));
+    const live = recorder.liveTurns().find((turn) => turn.turnId === "t1")!;
+    const steps = live.spans.filter((span) => span.kind === "step");
+    expect(steps).toHaveLength(1);
+    expect(steps[0]).toMatchObject({ running: true, tokens: { input: 1800, output: 160, cachedInput: 900, reasoning: 50 } });
+  });
+
   it("records 2,000 tool calls in one turn without holding up the event loop", async () => {
     const dir = dataDir();
     const recorder = createTraceRecorder({ dataDir: dir });

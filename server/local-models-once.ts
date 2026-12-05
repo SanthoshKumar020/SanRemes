@@ -6,6 +6,7 @@
 // Settings list what they always did, and an id runs whether or not a list shows it.
 import { INJECT_SEP, localHost } from "./drivers/local-inject.ts";
 import { pickedName } from "./drivers/ollama-context.ts";
+import { OllamaDriver } from "./drivers/ollama-driver.ts";
 import { OpenAICompatDriver } from "./drivers/openai-compat.ts";
 
 /** The engines whose lists carry local models only as a second route to them. */
@@ -45,21 +46,22 @@ export interface DirectLocal {
   names: Map<string, string>;
 }
 
-/** The server+model pairs an Other (OpenAI-compatible) engine on this computer offers now: its saved model and its list,
- * which for Ollama is everything the server holds. `offered(instanceId)` gives the models a bot could open a thread on
- * there (ready, allowed by the organization and by this server), or null when none: a blocked or unavailable Other
- * engine never takes a model away from Claude and Codex. */
+/** The server+model pairs a local engine offers now: an Other (OpenAI-compatible) engine or a first-class Ollama
+ * instance on this computer, its saved model and its list, which for Ollama is everything the server holds.
+ * `offered(instanceId)` gives the models a bot could open a thread on there (ready, allowed by the organization
+ * and by this server), or null when none: a blocked or unavailable local engine never takes a model away from
+ * Claude and Codex. */
 export function directLocalModels(
   configs: Readonly<Record<string, DirectLocalEngine>>,
   offered: (instanceId: string, models: readonly string[]) => { name: string; models: readonly string[] } | null,
 ): DirectLocal {
   const direct: DirectLocal = { models: new Set(), names: new Map() };
   for (const [instanceId, entry] of Object.entries(configs)) {
-    if (entry.driver !== "openai-compat" || entry.enabled === false || entry.hidden === true) continue;
+    if ((entry.driver !== "openai-compat" && entry.driver !== "ollama") || entry.enabled === false || entry.hidden === true) continue;
     let config: { url: string; model?: string };
     try {
       // As the engine reads it: the saved address, else the one the server was started with.
-      config = OpenAICompatDriver.decodeConfig(entry.config);
+      config = entry.driver === "ollama" ? OllamaDriver.decodeConfig(entry.config) : OpenAICompatDriver.decodeConfig(entry.config);
     } catch {
       continue;
     }

@@ -56,7 +56,7 @@ export function serverIconPreset(url: string): ProviderIconPreset | undefined {
   return SERVER_MARKS.find(([pattern]) => pattern.test(host))?.[1];
 }
 
-const servesOllama = (entry: InstanceConfig | undefined) => entry?.driver === "openai-compat" && isOllamaServer(entry.config);
+const servesOllama = (entry: InstanceConfig | undefined) => (entry?.driver === "openai-compat" || entry?.driver === "ollama") && isOllamaServer(entry.config);
 
 /** The mark an instance shows everywhere the instance list goes: a stored icon (set before v0.1.102) wins; an
  * OpenAI-compatible server otherwise shows the mark of whoever runs it; anything else keeps its driver's mark. */

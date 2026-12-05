@@ -921,3 +921,69 @@ export async function diffWorkingTree(botId: string, cwd: string, fromHash: stri
     return null;
   }
 }
+
+export interface CheckpointEntry {
+  hash: string;
+  label: string;
+  at: number;
+}
+
+const CHECKPOINT_LIST_LIMIT = 20;
+
+/** The folder's snapshots, newest first: the newest commit and any turn still holding one. Never throws. */
+export async function listCheckpoints(botId: string, cwd: string): Promise<CheckpointEntry[]> {
+  if (!(await gitAvailable())) return [];
+  const folder = usableFolder(botId, cwd);
+  if (folder === null || !existsSync(join(folder.shadow, ".git", "HEAD"))) return [];
+  try {
+    yieldCollection(folder.shadow);
+    const env = gitEnv(folder.shadow, folder.worktree);
+    const out = await serialize(folder.shadow, () => runGit(["log", "--format=%H%x09%s%x09%cI%x09%P", "--all"], folder.worktree, env));
+    const entries: CheckpointEntry[] = [];
+    for (const line of out.split("\n")) {
+      if (entries.length >= CHECKPOINT_LIST_LIMIT) break;
+      const parts = line.split("\t");
+      if (parts.length < 4) continue;
+      const hash = parts[0]!;
+      const parents = parts.at(-1) ?? "";
+      if (parents.trim() === "") continue;
+      const at = Date.parse(parts.at(-2) ?? "");
+      entries.push({ hash, label: parts.slice(1, -2).join("\t"), at: Number.isNaN(at) ? 0 : at });
+    }
+    return entries;
+  } catch {
+    return [];
+  }
+}
+
+/** Restores the worktree's tracked files to a snapshot: files the snapshot knew return to its contents, files added
+ * after it stay where they are, and nothing the snapshot never knew is deleted. HEAD stays on the newest snapshot, so
+ * the next snapshot records the restored state. Never throws. */
+export async function restoreCheckpoint(botId: string, cwd: string, hash: string, signal?: AbortSignal): Promise<boolean> {
+  if (signal?.aborted || !COMMIT_HASH.test(hash)) return false;
+  if (!(await gitAvailable())) return false;
+  const folder = usableFolder(botId, cwd);
+  if (folder === null) return false;
+  const { worktree, shadow } = folder;
+  try {
+    yieldCollection(shadow);
+    const env = gitEnv(shadow, worktree);
+    const run = serialize(shadow, async () => {
+      try {
+        const found = await runGit(["log", "-1", "--format=%H%x09%P", hash], worktree, env, signal);
+        const [foundHash, parents] = found.trim().split("\t");
+        if (foundHash !== hash || !parents?.trim()) return false;
+        await runGit(["checkout", hash, "--", "."], worktree, env, signal);
+        return true;
+      } catch (e) {
+        dropIndexLock(env);
+        throw e;
+      }
+    });
+    releaseCollection(shadow);
+    return await run;
+  } catch (e) {
+    if (e instanceof GitTimeoutError && !signal?.aborted) disableFolder(shadow, botId, worktree, e.message);
+    return false;
+  }
+}

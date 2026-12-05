@@ -97,6 +97,7 @@ describe("an instance's mark", () => {
   it("is Ollama's mark for a server on Ollama's port or added as Ollama", () => {
     expect(instanceIcon(server("http://127.0.0.1:11434/v1"))).toEqual({ icon: { kind: "preset", preset: "ollama" } });
     expect(instanceIcon({ driver: "openai-compat", config: { url: "http://gpu-box.local:8080/v1", catalog: "ollama" } })).toEqual({ icon: { kind: "preset", preset: "ollama" } });
+    expect(instanceIcon({ driver: "ollama", config: { url: "http://127.0.0.1:11434", catalog: "ollama" } })).toEqual({ icon: { kind: "preset", preset: "ollama" } });
   });
 
   it("keeps a stored icon, preset or custom, over the server's", () => {

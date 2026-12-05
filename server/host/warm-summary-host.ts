@@ -33,8 +33,9 @@ export const NATIVE_AHEAD_MARGIN = 27_000;
 export const COMPACTION_STARTED_LINE = "context compaction started (auto)";
 /** Kept word for word after a summary: the person's last two messages and everything since. */
 export const KEPT_EXCHANGES = 2;
-/** SanRemes's fold runs while idle once a conversation is this close to where the next turn would fold it. */
-export const HARNESS_IDLE_FRACTION = 0.85;
+/** SanRemes's fold runs while idle at the same point the next turn would fold it: the proactive point is
+ * already early, so idle work gains nothing by folding sooner. */
+export const HARNESS_IDLE_FRACTION = 1;
 /** While the person has a conversation in front of them, its engine process is kept this long past their last activity. */
 export const PRESENCE_HOLD_MS = 10 * 60_000;
 

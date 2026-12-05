@@ -2,7 +2,7 @@ import { expect, it } from "vitest";
 import { compactBudget, compactionReading, contextWindowFor, shouldCompact, DEFAULT_CONTEXT_WINDOW } from "./context-budget.ts";
 
 it("keeps compaction reachable below small model windows", () => {
-  expect(compactBudget(8_000)).toBe(6_400);
+  expect(compactBudget(8_000)).toBe(5_200);
   expect(compactBudget(2_000, 20_000)).toBe(1_800);
   expect(compactBudget(100_000, 0.7, 50_000)).toBe(45_000);
 });

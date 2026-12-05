@@ -30,6 +30,7 @@ import { updateClaudeCli } from "../claude-update.ts";
 import { persistableInstanceConfigs, saveConfig, withInstanceCli, type AppConfig } from "../config.ts";
 import { addEndpoint, addEndpointSchema, changeEndpointAddress, endpointBaseUrl, endpointModelsReadable, isAddedEndpoint, localServerAlreadyAdded, withEndpointUrls } from "../openai-compat-endpoints.ts";
 import { findOllama, probeOllama } from "../drivers/ollama.ts";
+import { listFreeModels } from "../free-models.ts";
 import { LOCAL_QWEN_MODEL, pullOllamaModel } from "../ollama-setup.ts";
 import type { OllamaPull } from "../../shared/local-model.ts";
 import type { InstanceConfigMap, ModelSelection, ProviderInstance } from "../contracts.ts";
@@ -116,9 +117,18 @@ export function createInstanceRoutes(deps: InstanceRouteDeps): RouteHandler {
   // One updater per executable: Claude instances can share an install, and two self-updates would race its files.
   const claudeUpdatesInFlight = new Set<string>();
   const pullModel = deps.pullModel ?? pullOllamaModel;
-  /** One qwen3:4b download per Ollama address, kept so the panel can poll it; a finished one stays until the next. */
-  const ollamaPulls = new Map<string, OllamaPull>();
+  /** One model download per Ollama address, kept so the panel can poll it; a finished one stays until the next. */
+  const ollamaPulls = new Map<string, { pull: OllamaPull; model: string }>();
   return async ({ req, res, url, path, method, auth, json, readBody }) => {
+    if (method === "GET" && path === "/api/models/free") {
+      // The runtime free-model list: the free models every configured instance's live catalog names.
+      const rows: { id: string }[] = [];
+      for (const instanceId of Object.keys(cfg.instances ?? {})) {
+        const instance = registry.get(instanceId);
+        if (instance?.models) rows.push(...instance.models.options.map((option) => ({ id: option.id })));
+      }
+      return json(res, 200, { models: listFreeModels(rows) });
+    }
     if (method === "GET" && path === "/api/instances/hidden") {
       const hidden = Object.entries(persistableInstanceConfigs(cfg)).filter(([, entry]) => entry.hidden === true);
       return json(res, 200, { instances: hidden.map(([instanceId, entry]) => ({ instanceId, driverKind: entry.driver, displayName: entry.displayName ?? BUILT_IN_DRIVERS.find((driver) => driver.driverKind === entry.driver)?.metadata.displayName ?? instanceId })) });
@@ -144,7 +154,7 @@ export function createInstanceRoutes(deps: InstanceRouteDeps): RouteHandler {
       const address = asked ? endpointBaseUrl(asked) : null;
       if (asked && !address) return json(res, 400, { error: "Enter an http or https address, such as http://127.0.0.1:11434." });
       if (!address) return json(res, 400, { error: "Enter the Ollama address to download from." });
-      return json(res, 200, { pull: ollamaPulls.get(address) ?? { state: "idle" } });
+      return json(res, 200, { pull: ollamaPulls.get(address)?.pull ?? { state: "idle" } });
     }
     if (method === "POST" && path === "/api/instances/ollama/pull") {
       if (hostedModels || !ownerOrAdmin(auth)) return json(res, 403, { error: "Only the owner of this server can download a model for Ollama." });
@@ -155,18 +165,23 @@ export function createInstanceRoutes(deps: InstanceRouteDeps): RouteHandler {
       const asked = typeof body?.url === "string" ? body.url.trim() : "";
       const address = asked ? endpointBaseUrl(asked) : null;
       if (asked && !address) return json(res, 400, { error: "Enter an http or https address, such as http://127.0.0.1:11434." });
+      const model = typeof body?.model === "string" && body.model.trim() ? body.model.trim() : LOCAL_QWEN_MODEL;
+      if (!/^[A-Za-z0-9][A-Za-z0-9._\-/:]{0,127}$/.test(model) || model.includes("..")) {
+        return json(res, 400, { error: "Enter a model name such as qwen3:4b." });
+      }
       let target = address;
       if (!target) {
         const found = await findOllama();
         if (found.state === "not-running" || found.state === "unreachable") return json(res, 409, { error: "Ollama isn’t running. Start it, then download again." });
         target = found.url;
       }
-      if (ollamaPulls.get(target)?.state === "pulling") return json(res, 409, { error: "qwen3:4b is already downloading from this Ollama." });
-      ollamaPulls.set(target, { state: "pulling", percent: 0 });
-      void pullModel(target, LOCAL_QWEN_MODEL, fetch, (percent) => { ollamaPulls.set(target, { state: "pulling", percent }); })
+      const pulling = ollamaPulls.get(target);
+      if (pulling?.pull.state === "pulling") return json(res, 409, { error: `${pulling.model} is already downloading from this Ollama.` });
+      ollamaPulls.set(target, { pull: { state: "pulling", percent: 0 }, model });
+      void pullModel(target, model, fetch, (percent) => { ollamaPulls.set(target, { pull: { state: "pulling", percent }, model }); })
         .then(
-          () => { ollamaPulls.set(target, { state: "ready" }); },
-          (cause: unknown) => { ollamaPulls.set(target, { state: "failed", error: cause instanceof Error ? cause.message : String(cause) }); },
+          () => { ollamaPulls.set(target, { pull: { state: "ready" }, model }); },
+          (cause: unknown) => { ollamaPulls.set(target, { pull: { state: "failed", error: cause instanceof Error ? cause.message : String(cause) }, model }); },
         );
       return json(res, 202, { pull: { state: "pulling", percent: 0 } });
     }
@@ -546,13 +561,13 @@ export function createInstanceRoutes(deps: InstanceRouteDeps): RouteHandler {
           else delete entry.hidden;
         }
         if (body.tools !== undefined) {
-          if (!["openai-compat", "grok", "minimax", "mistral", "cerebras", "groq", "greenference", "modelgo", "meta"].includes(entry.driver)) {
-            return json(res, 400, { error: "The tools setting is available for OpenAI-compatible, Grok API, MiniMax API, Mistral API, Cerebras API, Groq API, Greenference API, ModelGo API and Meta API instances only." });
+          if (!["openai-compat", "ollama", "grok", "minimax", "mistral", "cerebras", "groq", "greenference", "modelgo", "meta"].includes(entry.driver)) {
+            return json(res, 400, { error: "The tools setting is available for OpenAI-compatible, Ollama, Grok API, MiniMax API, Mistral API, Cerebras API, Groq API, Greenference API, ModelGo API and Meta API instances only." });
           }
           entry.config = { ...entry.config as Record<string, unknown>, tools: body.tools };
         }
         if (body.replyWaitMinutes !== undefined) {
-          if (entry.driver !== "openai-compat") return json(res, 400, { ...userError("serverError.instance.replyWaitUnsupported") });
+          if (entry.driver !== "openai-compat" && entry.driver !== "ollama") return json(res, 400, { ...userError("serverError.instance.replyWaitUnsupported") });
           const { replyWaitMinutes: _previous, ...rest } = (entry.config ?? {}) as Record<string, unknown>;
           entry.config = body.replyWaitMinutes === null ? rest : { ...rest, replyWaitMinutes: body.replyWaitMinutes };
         }

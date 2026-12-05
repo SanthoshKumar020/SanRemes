@@ -496,16 +496,12 @@ const MessagesList = memo(function MessagesList({
   // A finished turn keeps the bot's progress lines and folds only its tool steps under "Worked for", in both modes.
   const items = useMemo(() => groupTranscript(messages), [messages, locale]);
   const drawnFrom = useMemo(() => drawFrom ? Math.max(0, items.findIndex((item) => item.kind === "message" ? item.message.id === drawFrom : item.messages.some((row) => row.id === drawFrom))) : 0, [items, drawFrom]);
-  const newestMessageId = messages.at(-1)?.id;
-  let newestUserMessageId: string | undefined;
-  for (let i = messages.length - 1; i >= 0 && !newestUserMessageId; i--) {
-    if (messages[i]!.role === "user") newestUserMessageId = messages[i]!.id;
-  }
+  const newestMessageId = messages.at(-1)?.id; const newestUserMessageId = [...messages].reverse().find((message) => message.role === "user")?.id;
   const focusedId = focus && !focus.consumed ? focus.messageId : null;
   const unreadIds = useMemo(() => unreadMessageIds(messages, unreadDividerId), [messages, unreadDividerId]);
   let dividerPlaced = false;
-  const layout = useMemo(() => simple ? simpleRowLayout(items, { botId, showToolCalls, unreadIds }) : null, [simple, items, unreadIds, showToolCalls, botId]);
-  const durations = useMemo(() => simple ? turnDurations(messages) : null, [messages, simple]);
+  const layout = useMemo(() => simple ? simpleRowLayout(items, { botId, showToolCalls, unreadIds }) : null, [simple, items, unreadIds, showToolCalls, botId]); const durations = useMemo(() => simple ? turnDurations(messages) : null, [messages, simple]);
+  const threadBot = bots.find((bot) => bot.id === botId); const threadCwd = threadBot?.tasks?.find((task) => task.threadId === threadId)?.cwd ?? threadBot?.cwd ?? null;
   const stepChip = useCallback((step: Message) => <div key={step.id} className="contents" data-mid={step.id}><ActivityChip message={step} place={place} /></div>, [place]);
   const dividerAbove = (rows: readonly Message[]) => {
     if (!unreadIds || dividerPlaced || !rows.some((row) => unreadIds.has(row.id))) return null;
@@ -577,7 +573,7 @@ const MessagesList = memo(function MessagesList({
               return <ActivityChip message={m} place={place} />;
             }
             case "digest":
-              return showToolCalls ? <DigestChip message={m} /> : null;
+              return showToolCalls ? <DigestChip message={m} botId={botId} cwd={threadCwd} /> : null;
             case "compaction":
               return <CompactionChip message={m} onNewChat={m.id === lookups.newChatHintId && canReact ? () => dispatch({ type: "newTask", botId }) : undefined} />;
             case "screen":

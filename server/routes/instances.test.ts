@@ -321,7 +321,7 @@ describe("an added server's model IDs", () => {
 describe("a server's reply wait", () => {
   it("saves minutes for an OpenAI-compatible server, clears them with null, and refuses other engines or bad values", async () => {
     const persisted: Array<Record<string, { driver: string; config?: Record<string, unknown> }>> = [];
-    const cfg = { instances: { a: { driver: "fake" }, "openai-compat-1": { driver: "openai-compat", config: { url: "http://127.0.0.1:11434/v1", key: "k" } } } };
+    const cfg = { instances: { a: { driver: "fake" }, "openai-compat-1": { driver: "openai-compat", config: { url: "http://127.0.0.1:11434/v1", key: "k" } }, "ollama-1": { driver: "ollama", config: { url: "http://127.0.0.1:11434", catalog: "ollama" } } } };
     const { call, base } = await serve({
       cfg: cfg as unknown as AppConfig,
       persistProviderInstance: async (_id: string, instances: typeof persisted[number]) => {
@@ -331,6 +331,8 @@ describe("a server's reply wait", () => {
     });
     await call("PATCH", "/api/instances/openai-compat-1", { replyWaitMinutes: 20 });
     expect(persisted.at(-1)!["openai-compat-1"]!.config).toEqual({ url: "http://127.0.0.1:11434/v1", key: "k", replyWaitMinutes: 20 });
+    await call("PATCH", "/api/instances/ollama-1", { replyWaitMinutes: 20 });
+    expect(persisted.at(-1)!["ollama-1"]!.config).toEqual({ url: "http://127.0.0.1:11434", catalog: "ollama", replyWaitMinutes: 20 });
     await call("PATCH", "/api/instances/openai-compat-1", { replyWaitMinutes: null });
     expect(persisted.at(-1)!["openai-compat-1"]!.config).toEqual({ url: "http://127.0.0.1:11434/v1", key: "k" });
     const status = async (id: string, body: unknown) => (await fetch(`${base}/api/instances/${id}`, {
@@ -338,7 +340,8 @@ describe("a server's reply wait", () => {
     })).status;
     expect(await status("a", { replyWaitMinutes: 20 })).toBe(400);
     for (const bad of [0, 61, 2.5, "10"]) expect(await status("openai-compat-1", { replyWaitMinutes: bad })).toBe(400);
-    expect(persisted).toHaveLength(2);
+    expect(await status("ollama-1", { replyWaitMinutes: 0 })).toBe(400);
+    expect(persisted).toHaveLength(3);
   });
 
   it("saves minutes for the built-in OpenAI-compatible server, such as a local Ollama set by its base URL", async () => {
@@ -354,6 +357,27 @@ describe("a server's reply wait", () => {
     await call("PATCH", "/api/instances/openaiCompat", { replyWaitMinutes: 30 });
     expect(persisted.at(-1)!.openaiCompat).toEqual({ driver: "openai-compat", config: { replyWaitMinutes: 30 } });
     expect(instanceConfigs(cfg as unknown as AppConfig).openaiCompat!.config).toMatchObject({ url: "http://127.0.0.1:11434/v1", replyWaitMinutes: 30 });
+  });
+});
+
+describe("a server's tools setting", () => {
+  it("saves it for an Ollama instance, and refuses an engine the chat runtime does not run", async () => {
+    const persisted: Array<Record<string, { driver: string; config?: Record<string, unknown> }>> = [];
+    const cfg = { instances: { a: { driver: "fake" }, "ollama-1": { driver: "ollama", config: { url: "http://127.0.0.1:11434", catalog: "ollama" } } } };
+    const { call, base } = await serve({
+      cfg: cfg as unknown as AppConfig,
+      persistProviderInstance: async (_id: string, instances: typeof persisted[number]) => {
+        persisted.push(structuredClone(instances));
+        (cfg as { instances: unknown }).instances = instances;
+      },
+    });
+    await call("PATCH", "/api/instances/ollama-1", { tools: false });
+    expect(persisted.at(-1)!["ollama-1"]!.config).toEqual({ url: "http://127.0.0.1:11434", catalog: "ollama", tools: false });
+    const status = await (await fetch(`${base}/api/instances/a`, {
+      method: "PATCH", headers: { "content-type": "application/json" }, body: JSON.stringify({ tools: false }),
+    })).status;
+    expect(status).toBe(400);
+    expect(persisted).toHaveLength(1);
   });
 });
 
@@ -463,5 +487,56 @@ describe("downloading qwen3:4b for Ollama", () => {
     const hosted = await serve({ hostedModels: true, pullModel: async () => {} });
     expect((await post(hosted.base)).status).toBe(403);
     expect((await fetch(`${hosted.base}/api/instances/ollama/pull?url=${encodeURIComponent(URL)}`)).status).toBe(403);
+  });
+});
+
+describe("free models", () => {
+  it("lists the free models the configured instances' catalogs name, preferred first", async () => {
+    const served = await serve();
+    Object.assign(served.registry.get("a")!, {
+      models: {
+        default: "paid/model",
+        options: [
+          { id: "paid/model", label: "Paid" },
+          { id: "other/free-model:free", label: "Other (free)" },
+          { id: "nvidia/nemotron-3-super-120b-a12b:free", label: "Nemotron (free)" },
+        ],
+      },
+    });
+    const body = await served.call("GET", "/api/models/free");
+    expect(body).toEqual({ models: ["nvidia/nemotron-3-super-120b-a12b:free", "other/free-model:free"] });
+  });
+
+  it("is empty when no instance lists a free model", async () => {
+    const served = await serve();
+    expect(await served.call("GET", "/api/models/free")).toEqual({ models: [] });
+  });
+});
+
+describe("downloading a named model for Ollama", () => {
+  const URL = "http://127.0.0.1:11434";
+  const post = (base: string, body?: unknown) => fetch(`${base}/api/instances/ollama/pull`, {
+    method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body ?? { url: URL }),
+  });
+
+  it("pulls the model asked for, and names it when a second pull collides", async () => {
+    let release!: () => void;
+    const gate = new Promise<void>((resolve) => { release = resolve; });
+    const pulled: Array<{ url: string; model: string }> = [];
+    const pullModel = async (url: string, model: string) => { pulled.push({ url, model }); await gate; };
+    const { base } = await serve({ pullModel });
+    const started = await post(base, { url: URL, model: "llama3.1:8b" });
+    expect(started.status).toBe(202);
+    expect(pulled).toEqual([{ url: URL, model: "llama3.1:8b" }]);
+    const again = await post(base, { url: URL, model: "qwen3:4b" });
+    expect(again.status).toBe(409);
+    expect(await again.json()).toEqual({ error: "llama3.1:8b is already downloading from this Ollama." });
+    release();
+  });
+
+  it("refuses a model name that is not one", async () => {
+    const { base } = await serve({ pullModel: async () => {} });
+    expect((await post(base, { url: URL, model: "../evil" })).status).toBe(400);
+    expect((await post(base, { url: URL, model: "" })).status).toBe(202);
   });
 });

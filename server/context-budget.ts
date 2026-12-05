@@ -17,10 +17,13 @@ export function compactionReading<T>(capabilities: { contextReading?: "meter" } 
   return capabilities?.contextReading === "meter" ? undefined : reading;
 }
 
+/** Proactive compaction: fold at 65% of the window, before the conversation crowds the model. */
+export const PROACTIVE_COMPACT_FRACTION = 0.65;
+
 /** Leave headroom even for a small local model: an 8k floor would make compaction unreachable on an 8k window. */
 export function compactBudget(window: number, compactAt?: number, nativeCompactAt?: number): number {
   if (!positive(window)) throw new Error("invalid model context window");
-  const configured = positive(compactAt) ? (compactAt < 1 ? window * compactAt : compactAt) : window * 0.8;
+  const configured = positive(compactAt) ? (compactAt < 1 ? window * compactAt : compactAt) : window * PROACTIVE_COMPACT_FRACTION;
   return Math.max(1, Math.floor(Math.min(configured, window * 0.9, positive(nativeCompactAt) ? nativeCompactAt * 0.9 : Infinity)));
 }
 

@@ -21,7 +21,7 @@ describe("foldDue", () => {
   const claude = { engineCompacts: true, estimatedBytes: 0, window: 200_000, nativeCompactAt: 200_000 };
 
   it("leaves a self-compacting engine's session alone below the backstop, where the fold used to run first", () => {
-    expect(compactBudget(200_000, undefined, 200_000)).toBe(160_000);
+    expect(compactBudget(200_000, undefined, 200_000)).toBe(130_000);
     for (const contextTokens of [160_000, 164_274, 170_000, 189_999]) expect(foldDue({ ...claude, contextTokens })).toBe(false);
   });
 
@@ -38,11 +38,11 @@ describe("foldDue", () => {
 
   it("keeps the fold where it was for an engine that does not compact itself", () => {
     const fed = { engineCompacts: false, estimatedBytes: 0, window: 200_000 };
-    expect(foldDue({ ...fed, contextTokens: 159_999 })).toBe(false);
-    expect(foldDue({ ...fed, contextTokens: 160_000 })).toBe(true);
+    expect(foldDue({ ...fed, contextTokens: 129_999 })).toBe(false);
+    expect(foldDue({ ...fed, contextTokens: 130_000 })).toBe(true);
     expect(foldDue({ ...fed, estimatedBytes: 640_000 })).toBe(true);
-    expect(foldDue({ ...fed, contextTokens: 136_000, idleFraction: 0.85 })).toBe(true);
-    expect(foldDue({ ...fed, contextTokens: 135_999, idleFraction: 0.85 })).toBe(false);
+    expect(foldDue({ ...fed, contextTokens: 110_500, idleFraction: 0.85 })).toBe(true);
+    expect(foldDue({ ...fed, contextTokens: 110_499, idleFraction: 0.85 })).toBe(false);
   });
 
   it("keeps the fold where it was for Claude Code with its own compaction switched off", () => {

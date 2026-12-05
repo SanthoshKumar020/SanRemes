@@ -828,7 +828,8 @@ describe("an engine's adapter on a Cloud home", () => {
     const drivers = join(dirname(fileURLToPath(import.meta.url)), "drivers");
     const kinds = readdirSync(drivers).filter((file) => file.endsWith(".ts") && !file.endsWith(".test.ts")).flatMap((file) => {
       const source = readFileSync(join(drivers, file), "utf8");
-      if (!source.includes("createOpenAIChatRuntime(")) return [];
+      // The Ollama driver shares the OpenAI-compatible factory instead of calling the runtime itself.
+      if (!source.includes("createOpenAIChatRuntime(") && !source.includes("createOpenAICompatInstance(")) return [];
       const kind = /driverKind: "([^"]+)"/.exec(source)?.[1] ?? /DRIVER_KIND = "([^"]+)"/.exec(source)?.[1];
       return kind ? [kind] : [`no kind found in ${file}`];
     });

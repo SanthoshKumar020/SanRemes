@@ -24,6 +24,8 @@ export interface DirectSendInput {
   mentions?: string[];
   /** The sender is the team's Owner or an Admin, so a typed stop may end someone else's run. */
   admin?: boolean;
+  /** Plan mode: the turn answers with a plan and runs no tools. */
+  planMode?: boolean;
 }
 
 export type DirectSendReceipt =

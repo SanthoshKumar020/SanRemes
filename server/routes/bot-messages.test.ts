@@ -380,6 +380,18 @@ describe("POST /api/bots/:id/messages and who typed it", () => {
     expect(plain.status, JSON.stringify(plain.body)).toBe(202);
     expect(typedWords(threadId, [plain.body.message])).toBe("");
   });
+
+  it("carries plan mode through to the turn, and leaves it off a plain send", async () => {
+    const { threadId, post, state } = await fixture();
+    const planned = await post({ threadId, sendId: SEND, text: "Plan the release", planMode: true });
+    expect(planned.status, JSON.stringify(planned.body)).toBe(202);
+    expect(state.accepted).toHaveLength(1);
+    expect(state.accepted[0]!.planMode).toBe(true);
+    const plain = await post({ threadId, sendId: OTHER_SEND, text: words });
+    expect(plain.status, JSON.stringify(plain.body)).toBe(202);
+    expect(state.accepted).toHaveLength(2);
+    expect(state.accepted[1]!.planMode).toBeUndefined();
+  });
 });
 
 describe("POST /api/bots/:id/messages with widgetAction", () => {

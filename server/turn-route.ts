@@ -1,4 +1,8 @@
 import type { ModelCatalog, ModelSelection } from "./contracts.ts";
+import type { Decider } from "./decider/index.ts";
+import { autoRouteTurn, createTurnClassifier, type AutoRouteFallback, type AutoRouteOptions } from "./auto-router.ts";
+import { freeModelsForCatalog } from "./free-models.ts";
+import { memoryHeadroom } from "./memory-guard.ts";
 import { isConversational, type ReplyStyle } from "../shared/reply-style.ts";
 import { offeredEffortLevels, type EffortLevel } from "../shared/wire.ts";
 
@@ -73,6 +77,8 @@ export interface RouteInput {
   /** Quick models this engine instance refused before. */
   refused?: ReadonlySet<string>;
   effortLevels?: readonly EffortLevel[];
+  /** The live auto-router's options. Absent, the turn routes exactly as before. */
+  auto?: AutoRouteOptions;
 }
 
 export interface RouteResult {
@@ -84,9 +90,23 @@ export interface RouteResult {
   quickModel?: string;
 }
 
-export function routeTurn(input: RouteInput): RouteResult {
+export async function routeTurn(input: RouteInput): Promise<RouteResult> {
   const keep: RouteResult = { tier: null, model: input.model, effort: input.effort, variant: input.variant };
   if (!input.conversational || !input.followsBotModel || input.automated) return keep;
+  if (input.auto) {
+    return autoRouteTurn({
+      signals: input.signals,
+      deterministicTier: classifyTurn(input.signals),
+      fastModel: fastModelFor(input.catalog, input.model, input.refused),
+      model: input.model,
+      effort: input.effort,
+      variant: input.variant,
+      catalog: input.catalog,
+      contextTokens: input.contextTokens,
+      refused: input.refused,
+      auto: input.auto,
+    });
+  }
   const tier = classifyTurn(input.signals);
   if (tier === "complex") return { ...keep, tier };
   const fast = fastModelFor(input.catalog, input.model, input.refused);
@@ -101,15 +121,16 @@ export function routeTurn(input: RouteInput): RouteResult {
 }
 
 /** Routines, webhooks, peer turns, card continuations and unattended runs pass `automated`. */
-export function routeDirectTurn(
+export async function routeDirectTurn(
   bot: { replyStyle?: ReplyStyle; modelSelection: ModelSelection },
   task: { modelSelection?: ModelSelection; projectModel?: ModelSelection; systemModel?: ModelSelection; usage?: { context?: { tokens: number } } },
   path: readonly { role: string; kind?: string }[],
   message: { text: string; images: readonly unknown[]; videos?: readonly unknown[] },
-  instance: { models?: ModelCatalog; quickModelsUsable?: () => boolean; adapter: { capabilities: { effortLevels?: readonly EffortLevel[] } } },
+  instance: { driverKind?: string; models?: ModelCatalog; quickModelsUsable?: () => boolean; adapter: { capabilities: { effortLevels?: readonly EffortLevel[] } } },
   automated: boolean,
   refused?: ReadonlySet<string>,
-): RouteResult {
+  auto?: AutoRouteOptions,
+): Promise<RouteResult> {
   const lastAsk = path.findLastIndex((m) => m.role === "user" && m.kind === "text");
   return routeTurn({
     conversational: isConversational(bot.replyStyle),
@@ -129,5 +150,26 @@ export function routeDirectTurn(
       ? offeredEffortLevels({ models: instance.models, adapter: instance.adapter }, bot.modelSelection.model)
       : instance.adapter.capabilities.effortLevels,
     contextTokens: task.usage?.context?.tokens,
+    ...(auto ? { auto } : {}),
   });
+}
+
+/** The auto-router's options for one turn: the decider-backed classifier, the runtime free-model list,
+ * the ordered fallback chain, and the local model when this instance is Ollama. The memory guard is
+ * measured here, on the turn, so a local model is only offered while memory is actually spare. */
+export function autoRouteOptions(args: {
+  decider: Decider;
+  model: string;
+  fallbacks: readonly AutoRouteFallback[];
+  instance: { driverKind?: string; models?: ModelCatalog };
+  planMode?: boolean;
+}): AutoRouteOptions {
+  return {
+    classify: createTurnClassifier(args.decider),
+    freeModels: freeModelsForCatalog(args.instance.models),
+    fallbacks: args.fallbacks,
+    ...(args.instance.driverKind === "ollama" ? { localModel: args.model } : {}),
+    memory: memoryHeadroom(),
+    ...(args.planMode ? { planMode: true } : {}),
+  };
 }

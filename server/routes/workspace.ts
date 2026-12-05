@@ -12,6 +12,8 @@
 //   GET  /api/companies/:id/workspace/activity     recorded workspace activity, newest first
 //   GET  /api/companies/:id/workspace/comments?proposalId=<id>  diff-line comments
 //   POST /api/companies/:id/workspace/comments     add one, and post it to the room
+//   GET  /api/workspaces/checkpoints?botId=<id>&cwd=<path>  a bot folder's snapshots, newest first
+//   POST /api/workspaces/checkpoints/restore {botId, cwd, hash}  restore the folder to a snapshot
 // Security: every path goes through resolveWorkspacePath (no `..`, no link
 // out of the root); a proposal is capped at 10 files and 256 KiB total, and
 // the governance gate gets the first say: a deny refuses before any card.
@@ -23,6 +25,7 @@ import { randomUUID } from "node:crypto";
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
 
+import { listCheckpoints, restoreCheckpoint } from "../checkpoints.ts";
 import type { DecisionRow } from "../decision-log.ts";
 import { evaluateGate } from "../governance/index.ts";
 import type { CompanyStore } from "../company-store.ts";
@@ -68,6 +71,10 @@ const WORKSPACE_TEST_RUN = /^\/api\/companies\/([\w-]{1,128})\/workspace\/test-r
 const WORKSPACE_RUN = /^\/api\/companies\/([\w-]{1,128})\/workspace\/run$/;
 const WORKSPACE_ACTIVITY = /^\/api\/companies\/([\w-]{1,128})\/workspace\/activity$/;
 const WORKSPACE_COMMENTS = /^\/api\/companies\/([\w-]{1,128})\/workspace\/comments$/;
+const WORKSPACE_CHECKPOINTS = /^\/api\/workspaces\/checkpoints$/;
+const WORKSPACE_CHECKPOINT_RESTORE = /^\/api\/workspaces\/checkpoints\/restore$/;
+const BOT_ID = /^[\w-]{1,128}$/;
+const CHECKPOINT_HASH = /^[0-9a-f]{40}$/;
 
 const isObject = (value: unknown): value is Record<string, unknown> => Boolean(value) && typeof value === "object" && !Array.isArray(value);
 
@@ -340,6 +347,24 @@ export function createWorkspaceRoutes(deps: WorkspaceRouteDeps): RouteHandler {
       }
       deps.activity.record(company.id, "You", "commented", `${body.path}:${body.line}`);
       return json(res, 201, { comment });
+    }
+    m = path.match(WORKSPACE_CHECKPOINTS);
+    if (m && method === "GET") {
+      const botId = url.searchParams.get("botId") ?? "";
+      const cwd = url.searchParams.get("cwd") ?? "";
+      if (!BOT_ID.test(botId) || !cwd) return json(res, 400, { error: "give a botId and cwd" });
+      if (!store.bot(botId)) return json(res, 404, { error: "no such bot" });
+      return json(res, 200, { checkpoints: await listCheckpoints(botId, cwd) });
+    }
+    m = path.match(WORKSPACE_CHECKPOINT_RESTORE);
+    if (m && method === "POST") {
+      const body = await readBody(req);
+      if (!isObject(body) || typeof body.botId !== "string" || typeof body.cwd !== "string" || typeof body.hash !== "string"
+        || !BOT_ID.test(body.botId) || !body.cwd || !CHECKPOINT_HASH.test(body.hash)) {
+        return json(res, 400, { error: "give a botId, a cwd, and a full checkpoint hash" });
+      }
+      if (!store.bot(body.botId)) return json(res, 404, { error: "no such bot" });
+      return json(res, 200, { restored: await restoreCheckpoint(body.botId, body.cwd, body.hash) });
     }
     return PASS;
   };
