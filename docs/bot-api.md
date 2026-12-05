@@ -135,6 +135,36 @@ Each call is kept with the bot's API settings and shown on the card (count, last
 call, recent calls) to those who can manage the key. Refused calls roll up into
 one row per burst. Neither ever holds the key.
 
+## Pairing: strangers must ask first
+
+Off by default. A key names the bridge that calls, not the person writing, so
+anyone who reaches the bridge can open a thread. Pairing adds the missing
+stranger gate: with it on, a new thread from someone the bot has not paired
+with is held, not answered.
+
+- The bridge sends who is writing with the call: `sender: { "channel": "telegram", "id": "123456789" }`.
+  Without a sender the call answers `403`.
+- An unpaired sender gets a pairing code as the reply — an eight-character
+  code, good for one hour — and their message is dropped: no thread, no turn,
+  no cost. They write again once paired.
+- The owner approves a code on the bot's Bot API card, or from the command
+  line: `sanremes pairing list BOT` shows the waiting codes, `sanremes pairing approve BOT CODE`
+  pairs the sender. `sanremes pairing revoke BOT CHANNEL SENDER` takes the
+  pairing away. Approving, revoking and switching pairing on or off are
+  **Bot API** rows in Settings → Activity, and only someone who can manage the
+  key may do them.
+- At most three requests wait per channel. A fourth sender is refused until
+  one clears. An approval pairs that sender on that channel only, for that bot
+  only; deleting the bot forgets its pairings.
+- A thread that already exists keeps what it was opened as: pairing switched
+  on later never locks the owner out of one, and a paired sender's thread
+  stays theirs. Pairing applies whether or not the key acts as the owner.
+
+The bridges still keep their own lists as well: the Telegram bridge answers
+only `TELEGRAM_ALLOWED_CHAT_IDS`, the WhatsApp bridge only
+`WHATSAPP_ALLOWED_SENDERS`. Pairing is the server-side gate under them, so a
+leaked key or a misconfigured bridge no longer opens the bot to strangers.
+
 ## Bot to bot across servers
 
 A bot on one SanRemes server can hand work to a bot on another, over

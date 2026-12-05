@@ -5,6 +5,7 @@ import { join } from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { BotApiManager } from "./bot-api.ts";
+import { BotApiPairing } from "./bot-api-pairing.ts";
 import { BOT_API_DEFAULT_WAIT_MS, createBotApiHost, type BotApiHostDeps, type BotApiTurnOptions } from "./bot-api-host.ts";
 import type { RequestAuth } from "./request-auth.ts";
 import type { Message } from "./store.ts";
@@ -85,9 +86,11 @@ async function harness(script: Script, options: { waitMs?: number; full?: boolea
   const turns: Array<{ botId: string; prompt: string; opts: BotApiTurnOptions }> = [];
   const recorded: unknown[] = [];
   const manager = new BotApiManager({ file: join(dir, "bot-api.json") });
+  const pairing = new BotApiPairing({ file: join(dir, "bot-api-pairing.json") });
   const host = createBotApiHost({
     store: fake.store,
     manager,
+    pairing,
     waitMs: options.waitMs ?? 5_000,
     startTurn: async (botId, prompt, opts) => {
       turns.push({ botId, prompt, opts });
@@ -134,7 +137,7 @@ async function harness(script: Script, options: { waitMs?: number; full?: boolea
     });
     return { out, ...answered! };
   };
-  return { fake, host, manager, turns, recorded, base, call, app };
+  return { fake, host, manager, pairing, turns, recorded, base, call, app };
 }
 
 describe("the Bot API door on the webhook receiver", () => {
@@ -716,5 +719,93 @@ describe("Bot API streaming over server-sent events", () => {
     expect(response.status).toBe(401);
     expect(response.headers.get("content-type")).toContain("application/json");
     expect(await response.json()).toEqual({ error: "Invalid key" });
+  });
+});
+
+describe("DM pairing on the Bot API door", () => {
+  const sender = (id: string) => ({ channel: "telegram", id });
+
+  it("holds a new thread from an unknown sender: a code as the reply, no turn, nothing recorded", async () => {
+    const h = await harness(replies("Hello from Scout"));
+    const key = (await h.app("POST", "/api/bots/b1/bot-api", { enabled: true })).body.key as string;
+    expect((await h.app("POST", "/api/bots/b1/bot-api/pairing", { enabled: true })).body).toMatchObject({ pairing: { enabled: true } });
+
+    const held = await h.call("b1", key, { message: "Hi", sender: sender("111") });
+    expect(held.status).toBe(200);
+    expect(held.body.thread).toBe("");
+    expect(held.body.reply as string).toContain(h.pairing.listPending("b1")[0]!.code);
+    expect(h.turns).toHaveLength(0);
+    expect(h.fake.bots.get("b1")!.tasks).toHaveLength(0);
+    expect(h.manager.listAttempts("b1")).toEqual([]);
+
+    // A caller who never says who they are is refused outright.
+    expect((await h.call("b1", key, { message: "Hi" })).status).toBe(403);
+    expect(h.turns).toHaveLength(0);
+  });
+
+  it("lets the sender through once the owner approves their code, and keeps the code out of a non-manager's view", async () => {
+    const h = await harness(replies("Hello from Scout"));
+    const key = (await h.app("POST", "/api/bots/b1/bot-api", { enabled: true })).body.key as string;
+    await h.app("POST", "/api/bots/b1/bot-api/pairing", { enabled: true });
+    await h.call("b1", key, { message: "Hi", sender: sender("111") });
+    const code = h.pairing.listPending("b1")[0]!.code;
+
+    const hidden = await h.app("GET", "/api/bots/b1/bot-api", undefined, false);
+    expect(hidden.body).toMatchObject({ pairing: { enabled: true, pending: [], senders: [] } });
+    const shown = await h.app("GET", "/api/bots/b1/bot-api");
+    expect(shown.body.pairing.pending).toHaveLength(1);
+    expect(shown.body.pairing.pending[0]).toMatchObject({ code, senderId: "111" });
+
+    expect((await h.app("POST", "/api/bots/b1/bot-api/pairing/approve", { code: "NOPE" })).status).toBe(404);
+    const approved = await h.app("POST", "/api/bots/b1/bot-api/pairing/approve", { code: code.toLowerCase() });
+    expect(approved.status).toBe(200);
+    expect(approved.body.paired).toMatchObject({ senderId: "111" });
+    expect(h.recorded.map((row) => (row as { action: string }).action)).toContain("bot-api.pairing.approve");
+
+    const through = await h.call("b1", key, { message: "Hi again", sender: sender("111") });
+    expect(through.status).toBe(200);
+    expect(through.body.thread).not.toBe("");
+    expect(h.turns).toHaveLength(1);
+  });
+
+  it("keeps an existing thread going after pairing is switched on, and revoking cuts the sender off again", async () => {
+    const h = await harness(replies("Hello from Scout"));
+    const key = (await h.app("POST", "/api/bots/b1/bot-api", { enabled: true })).body.key as string;
+    const first = await h.call("b1", key, { message: "Hi" });
+    const thread = first.body.thread as string;
+    await h.app("POST", "/api/bots/b1/bot-api/pairing", { enabled: true });
+
+    const continued = await h.call("b1", key, { message: "Still me", thread });
+    expect(continued.status).toBe(200);
+    expect(continued.body.thread).toBe(thread);
+    expect((await h.call("b1", key, { message: "New face", sender: sender("222") })).body.thread).toBe("");
+
+    const code = h.pairing.listPending("b1")[0]!.code;
+    await h.app("POST", "/api/bots/b1/bot-api/pairing/approve", { code });
+    expect((await h.call("b1", key, { message: "In", sender: sender("222") })).status).toBe(200);
+    expect((await h.app("POST", "/api/bots/b1/bot-api/pairing/revoke", { channel: "telegram", senderId: "999" })).status).toBe(404);
+    expect((await h.app("POST", "/api/bots/b1/bot-api/pairing/revoke", { channel: "telegram", senderId: "222" })).status).toBe(200);
+    expect((await h.call("b1", key, { message: "Again", sender: sender("222") })).body.thread).toBe("");
+  });
+
+  it("refuses a fourth waiting sender while three requests are open", async () => {
+    const h = await harness(replies("x"));
+    const key = (await h.app("POST", "/api/bots/b1/bot-api", { enabled: true })).body.key as string;
+    await h.app("POST", "/api/bots/b1/bot-api/pairing", { enabled: true });
+    for (const id of ["a", "b", "c"]) expect((await h.call("b1", key, { message: "Hi", sender: sender(id) })).status).toBe(200);
+    expect((await h.call("b1", key, { message: "Hi", sender: sender("d") })).status).toBe(403);
+    expect(h.pairing.listPending("b1")).toHaveLength(3);
+  });
+
+  it("does nothing while pairing is off, and only a manager switches it", async () => {
+    const h = await harness(replies("Hello from Scout"));
+    const key = (await h.app("POST", "/api/bots/b1/bot-api", { enabled: true })).body.key as string;
+    expect((await h.app("POST", "/api/bots/b1/bot-api/pairing", { enabled: true }, false)).status).toBe(403);
+    const through = await h.call("b1", key, { message: "Hi", sender: sender("111") });
+    expect(through.status).toBe(200);
+    expect(through.body.thread).not.toBe("");
+    const off = await h.app("POST", "/api/bots/b1/bot-api/pairing", { enabled: false });
+    expect(off.body).toMatchObject({ pairing: { enabled: false } });
+    expect(h.recorded.map((row) => (row as { action: string }).action)).toContain("bot-api.pairing.off");
   });
 });

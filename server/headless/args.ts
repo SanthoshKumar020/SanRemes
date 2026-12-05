@@ -98,6 +98,9 @@ const VERBS: Record<string, { options: ParseArgsOptionsConfig; positionals: numb
   "computers list": { options: {}, positionals: 0 },
   "computers start": { options: { "dry-run": { type: "boolean" } }, positionals: 1 },
   "computers sleep": { options: { "dry-run": { type: "boolean" } }, positionals: 1 },
+  "pairing list": { options: {}, positionals: 1 },
+  "pairing approve": { options: {}, positionals: 2 },
+  "pairing revoke": { options: {}, positionals: 3 },
   doctor: { options: { wait: { type: "string" }, host: { type: "boolean" }, data: { type: "boolean" }, fix: { type: "boolean" }, "data-dir": { type: "string" }, domain: { type: "string" } }, positionals: 0 },
   bots: { options: {}, positionals: 0 },
   channels: { options: {}, positionals: 0 },
@@ -160,7 +163,7 @@ export const HEADLESS_VERBS: ReadonlySet<string> = new Set(Object.keys(VERBS).ma
 export const MUTATING_VERBS: ReadonlySet<string> = new Set([
   "send", "send-channel", "run", "interrupt", "new-bot", "new-channel", "set-model", "edit", "team apply", "engine set", "token create", "token revoke",
   "bots delete", "bots pause", "bots resume", "bots stop", "stop", "threads clear", "threads delete", "threads archive", "threads unarchive",
-  "computers start", "computers sleep",
+  "computers start", "computers sleep", "pairing approve", "pairing revoke",
 ]);
 
 export type Flags = Record<string, string | boolean | string[] | undefined>;
@@ -172,7 +175,7 @@ export interface ParsedCommand {
 }
 
 const SUBCOMMANDS = new Map([["team", ["apply", "export"]], ["engine", ["set", "list"]], ["token", ["create", "list", "revoke"]],
-  ["threads", ["list", "clear", "delete", "archive", "unarchive"]], ["computers", ["list", "start", "sleep"]]]);
+  ["threads", ["list", "clear", "delete", "archive", "unarchive"]], ["computers", ["list", "start", "sleep"]], ["pairing", ["list", "approve", "revoke"]]]);
 /** `bots` alone still lists them, as it always has. */
 const OPTIONAL_SUBCOMMANDS = new Map([["bots", ["list", "get", "delete", "pause", "resume", "stop"]]]);
 

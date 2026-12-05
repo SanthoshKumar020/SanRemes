@@ -328,6 +328,54 @@ export async function threadsVerb(ctx: VerbContext): Promise<VerbOutcome> {
   return deleteThreads(ctx, client, bot, unique, false);
 }
 
+async function pairingPost(client: HeadlessClient, botId: string, action: "approve" | "revoke", body: Rec): Promise<Rec> {
+  return client.json<Rec>(`/api/bots/${encodeURIComponent(botId)}/bot-api/pairing/${action}`, {
+    method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body),
+  });
+}
+
+export async function pairingVerb(ctx: VerbContext): Promise<VerbOutcome> {
+  const [wanted, ...rest] = ctx.positionals.map((value) => value.trim());
+  if (!wanted) throw usageError("name a bot", `sanremes ${ctx.verb} BOT${ctx.verb === "pairing list" ? "" : " …"}`);
+  const client = await ctx.client();
+  const bot = findBot(await readBots(client), wanted);
+  const base = `/api/bots/${encodeURIComponent(bot.id)}/bot-api`;
+  if (ctx.verb === "pairing list") {
+    const view = await client.json<Rec>(base);
+    const pairing = view.pairing ?? { enabled: false, pending: [], senders: [] };
+    const pending: Rec[] = pairing.pending ?? [];
+    const senders: Rec[] = pairing.senders ?? [];
+    return {
+      result: { bot: { id: bot.id, name: bot.name }, pairing },
+      exitCode: EXIT.done,
+      human: [
+        `Pairing is ${pairing.enabled ? "on" : "off"} for ${bot.name}.`,
+        ...(pending.length ? ["Waiting to pair:", ...table([["CODE", "CHANNEL", "SENDER", "EXPIRES"], ...pending.map((request) => [request.code, request.channel, request.label ?? request.senderId, request.expiresAt])])] : ["Nobody is waiting to pair."]),
+        ...(senders.length ? ["Paired:", ...table([["CHANNEL", "SENDER", "PAIRED"], ...senders.map((sender) => [sender.channel, sender.label ?? sender.senderId, sender.pairedAt])])] : ["Nobody is paired."]),
+      ],
+    };
+  }
+  if (ctx.verb === "pairing approve") {
+    const [code] = rest;
+    if (!code) throw usageError("name the pairing code", "sanremes pairing list BOT shows them");
+    const answer = await pairingPost(client, bot.id, "approve", { code });
+    const paired = answer.paired ?? {};
+    return {
+      result: { bot: { id: bot.id, name: bot.name }, paired },
+      exitCode: EXIT.done,
+      human: [`Paired ${paired.label ?? paired.senderId ?? code} on ${paired.channel ?? "?"} for ${bot.name}.`],
+    };
+  }
+  const [channel, senderId] = rest;
+  if (!channel || !senderId) throw usageError("name the channel and sender", "sanremes pairing list BOT shows them");
+  await pairingPost(client, bot.id, "revoke", { channel, senderId });
+  return {
+    result: { ok: true, bot: { id: bot.id, name: bot.name }, channel, senderId },
+    exitCode: EXIT.done,
+    human: [`Removed ${senderId} on ${channel} from ${bot.name}'s paired senders.`],
+  };
+}
+
 async function computerChange(client: HeadlessClient, botId: string, action: "provision" | "sleep"): Promise<Rec> {
   const response = await client.raw(`/api/bots/${encodeURIComponent(botId)}/computer/${action}`, {
     method: "POST", headers: { "content-type": "application/json" }, body: "{}", stream: true,

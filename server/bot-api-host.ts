@@ -15,6 +15,7 @@ import { BOT_API_UPGRADE, botApiEndpoint, type BotApiReply } from "../shared/bot
 import type { AdminActionRow } from "./admin-activity.ts";
 import { isAllowedIp } from "./bot-api-allowlist.ts";
 import { BOT_API_MAX_MESSAGE_CHARS, BOT_API_MAX_PENDING, BotApiManager, botApiOwnerPrompt, botApiPrompt, withoutAttachedImages, type BotApiAttempt, type BotApiStatus } from "./bot-api.ts";
+import { BotApiPairing, pairingMessage, type PairedSender, type PairingRequest } from "./bot-api-pairing.ts";
 import type { AppConfig } from "./config.ts";
 import { personKey } from "./person-key.ts";
 import type { RequestAuth } from "./request-auth.ts";
@@ -30,11 +31,18 @@ export const BOT_API_DEFAULT_WAIT_MS = 50_000;
 const BOT_API_MAX_WAIT_MS = 5 * 60_000;
 const POLL_MS = 250;
 const PUBLIC_PATH = /^\/hooks\/api\/bots\/([\w-]{1,128})\/messages$/;
-const APP_PATH = /^\/api\/bots\/([\w-]{1,128})\/bot-api(?:\/(new-key|acts-as-owner))?$/;
+const APP_PATH = /^\/api\/bots\/([\w-]{1,128})\/bot-api(?:\/(new-key|acts-as-owner|pairing(?:\/approve|\/revoke)?))?$/;
 
 const callSchema = z.object({
   message: z.string().min(1).max(BOT_API_MAX_MESSAGE_CHARS),
   thread: z.string().regex(/^[\w-]{1,128}$/).optional(),
+  /** Who is writing, as the bridge reports them: the channel (telegram, whatsapp) and their id on it. Without it the
+   * server cannot tell one DM sender from another, so pairing has nothing to gate on. */
+  sender: z.object({
+    channel: z.string().regex(/^[a-z0-9-]{1,32}$/),
+    id: z.string().regex(/^[\w-]{1,128}$/),
+    label: z.string().min(1).max(200).optional(),
+  }).optional(),
   /** Seconds to wait for the reply, for a caller that knows nothing in its path drops a quiet connection. */
   wait: z.number().min(0).max(BOT_API_MAX_WAIT_MS / 1000).optional(),
   /** Ask for server-sent events instead of one whole answer: `started`, then
@@ -120,6 +128,8 @@ export interface BotApiHostDeps {
     refusal(auth: RequestAuth): string | null;
   };
   manager?: BotApiManager;
+  /** DM pairing for this bot's callers. Absent: a fresh store. */
+  pairing?: BotApiPairing;
   waitMs?: number;
 }
 
@@ -165,11 +175,12 @@ function replyText(lines: readonly Message[]): string {
 
 export function createBotApiHost(deps: BotApiHostDeps) {
   const manager = deps.manager ?? new BotApiManager();
+  const pairing = deps.pairing ?? new BotApiPairing();
   const extended = createBotApiExtendedDoor({ store: deps.store, config: deps.config, dataDir: deps.dataDir });
   const waitMs = deps.waitMs ?? BOT_API_DEFAULT_WAIT_MS;
   /** Turns the API started that have not settled, per bot: the pending cap counts these. */
   const running = new Map<string, Set<string>>();
-  deps.store.onChange((change) => { if (change.type === "bot.deleted") manager.removeForBot(change.botId); });
+  deps.store.onChange((change) => { if (change.type === "bot.deleted") { manager.removeForBot(change.botId); pairing.removeForBot(change.botId); } });
 
   const included = () => deps.included?.() !== false;
   /** The key acts as the owner, and this server allows that now. */
@@ -423,6 +434,30 @@ export function createBotApiHost(deps: BotApiHostDeps) {
         json(res, 409, { error: `The bot is busy: ${BOT_API_MAX_PENDING} calls are still being answered` });
         return true;
       }
+      // DM pairing: a new thread from an unknown sender is held, not answered. The sender gets their pairing code as
+      // the reply — the bridge relays it — and the message is dropped: they write again once approved. A thread that
+      // already exists keeps what it was opened as, so pairing switched on later never locks the owner out of one.
+      if (call.thread === undefined && pairing.enabled(botId)) {
+        const sender = call.sender;
+        if (!sender) {
+          manager.recordRefused(botId, 403, "Pairing is on: no sender");
+          json(res, 403, { error: "Pairing is on for this bot: say who is writing (sender.channel and sender.id)." });
+          return true;
+        }
+        if (!pairing.isPaired(botId, sender.channel, sender.id)) {
+          // The wire names the sender `id`; the pairing store names it `senderId`.
+          const request = pairing.requestCode(botId, { channel: sender.channel, senderId: sender.id, label: sender.label });
+          if (!request) {
+            manager.recordRefused(botId, 403, "Pairing requests are full");
+            json(res, 403, { error: "This bot has too many pairing requests waiting. Try again later." });
+            return true;
+          }
+          // A pairing reply has no thread: no turn started, nothing to continue. The sender writes again as a fresh
+          // call once approved.
+          json(res, 200, { reply: pairingMessage(request.code), thread: "" });
+          return true;
+        }
+      }
       if (call.stream === true) {
         // The headers go out before the turn settles, so a failure after this
         // point is an `error` event, not an HTTP error: auth, rate limit and
@@ -471,10 +506,11 @@ export function createBotApiHost(deps: BotApiHostDeps) {
   /** What callers sent is for the people who manage the key, not everyone who can see the bot. */
   const ownerRefusal = (auth: RequestAuth) => deps.actsAsOwner?.refusal(auth) ?? (deps.actsAsOwner ? null : ACTS_AS_OWNER_NEVER);
   /** `actsAsOwner` is what the key does now: marked, and allowed on this server. `mayActAsOwner`: this person may change it. */
-  const view = (botId: string, auth: RequestAuth): BotApiStatus & { included: boolean; canTakeCalls: boolean; url: string; canManage: boolean; mayActAsOwner: boolean; calls: BotApiAttempt[] } => {
+  const view = (botId: string, auth: RequestAuth): BotApiStatus & { included: boolean; canTakeCalls: boolean; url: string; canManage: boolean; mayActAsOwner: boolean; calls: BotApiAttempt[]; pairing: { enabled: boolean; pending: PairingRequest[]; senders: PairedSender[] } } => {
     const canManage = deps.manageRefusal(auth, botId) === null;
     return { included: included(), canTakeCalls: asOwner(botId) || deps.canConfine(botId), ...manager.status(botId), actsAsOwner: asOwner(botId), url: botApiEndpoint(deps.hooksBaseUrl(), botId), canManage,
-      mayActAsOwner: canManage && ownerRefusal(auth) === null, calls: canManage ? manager.callsSinceOn(botId).slice(-10).reverse() : [] };
+      mayActAsOwner: canManage && ownerRefusal(auth) === null, calls: canManage ? manager.callsSinceOn(botId).slice(-10).reverse() : [],
+      pairing: { enabled: pairing.enabled(botId), pending: canManage ? pairing.listPending(botId) : [], senders: canManage ? pairing.listPaired(botId) : [] } };
   };
 
   const routes: RouteHandler = async ({ req, res, path, method, auth, json: answer, readBody }) => {
@@ -500,6 +536,28 @@ export function createBotApiHost(deps: BotApiHostDeps) {
           manager.setActsAsOwner(botId, parsed.data.enabled);
           deps.record?.(auth, { category: "bot-api", action: parsed.data.enabled ? "bot-api.acts-as-owner.on" : "bot-api.acts-as-owner.off", target });
         }
+        return answer(res, 200, view(botId, auth));
+      }
+      if (match[2] === "pairing") {
+        const parsed = switchSchema.safeParse(await readBody(req));
+        if (!parsed.success) return answer(res, 400, { error: schemaIssue(parsed.error, "Send {\"enabled\": true | false}") });
+        pairing.setEnabled(botId, parsed.data.enabled);
+        deps.record?.(auth, { category: "bot-api", action: parsed.data.enabled ? "bot-api.pairing.on" : "bot-api.pairing.off", target });
+        return answer(res, 200, view(botId, auth));
+      }
+      if (match[2] === "pairing/approve") {
+        const parsed = z.object({ code: z.string().min(1).max(32) }).safeParse(await readBody(req));
+        if (!parsed.success) return answer(res, 400, { error: schemaIssue(parsed.error, "Send {\"code\": \"ABCDEFGH\"}") });
+        const paired = pairing.approve(botId, parsed.data.code);
+        if (!paired) return answer(res, 404, { error: "No pairing request with that code" });
+        deps.record?.(auth, { category: "bot-api", action: "bot-api.pairing.approve", target });
+        return answer(res, 200, { paired, ...view(botId, auth) });
+      }
+      if (match[2] === "pairing/revoke") {
+        const parsed = z.object({ channel: z.string().regex(/^[a-z0-9-]{1,32}$/), senderId: z.string().regex(/^[\w-]{1,128}$/) }).safeParse(await readBody(req));
+        if (!parsed.success) return answer(res, 400, { error: schemaIssue(parsed.error, "Send {\"channel\": \"telegram\", \"senderId\": \"123\"}") });
+        if (!pairing.revoke(botId, parsed.data.channel, parsed.data.senderId)) return answer(res, 404, { error: "No paired sender with that id" });
+        deps.record?.(auth, { category: "bot-api", action: "bot-api.pairing.revoke", target });
         return answer(res, 200, view(botId, auth));
       }
       if (match[2] === "new-key") {

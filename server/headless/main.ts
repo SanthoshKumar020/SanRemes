@@ -10,7 +10,7 @@ import { eventsVerb } from "./events.ts";
 import { exportVerb } from "./export.ts";
 import { Output, processIo, type HeadlessIo } from "./output.ts";
 import { runVerb, waitVerb } from "./run.ts";
-import { botsVerb, computersVerb, statusVerb, stopVerb, threadsVerb } from "./fleet.ts";
+import { botsVerb, computersVerb, pairingVerb, statusVerb, stopVerb, threadsVerb } from "./fleet.ts";
 import { loginVerb, logoutVerb, serversVerb, useVerb, whoamiVerb } from "./login.ts";
 import { askOnTerminal, openInBrowser, terminalPresent } from "./prompt.ts";
 import { SavedServers, type SecurityRunner } from "./saved-servers.ts";
@@ -80,6 +80,12 @@ sanremes computers sleep BOT            put it to sleep; it wakes when the bot n
   "computers list": "sanremes computers list\n  Where each bot works, and its cloud computer's state.",
   "computers start": "sanremes computers start BOT [--dry-run]\n  Create or wake a bot's cloud computer, and wait until it is ready.",
   "computers sleep": "sanremes computers sleep BOT [--dry-run]\n  Put a bot's cloud computer to sleep.",
+  pairing: `sanremes pairing list BOT                 who is waiting to pair, and who is already paired
+sanremes pairing approve BOT CODE          let a waiting sender talk to the bot
+sanremes pairing revoke BOT CHANNEL SENDER stop a paired sender talking to the bot`,
+  "pairing list": "sanremes pairing list BOT\n  Who is waiting to pair with a bot, and who is already paired (managers see the codes).",
+  "pairing approve": "sanremes pairing approve BOT CODE\n  Let a waiting sender talk to a bot. Pairing list shows the codes.",
+  "pairing revoke": "sanremes pairing revoke BOT CHANNEL SENDER\n  Stop a paired sender talking to a bot. Pairing list shows who is paired.",
   channels: "sanremes channels\n  Your rooms (group chats) and who is in them.",
   models: "sanremes models\n  The engines and the models each offers (use them as INSTANCE/MODEL).",
   messages: `sanremes messages TARGET [--limit 30]\n  The latest messages of a conversation (at most 200).
@@ -178,6 +184,7 @@ const VERBS: Record<string, (ctx: VerbContext) => Promise<VerbOutcome>> = {
   stop: stopVerb, "threads list": threadsVerb, "threads clear": threadsVerb, "threads delete": threadsVerb,
   "threads archive": threadsVerb, "threads unarchive": threadsVerb,
   "computers list": computersVerb, "computers start": computersVerb, "computers sleep": computersVerb,
+  "pairing list": pairingVerb, "pairing approve": pairingVerb, "pairing revoke": pairingVerb,
 };
 
 async function execute(argv: readonly string[], options: HeadlessOptions, io: HeadlessIo): Promise<{ outcome: VerbOutcome; output: Output; client?: HeadlessClient }> {
