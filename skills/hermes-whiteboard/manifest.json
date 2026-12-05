@@ -1,0 +1,1 @@
+{"defaultEnabled":true,"description":"Turn free-form notes into groups, owners and actions. Meeting notes go to the meeting companion instead.","id":"hermes-whiteboard","name":"Hermes Whiteboard","requiredCapabilities":[],"triggerTerms":["whiteboard","sort these notes","group these notes","notes into actions","who owns what","organize my notes"],"version":"1.0.0"}

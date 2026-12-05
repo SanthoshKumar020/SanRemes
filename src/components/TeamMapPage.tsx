@@ -26,6 +26,7 @@ import { CanvasComputers } from "./CanvasComputers";
 import { useMapComputers, useShowComputers } from "@/lib/map-computers";
 import { MapComposer } from "./MapComposer";
 import { MemoryGraphSection } from "./MemoryGraphSection";
+import { HermesMemoryWiki } from "./HermesMemoryWiki";
 import { useOwnerOrAdmin } from "@/lib/use-owner-or-admin";
 import { openBotSettings } from "./bot-panel/panel-link";
 import type { TeamComputer } from "../../shared/team-computer";
@@ -450,6 +451,7 @@ export function TeamMapPage() {
         <div className="mt-3 max-h-48 space-y-2 overflow-y-auto">{edges.slice(0, 12).map((edge) => <EdgeRow key={`${edge.sourceBotId}:${edge.targetBotId}`} edge={edge} bots={bots} />)}</div>
       </details>}
       <MemoryGraphSection />
+      <HermesMemoryWiki />
       {contextEditor && (
         <SectionContextDialog
           section={contextEditor.section}

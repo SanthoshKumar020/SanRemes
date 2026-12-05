@@ -8,6 +8,7 @@ import { t } from "@/lib/i18n";
 import { relativeTime } from "@/lib/memory";
 import { useStore } from "@/state/store";
 import { ExpandableText } from "./ExpandableText";
+import { LiveWorkerPanel } from "./LiveWorkerPanel";
 import { WorkspaceStatusBar } from "./WorkspaceStatusBar";
 import { WorkspaceTerminalDock } from "./WorkspaceTerminalDock";
 
@@ -538,6 +539,7 @@ export function CompanyWorkspaceView({ company, onChanged }: { company: CompanyR
       </div>
       <WorkspaceTerminalDock runs={runs} command={command} commandRunning={commandRunning} commandError={commandError}
         onCommandChange={setCommand} onRun={() => void runCommand()} />
+      <LiveWorkerPanel />
       <WorkspaceStatusBar company={company} pendingApprovals={pendingApprovals} />
     </div>
   );

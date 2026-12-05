@@ -31,6 +31,12 @@ export const taskSchema = z.object({
   /** The bot holding the task, if any; null while queued or finished. */
   lockedBy: z.string().max(128).nullable(),
   lockedAt: z.number().nullable(),
+  /** Tests the person approved for this task: it is not done until each one passes. */
+  approvedTests: z.array(z.string().min(1).max(200)).max(50).optional(),
+  /** The latest result per approved test. */
+  testResults: z.record(z.string().min(1).max(200), z.enum(["pass", "fail"])).optional(),
+  /** True when a different model family must pass the code before this task closes. */
+  shadowReviewRequired: z.boolean().optional(),
   history: z.array(taskAttemptSchema).max(100).default([]),
   createdAt: z.number(),
   updatedAt: z.number(),

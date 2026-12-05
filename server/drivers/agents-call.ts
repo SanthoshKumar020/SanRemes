@@ -21,6 +21,13 @@ import { callResearchTool, RESEARCH_TOOL_NAMES } from "./agents-research-tools.t
 import { callHelperTool, HELPER_TOOL_NAMES } from "./agents-helper-tools.ts";
 import { callWhatChangedTool, WHAT_CHANGED_TOOL } from "./agents-what-changed-tool.ts";
 import { checkToolCall } from "../governance/index.ts";
+import { sessionGrantApplies } from "../governance/sessions.ts";
+import { toolClassAllowKey } from "../provider-tool-allow.ts";
+import { delegationGateFor } from "../delegation-gate.ts";
+import { mixerCheck } from "../agent-mixer.ts";
+import { guardAllows } from "../readonly-guard.ts";
+import { recordStanding } from "../standing.ts";
+import { enqueueReview } from "../with-human/review-queue.ts";
 import { callUsageLimitsTool, USAGE_LIMITS_TOOL } from "./agents-usage-tool.ts";
 import { callThreadPostTool, THREAD_POST_TOOL } from "./agents-thread-post-tool.ts"; import { callListThreadsTool, closedThreadText, LIST_THREADS_TOOL } from "./agents-list-threads-tool.ts"; import { callRenameThreadTool, RENAME_THREAD_TOOL } from "./agents-thread-title-tool.ts"; import { callWorkflowTool, WORKFLOW_TOOL_NAMES } from "./agents-workflow-tool.ts";
 import { callWaitTool, WAIT_TOOL_NAMES } from "./agents-wait-tools.ts"; import { callCheckBackTool, CHECK_BACK_TOOL_NAMES } from "./agents-check-back-tool.ts";
@@ -35,6 +42,7 @@ import { callPageTool, PAGE_TOOL_NAMES } from "./agents-pages-tools.ts";
 import { callShareTool, SHARE_TOOL_NAMES } from "./agents-share-tool.ts";
 import { callPersonTool, PERSON_TOOL_NAMES } from "./agents-person-tools.ts";
 import { callDevsTool, DEVS_TOOL_NAMES } from "./agents-devs-tools.ts";
+import { callDecisionTool, DECISION_TOOL_NAMES } from "./agents-decision-tool.ts";
 
 export interface ToolCallContext {
   botId: string;
@@ -222,11 +230,36 @@ export async function callTool(called: string, input: Json, context: ToolCallCon
   if (refused) return { text: refused, isError: true };
   const member = agentsCallMember(name, args);
   const { botId: BOT_ID, threadId: THREAD_ID } = context;
+  // The session mode is the first lock: a read-only or plan session never runs a
+  // state-changing tool, whatever the manifest allows. Layer C still decides after it.
+  const guard = guardAllows(THREAD_ID, name, args);
+  if (guard && !guard.allowed) {
+    return { text: `Read-only guard: ${guard.reason} Do not retry it or look for another way to do the same thing; tell the person what you were trying to do.`, isError: true };
+  }
   // The governance gate is the second lock: a deny refuses the call here, where the provider's permission
-  // flow never sees it. An ask defers to the Layer A card path; this process has no card channel.
+  // flow never sees it. An ask waits in the review queue instead of running: the agents server is
+  // pre-allowed at launch, so the provider's card path never sees these calls and there is no card
+  // channel in this process. A live session grant for the tool's class answers a class ask, as it does
+  // in the card path; a named-tool ask and an always-ask tool still wait.
   const gate = await checkToolCall({ botId: BOT_ID, threadId: THREAD_ID, tool: name, args });
   if (gate.verdict === "deny") {
+    recordStanding(BOT_ID, "denied");
     return { text: `Governance: ${gate.reason} (rule ${gate.rule}) The action was not run. Do not retry it or look for another way to do the same thing; tell the person what you were trying to do.`, isError: true };
+  }
+  if (gate.verdict === "ask" && !(gate.rule.startsWith("governance.class.") && sessionGrantApplies(THREAD_ID, toolClassAllowKey(name)))) {
+    enqueueReview({ kind: "tool-ask", botId: BOT_ID, threadId: THREAD_ID, tool: name, args, rule: gate.rule, reason: gate.reason });
+    return { text: `Governance: ${gate.reason} (rule ${gate.rule}) The action was not run. It waits in the review queue for the person to approve or deny it. End this turn and do not retry it; ask again on a later turn, once the person has answered it there.` };
+  }
+  // The agent mixer is the third lock, after Layer C: the four dials on how much a
+  // coding agent may change. A dial that asks files the change in the review queue
+  // like any other ask; a dial that denies names itself in the refusal.
+  const mixer = mixerCheck({ botId: BOT_ID, threadId: THREAD_ID, tool: name, args });
+  if (mixer) {
+    if (mixer.verdict === "ask") {
+      enqueueReview({ kind: "tool-ask", botId: BOT_ID, threadId: THREAD_ID, tool: name, args, rule: `agent-mixer.${mixer.dial}`, reason: mixer.reason });
+      return { text: `Agent Mixer: ${mixer.reason} (dial ${mixer.dial}) The change was not applied. It waits in the review queue for the person to approve or deny it. End this turn and do not retry it; ask again on a later turn, once the person has answered it there.` };
+    }
+    return { text: `Agent Mixer: ${mixer.reason} (dial ${mixer.dial}) The change was not applied. Do not retry it or look for another way to make the same change; tell the person what you were trying to change.`, isError: true };
   }
   const { api, apiResponse } = context.client;
   if (name === "vm_exec") {
@@ -266,6 +299,7 @@ export async function callTool(called: string, input: Json, context: ToolCallCon
   if (SHARE_TOOL_NAMES.has(name)) return callShareTool(args, context);
   if (PERSON_TOOL_NAMES.has(name)) return callPersonTool(name, args, context);
   if (DEVS_TOOL_NAMES.has(name)) return callDevsTool(name, args, context);
+  if (DECISION_TOOL_NAMES.has(name)) return callDecisionTool(name, args, context);
   if (TRIGGER_TOOL_NAMES.has(name)) return callTriggerTool(name, args, context);
   if (WAIT_TOOL_NAMES.has(name)) return callWaitTool(name, args, context); if (CHECK_BACK_TOOL_NAMES.has(name)) return callCheckBackTool(args, context);
   if (name === USAGE_LIMITS_TOOL) return callUsageLimitsTool(context, args);
@@ -325,6 +359,10 @@ export async function callTool(called: string, input: Json, context: ToolCallCon
         text: `coordinate_bots takes snake_case arguments: bot_ids (an array of 1-4 teammate ids) and message are required; group_id, reason, rework, title, thread ("standing", "new" or the id of a thread you opened on that teammate), reply ("resume" or "none"), consult (true or false), in_my_folder (true or false), done_when, answers and files (an array of at most 5 file paths) are optional. Received: ${Object.keys(args).join(", ") || "none"}.`,
         isError: true,
       };
+    }
+    if (canonical.consult !== true && delegationGateFor(BOT_ID) === "ask") {
+      enqueueReview({ kind: "delegation", botId: BOT_ID, threadId: THREAD_ID, tool: name, args, rule: "delegation-gate.ask", reason: "Delegation is gated for this bot: a person approves each handoff before it spawns." });
+      return { text: "Delegation is gated for this bot: a person approves each handoff first. This handoff was not sent. It waits in the review queue. End this turn and do not retry it; ask again on a later turn, once the person has answered it there." };
     }
     const answer = await apiResponse("/api/internal/coordinate-bots", { method: "POST", body: JSON.stringify({
       groupId: typeof canonical.group_id === "string" && canonical.group_id.trim() ? canonical.group_id.trim() : undefined, botIds: ids, message: canonical.message,

@@ -85,7 +85,7 @@ describe("tasks.json", () => {
     store.claim(task.id, "job-bot");
     const done = store.complete(task.id, "job-bot", "Inbox cleared, 3 replies drafted.");
     expect(done).toMatchObject({ state: "done", lockedBy: null, lockedAt: null });
-    expect(done !== "not-claimed" && done !== "not-locked-by" && done !== null ? done.history : []).toEqual([
+    expect(done !== "not-claimed" && done !== "not-locked-by" && done !== "tests-pending" && done !== "review-pending" && done !== null ? done.history : []).toEqual([
       { at: START, result: "claimed", botId: "job-bot" },
       { at: START, result: "Inbox cleared, 3 replies drafted.", botId: "job-bot" },
     ]);
@@ -205,5 +205,95 @@ describe("tasks.json", () => {
     expect(failedAttempts(reopened.get(running.id)!)).toBe(0);
     const again = reopened.claim(running.id, "job-bot");
     expect(again).toMatchObject({ state: "claimed", lockedBy: "job-bot" });
+  });
+});
+
+describe("rung", () => {
+  it("holds a task done until every approved test passes", () => {
+    const { store } = makeStore();
+    const task = store.create({ title: "Ship the fix" });
+    store.claim(task.id, "dev-bot");
+    expect(store.setApprovedTests(task.id, ["unit", "e2e"])).toMatchObject({ approvedTests: ["unit", "e2e"] });
+    expect(store.complete(task.id, "dev-bot")).toBe("tests-pending");
+    expect(store.get(task.id)).toMatchObject({ state: "claimed", lockedBy: "dev-bot" });
+    expect(store.recordTestResult(task.id, "unit", "pass")).toMatchObject({ testResults: { unit: "pass" } });
+    expect(store.complete(task.id, "dev-bot")).toBe("tests-pending");
+    expect(store.recordTestResult(task.id, "e2e", "fail")).toMatchObject({ testResults: { unit: "pass", e2e: "fail" } });
+    expect(store.complete(task.id, "dev-bot")).toBe("tests-pending");
+    expect(store.recordTestResult(task.id, "e2e", "pass")).toMatchObject({ testResults: { unit: "pass", e2e: "pass" } });
+    expect(store.complete(task.id, "dev-bot")).toMatchObject({ state: "done" });
+  });
+
+  it("completes a task with no approved tests as before", () => {
+    const { store } = makeStore();
+    const task = store.create({ title: "Ship the fix" });
+    store.claim(task.id, "dev-bot");
+    expect(store.complete(task.id, "dev-bot")).toMatchObject({ state: "done" });
+  });
+
+  it("refuses a result for a test nobody approved, and tests on a finished task", () => {
+    const { store } = makeStore();
+    const task = store.create({ title: "Ship the fix" });
+    store.claim(task.id, "dev-bot");
+    expect(store.recordTestResult(task.id, "unit", "pass")).toBe("not-approved");
+    store.setApprovedTests(task.id, ["unit"]);
+    expect(store.recordTestResult(task.id, "unit", "pass")).toMatchObject({ state: "claimed" });
+    store.complete(task.id, "dev-bot");
+    expect(store.setApprovedTests(task.id, ["unit"])).toBe("finished");
+    expect(store.recordTestResult(task.id, "unit", "pass")).toBe("finished");
+  });
+
+  it("drops results for tests a new approved list no longer names", () => {
+    const { store } = makeStore();
+    const task = store.create({ title: "Ship the fix" });
+    store.setApprovedTests(task.id, ["unit", "e2e"]);
+    store.recordTestResult(task.id, "unit", "pass");
+    store.recordTestResult(task.id, "e2e", "pass");
+    expect(store.setApprovedTests(task.id, ["unit"])).toMatchObject({ approvedTests: ["unit"], testResults: { unit: "pass" } });
+  });
+});
+
+describe("shadow army", () => {
+  it("holds a task that opted into a shadow review until a different family passes it", async () => {
+    const { dataDir, store } = makeStore();
+    const { recordShadowReview } = await import("./shadow-army.ts");
+    const task = store.create({ title: "Ship the fix", shadowReviewRequired: true });
+    store.claim(task.id, "dev-bot");
+    expect(store.complete(task.id, "dev-bot")).toBe("review-pending");
+    expect(store.get(task.id)).toMatchObject({ state: "claimed" });
+    const sameFamily = recordShadowReview(task.id, { authorModelFamily: "claude", reviewerModelFamily: "claude", verdict: "pass", codeRef: "abc" }, dataDir);
+    expect(sameFamily).not.toBeNull();
+    expect(store.complete(task.id, "dev-bot", undefined, "abc")).toBe("review-pending");
+    const failed = recordShadowReview(task.id, { authorModelFamily: "claude", reviewerModelFamily: "gpt", verdict: "fail", codeRef: "abc" }, dataDir);
+    expect(failed).not.toBeNull();
+    expect(store.complete(task.id, "dev-bot", undefined, "abc")).toBe("review-pending");
+    const passing = recordShadowReview(task.id, { authorModelFamily: "claude", reviewerModelFamily: "gpt", verdict: "pass", codeRef: "abc" }, dataDir);
+    expect(passing).not.toBeNull();
+    expect(store.complete(task.id, "dev-bot", undefined, "def")).toBe("review-pending");
+    expect(store.complete(task.id, "dev-bot", undefined, "abc")).toMatchObject({ state: "done" });
+  });
+
+  it("flags deleted assertions even on a passing review, and closes a task that never opted in", async () => {
+    const { dataDir, store } = makeStore();
+    const { recordShadowReview } = await import("./shadow-army.ts");
+    const task = store.create({ title: "Ship the fix", shadowReviewRequired: true });
+    store.claim(task.id, "dev-bot");
+    recordShadowReview(task.id, { authorModelFamily: "claude", reviewerModelFamily: "gpt", verdict: "pass", codeRef: "abc", deletedAssertions: ["rejects a bad token"] }, dataDir);
+    expect(store.complete(task.id, "dev-bot", undefined, "abc")).toBe("review-pending");
+    const plain = store.create({ title: "No review needed" });
+    store.claim(plain.id, "dev-bot");
+    expect(store.complete(plain.id, "dev-bot")).toMatchObject({ state: "done" });
+  });
+
+  it("turns the shadow requirement on and off, and refuses it on a finished task", () => {
+    const { store } = makeStore();
+    const task = store.create({ title: "Ship the fix" });
+    expect(store.setShadowReviewRequired(task.id, true)).toMatchObject({ shadowReviewRequired: true });
+    expect(store.setShadowReviewRequired(task.id, false)).not.toMatchObject({ shadowReviewRequired: true });
+    expect(store.get(task.id)?.shadowReviewRequired).toBeUndefined();
+    store.claim(task.id, "dev-bot");
+    store.complete(task.id, "dev-bot");
+    expect(store.setShadowReviewRequired(task.id, true)).toBe("finished");
+    expect(store.setShadowReviewRequired("missing", true)).toBeNull();
   });
 });

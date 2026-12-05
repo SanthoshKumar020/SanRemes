@@ -2,6 +2,8 @@ import { useEffect, useState } from "react";
 import type { InboxRow, InboxView } from "../../shared/inbox";
 import type { NeedsYouItem } from "../../shared/today";
 import { t } from "@/lib/i18n";
+import { confirmDecision, fetchDecisionLedger, type DecisionReceipt } from "@/lib/decision-ledger";
+import { decideReview, fetchReviewQueue, type ReviewItem } from "@/lib/review-queue";
 import { useStore } from "@/state/store";
 import { useStoreSelector } from "@/state/store-select";
 import { sameJson } from "@/state/same-json";
@@ -42,15 +44,41 @@ export function NeedsYouPage() {
   const { run } = useInboxActions(view);
   const jump = useInboxJump();
   const [now, setNow] = useState(() => Date.now());
+  const [reviews, setReviews] = useState<ReviewItem[] | null>(null);
+  const [receipts, setReceipts] = useState<DecisionReceipt[] | null>(null);
+  const [busy, setBusy] = useState<string | null>(null);
   useEffect(() => {
     const timer = setInterval(() => setNow(Date.now()), 30_000);
     return () => clearInterval(timer);
   }, []);
+  useEffect(() => {
+    let live = true;
+    void fetchReviewQueue().then(({ items }) => { if (live) setReviews(items); }).catch(() => { if (live) setReviews([]); });
+    void fetchDecisionLedger().then(({ receipts: listed }) => { if (live) setReceipts(listed); }).catch(() => { if (live) setReceipts([]); });
+    return () => { live = false; };
+  }, []);
+  const decide = (id: string, decision: "approve" | "deny") => {
+    setBusy(`${decision}:${id}`);
+    void decideReview(id, decision)
+      .then(({ items }) => setReviews(items))
+      .catch(() => {})
+      .finally(() => setBusy(null));
+  };
+  const confirm = (id: string) => {
+    setBusy(`confirm:${id}`);
+    void confirmDecision(id)
+      .then(({ receipts: listed }) => setReceipts(listed))
+      .catch(() => {})
+      .finally(() => setBusy(null));
+  };
+  const pendingReviews = (reviews ?? []).filter((item) => item.decision === null);
+  const pendingReceipts = (receipts ?? []).filter((receipt) => receipt.status === "pending");
+  const pastReceipts = (receipts ?? []).filter((receipt) => receipt.status === "confirmed").slice(0, 5);
   const entries = useStoreSelector((state) => inboxAttentionEntries(state, view), sameJson);
   const current = useStoreSelector((state) => inboxOpenThread(state), sameJson);
   const { rows, fixes, attention } = needsYouPageItems(view, inboxFixes(team?.needsYou, view), entries);
   const loading = !ready && support !== "no";
-  const empty = !loading && rows.length === 0 && fixes.length === 0 && attention.length === 0;
+  const empty = !loading && rows.length === 0 && fixes.length === 0 && attention.length === 0 && pendingReviews.length === 0 && pendingReceipts.length === 0;
   const anyUnread = (view?.rows ?? []).some((row) => row.unread);
   const [first, ...rest] = rows;
   const open = (row: InboxRow) => {
@@ -110,6 +138,64 @@ export function NeedsYouPage() {
                 <div className="mt-2 flex flex-col">
                   <AttentionThreadRows entries={attention} unreadDot current={current} onJump={jump} />
                 </div>
+              </section>
+            )}
+            {pendingReviews.length > 0 && (
+              <section aria-label={t("reviewQueue.title")}>
+                <h2 className="text-[17px] font-semibold leading-6 text-ink">{t("reviewQueue.title")}</h2>
+                <p className="mt-0.5 text-[13px] leading-[18px] text-ink-secondary">{t("reviewQueue.subtitle")}</p>
+                <ul className="mt-2 flex flex-col gap-2">
+                  {pendingReviews.map((item) => (
+                    <li key={item.id} className="rounded-xl border border-hairline/60 bg-card px-3.5 py-3">
+                      <span className="block text-[13px] font-medium leading-[18px] text-ink">
+                        {t(item.kind === "delegation" ? "reviewQueue.kind.delegation" : "reviewQueue.kind.toolAsk", { tool: item.tool, bot: item.botName ?? item.botId })}
+                      </span>
+                      <span className="mt-0.5 block text-[13px] leading-[18px] text-ink-secondary">{item.summary}</span>
+                      <span className="mt-0.5 block text-[12px] leading-4 text-ink-tertiary">{item.reason}</span>
+                      <span className="mt-2 flex gap-2">
+                        <button type="button" onClick={() => decide(item.id, "approve")} disabled={busy !== null}
+                          className="ui-button ui-button-sm ui-button-primary touch:min-h-10">
+                          {busy === `approve:${item.id}` ? t("reviewQueue.approving") : t("reviewQueue.approve")}
+                        </button>
+                        <button type="button" onClick={() => decide(item.id, "deny")} disabled={busy !== null}
+                          className="ui-button ui-button-sm touch:min-h-10">
+                          {busy === `deny:${item.id}` ? t("reviewQueue.denying") : t("reviewQueue.deny")}
+                        </button>
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+              </section>
+            )}
+            {pendingReceipts.length > 0 && (
+              <section aria-label={t("decisionLedger.title")}>
+                <h2 className="text-[17px] font-semibold leading-6 text-ink">{t("decisionLedger.title")}</h2>
+                <p className="mt-0.5 text-[13px] leading-[18px] text-ink-secondary">{t("decisionLedger.subtitle")}</p>
+                <ul className="mt-2 flex flex-col gap-2">
+                  {pendingReceipts.map((receipt) => (
+                    <li key={receipt.id} className="rounded-xl border border-hairline/60 bg-card px-3.5 py-3">
+                      <span className="block text-[13px] font-medium leading-[18px] text-ink">{receipt.question}</span>
+                      <span className="mt-0.5 block text-[13px] leading-[18px] text-ink-secondary">{receipt.ruling}</span>
+                      <button type="button" onClick={() => confirm(receipt.id)} disabled={busy !== null}
+                        className="ui-button ui-button-sm ui-button-primary mt-2 touch:min-h-10">
+                        {busy === `confirm:${receipt.id}` ? t("decisionLedger.confirming") : t("decisionLedger.confirm")}
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              </section>
+            )}
+            {pastReceipts.length > 0 && (
+              <section aria-label={t("decisionLedger.pastTitle")}>
+                <h2 className="text-[17px] font-semibold leading-6 text-ink">{t("decisionLedger.pastTitle")}</h2>
+                <ul className="mt-2 flex flex-col gap-2">
+                  {pastReceipts.map((receipt) => (
+                    <li key={receipt.id} className="rounded-xl border border-hairline/60 bg-card px-3.5 py-2.5">
+                      <span className="block truncate text-[13px] font-medium text-ink">{receipt.question}</span>
+                      <span className="mt-0.5 block truncate text-[12px] text-ink-secondary">{receipt.ruling}</span>
+                    </li>
+                  ))}
+                </ul>
               </section>
             )}
           </>
