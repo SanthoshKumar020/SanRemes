@@ -6,6 +6,7 @@ import { readChatSnapshot } from "./chat-snapshot";
 import { followHeldTails, noteAppPagePatch } from "./held-tails";
 export { MESSAGE_PAGE_SIZE } from "./message-history";
 import { addForkOptimistic, reduceForkPanel, removeForkOptimistic, runForkEffect, type ForkPanelAction, type ForkPanelState } from "./fork-panel";
+import { addPaneOptimistic, EMPTY_PANES, messagesForSend, reducePanes, reducePanesForMessage, runPaneEffect, type PanesAction, type PanesState } from "./panes";
 import { use, useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import { createAppStore } from "./app-store"; import { readOneBot } from "./bot-read"; import { sameJson } from "./same-json"; import { forgetSharedSession } from "@/lib/session-reuse"; import { StoreContext, StoreSourceContext } from "./store-context";
 import { flushSync } from "react-dom";
@@ -533,6 +534,7 @@ export interface AppState {
   computerOpen: boolean;
   inspectorOpen: boolean;
   forkPanel: ForkPanelState | null;
+  panes: PanesState;
   activityOpen: boolean;
   /** Shared across bots. Unpinned, it closes on a chat switch and when another side panel opens; pinned, it stays open. */
   notificationsOpen: boolean;
@@ -647,7 +649,7 @@ export type Action =
     }
   | { type: "deleteGroup"; groupId: string }
   | { type: "newGroupTask"; groupId: string }
-  | ForkPanelAction | MakeNewChatAction
+  | ForkPanelAction | PanesAction | MakeNewChatAction
   | { type: "switchGroupTask"; groupId: string; threadId: string }
   | { type: "renameGroupTask"; groupId: string; threadId: string; title: string }
   | { type: "pinGroupTask"; groupId: string; threadId: string; pinned: boolean; title: string }
@@ -671,7 +673,7 @@ export type Action =
       replyToId?: string;
       threadId?: string;
       dataContext?: import("../../shared/data-context").DataContext; pointed?: import("../../shared/app-frame/point").PointedElement[]; openPage?: import("../lib/open-page").OpenPage; mode?: "chat" | "goal";
-      followUp?: import("../../shared/follow-up").FollowUp; mentions?: string[]; onError?: () => void; planMode?: boolean;
+      followUp?: import("../../shared/follow-up").FollowUp; mentions?: string[]; topicMentions?: import("../../shared/topic-mentions").TopicMention[]; onError?: () => void; planMode?: boolean;
     }
   | { type: "pendingQueued"; threadId: string; queueId: string; text: string; reason?: SteerQueueReason }
   | { type: "consumePendingQueued"; threadId: string; queueId: string }
@@ -864,6 +866,7 @@ export const CLOUD_LINK_SETTINGS = { type: "toggleAppSettings", open: true, sect
 
 export function reducer(state: AppState, action: Action): AppState { return olderThanHeld(state, action) ? state : capHeldInBackground(reduceApp(state, action), action); }
 function reduceApp(state: AppState, action: Action): AppState {
+  if (action.type === "messageAdded" || action.type === "messagePatched" || action.type === "threadActive" || action.type === "optimisticMessageRemoved") state = reducePanesForMessage(state, action);
   const [newChatState, newChatOnly] = reduceNewChat(state, action); if (newChatOnly) return newChatState; state = newChatState;
   if (action.type === "optimisticMessageRemoved") state = removeForkOptimistic(state, action);
   if (action.type === "messageAdded" || action.type === "messagePatched" || action.type === "threadActive" || action.type === "optimisticMessageRemoved") {
@@ -948,6 +951,8 @@ function reduceApp(state: AppState, action: Action): AppState {
     case "forkMessage": case "openForkPanel": case "forkPanelLoaded": case "forkPanelLoadFailed":
     case "forkPanelMessage": case "forkPanelActive": case "closeForkPanel":
       return reduceForkPanel(state, action);
+    case "openPane": case "paneLoaded": case "paneLoadFailed": case "paneMessage": case "paneActive": case "closePane": case "focusPane": case "closePanes":
+      return reducePanes(state, action);
     case "showTeamMap": case "showHome": case "showTeam": case "showNeedsYou": case "showCraft":
     case "showFiles": case "showWebPanel": case "showPublishedApps": case "showSkillBurgers": case "showJobs": case "showRunning": case "showManagedAgents": case "showMeetings": case "showTeamFiles": case "showAnnouncements": case "showMemoryBrowser":
       return {
@@ -1618,11 +1623,11 @@ function reduceApp(state: AppState, action: Action): AppState {
       return { ...state, pendingQueued };
     }
     case "send": {
-      const animated = addForkOptimistic(withMascotMotion(
+      const animated = addPaneOptimistic(addForkOptimistic(withMascotMotion(
         dismissOnboardingCard(state, action.botId),
         action.botId,
         "working",
-      ), action);
+      ), action), action);
       if (!action.sendId) return animated;
       const bot = animated.bots.find((candidate) => candidate.id === action.botId);
       const threadId = action.threadId ?? bot?.threadId;
@@ -1750,7 +1755,7 @@ function reduceApp(state: AppState, action: Action): AppState {
       return { ...state, dataView: action.view };
     case "sendGroup": {
       if (!action.sendId) return state;
-      const withPanel = addForkOptimistic(state, action);
+      const withPanel = addPaneOptimistic(addForkOptimistic(state, action), action);
       const group = withPanel.groups.find((candidate) => candidate.id === action.groupId);
       if (!group) return withPanel;
       const threadId: string = action.threadId ?? group.threadId;
@@ -1818,7 +1823,7 @@ export const initialState: AppState = {
   botCreationPending: false,
   computerOpen: false,
   inspectorOpen: false,
-  forkPanel: null,
+  forkPanel: null, panes: EMPTY_PANES,
   activityOpen: false,
   notificationsOpen: false,
   notificationsPinned: false,
@@ -2190,7 +2195,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       if (runNewChat(action)) return;
       if (action.type === "taskSwitched") action = { ...action, bot: withTaskWrites(action.bot) as Bot };
       if (action.type === "botPatched") action = { ...action, bot: withTaskWrites(action.bot) };
-      if (action.type === "openForkPanel" && !action.loadId) action = { ...action, loadId: randomUuid() };
+      if ((action.type === "openForkPanel" || action.type === "openPane") && !action.loadId) action = { ...action, loadId: randomUuid() };
       if ((action.type === "send" || action.type === "sendGroup" || action.type === "editMessage") && !action.sendId) action = { ...action, sendId: randomUuid() };
       const botBeforeUpdate =
         action.type === "updateBot" || action.type === "setModel"
@@ -2322,15 +2327,11 @@ export function StoreProvider({ children }: { children: ReactNode }) {
           const threadId =
             action.threadId ?? stateRef.current.bots.find((bot) => bot.id === action.botId)?.threadId;
           const sendId = action.sendId ?? randomUuid();
-          const arrived = () => {
-            const panel = stateRef.current.forkPanel;
-            return sendArrived(panel?.kind === "bot" && panel.ownerId === action.botId && panel.threadId === threadId
-              ? panel.messages : stateRef.current.bots.find((bot) => bot.id === action.botId && bot.threadId === threadId)?.messages, sendId);
-          };
+          const arrived = () => sendArrived(messagesForSend(stateRef.current, "bot", action.botId, threadId), sendId);
           void waitForExecutionSettings(botBeforeSend ? [botBeforeSend] : [], threadId)
             .then(() => sendReconciled(() => api(`/api/bots/${action.botId}/messages`, {
                 method: "POST",
-                body: JSON.stringify({ text: action.text, replyToId: action.replyToId, threadId, sendId, ...(action.dataContext ? { dataContext: action.dataContext } : {}), ...(action.pointed?.length ? { pointed: action.pointed } : {}), ...(action.openPage ? { openPage: action.openPage } : {}), ...(action.mode === "goal" ? { mode: "goal" } : {}), ...(action.planMode ? { planMode: true } : {}), ...(action.followUp ? { followUp: action.followUp } : {}), ...(action.mentions?.length ? { mentions: action.mentions } : {}) }),
+                body: JSON.stringify({ text: action.text, replyToId: action.replyToId, threadId, sendId, ...(action.dataContext ? { dataContext: action.dataContext } : {}), ...(action.pointed?.length ? { pointed: action.pointed } : {}), ...(action.openPage ? { openPage: action.openPage } : {}), ...(action.mode === "goal" ? { mode: "goal" } : {}), ...(action.planMode ? { planMode: true } : {}), ...(action.followUp ? { followUp: action.followUp } : {}), ...(action.mentions?.length ? { mentions: action.mentions } : {}), ...(action.topicMentions?.length ? { topicMentions: action.topicMentions } : {}) }),
               }), arrived))
             .then((sent) => {
               if (!("body" in sent)) return;
@@ -2562,11 +2563,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
           const threadId =
             action.threadId ?? stateRef.current.groups.find((group) => group.id === action.groupId)?.threadId;
           const sendId = action.sendId ?? randomUuid();
-          const arrived = () => {
-            const panel = stateRef.current.forkPanel;
-            return sendArrived(panel?.kind === "group" && panel.ownerId === action.groupId && panel.threadId === threadId
-              ? panel.messages : stateRef.current.groups.find((group) => group.id === action.groupId && group.threadId === threadId)?.messages, sendId);
-          };
+          const arrived = () => sendArrived(messagesForSend(stateRef.current, "group", action.groupId, threadId), sendId);
           void waitForExecutionSettings(executionBotsBeforeAction)
             .then(() => sendReconciled(() => api(`/api/groups/${action.groupId}/messages`, {
               method: "POST",
@@ -2737,8 +2734,9 @@ export function StoreProvider({ children }: { children: ReactNode }) {
             });
           break;
         }
-        case "forkMessage": case "openForkPanel": {
-          runForkEffect(action, dispatch, rawDispatch, showError);
+        case "forkMessage": case "openForkPanel": case "openPane": {
+          if (action.type === "openPane") runPaneEffect(action, rawDispatch, showError);
+          else runForkEffect(action, dispatch, rawDispatch, showError);
           break;
         }
         case "renameTask":

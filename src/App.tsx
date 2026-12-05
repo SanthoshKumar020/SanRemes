@@ -21,6 +21,7 @@ import { viewerClosedRelease } from "@/components/computer-takeover";
 import { Sidebar } from "@/components/Sidebar";
 import { PrimaryRail, type PrimaryRailDestination } from "@/components/PrimaryRail";
 import { ChatView } from "@/components/ChatView";
+import { MultiPaneView } from "@/components/MultiPaneView";
 import { HomeDashboard } from "@/components/HomeDashboard";
 import { NeedsYouPage } from "@/components/NeedsYouPage";
 import { TeamPage } from "@/components/TeamPage";
@@ -508,6 +509,8 @@ function Shell({ viewer }: { viewer: WelcomeViewer | null }) {
         <NeedsYouPage />
       ) : state.activeView === "home" ? (
         <HomeDashboard />
+      ) : state.panes.panes.length > 0 ? (
+        <MultiPaneView />
       ) : group && roomFeed ? (
         <RoomFeedView key={group.id} group={group} />
       ) : group ? (

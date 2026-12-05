@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState, useSyncExternalStore, type SetStateAction } from "react";
 import type { FollowUp } from "../../shared/follow-up.js";
+import type { TopicMention } from "../../shared/topic-mentions.js";
 import { isAttachment, type Attachment } from "./composer-attachments.js";
 
 const KEY = "sanremes-drafts";
@@ -26,6 +27,8 @@ export interface FailedComposerSend {
   channelMode?: "chat" | "goal";
   /** Bot ids picked from the @ list. */
   mentions?: string[];
+  /** Conversations picked from the @ list. */
+  topicMentions?: TopicMention[];
   followUp?: FollowUp;
 }
 type FailedComposerSendInput = Omit<FailedComposerSend, "id">;

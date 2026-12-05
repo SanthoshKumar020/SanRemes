@@ -392,6 +392,20 @@ describe("POST /api/bots/:id/messages and who typed it", () => {
     expect(state.accepted).toHaveLength(2);
     expect(state.accepted[1]!.planMode).toBeUndefined();
   });
+
+  it("carries @-mentioned conversations through to the turn, and refuses a malformed list", async () => {
+    const { threadId, post, state } = await fixture();
+    const mentioned = await post({ threadId, sendId: SEND, text: "compare with @Pricing", topicMentions: [{ threadId: "thread-other", title: "Pricing" }] });
+    expect(mentioned.status, JSON.stringify(mentioned.body)).toBe(202);
+    expect(state.accepted).toHaveLength(1);
+    expect(state.accepted[0]!.topicMentions).toEqual([{ threadId: "thread-other", title: "Pricing" }]);
+    const plain = await post({ threadId, sendId: OTHER_SEND, text: words });
+    expect(plain.status, JSON.stringify(plain.body)).toBe(202);
+    expect(state.accepted).toHaveLength(2);
+    expect(state.accepted[1]!.topicMentions).toBeUndefined();
+    expect((await post({ threadId, text: words, topicMentions: [{ threadId: "t1" }] })).status).toBe(400);
+    expect((await post({ threadId, text: words, topicMentions: "Pricing" })).status).toBe(400);
+  });
 });
 
 describe("POST /api/bots/:id/messages with widgetAction", () => {

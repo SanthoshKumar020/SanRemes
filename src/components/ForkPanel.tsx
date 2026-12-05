@@ -89,8 +89,8 @@ export function ForkPanel() {
               {t("chat.retry")}
             </button>
           </div>
-          : openedBot ? <ChatView key={panel.threadId} bot={openedBot} inForkPanel />
-            : openedGroup ? <GroupView key={panel.threadId} group={openedGroup} inForkPanel bare={beside} />
+          : openedBot ? <ChatView key={panel.threadId} bot={openedBot} inPanel />
+            : openedGroup ? <GroupView key={panel.threadId} group={openedGroup} inPanel bare={beside} />
               : <p className="p-4 text-sm text-ink-secondary">{t("chat.forkUnavailable")}</p>}
       </div>
     </aside>

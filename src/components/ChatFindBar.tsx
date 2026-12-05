@@ -8,7 +8,7 @@ import type { SearchHit } from "@/lib/search-hit";
 import { useShowThreads } from "@/lib/thread-preferences";
 import { api, useStore } from "@/state/store";
 
-export function ChatFindBar({ threadId, onClose, inForkPanel = false }: { threadId: string; onClose: () => void; inForkPanel?: boolean }) {
+export function ChatFindBar({ threadId, onClose, inPanel = false }: { threadId: string; onClose: () => void; inPanel?: boolean }) {
   const { state, dispatch } = useStore();
   const showThreads = useShowThreads();
   const inputRef = useRef<HTMLInputElement>(null);
@@ -57,7 +57,7 @@ export function ChatFindBar({ threadId, onClose, inForkPanel = false }: { thread
     if (!hit) return;
     setIndex(next);
     const panel = state.forkPanel;
-    const landing = inForkPanel
+    const landing = inPanel
       ? (async () => {
         if (panel?.threadId !== hit.threadId) throw new Error(t("chat.find.unavailable"));
         if (panel.kind === "bot" && !hit.onActivePath) {

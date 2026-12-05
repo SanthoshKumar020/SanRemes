@@ -101,6 +101,26 @@ switching and Stop can be exercised without a real provider or account.
     channels have no duplicate child row until search makes it useful;
     **New thread** stays on the owner row and **All threads** in the header.
 
+## Multi-pane topics
+
+Open several of one bot's conversations side by side instead of one at a
+time, and @-mention another conversation to answer with its context in view.
+
+18. From Triage Gmail's row menu choose **Open in new pane**, then do the
+    same for Triage iCloud. Both conversations sit side by side; each keeps
+    its own transcript, composer and Stop. A fourth pane opens the same way;
+    a fifth is refused. Drag a separator to resize; the widths survive a
+    reload. Closing a pane leaves the others where they were.
+19. In Triage Gmail type `@`, pick **Triage iCloud** from the list (it reads
+    **Conversation** beside the name), and send. The turn answers with
+    iCloud's recent lines in view; the `@Triage iCloud` tag stays highlighted
+    in the sent bubble. Delete the tag before sending and the other
+    conversation is not pulled in. A topic is offered only for the bot being
+    written to, never for another bot or a room.
+20. Send a @-mentioned message while the server is unreachable, then retry
+    from the failed send. The retry carries the same mentioned conversation;
+    the draft does not lose the pick.
+
 The snooze menu → hidden row → search → Stop snoozing flow and a working
 channel's Active Threads → channel-composer navigation passed on 2026-09-24
 in a disposable full-app Chromium fixture. HTTP tests exercise timestamp

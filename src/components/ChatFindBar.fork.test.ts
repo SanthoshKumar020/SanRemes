@@ -29,7 +29,7 @@ it("focuses a fork search hit without selecting or switching the main conversati
   const host = document.createElement("div");
   document.body.append(host);
   const root = createRoot(host);
-  await act(async () => root.render(createElement(ChatFindBar, { threadId: "fork", inForkPanel: true, onClose: () => {} })));
+  await act(async () => root.render(createElement(ChatFindBar, { threadId: "fork", inPanel: true, onClose: () => {} })));
   const input = host.querySelector("input")!;
   await act(async () => {
     Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(input, "Matching");
