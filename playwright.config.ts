@@ -1,6 +1,7 @@
 import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
+import { fileURLToPath } from "node:url";
 import { defineConfig } from "@playwright/test";
 
 // First Playwright suite: the real Electron app, driven like a person.
@@ -18,9 +19,25 @@ process.env.E2E_MODE ??= "dev";
 const WELCOME_VERSION = 1;
 const dataDir = mkdtempSync(path.join(os.tmpdir(), "sanremes-e2e-"));
 mkdirSync(dataDir, { recursive: true });
+// Test-only engine for e2e/prompt.spec.ts: the repo's fake ACP CLI answers
+// every prompt with a fixed line, so the prompt-send path runs with no real
+// model, account or network. The same entry the verification fixtures add as
+// the customAcp extra provider; the smoke specs never send a prompt, so the
+// extra instance only sits in their provider list.
+const FAKE_ACP_CLI = fileURLToPath(new URL("./server/testing/fake-acp-cli.ts", import.meta.url));
 writeFileSync(
   path.join(dataDir, "config.json"),
-  JSON.stringify({ onboarding: { completedAt: new Date().toISOString(), version: WELCOME_VERSION } }),
+  JSON.stringify({
+    onboarding: { completedAt: new Date().toISOString(), version: WELCOME_VERSION },
+    instances: {
+      myAgent: {
+        driver: "customAcp",
+        displayName: "Prompt fixture",
+        config: { cli: FAKE_ACP_CLI },
+        environment: { FAKE_ACP_MODELS: "fixture/prompt" },
+      },
+    },
+  }),
 );
 process.env.SANREMES_DATA_DIR = dataDir;
 
