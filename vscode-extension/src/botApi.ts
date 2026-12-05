@@ -305,6 +305,85 @@ export async function answerApproval(
   return desktopPost(config, botPath(config, `/approvals/${encodeURIComponent(requestId)}`), answer);
 }
 
+export interface CompanySummary {
+  id: string;
+  name: string;
+  packId: string;
+  status: string;
+  workspaceRoot: string | null;
+}
+
+export interface CompanyWorkspaceProposal {
+  proposalId: string;
+  requestId: string;
+  threadId: string;
+  status: string;
+  files: Array<{ path: string }>;
+  createdAt: number;
+}
+
+export interface CompanyWorkspaceSummary {
+  company: CompanySummary;
+  proposals: CompanyWorkspaceProposal[];
+  gitStatus: { isRepo: boolean; branch?: string; dirty?: boolean; changed?: number; ahead?: number; behind?: number } | null;
+  activity: Array<{ id: string; at: number; actor: string; action: string; detail: string }>;
+}
+
+function asCompany(value: unknown): CompanySummary | null {
+  if (!value || typeof value !== "object") return null;
+  const entry = value as Record<string, unknown>;
+  if (typeof entry.id !== "string" || typeof entry.name !== "string" || typeof entry.packId !== "string") return null;
+  return {
+    id: entry.id,
+    name: entry.name,
+    packId: entry.packId,
+    status: typeof entry.status === "string" ? entry.status : "",
+    workspaceRoot: typeof entry.workspaceRoot === "string" ? entry.workspaceRoot : null,
+  };
+}
+
+function asProposal(value: unknown): CompanyWorkspaceProposal | null {
+  if (!value || typeof value !== "object") return null;
+  const entry = value as Record<string, unknown>;
+  if (typeof entry.proposalId !== "string" || typeof entry.requestId !== "string" || typeof entry.threadId !== "string") return null;
+  return {
+    proposalId: entry.proposalId,
+    requestId: entry.requestId,
+    threadId: entry.threadId,
+    status: typeof entry.status === "string" ? entry.status : "",
+    files: Array.isArray(entry.files)
+      ? entry.files.filter((file): file is { path: string } => Boolean(file) && typeof file === "object" && typeof (file as { path?: unknown }).path === "string")
+      : [],
+    createdAt: typeof entry.createdAt === "number" ? entry.createdAt : 0,
+  };
+}
+
+export async function listCompanies(config: BotApiConfig): Promise<CompanySummary[]> {
+  const body = await desktopGet<{ companies?: unknown }>(config, botPath(config, "/companies"));
+  if (!Array.isArray(body.companies)) return [];
+  return body.companies.map(asCompany).filter((entry): entry is CompanySummary => entry !== null);
+}
+
+export async function workspaceSummary(config: BotApiConfig, companyId: string): Promise<CompanyWorkspaceSummary | null> {
+  const body = await desktopGet<{ company?: unknown; proposals?: unknown; gitStatus?: unknown; activity?: unknown }>(
+    config, botPath(config, `/companies/${encodeURIComponent(companyId)}/workspace`),
+  );
+  const company = asCompany(body.company);
+  if (!company) return null;
+  const gitStatus = body.gitStatus !== null && typeof body.gitStatus === "object"
+    ? body.gitStatus as CompanyWorkspaceSummary["gitStatus"]
+    : null;
+  return {
+    company,
+    proposals: Array.isArray(body.proposals) ? body.proposals.map(asProposal).filter((entry): entry is CompanyWorkspaceProposal => entry !== null) : [],
+    gitStatus,
+    activity: Array.isArray(body.activity)
+      ? body.activity.filter((event): event is CompanyWorkspaceSummary["activity"][number] =>
+        Boolean(event) && typeof event === "object" && typeof (event as { actor?: unknown }).actor === "string")
+      : [],
+  };
+}
+
 // 2. Systems and bot presets
 
 export interface DesktopSystem {

@@ -376,7 +376,7 @@ export function CompanyWorkspaceView({ company, onChanged }: { company: CompanyR
   const pendingApprovals = proposals.filter((summary) => summary.status === "pending").length;
   const vscodeAvailable = Boolean(window.ogb?.openInVsCode);
   return (
-    <div className="flex h-[600px] max-h-[calc(100vh-8rem)] flex-col overflow-hidden rounded-xl border border-hairline bg-panel">
+    <div className="flex min-h-[480px] flex-col overflow-hidden rounded-xl border border-hairline bg-panel">
       <div className="shrink-0 border-b border-hairline px-3 py-2">
         <div className="font-mono text-[12px] leading-4 text-ink-secondary">
           <ExpandableText text={company.workspaceRoot} mono />
@@ -403,6 +403,7 @@ export function CompanyWorkspaceView({ company, onChanged }: { company: CompanyR
             </button>
           )}
         </div>
+        {company.workspaceRoot && <p className="mt-2 text-[12px] leading-4 text-ink-tertiary">{t("workspace.vscodeExtensionHint")}</p>}
         {(folderError || vscodeError) && <p role="alert" className="mt-2 text-[12px] leading-4 text-danger">{folderError || vscodeError}</p>}
       </div>
 
@@ -537,7 +538,7 @@ export function CompanyWorkspaceView({ company, onChanged }: { company: CompanyR
 
         </div>
       </div>
-      <WorkspaceTerminalDock runs={runs} command={command} commandRunning={commandRunning} commandError={commandError}
+      <WorkspaceTerminalDock companyId={company.id} runs={runs} command={command} commandRunning={commandRunning} commandError={commandError}
         onCommandChange={setCommand} onRun={() => void runCommand()} />
       <LiveWorkerPanel />
       <WorkspaceStatusBar company={company} pendingApprovals={pendingApprovals} />

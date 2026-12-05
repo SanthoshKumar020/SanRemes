@@ -3,17 +3,25 @@
 // the full server (bots, memory, jobs, usage, connectors, frames) are covered
 // by bot-api-extended.e2e.test.ts instead.
 import { createServer, type Server } from "node:http";
-import { mkdirSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
 import { DATA_DIR } from "../config.ts";
+import { CompanyStore } from "../company-store.ts";
 import { closeMessageDb } from "../message-db.ts";
 import { RecipeStore } from "../saved-steps/store.ts";
 import { Store } from "../store.ts";
 import { workspaceDir } from "../workspace.ts";
+import { WorkspaceActivityStore } from "../workspace/activity.ts";
+import { WorkspaceCommentStore } from "../workspace/comments.ts";
+import { WorkspaceProposalStore } from "../workspace/proposals.ts";
+import { TerminalSessionManager } from "../workspace/terminal-session.ts";
 import { createBotApiExtendedDoor } from "./bot-api-extended.ts";
+import { createCompanyRoutes } from "./company.ts";
 import { PASS, ROUTES, type RouteHandler } from "./table.ts";
+import { createWorkspaceRoutes } from "./workspace.ts";
 
 beforeEach(() => {
   closeMessageDb();
@@ -226,5 +234,109 @@ describe("Bot API extended door", () => {
     } finally {
       ROUTES.splice(ROUTES.indexOf(standIn), 1);
     }
+  });
+
+  describe("companies", () => {
+    const companyProposal = {
+      mission: "Run a software company to ship a booking app.",
+      roles: [{ role: "Developer", focus: "Writes the code." }],
+      tools: [{ slug: "github", label: "GitHub", required: true }],
+      firstMilestone: "First working version in the room.",
+    };
+
+    /** The desktop company + workspace routes, wired to fresh stores: the
+     * full server wires these in index.ts, and the door replays them. */
+    const withCompanyRoutes = async <T>(run: (seed: {
+      companyStore: CompanyStore;
+      proposals: WorkspaceProposalStore;
+      root: string;
+    }) => Promise<T>): Promise<T> => {
+      const dataDir = mkdtempSync(join(tmpdir(), "sanremes-door-companies-"));
+      const root = mkdtempSync(join(tmpdir(), "sanremes-door-companies-root-"));
+      writeFileSync(join(root, "app.ts"), "const x = 1;\n");
+      const companyStore = new CompanyStore({ dataDir, now: () => 1000 });
+      const proposals = new WorkspaceProposalStore({ dataDir, now: () => 1000 });
+      const activity = new WorkspaceActivityStore({ dataDir, now: () => 1000 });
+      const comments = new WorkspaceCommentStore({ dataDir, now: () => 1000 });
+      const storeStub = {
+        appendMessage: () => undefined as never,
+        bot: (id: string) => (id === botId ? { id: botId, name: "Atlas", color: "#123456" } : undefined) as never,
+        group: () => ({ id: "g1", threadId }) as never,
+      };
+      const pushed: RouteHandler[] = [
+        createCompanyRoutes({ store: companyStore, groups: () => [{ id: "g1", threadId }] }),
+        createWorkspaceRoutes({
+          companyStore, proposals, activity, comments, terminals: new TerminalSessionManager(), store: storeStub,
+          language: () => undefined, decide: () => {}, notify: () => {},
+        }),
+      ];
+      ROUTES.push(...pushed);
+      try {
+        return await run({ companyStore, proposals, root });
+      } finally {
+        for (const route of pushed) ROUTES.splice(ROUTES.indexOf(route), 1);
+      }
+    };
+
+    const seedCompany = (companyStore: CompanyStore, root: string, botOnRoster: boolean) => {
+      const created = companyStore.create({ goal: "ship a booking app", packId: "software", proposal: companyProposal });
+      if ("error" in created) throw new Error(created.error);
+      companyStore.accept(created.id);
+      const active = companyStore.activate(created.id, {
+        groupId: "g1",
+        bots: botOnRoster ? [{ role: "Developer", botId }] : [{ role: "Developer", botId: "someone-else" }],
+      });
+      if ("error" in active) throw new Error(active.error);
+      companyStore.update(created.id, { workspaceRoot: root });
+      return created.id;
+    };
+
+    it("lists only the companies whose roster carries the bot", async () => {
+      await withCompanyRoutes(async ({ companyStore, root }) => {
+        const mine = seedCompany(companyStore, root, true);
+        seedCompany(companyStore, root, false);
+        const listed = await call("GET", `/hooks/api/bots/${botId}/companies`);
+        expect(listed.status).toBe(200);
+        expect((listed.body.companies as Array<{ id: string }>).map((entry) => entry.id)).toEqual([mine]);
+        expect((await call("GET", "/hooks/api/bots/no-such-bot/companies")).status).toBe(404);
+      });
+    });
+
+    it("answers a workspace summary for the bot's company, and 404s otherwise", async () => {
+      await withCompanyRoutes(async ({ companyStore, proposals, root }) => {
+        const mine = seedCompany(companyStore, root, true);
+        const other = seedCompany(companyStore, root, false);
+        proposals.create({
+          companyId: mine, threadId, botId, root,
+          files: [{ path: "app.ts", expectedSha256: null, newContent: "const x = 2;\n" }],
+        });
+        const summary = await call("GET", `/hooks/api/bots/${botId}/companies/${mine}/workspace`);
+        expect(summary.status).toBe(200);
+        expect(summary.body.company).toMatchObject({ id: mine, name: expect.any(String), workspaceRoot: root });
+        expect(summary.body.proposals).toHaveLength(1);
+        expect(summary.body.proposals[0]).toMatchObject({ status: "pending", threadId, files: [{ path: "app.ts" }] });
+        expect(summary.body.gitStatus).toMatchObject({ isRepo: false });
+        expect(summary.body.activity).toEqual([]);
+        expect((await call("GET", `/hooks/api/bots/${botId}/companies/${other}/workspace`)).status).toBe(404);
+        expect((await call("GET", `/hooks/api/bots/${botId}/companies/no-such/workspace`)).status).toBe(404);
+        expect((await call("GET", "/hooks/api/bots/no-such-bot/companies/x/workspace")).status).toBe(404);
+      });
+    });
+
+    it("still answers when the company has no folder bound", async () => {
+      await withCompanyRoutes(async ({ companyStore }) => {
+        const created = companyStore.create({ goal: "ship a booking app", packId: "software", proposal: companyProposal });
+        if ("error" in created) throw new Error(created.error);
+        companyStore.accept(created.id);
+        const active = companyStore.activate(created.id, { groupId: "g1", bots: [{ role: "Developer", botId }] });
+        if ("error" in active) throw new Error(active.error);
+        const summary = await call("GET", `/hooks/api/bots/${botId}/companies/${created.id}/workspace`);
+        expect(summary.status).toBe(200);
+        expect(summary.body.company.workspaceRoot).toBe(null);
+        expect(summary.body.proposals).toEqual([]);
+        expect(summary.body.gitStatus).toBe(null);
+        expect(summary.body.activity).toEqual([]);
+      });
+    });
   });
 });

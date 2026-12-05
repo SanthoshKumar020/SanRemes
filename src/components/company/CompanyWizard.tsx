@@ -15,7 +15,7 @@ type Step = "goal" | "proposal" | "folder" | "connect" | "done";
 
 /** Start a company: the goal, the Coordinator's proposal, the tools, then the
  * room. Nothing starts before the person accepts the proposal. */
-export function CompanyWizard({ onClose, onStarted }: { onClose: () => void; onStarted?: (company: CompanyRecord) => void }) {
+export function CompanyWizard({ onClose, onStarted, onOpenWorkspace }: { onClose: () => void; onStarted?: (company: CompanyRecord) => void; onOpenWorkspace?: (company: CompanyRecord) => void }) {
   const { state, dispatch } = useStore();
   const showThreads = useShowThreads();
   const dialog = useRef<HTMLDivElement>(null);
@@ -365,10 +365,21 @@ export function CompanyWizard({ onClose, onStarted }: { onClose: () => void; onS
               })}
             </ul>
             <p className="text-[12px] leading-4 text-ink-tertiary">{t("company.connectNote")}</p>
+            {proposal.tools.some((entry) => connected[entry.slug] !== true) && (
+              <p className="text-[12px] leading-4 text-ink-tertiary">
+                {t("company.startWithoutTools", {
+                  tools: [...proposal.tools]
+                    .filter((entry) => connected[entry.slug] !== true)
+                    .sort((a, b) => Number(b.required) - Number(a.required))
+                    .map((entry) => entry.label)
+                    .join(", "),
+                })}
+              </p>
+            )}
             <div className="flex flex-wrap items-center justify-between gap-2">
               <button type="button" className="ui-button ui-button-sm touch:min-h-10" onClick={() => void refreshConnections()}>{t("company.refreshConnections")}</button>
               <button type="button" className="ui-button ui-button-primary touch:min-h-10" onClick={() => void startTeam()} disabled={starting}>
-                {starting ? (progress || t("company.starting")) : t("company.continueLimited")}
+                {starting ? (progress || t("company.starting")) : t("company.startTeam")}
               </button>
             </div>
           </div>
@@ -386,7 +397,10 @@ export function CompanyWizard({ onClose, onStarted }: { onClose: () => void; onS
               ))}
             </ul>
             <div className="flex flex-wrap gap-2">
-              <button type="button" className="ui-button ui-button-primary touch:min-h-10" onClick={openRoom}>{t("company.openRoom")}</button>
+              {company.workspaceRoot && onOpenWorkspace && (
+                <button type="button" className="ui-button ui-button-primary touch:min-h-10" onClick={() => onOpenWorkspace(company)}>{t("company.openWorkspace")}</button>
+              )}
+              <button type="button" className="ui-button touch:min-h-10" onClick={openRoom}>{t("company.openRoom")}</button>
               <button type="button" className="ui-button touch:min-h-10" onClick={meetTeam}>{t("company.meetTeam")}</button>
               <button type="button" className="ui-button touch:min-h-10" onClick={onClose}>{t("company.close")}</button>
             </div>

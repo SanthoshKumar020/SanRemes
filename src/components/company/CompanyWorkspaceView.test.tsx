@@ -25,6 +25,10 @@ vi.mock("@/lib/company-client", () => ({
   runWorkspaceTests: vi.fn(),
   updateCompany: vi.fn(),
   getWorkspaceProposal: vi.fn(),
+  startTerminalSession: vi.fn(),
+  sendTerminalInput: vi.fn(),
+  pollTerminalOutput: vi.fn(),
+  stopTerminalSession: vi.fn(),
 }));
 
 const { CompanyWorkspaceView } = await import("./CompanyWorkspaceView");
@@ -50,10 +54,11 @@ const company: CompanyRecord = {
 };
 
 describe("CompanyWorkspaceView", () => {
-  it("lays out as a fixed-height view with a docked terminal and a status bar", () => {
+  it("lays out with a docked terminal and a status bar, sizing to its content instead of a fixed height", () => {
     fixture.bots = [ada]; fixture.groups = [room];
     const html = renderToStaticMarkup(createElement(CompanyWorkspaceView, { company }));
-    expect(html).toContain("h-[600px]");
+    expect(html).toContain("min-h-[480px]");
+    expect(html).not.toContain("h-[600px]");
     expect(html).toContain("workspace-terminal-dock");
     expect(html).toContain("Commands run here show their output here.");
     expect(html).toContain("workspace-status-bar");

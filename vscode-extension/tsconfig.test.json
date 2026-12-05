@@ -62,6 +62,8 @@
     "src/airgap.test.ts",
     "src/codeIndex.ts",
     "src/codeIndex.test.ts",
+    "src/companyWorkspace.ts",
+    "src/companyWorkspace.test.ts",
     "src/dataEngineer.ts",
     "src/dataEngineer.test.ts",
     "src/devBots.ts",

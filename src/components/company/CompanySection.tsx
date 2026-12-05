@@ -9,11 +9,12 @@ import { openThread, useStore } from "@/state/store";
 import { useShowThreads } from "@/lib/thread-preferences";
 import { CompanyWorkspaceView } from "./CompanyWorkspaceView";
 
-function CompanyRow({ company, onChanged }: { company: CompanyRecord; onChanged: (next: CompanyRecord) => void }) {
+function CompanyRow({ company, onChanged, defaultOpenWorkspace }: { company: CompanyRecord; onChanged: (next: CompanyRecord) => void; defaultOpenWorkspace?: boolean }) {
   const { state, dispatch } = useStore();
   const showThreads = useShowThreads();
   const [revoking, setRevoking] = useState<string | null>(null);
-  const [showWorkspace, setShowWorkspace] = useState(false);
+  const [showWorkspace, setShowWorkspace] = useState(defaultOpenWorkspace ?? false);
+  useEffect(() => { if (defaultOpenWorkspace) setShowWorkspace(true); }, [defaultOpenWorkspace]);
   const [vscodeError, setVscodeError] = useState("");
   const group = company.groupId ? state.groups.find((candidate) => candidate.id === company.groupId) : undefined;
   const grants = activeGrants(company);
@@ -116,7 +117,7 @@ function CompanyRow({ company, onChanged }: { company: CompanyRecord; onChanged:
 
 /** Home's companies: each one, its roster, its shared connections with
  * revoke, and its room. */
-export function CompanySection({ refreshKey }: { refreshKey: number }) {
+export function CompanySection({ refreshKey, openWorkspaceCompanyId }: { refreshKey: number; openWorkspaceCompanyId?: string | null }) {
   const [companies, setCompanies] = useState<CompanyRecord[]>([]);
   const [loading, setLoading] = useState(true);
   const load = useCallback(async () => {
@@ -137,7 +138,7 @@ export function CompanySection({ refreshKey }: { refreshKey: number }) {
     <section data-home-section="companies" aria-label={t("company.sectionTitle")}>
       <h2 className="text-[17px] font-semibold leading-6 text-ink">{t("company.sectionTitle")}</h2>
       <ul className="mt-2 flex flex-col gap-2">
-        {companies.map((company) => <CompanyRow key={company.id} company={company} onChanged={replace} />)}
+        {companies.map((company) => <CompanyRow key={company.id} company={company} onChanged={replace} defaultOpenWorkspace={openWorkspaceCompanyId === company.id} />)}
       </ul>
     </section>
   );

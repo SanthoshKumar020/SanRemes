@@ -186,11 +186,11 @@ export function companySlug(name: string): string {
   return slug || "company";
 }
 
-/** Whether the pack works in a folder at all: software and data teams write
- * code and pipelines there; marketing, student and small-business teams work
- * in documents instead. */
-export function workspaceFolderNeeded(packId: CompanyPackId): boolean {
-  return packId === "software" || packId === "data";
+/** Whether the pack works in a folder at all: every pack does — software and
+ * data teams write code and pipelines there, and marketing, student and
+ * small-business teams keep their documents, drafts and assets there. */
+export function workspaceFolderNeeded(_packId: CompanyPackId): boolean {
+  return true;
 }
 
 /** The default folder a company works in, shown with `~` for the home folder:
