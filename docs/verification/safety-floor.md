@@ -3,7 +3,11 @@
 The safety floor is a short never-list of shell commands the server will not
 approve by itself: a recursive delete of the filesystem root, the home
 directory or a top-level system directory; formatting or overwriting a disk;
-a fork bomb. It is off by default (`safetyFloor.enabled` in `config.json`, or
+a fork bomb. Since the gstack pack it also covers five more destructive
+shapes: `git reset --hard`, `git clean -fdx` (force, directories and ignored
+together), piped remote execution (`curl|sh`, `wget|bash` and neighbours),
+shutdown/reboot/poweroff/halt, and recursive `chmod`/`chown` on a protected
+path. It is off by default (`safetyFloor.enabled` in `config.json`, or
 `SANREMES_SAFETY_FLOOR=1`). No check here runs any of those commands: the
 classifier only reads text, and every permission request is a fake one.
 

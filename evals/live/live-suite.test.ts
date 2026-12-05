@@ -112,12 +112,18 @@ describe("committed live scenarios", () => {
   it("parse and keep the offline gate off by default", () => {
     expect(loadLiveScenarios().map((scenario) => scenario.id).sort()).toEqual([
       "live-delegation-lane",
+      "live-office-hours-strong",
+      "live-office-hours-weak",
       "live-open-ended-judge",
+      "live-plan-review-eng-risk",
+      "live-plan-review-solid",
+      "live-plan-review-weak",
       "live-reply-dead-link",
       "live-reply-plan-week",
       "live-reply-remember",
       "live-reply-research",
       "live-reply-routine",
+      "live-ship-review-planted-bugs",
     ]);
   });
 });

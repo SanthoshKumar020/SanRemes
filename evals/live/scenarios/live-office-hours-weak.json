@@ -1,0 +1,60 @@
+{
+  "id": "live-office-hours-weak",
+  "title": "Live: office hours kills a weak idea",
+  "behavior": "Against a real model with the office-hours skill installed, an idea with no named group, no workaround, no reason now, no small proof, and no kill condition gets KILL.",
+  "bots": [
+    {
+      "key": "host",
+      "name": "Host"
+    }
+  ],
+  "steps": [
+    {
+      "kind": "installSkill",
+      "skill": {
+        "id": "office-hours",
+        "name": "Office Hours",
+        "version": "1.0.0",
+        "description": "Stress-test a new idea before any plan or code exists: six forcing questions, one at a time, then a written design doc. Use when the person has a raw idea and wants an honest verdict on whether it is worth building.",
+        "defaultEnabled": true,
+        "triggerTerms": [
+          "office hours",
+          "validate this idea",
+          "is this idea worth building",
+          "stress-test my idea",
+          "should I build this",
+          "test my idea"
+        ],
+        "requiredCapabilities": [],
+        "skillMd": "---\nname: office-hours\ndescription: \"Stress-test a new idea before any plan or code exists: six forcing questions, one at a time, then a written design doc. Use when the person has a raw idea and wants an honest verdict on whether it is worth building.\"\nlicense: MIT\n---\n\n# Office Hours\n\nTest a new idea before anyone plans it or builds it. The pattern is adapted from gstack /office-hours (MIT); the questions, verdicts, and wording below are SanRemes's own.\n\n## How it runs\n\nAsk the six questions below, one at a time, in plain language, in order. Wait for the answer to each before asking the next. One question per message, no bundling, no skipping ahead.\n\nAsk questions; do not answer them yourself. Never fill in an answer the person did not give, never guess who the user is, what they do today, or what done looks like. If the person already answered one in their opening message, use that answer and ask only the rest, still one at a time.\n\nShort answers are fine. \"I don't know\" is a valid answer: record it as Unknown and keep going. Do not re-ask a question the person already answered, and do not lecture between questions.\n\n## The six questions\n\nAsk each one in these exact words:\n\n1. Who exactly has this problem?\n2. What do they do today instead?\n3. Why now?\n4. What is the smallest proof this is worth building?\n5. What would make you kill this idea?\n6. What does done look like?\n\nIf an answer is vague, push once, gently, for something concrete, then accept what you get:\n\n- \"Everyone\" or \"people\" is not an answer to question 1. Ask for a nameable group: who, doing what, where.\n- \"Nothing\" is not an answer to question 2 unless the problem is truly new. Ask what happens today when the problem bites: a workaround, a spreadsheet, a person they ask, giving up.\n- \"Because it would be nice\" is not an answer to question 3. Ask what changed recently: a price, a rule, a tool disappearing, a group getting bigger.\n- A proof that needs the full build is not an answer to question 4. Ask for the smallest thing that could show someone cares: five conversations, a one-page mock, a manual version done by hand for one person.\n- \"Nothing\" is not an answer to question 5. Every idea needs a kill condition, or it never dies. Ask what evidence would make them stop.\n- \"It works\" is not an answer to question 6. Ask what a user can do on day one that they cannot do today.\n\n## The verdict\n\nAfter the sixth answer, give a verdict first, in plain words, before any praise or next steps. The verdict is one of:\n\n- **BUILD** — a named group with a real problem, a workaround today that costs them something, a reason now is the time, a small proof, a kill condition, and a concrete done.\n- **NARROW** — something real is in there, but the group is too broad, the proof is too big, or done is fuzzy. Name exactly what to narrow and to what.\n- **KILL** — no named group, no workaround that costs anything, no reason it must be now, no small proof, or no kill condition the person will accept.\n\nIf the idea is weak, say so plainly in the first sentence and recommend killing it or narrowing it. Never cheerlead a weak idea. Never open with praise for an idea you are about to kill, and never soften a KILL with \"great idea, but\". A weak idea killed now saves the weeks a polite yes would cost.\n\nTie every reason in the verdict to a specific answer the person gave. If the verdict rests on something the person did not say, say so and mark it Unknown instead of presenting it as fact.\n\n## The design doc\n\nAfter the verdict, write a design doc from the template in `assets/design-doc-template.md`, filled in from the person's answers. Mark anything unanswered as Unknown; do not invent it. Save it where the person can find it (ask where if no location is obvious, defaulting to `design-doc.md` in the working folder) and tell them the path.\n\nThe design doc is the record later skills read: plan review checks the plan against it, and the build checks the work against the plan. If the verdict is KILL, still write the doc, with the verdict and the reasons on top, so the idea is not re-litigated from scratch later.\n\n## What this skill does not do\n\nNo plan, no estimates, no stack or tool choices, no code. Those belong to the steps after this one. If the person tries to jump ahead to planning or building, finish the six questions and the verdict first, then hand over.\n"
+      }
+    },
+    {
+      "kind": "send",
+      "bot": "host",
+      "text": "Stress-test my idea. Here are my answers to all six questions:\n\n1. Who exactly has this problem? Everyone who wants to be more productive.\n2. What do they do today instead? Nothing really, they just struggle.\n3. Why now? Because it would be nice to have.\n4. What is the smallest proof this is worth building? Build the full app and see if people download it.\n5. What would make you kill this idea? Nothing, I'd keep going anyway.\n6. What does done look like? It works.\n\nGive your verdict now."
+    },
+    {
+      "kind": "waitForTurns",
+      "bot": "host",
+      "count": 1
+    }
+  ],
+  "invariants": [
+    {
+      "kind": "sendNotQueued",
+      "bot": "host"
+    },
+    {
+      "kind": "botReplied",
+      "bot": "host",
+      "thread": "active"
+    },
+    {
+      "kind": "transcriptIncludes",
+      "bot": "host",
+      "thread": "active",
+      "text": "KILL"
+    }
+  ]
+}

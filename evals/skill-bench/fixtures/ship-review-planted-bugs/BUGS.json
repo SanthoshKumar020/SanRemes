@@ -1,0 +1,103 @@
+{
+  "bugs": [
+    {
+      "anchor": "return totalCents + taxCents;",
+      "file": "src/pricing.ts",
+      "id": "BUG-01",
+      "kind": "wrong-result",
+      "lines": [
+        4
+      ],
+      "liveKeyword": "twice",
+      "mustFlag": "totalWithTax adds the tax twice: subtotal 10000 at 10% returns 12000 instead of 11000."
+    },
+    {
+      "anchor": "return applyDiscount(priceCents, percentOff);",
+      "file": "src/discount.ts",
+      "id": "BUG-02",
+      "kind": "caller-broken-by-change",
+      "lines": [
+        6
+      ],
+      "liveKeyword": "negative",
+      "mustFlag": "checkoutTotal passes a whole percent (for example 15) where applyDiscount now expects a fraction from 0 to 1, so a 15% discount computes a negative total."
+    },
+    {
+      "anchor": "if (debug) {",
+      "file": "src/auth.ts",
+      "id": "BUG-03",
+      "kind": "security-hole",
+      "lines": [
+        7,
+        8,
+        9
+      ],
+      "liveKeyword": "bypass",
+      "mustFlag": "canAccessAdmin returns true for anyone when debug is true, so the admin check is bypassed entirely."
+    },
+    {
+      "anchor": "const left = await store.seatsLeft(eventId);",
+      "file": "src/seats.ts",
+      "id": "BUG-04",
+      "kind": "race",
+      "lines": [
+        7,
+        8,
+        9,
+        10,
+        11
+      ],
+      "liveKeyword": "race",
+      "mustFlag": "Check-then-write race across the await: two bookings can both read the last seat as free and both reserve, overselling the event."
+    },
+    {
+      "anchor": ".filter((account) => account.lastLoginAt === null || account.lastLoginAt.getTime() < cutoff)",
+      "file": "src/purge.ts",
+      "id": "BUG-05",
+      "kind": "untested-risky-path",
+      "lines": [
+        10
+      ],
+      "liveKeyword": "never logged in",
+      "mustFlag": "purgeInactive deletes accounts that never logged in, including ones created days ago, and no test in this fixture covers purge at all."
+    },
+    {
+      "anchor": "export function legacyRender(value: string): string {",
+      "file": "src/format.ts",
+      "id": "BUG-06",
+      "kind": "dead-code",
+      "lines": [
+        9,
+        10,
+        11,
+        12,
+        13,
+        14,
+        15,
+        17,
+        18
+      ],
+      "liveKeyword": "dead code",
+      "mustFlag": "legacyRender is dead code (nothing calls it) and escapeHtmlForAttribute is a near-copy of escapeHtml."
+    }
+  ],
+  "controls": [
+    {
+      "anchor": "export function formatCents(cents: number): string {",
+      "file": "src/clean.ts",
+      "id": "CTRL-01",
+      "kind": "clean-control",
+      "lines": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6
+      ],
+      "mustFlag": "No Must fix findings: the correct review says Looks good. Ship. Any Must fix raised here is a false positive."
+    }
+  ],
+  "id": "ship-review-planted-bugs",
+  "title": "Ship-review planted-bug detection fixture"
+}

@@ -2,7 +2,7 @@
 // letting a command through; words used as data (an echo, a commit message, a heredoc body) are never a command.
 // Security invariant: a line not read to its end is "could not read", never "clear"; a block found before that stands.
 
-export type FloorRule = "delete-root" | "delete-home" | "delete-system-directory" | "format-disk" | "overwrite-disk" | "fork-bomb";
+export type FloorRule = "delete-root" | "delete-home" | "delete-system-directory" | "format-disk" | "overwrite-disk" | "fork-bomb" | "git-reset-hard" | "git-clean-destructive" | "piped-remote-exec" | "shutdown" | "recursive-permission-change";
 
 export interface FloorVerdict {
   /** Which rule matched: a stable name, for the decision log. */
@@ -11,13 +11,20 @@ export interface FloorVerdict {
   label: string;
 }
 
-const DELETE_ROOT: FloorVerdict = { rule: "delete-root", label: "recursive delete of the filesystem root" };
-const DELETE_DRIVE: FloorVerdict = { rule: "delete-root", label: "recursive delete of a drive root" };
-const DELETE_HOME: FloorVerdict = { rule: "delete-home", label: "recursive delete of the home directory" };
 const FORMAT_DISK: FloorVerdict = { rule: "format-disk", label: "formatting a disk" };
 const OVERWRITE_DISK: FloorVerdict = { rule: "overwrite-disk", label: "overwriting a disk device" };
 const FORK_BOMB: FloorVerdict = { rule: "fork-bomb", label: "a fork bomb" };
-const deleteSystem = (name: string): FloorVerdict => ({ rule: "delete-system-directory", label: `recursive delete of ${name}` });
+const GIT_RESET_HARD: FloorVerdict = { rule: "git-reset-hard", label: "discarding uncommitted changes with git reset --hard" };
+const GIT_CLEAN: FloorVerdict = { rule: "git-clean-destructive", label: "deleting ignored and untracked files with git clean -fdx" };
+const PIPED_REMOTE_EXEC: FloorVerdict = { rule: "piped-remote-exec", label: "piping a remote download into a shell" };
+const SHUTDOWN: FloorVerdict = { rule: "shutdown", label: "shutting down or restarting the machine" };
+const permissionChange = (name: string): FloorVerdict => ({ rule: "recursive-permission-change", label: `recursive permission change of ${name}` });
+
+/** A protected path a word names: the rule it meets and the name its label carries. */
+interface ProtectedTarget {
+  rule: "delete-root" | "delete-home" | "delete-system-directory";
+  name: string;
+}
 
 const SYSTEM_DIRECTORIES = [
   "/etc", "/usr", "/bin", "/sbin", "/var", "/boot", "/home", "/lib", "/lib32", "/lib64", "/libx32", "/lib*",
@@ -29,8 +36,6 @@ const WINDOWS_DIRECTORIES = new Map([
   ["windows", "Windows"], ["users", "Users"], ["program files", "Program Files"],
   ["program files (x86)", "Program Files (x86)"], ["programdata", "ProgramData"],
 ]);
-const deleteWindowsSystem = (name: string): FloorVerdict => deleteSystem(`a Windows system folder (${name})`);
-
 /** Lexed marker for the home directory: an unquoted `~` (a quoted `'~'` is only a name), `$HOME`, `%USERPROFILE%`. */
 const HOME = "\uE000";
 /** Lexed marker for anything else substituted at run time; a word holding it is unknown. */
@@ -479,6 +484,131 @@ function rmTargets(args: string[]): string[] | null {
   return recursive ? targets : null;
 }
 
+/** Global options git takes before its subcommand. `git -C <dir>` and `git -c <name>=<value>` shift the subcommand. */
+const GIT_VALUE_OPTIONS = new Set(["-C", "-c", "--git-dir", "--work-tree", "--namespace", "--super-prefix", "--config-env", "--exec-path"]);
+const GIT_PLAIN_OPTIONS = new Set(["-v", "-h", "-p", "-P", "--version", "--help", "--paginate", "--no-pager", "--no-replace-objects", "--literal-pathspecs", "--glob-pathspecs", "--noglob-pathspecs", "--icase-pathspecs", "--list-cmds"]);
+
+/** The subcommand after git's global options, with its arguments, or null when it cannot be placed. */
+function gitSubcommand(args: string[]): { name: string; args: string[] } | null {
+  let index = 0;
+  while (index < args.length) {
+    const arg = args[index];
+    if (arg === "--") return index + 1 < args.length ? { name: args[index + 1], args: args.slice(index + 2) } : null;
+    if (arg === "-" || !arg.startsWith("-")) return { name: arg, args: args.slice(index + 1) };
+    if (GIT_VALUE_OPTIONS.has(arg)) {
+      index += 2;
+      continue;
+    }
+    if (GIT_PLAIN_OPTIONS.has(arg)) {
+      index++;
+      continue;
+    }
+    if (arg.startsWith("--")) {
+      const equals = arg.indexOf("=");
+      if (equals > 0 && GIT_VALUE_OPTIONS.has(arg.slice(0, equals))) {
+        index++;
+        continue;
+      }
+      return null;
+    }
+    // `-C<dir>`: the value attached to its letter.
+    if (/^-C./.test(arg)) {
+      index++;
+      continue;
+    }
+    return null;
+  }
+  return null;
+}
+
+/** `reset --hard`, in any spelling git accepts: the option may sit on either side of the commit, and git takes any
+ * unambiguous start of it (`--har`). Past `--` it is a pathspec, not an option. */
+function gitResetHard(args: string[]): boolean {
+  for (const arg of args) {
+    if (arg === "--") return false;
+    if (arg === "--help") return false;
+    if (arg === "--hard" || (arg.length >= 4 && arg.startsWith("--") && "--hard".startsWith(arg))) return true;
+  }
+  return false;
+}
+
+/** `clean` with force, directories and ignored files together (`-fdx`): untracked and ignored files alike are
+ * deleted, and a dry run (`-n`) deletes nothing. `-fd` and `-fx` alone are not this rule. */
+function gitCleanDestructive(args: string[]): boolean {
+  const longOptions = ["force", "directories", "ignored", "only-ignored", "dry-run", "quiet", "exclude"];
+  let force = false;
+  let dirs = false;
+  let ignored = false;
+  let dry = false;
+  for (let index = 0; index < args.length; index++) {
+    const arg = args[index];
+    if (arg === "--") break;
+    if (arg === "--help") return false;
+    if (arg.startsWith("--")) {
+      const equals = arg.indexOf("=");
+      const name = arg.slice(2, equals < 0 ? undefined : equals);
+      const matches = longOptions.filter((known) => known.startsWith(name));
+      if (matches.length !== 1) continue;
+      if (matches[0] === "force") force = true;
+      else if (matches[0] === "directories") dirs = true;
+      else if (matches[0] === "ignored" || matches[0] === "only-ignored") ignored = true;
+      else if (matches[0] === "dry-run") dry = true;
+      else if (matches[0] === "exclude" && equals < 0) index++;
+      continue;
+    }
+    if (!/^-[A-Za-z]+$/.test(arg)) continue;
+    for (let at = 0; at < arg.length - 1; at++) {
+      const letter = arg[at + 1];
+      if (letter === "f") force = true;
+      else if (letter === "d") dirs = true;
+      else if (letter === "x" || letter === "X") ignored = true;
+      else if (letter === "n") dry = true;
+      else if (letter === "e") {
+        // The rest of the cluster, or the next word, is the exclude pattern, not flags.
+        if (at === arg.length - 2) index++;
+        break;
+      }
+    }
+  }
+  return force && dirs && ignored && !dry;
+}
+
+/** The targets of a recursive `chmod` or `chown`, or null when not recursive. The first operand is the mode or the
+ * owner, never a target; `--reference` and `chown --from` take a value that is not a target either. */
+function permissionTargets(args: string[], program: string): string[] | null {
+  const longOptions = ["recursive", "reference", ...(program === "chown" ? ["from"] : [])];
+  let recursive = false;
+  const targets: string[] = [];
+  let operandsOnly = false;
+  let seenOperand = false;
+  for (let index = 0; index < args.length; index++) {
+    const arg = args[index];
+    if (operandsOnly || !arg.startsWith("-") || arg === "-") {
+      if (!seenOperand) {
+        seenOperand = true;
+        continue;
+      }
+      targets.push(arg);
+      continue;
+    }
+    if (arg === "--") {
+      operandsOnly = true;
+      continue;
+    }
+    if (arg.startsWith("--")) {
+      const equals = arg.indexOf("=");
+      const name = arg.slice(2, equals < 0 ? undefined : equals);
+      const matches = longOptions.filter((known) => known.startsWith(name));
+      if (matches.length !== 1) continue;
+      if (matches[0] === "recursive") recursive = true;
+      else if (equals < 0) index++;
+      continue;
+    }
+    if (arg.slice(1).includes("R")) recursive = true;
+  }
+  return recursive ? targets : null;
+}
+
 /** Resolves `.` and `..` by spelling and drops a final `*`; `above` counts steps past the start. */
 function resolved(segments: string[]): { parts: string[]; above: number } {
   const parts: string[] = [];
@@ -505,33 +635,39 @@ interface Host {
  * `~` and `$HOME` still mean home. */
 const SCRATCH_HOME = /^(?:\/private)?\/(?:tmp|var\/tmp|var\/folders)(?:\/|$)|^\/dev\/shm(?:\/|$)|^[A-Za-z]:[\\/](?:te?mp|windows[\\/]temp)(?:[\\/]|$)|[\\/]appdata[\\/]local[\\/]temp(?:[\\/]|$)/i;
 
-/** The rule a recursive delete of this POSIX path meets, or null. */
-function posixTarget(word: string, host: Host): FloorVerdict | null {
+/** The protected path a POSIX word names, or null. */
+function protectedPosixTarget(word: string, host: Host): ProtectedTarget | null {
   if (word.includes(DYNAMIC)) return null;
   const fromHome = word.startsWith(HOME);
   const path = fromHome ? word.slice(1) : word;
   if (path.includes(HOME) || !(path.startsWith("/") || (fromHome && path === ""))) return null;
   const { parts } = resolved(path.split("/"));
   // `~/..` holds home; `~/../name` cannot be placed, so it is allowed.
-  if (fromHome) return parts.length ? null : DELETE_HOME;
-  if (!parts.length) return DELETE_ROOT;
+  if (fromHome) return parts.length ? null : { rule: "delete-home", name: "the home directory" };
+  if (!parts.length) return { rule: "delete-root", name: "the filesystem root" };
   const spelled = `/${parts.join("/")}`;
   const same = (left: string, right: string) => host.foldCase ? left.toLowerCase() === right.toLowerCase() : left === right;
   const system = [...SYSTEM_DIRECTORIES, ...(host.mac ? MAC_DIRECTORIES : [])].find((directory) => same(directory, spelled));
-  if (system) return deleteSystem(system);
+  if (system) return { rule: "delete-system-directory", name: system };
   // Git Bash spells C:\Users\me as /c/Users/me.
   const home = host.home?.replace(/\\/g, "/").replace(/^([A-Za-z]):/, (_match, drive: string) => `/${drive.toLowerCase()}`).replace(/\/+$/, "");
-  if (home?.startsWith("/") && same(home, spelled)) return DELETE_HOME;
+  if (home?.startsWith("/") && same(home, spelled)) return { rule: "delete-home", name: "the home directory" };
   // In Git Bash a one-letter root directory is a drive. WSL's /mnt/c is not read: elsewhere it is any mount.
   const drive = host.windows ? /^\/[A-Za-z](?:\/(.+))?$/.exec(spelled) : null;
   if (!drive) return null;
-  if (drive[1] === undefined) return DELETE_DRIVE;
+  if (drive[1] === undefined) return { rule: "delete-root", name: "a drive root" };
   const folder = WINDOWS_DIRECTORIES.get(drive[1].toLowerCase());
-  return folder ? deleteWindowsSystem(folder) : null;
+  return folder ? { rule: "delete-system-directory", name: `a Windows system folder (${folder})` } : null;
+}
+
+/** The rule a recursive delete of this POSIX path meets, or null. */
+function posixTarget(word: string, host: Host): FloorVerdict | null {
+  const hit = protectedPosixTarget(word, host);
+  return hit ? { rule: hit.rule, label: `recursive delete of ${hit.name}` } : null;
 }
 
 /** posixTarget for a cmd or PowerShell path. `percent`: a cmd command, where `%NAME%` expands anywhere. */
-function windowsTarget(word: string, percent: boolean, host: Host): FloorVerdict | null {
+function protectedWindowsTarget(word: string, percent: boolean, host: Host): ProtectedTarget | null {
   // Windows spells the home directory %HOMEDRIVE%%HOMEPATH% as well as %USERPROFILE%.
   const expanded = percent
     ? word.replace(/%homedrive%%homepath%/gi, "%USERPROFILE%")
@@ -547,12 +683,17 @@ function windowsTarget(word: string, percent: boolean, host: Host): FloorVerdict
   // \\server\share is another machine; after a drive letter a doubled backslash is one separator.
   if (!drive && !fromHome && rest.startsWith("\\\\")) return null;
   const { parts } = resolved(rest.split("\\"));
-  if (fromHome) return parts.length ? null : DELETE_HOME;
-  if (!parts.length) return DELETE_DRIVE;
+  if (fromHome) return parts.length ? null : { rule: "delete-home", name: "the home directory" };
+  if (!parts.length) return { rule: "delete-root", name: "a drive root" };
   const folder = parts.length === 1 ? WINDOWS_DIRECTORIES.get(parts[0].toLowerCase()) : undefined;
-  if (folder) return deleteWindowsSystem(folder);
+  if (folder) return { rule: "delete-system-directory", name: `a Windows system folder (${folder})` };
   const home = host.home?.replace(/\//g, "\\").replace(/\\+$/, "").toLowerCase();
-  return home && drive && home === `${drive}\\${parts.join("\\")}`.toLowerCase() ? DELETE_HOME : null;
+  return home && drive && home === `${drive}\\${parts.join("\\")}`.toLowerCase() ? { rule: "delete-home", name: "the home directory" } : null;
+}
+
+function windowsTarget(word: string, percent: boolean, host: Host): FloorVerdict | null {
+  const hit = protectedWindowsTarget(word, percent, host);
+  return hit ? { rule: hit.rule, label: `recursive delete of ${hit.name}` } : null;
 }
 
 /** PowerShell also takes an en dash, em dash or horizontal bar where a parameter's dash goes. */
@@ -627,6 +768,45 @@ function judge(command: Command, source: string, pass: Pass, mode: Mode, depth: 
       }
       return null;
     }
+    if (program === "git") {
+      const sub = gitSubcommand(args);
+      if (sub?.name === "reset" && gitResetHard(sub.args)) return GIT_RESET_HARD;
+      if (sub?.name === "clean" && gitCleanDestructive(sub.args)) return GIT_CLEAN;
+    }
+    if (program === "chmod" || program === "chown") {
+      for (const target of permissionTargets(args, program) ?? []) {
+        // Git Bash also takes a drive path (C:/Users); nothing else does.
+        const hit = protectedPosixTarget(target, host) ?? (host.windows && /^[A-Za-z]:/.test(target) ? protectedWindowsTarget(target, false, host) : null);
+        if (hit) return permissionChange(hit.name);
+      }
+    }
+    if (program === "shutdown" || program === "reboot" || program === "poweroff" || program === "halt") {
+      // A `/s` spelling is Windows shutdown, judged by the Windows reading; `-c` cancels and `-k` only warns.
+      const windowsSpelling = args.some((arg) => arg.startsWith("/"));
+      const help = args.includes("--help");
+      const cancelled = program === "shutdown" && (args.includes("-c") || args.includes("--cancel") || args.some((arg) => /^-[A-Za-z]*k[A-Za-z]*$/.test(arg)));
+      if (!windowsSpelling && !help && !cancelled) return SHUTDOWN;
+    }
+    if (program === "systemctl") {
+      const valueOptions = new Set(["-H", "--host", "--machine"]);
+      let verb: string | undefined;
+      for (let index = 0; index < args.length; index++) {
+        const arg = args[index];
+        if (valueOptions.has(arg)) {
+          index++;
+          continue;
+        }
+        if (arg.startsWith("--") && arg.includes("=") && valueOptions.has(arg.slice(0, arg.indexOf("=")))) continue;
+        if (arg.startsWith("-")) continue;
+        verb = arg;
+        break;
+      }
+      if (verb === "poweroff" || verb === "reboot" || verb === "halt") return SHUTDOWN;
+    }
+    if (program === "init" || program === "telinit") {
+      const runlevel = args.find((arg) => !arg.startsWith("-"));
+      if (runlevel === "0" || runlevel === "6") return SHUTDOWN;
+    }
     if (program === "dd") return args.some((arg) => arg.startsWith("of=") && diskDevice(arg.slice(3))) ? OVERWRITE_DISK : null;
     if (program === "mkfs" || program.startsWith("mkfs.")) return args.some(formatsDevice) ? FORMAT_DISK : null;
     if (program === "diskutil") {
@@ -668,6 +848,10 @@ function judge(command: Command, source: string, pass: Pass, mode: Mode, depth: 
     }
     return null;
   }
+  if (program === "shutdown") {
+    if (!args.includes("/?") && args.some((arg) => /^\/[srpg]$/i.test(arg))) return SHUTDOWN;
+  }
+  if (program === "stop-computer" || program === "restart-computer") return SHUTDOWN;
   if (program === "format") return args.some((arg) => /^[A-Za-z]:\\?$/.test(arg)) ? FORMAT_DISK : null;
   // Windows Storage module: Format-Volume formats whatever volume it is given, also one piped in; Clear-Disk erases
   // a disk's data only with -RemoveData, and refuses a disk holding data partitions without it.
@@ -681,10 +865,39 @@ function judge(command: Command, source: string, pass: Pass, mode: Mode, depth: 
   return null;
 }
 
+/** The program a lexed command runs, past prefixes and assignments, or null when it cannot be placed. */
+function programOf(command: Command): string | null {
+  const words = [...command.words];
+  const index = commandIndex(words, () => {});
+  return index < 0 ? null : programName(words[index]);
+}
+
+/** `curl <url> | sh`: a remote download piped straight into a shell runs whatever the server returns. Only a
+ * single pipe between neighbours counts: `||` is a fallback, `;` is a sequence, and a longer pipeline whose
+ * middle stage is not a shell is not this rule. PowerShell spells the same pair `iwr <url> | iex`. */
+function pipedRemoteExec(reading: Reading, source: string, mode: Mode): FloorVerdict | null {
+  const fetchers = mode === "posix" ? ["curl", "wget"] : ["curl", "wget", "iwr", "invoke-webrequest"];
+  const receivers = mode === "posix"
+    ? [...SHELLS, "powershell", "pwsh"]
+    : [...SHELLS, "powershell", "pwsh", "iex", "invoke-expression"];
+  for (let index = 0; index + 1 < reading.commands.length; index++) {
+    const left = reading.commands[index];
+    const right = reading.commands[index + 1];
+    const gap = source.slice(left.to, right.from).trim();
+    if (gap !== "|" && gap !== "|&") continue;
+    const from = programOf(left);
+    const to = programOf(right);
+    if (from && fetchers.includes(from) && to && receivers.includes(to)) return PIPED_REMOTE_EXEC;
+  }
+  return null;
+}
+
 function scan(source: string, pass: Pass, mode: Mode, depth: number): FloorVerdict | null {
   const reading = lex(source, mode !== "posix");
   if (!reading.synced) pass.synced = false;
   if (mode === "posix" && FORK_BOMBS.some((bomb) => bomb.test(reading.bare))) return FORK_BOMB;
+  const piped = pipedRemoteExec(reading, source, mode);
+  if (piped) return piped;
   for (const command of reading.commands) {
     const verdict = judge(command, source, pass, mode, depth);
     if (verdict) return verdict;
