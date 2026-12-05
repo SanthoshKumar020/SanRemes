@@ -52,6 +52,7 @@ import { StoragePage } from "./StoragePage";
 import { AiPage, BotsPage, DesktopsPage } from "./PlacePages";
 import { DataPage, ImportExportPage, InstallationsPage, PeoplePage, SafetySection, SpendingPage, VaultPage } from "./DataPages";
 import { PluginsPanel } from "../../PluginsPanel";
+import { ConnectorHubSettings } from "../../ConnectorHubSettings";
 
 const BOTS_ANCHORS = ["awake", "about-you", "new-bots", "remote-teammates", "limits", "parallel", "group-turns", "tool-time", "keep-warm", "skills"];
 const DESKTOPS_ANCHORS = ["browser", "desktops", "automation", "desktop-details", "new-browser"];
@@ -191,7 +192,10 @@ export function ComputersSection() {
 }
 
 export function ConnectedAppsSection() {
-  return <PluginsPanel inline />;
+  return <>
+    <PluginsPanel inline />
+    <PowerSection anchor="connector-hub"><SettingsGroup label={t("settings.connectorHub.title")} description={t("settings.connectorHub.line")} block="connector-hub"><ConnectorHubSettings /></SettingsGroup></PowerSection>
+  </>;
 }
 
 function CallModeRow() {

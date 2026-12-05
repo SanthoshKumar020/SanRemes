@@ -89,7 +89,7 @@ test("Team Meeting opens from a group chat", async () => {
   await expect(page.getByTestId("team-meeting")).toBeVisible();
 });
 
-test("Settings → AI & models → Connector Hub", async () => {
+test("Settings → Connectors → Connector Hub", async () => {
   await rail().getByRole("button", { name: "Settings" }).click();
   const settings = page.getByRole("dialog", { name: "Settings" });
   // Connector Hub is a Power section, found from Default by search: choosing

@@ -21,19 +21,29 @@ import { createMcpServerRoutes } from "./mcp-servers.ts";
 import { dispatchRoutes } from "./table.ts";
 
 let server: Server | undefined;
+const closers: Array<() => Promise<void>> = [];
 afterEach(async () => {
   const active = server;
   server = undefined;
   if (active) await new Promise<void>((resolve, reject) => active.close((error) => error ? reject(error) : resolve()));
+  for (const close of closers.splice(0)) await close();
 });
 
 type Bot = { id: string; mcpServers?: string[] };
 
-async function serve(options: { ownsVault?: boolean; keys?: Parameters<typeof createMcpConfig>[0]["keys"]; botsPath?: () => BrokerPath | null; bots?: Bot[]; listed?: Record<string, Record<string, unknown>>; probeAs?: (server: { bot?: string }) => { id?: string; cwd?: string } } = {}) {
+async function serve(options: { ownsVault?: boolean; keys?: Parameters<typeof createMcpConfig>[0]["keys"]; botsPath?: () => BrokerPath | null; bots?: Bot[]; listed?: Record<string, Record<string, unknown>>; probeAs?: (server: { bot?: string }) => { id?: string; cwd?: string }; oauthFlow?: boolean } = {}) {
   const cfg: Pick<AppConfig, "mcpServers"> = { mcpServers: {} };
   const changes: string[] = [];
+  const changed: string[] = [];
   let busy = false;
   const mcpOAuth = new McpOAuthManager({ file: join(DATA_DIR, "mcp-route-oauth.json") });
+  let mcpUrl: string | undefined;
+  if (options.oauthFlow) {
+    const oauth = await startFakeOAuth();
+    const mcp = await startFakeHttpMcp({ acceptBearer: oauth.isValid, wwwAuthenticate: oauth.challenge });
+    closers.push(async () => { mcpOAuth.dispose(); await mcp.close(); await oauth.close(); });
+    mcpUrl = mcp.url;
+  }
   const teamConnections = { personMcp: () => ["private"], people: {} as TeamConnectionsHost["people"] };
   const mcpServerResponse = () => ({ servers: listMcpServers(cfg.mcpServers).map((server) => ({ ...server, ...options.listed?.[server.name] })) });
   const sessions = { isLive: () => true };
@@ -57,6 +67,7 @@ async function serve(options: { ownsVault?: boolean; keys?: Parameters<typeof cr
     cloudHome: null,
     ownsVault: () => options.ownsVault ?? true,
     fallbackPublicUrl: null,
+    changed: () => { changed.push("mcp"); },
     mcpServerResponse,
     savedCustomDomain: () => null,
     config,
@@ -74,7 +85,7 @@ async function serve(options: { ownsVault?: boolean; keys?: Parameters<typeof cr
   const post = (path: string, body: unknown) => fetch(`${base}${path}`, {
     method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body),
   });
-  return { cfg, post, changes, base, get: () => fetch(`${base}/api/mcp/servers`), remove: (name: string) => fetch(`${base}/api/mcp/servers/${name}`, { method: "DELETE" }) };
+  return { cfg, post, changes, changed, base, mcpUrl, get: () => fetch(`${base}/api/mcp/servers`), remove: (name: string) => fetch(`${base}/api/mcp/servers/${name}`, { method: "DELETE" }) };
 }
 
 it("says when a server is added, imported or removed on purpose, so a Cloud home's routines can wait while none is left", async () => {
@@ -87,6 +98,27 @@ it("says when a server is added, imported or removed on purpose, so a Cloud home
   expect((await remove("missing")).status).toBe(404);
   expect(changes).toEqual(["added", "added", "removed"]);
 });
+
+it("tells open panels when a pasted-back sign-in succeeds, and when a server signs out", async () => {
+  const { post, changed, mcpUrl } = await serve({ oauthFlow: true });
+  const added = await post("/api/mcp/servers", { name: "docs", url: mcpUrl });
+  expect(added.status, await added.clone().text()).toBe(201);
+  const started = await post("/api/mcp/servers/docs/sign-in", {});
+  expect(started.status, await started.clone().text()).toBe(200);
+  const auth = (await started.json() as { auth: { flowId: string; authorizationUrl: string; phase: string } }).auth;
+  expect(auth.phase).toBe("waiting");
+  const redirect = await fetch(auth.authorizationUrl, { redirect: "manual" });
+  expect(redirect.status).toBe(302);
+  const callbackUrl = redirect.headers.get("location");
+  expect(callbackUrl).toMatch(/\/mcp-oauth\/callback\?/);
+  const completed = await post(`/api/mcp/servers/docs/sign-in/${auth.flowId}`, { callbackUrl });
+  expect(completed.status, await completed.clone().text()).toBe(200);
+  expect((await completed.json() as { auth: { phase: string } }).auth.phase).toBe("succeeded");
+  expect(changed).toEqual(["mcp"]);
+  const signedOut = await post("/api/mcp/servers/docs/sign-out", {});
+  expect(signedOut.status).toBe(200);
+  expect(changed).toEqual(["mcp", "mcp"]);
+}, 30_000);
 
 it("a server arriving from a move is given the Vault items it names, by id only; nothing else in a request grants one", async () => {
   const given: Array<[string, readonly string[]]> = [];

@@ -2,6 +2,7 @@ import { approvalModeFor } from "../shared/approval-mode.ts";
 import { APP_LIMITS, APP_MIME, appBlockedText, appDoneOf, mcpAppFallbackText, oneLine, type AppBlockedReason, type AppCan, type AppDocument, type AppDoneState, type AppPayload, type AppToolResult } from "../shared/app.ts";
 import { mcpAppNetwork } from "../shared/app-frame/csp.ts";
 import { allowsTool, canUseMcpServer } from "../shared/tool-scope.ts";
+import { mcpToolAllowed, mcpToolFilterOf } from "../shared/mcp-tool-filter.ts";
 import { appRow, rowRate, type ChatApps } from "./chat-apps.ts";
 import { speakerIn, type AgentCardResult } from "./chat-widgets.ts";
 import type { McpServerSpec } from "./contracts.ts";
@@ -301,6 +302,7 @@ export function createChatAppsMcp(deps: ChatAppsMcpDeps): ChatAppsMcp {
     const callable = (tool: Json) => {
       const visibility = toolVisibility(tool);
       if (!visibility.includes("app")) return false;
+      if (typeof tool.name === "string" && !mcpToolAllowed(mcpToolFilterOf(server), tool.name)) return false;
       return visibility.includes("model")
         ? allowsTool(bot.toolScope, { kind: "mcp", server: name, name: String(tool.name) })
         : canUseMcpServer(bot.toolScope, name);

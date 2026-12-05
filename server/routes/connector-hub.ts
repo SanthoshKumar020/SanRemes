@@ -1,4 +1,4 @@
-// Settings → AI & models → Connector Hub: status, endpoint, the runtime token and the on/off switch. The token is
+// Settings → Connectors → Connector Hub: status, endpoint, the runtime token and the on/off switch. The token is
 // saved in the Vault and the hub entry keeps only its `vault:<id>` pointer; no answer here ever carries the token
 // value. The connector's admin token never enters SanRemes: connections and tokens are minted in the connector's own
 // console. Per-bot tokens are Phase 2: this is one shared token for every bot.

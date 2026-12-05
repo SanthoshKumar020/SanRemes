@@ -46,6 +46,8 @@ export interface McpServerRouteDeps extends Pick<McpConfigDeps, "cfg" | "session
   /** Whoever may change servers here owns every Vault item (not a Team Cloud or a hosted workspace), so a server arriving
    * in a move may be given the items its `vault:<id>` keys name. */
   ownsVault?(): boolean;
+  /** Tells open panels a server's sign-in state changed, so a tile turns green without a manual refresh. */
+  changed?(): void;
   /** Who added a server and what Test found, for the team's connections (server/host/connection-health-host.ts). */
   connectionHealth?: {
     added(kind: "mcp", name: string, email: string | null): void;
@@ -130,6 +132,7 @@ export function createMcpServerRoutes(deps: McpServerRouteDeps): RouteHandler {
       const url = parsed.server.url;
       if (action === "sign-out" && method === "POST" && !flowId) {
         await mcpOAuth.signOut(name!, url);
+        deps.changed?.();
         return json(res, 200, withServerDetails(mcpServerResponse()));
       }
       const owner = auth.kind === "session" ? auth.session.id : "loopback";
@@ -149,7 +152,9 @@ export function createMcpServerRoutes(deps: McpServerRouteDeps): RouteHandler {
           }
           const body = await readBody(req, 20_480);
           if (typeof body?.callbackUrl !== "string") return json(res, 400, { error: "A complete callbackUrl is required." });
-          return json(res, 200, { auth: await mcpOAuth.completeCallback(name!, flowId, body.callbackUrl, owner) });
+          const auth = await mcpOAuth.completeCallback(name!, flowId, body.callbackUrl, owner);
+          if (auth.phase === "succeeded") deps.changed?.();
+          return json(res, 200, { auth });
         }
         if (action === "sign-in" && method === "POST" && !flowId) {
           // A browser on another computer comes back to the https address it uses now, when this server vouches for it.

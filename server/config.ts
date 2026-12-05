@@ -1219,8 +1219,8 @@ export function customMcpServers(cfg: AppConfig, only?: string[], botId?: string
     }
     if (!parsed.server.enabled || parsed.server.runsOn || !mcpServerServes(parsed.server, botId)) continue; // another computer's or bot's own
     out[name] = isRemoteMcpServer(parsed.server)
-      ? { type: parsed.server.type, url: parsed.server.url, headers: { ...parsed.server.headers, ...postizKeyHeaders(cfg.postiz, name, parsed.server) } }
-      : { command: parsed.server.command, args: parsed.server.args, env: parsed.server.env };
+      ? { type: parsed.server.type, url: parsed.server.url, headers: { ...parsed.server.headers, ...postizKeyHeaders(cfg.postiz, name, parsed.server) }, ...(parsed.server.tools ? { tools: parsed.server.tools } : {}) }
+      : { command: parsed.server.command, args: parsed.server.args, env: parsed.server.env, ...(parsed.server.tools ? { tools: parsed.server.tools } : {}) };
   }
   return out;
 }

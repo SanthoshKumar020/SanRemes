@@ -1,6 +1,7 @@
 // Ported from upstream's provider contracts with Promises for Effect and listeners for Stream; shapes and names are kept.
 
 import type { ApprovalMode } from "../shared/approval-mode.ts";
+import type { McpToolFilter } from "../shared/mcp-tool-filter.ts";
 import type { ToolIdentity, ToolScope } from "../shared/tool-scope.ts";
 import type { EffortLevel } from "../shared/wire.ts";
 import type {
@@ -243,6 +244,8 @@ export interface StdioMcpSpec {
   command: string;
   args: string[];
   env: Record<string, string>;
+  /** Which of the server's tools a bot may see: exact names to include, globs to exclude. Absent: every tool. */
+  tools?: McpToolFilter;
 }
 
 /** An MCP server over streamable HTTP (`http`) or the older SSE transport; header values are credentials and never go on argv. */
@@ -250,6 +253,8 @@ export interface RemoteMcpSpec {
   type: "http" | "sse";
   url: string;
   headers: Record<string, string>;
+  /** Which of the server's tools a bot may see: exact names to include, globs to exclude. Absent: every tool. */
+  tools?: McpToolFilter;
 }
 
 export type McpServerSpec = StdioMcpSpec | RemoteMcpSpec;

@@ -35,9 +35,9 @@ export class ConnectorHubError extends Error {
 /** Every sentence a bot or the Settings page can be shown about the Connector Hub. */
 export const CONNECTOR_HUB_MESSAGES = {
   notInstalled: `The Connector Hub isn't running on this computer. Install it from ${CONNECTOR_HUB_REPO} and start it, then try again. SanRemes never installs it for you.`,
-  unauthorized: "The Connector Hub refused the saved token. It may have been revoked or expired: mint a new runtime token in the connector console and save it again in Settings → AI & models → Connector Hub.",
+  unauthorized: "The Connector Hub refused the saved token. It may have been revoked or expired: mint a new runtime token in the connector console and save it again in Settings → Connectors → Connector Hub.",
   unavailable: "The Connector Hub didn't answer. Check that it is still running, then try again.",
-  noToken: "Save the Connector Hub token first: mint a scoped runtime token in the connector console, then paste it in Settings → AI & models → Connector Hub.",
+  noToken: "Save the Connector Hub token first: mint a scoped runtime token in the connector console, then paste it in Settings → Connectors → Connector Hub.",
   noGrant: "The saved token doesn't allow that action. Widen the token's grants in the connector console.",
 } as const;
 

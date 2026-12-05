@@ -1,6 +1,7 @@
 import { z } from "zod";
 
 import { RESERVED_MCP_NAMES, slugMcpName } from "../shared/mcp-name.ts";
+import { isMcpToolGlob, isMcpToolName, MCP_TOOL_FILTER_MAX_ENTRIES, parseMcpToolFilter, type McpToolFilter } from "../shared/mcp-tool-filter.ts";
 import type { McpServerSpec, RemoteMcpSpec, StdioMcpSpec } from "./contracts.ts";
 import { MCP_RESTART_ENV } from "./mcp-app-catalog.ts";
 
@@ -23,6 +24,8 @@ export interface StoredStdioMcpServer extends StdioMcpSpec {
   /** Characters of one tool result allowed into context; 0 = never trim, absent = SANREMES_MCP_RESULT_BUDGET, else 8,000. */
   resultBudget?: number;
   runsOn?: McpRunsOn;
+  /** Which of the server's tools a bot may see: exact names to include, globs to exclude. Absent: every tool. */
+  tools?: McpToolFilter;
   /** The id of the bot whose own server this is: its program or files are in that bot's folder, so it starts only for
    * that bot. Absent: every bot's. */
   bot?: string;
@@ -57,6 +60,8 @@ export interface StoredRemoteMcpServer extends RemoteMcpSpec {
   oauth?: McpOAuthClientConfig;
   resultBudget?: number;
   runsOn?: McpRunsOn;
+  /** Which of the server's tools a bot may see: exact names to include, globs to exclude. Absent: every tool. */
+  tools?: McpToolFilter;
   /** The id of the bot this connection is for, such as one holding that bot's own key: only that bot reaches it. Absent: every bot's. */
   bot?: string;
   /** "Show its apps in chat": stored only as `false`; on by default. */
@@ -75,6 +80,7 @@ export interface StdioMcpServerListing {
   runsOn?: McpRunsOn;
   apps: boolean;
   bot?: string;
+  tools?: McpToolFilter;
 }
 export interface RemoteMcpServerListing {
   name: string;
@@ -87,6 +93,7 @@ export interface RemoteMcpServerListing {
   oauth?: { clientId: string; scopes: string[]; clientSecretConfigured: boolean; redirectUri?: string };
   runsOn?: McpRunsOn;
   bot?: string;
+  tools?: McpToolFilter;
 }
 export type McpServerListing = StdioMcpServerListing | RemoteMcpServerListing;
 
@@ -220,6 +227,11 @@ const runsOnSchema = z.object({
   label: z.string().trim().min(1).max(120),
 }).strict();
 
+const mcpToolFilterSchema = z.object({
+  include: z.array(z.string().refine(isMcpToolName, "Include entries must be exact tool names.")).max(MCP_TOOL_FILTER_MAX_ENTRIES).optional(),
+  exclude: z.array(z.string().refine(isMcpToolGlob, "Exclude entries must be tool name patterns.")).max(MCP_TOOL_FILTER_MAX_ENTRIES).optional(),
+}).strict();
+
 const stdioEntrySchema = z.object({
   /** Optional, as other MCP clients write it; a command always runs over stdio, so it is not stored. */
   type: z.literal("stdio").optional(),
@@ -231,6 +243,7 @@ const stdioEntrySchema = z.object({
   runsOn: runsOnSchema.optional(),
   apps: z.boolean().optional(),
   bot: z.string().regex(BOT_ID).optional(),
+  tools: mcpToolFilterSchema.optional(),
 }).strict();
 
 /** `runsOn: null` says it runs here after all; left out, an edit keeps the computer it runs on and the bot it is for. */
@@ -263,6 +276,7 @@ const remoteEntrySchema = z.object({
   runsOn: runsOnSchema.optional(),
   apps: z.boolean().optional(),
   bot: z.string().regex(BOT_ID).optional(),
+  tools: mcpToolFilterSchema.optional(),
 }).strict();
 
 const remoteMutationSchema = remoteEntrySchema.extend({
@@ -363,8 +377,17 @@ function parseStdio(raw: unknown, mutation: boolean, existing?: StoredMcpServer)
       ...runsOnFor(parsed.data.runsOn, mutation, existing),
       ...appsFor(parsed.data.apps, mutation, existing),
       ...botFor(parsed.data.bot, mutation, existing),
+      ...toolsFor(parsed.data.tools, mutation, existing),
     },
   };
+}
+
+function toolsFor(value: McpToolFilter | undefined, mutation: boolean, existing?: StoredMcpServer): { tools?: McpToolFilter } {
+  const next = value === undefined && mutation ? existing?.tools : value;
+  if (next === undefined) return {};
+  const parsed = parseMcpToolFilter(next);
+  if (!parsed.ok || !Object.keys(parsed.filter).length) return {};
+  return { tools: parsed.filter };
 }
 
 function botFor(value: string | undefined, mutation: boolean, existing?: StoredMcpServer): { bot?: string } {
@@ -401,6 +424,7 @@ function parseRemote(raw: unknown, mutation: boolean, existing?: StoredMcpServer
       ...runsOnFor(parsed.data.runsOn, mutation, existing),
       ...appsFor(parsed.data.apps, mutation, existing),
       ...botFor(parsed.data.bot, mutation, existing),
+      ...toolsFor(parsed.data.tools, mutation, existing),
     },
   };
 }
@@ -450,7 +474,7 @@ export function mcpServerBody(body: unknown): Record<string, unknown> {
   const out: Record<string, unknown> = {};
   if (!body || typeof body !== "object") return out;
   const record = body as Record<string, unknown>;
-  for (const key of ["command", "args", "env", "type", "url", "headers", "oauth", "enabled", "resultBudget", "runsOn"]) {
+  for (const key of ["command", "args", "env", "type", "url", "headers", "oauth", "enabled", "resultBudget", "runsOn", "tools"]) {
     if (record[key] !== undefined) out[key] = record[key];
   }
   return out;
@@ -511,6 +535,7 @@ export function listMcpServers(raw: Record<string, unknown> | undefined): McpSer
         } : {}),
         ...(server.runsOn ? { runsOn: server.runsOn } : {}),
         ...(server.bot ? { bot: server.bot } : {}),
+        ...(server.tools ? { tools: server.tools } : {}),
       }];
     }
     return [{
@@ -523,6 +548,7 @@ export function listMcpServers(raw: Record<string, unknown> | undefined): McpSer
       ...(server.runsOn ? { runsOn: server.runsOn } : {}),
       apps: server.apps !== false,
       ...(server.bot ? { bot: server.bot } : {}),
+      ...(server.tools ? { tools: server.tools } : {}),
     }];
   });
 }

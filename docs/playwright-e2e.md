@@ -14,7 +14,7 @@ screens work.
 3. Find a bot opens the Templates gallery
 4. Computer panel opens after creating a bot
 5. Team Meeting opens from a group chat
-6. Settings → AI & models → Connector Hub (Power mode is switched on
+6. Settings → Connectors → Connector Hub (Power mode is switched on
    in Settings → Features first, because the Hub is a Power section and
    settings search has no entry for it)
 7. Rail navigation switches views (Team → Chats → Home)

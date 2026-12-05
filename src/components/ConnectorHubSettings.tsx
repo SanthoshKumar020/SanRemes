@@ -15,7 +15,7 @@ interface ConnectorHubTestResult {
   error?: string;
 }
 
-/** Settings → AI & models → Connector Hub: the person's own installed connector, one shared entry, off by default.
+/** Settings → Connectors → Connector Hub: the person's own installed connector, one shared entry, off by default.
  * The endpoint and switch save at once; the token goes to the Vault and only its pointer is stored. */
 export function ConnectorHubSettings() {
   const state = useStoreSelector((s) => ({ config: s.config }), sameFields), dispatch = useStoreDispatch();
