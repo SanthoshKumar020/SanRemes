@@ -8,6 +8,7 @@ import { buildNotification, type Notification } from "../notify.ts";
 import type { RoutineManager, RoutineRun } from "../routines.ts";
 import type { BotRecord, Message, Store } from "../store.ts";
 import { conversationLanguage, serverLine, type ServerLineKey } from "../server-lines.ts";
+import { closeSustainedGoal, registerSustainedGoal } from "../sustained-goals.ts";
 
 export interface LiveGoalRun {
   runId: string;
@@ -49,8 +50,9 @@ const GOAL_STATE: Record<GroupGoalRunStatus, ServerLineKey> = {
 export function createGoalCards(deps: GoalCardDeps) {
   const { store } = deps;
 
-  function start(threadId: string, coordinator: Pick<BotRecord, "id" | "name" | "color">, goal: string, runId: string): LiveGoalRun {
+  function start(threadId: string, coordinator: Pick<BotRecord, "id" | "name" | "color">, goal: string, runId: string, sustained = false): LiveGoalRun {
     const startedAt = Date.now(), language = conversationLanguage(threadId);
+    if (sustained) registerSustainedGoal(coordinator.id, threadId, goal, runId);
     const detail = serverLine(language, "server.teammates.goalCoordinating", { bot: coordinator.name });
     const card = store.appendMessage(threadId, {
       role: "bot",
@@ -93,6 +95,7 @@ export function createGoalCards(deps: GoalCardDeps) {
   ): void {
     if (!run || run.finished) return;
     run.finished = true;
+    closeSustainedGoal(run.coordinatorBotId, threadId, run.runId, status, detail);
     const finishedAt = Date.now();
     const safeDetail = redactSecretsInText(detail.trim()).slice(0, 500);
     const card: GroupGoalRunCardData = {

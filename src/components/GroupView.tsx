@@ -18,7 +18,7 @@ import { useStoreRef } from "@/state/store-ref"; import { localSystemVoiceActive
 import { RoomTextMessage } from "./RoomTextMessage";
 import { BotAvatar } from "./Avatar";
 import { ScreenFrame } from "./ScreenFrame";
-import { RoomHoldsBanner } from "./RoomHoldsBanner";
+import { RoomHoldsBanner } from "./RoomHoldsBanner"; import { SustainedGoalBanner } from "./SustainedGoalBanner";
 import { ThreadChip } from "./ThreadChip";
 import { ToolActivity } from "./ToolActivity";
 import { TurnPresence } from "./TurnPresence";
@@ -824,6 +824,7 @@ export function GroupView({ group, inPanel = false, bare = false }: { group: Gro
       />}
 
       {findOpen && <ChatFindBar threadId={group.threadId} inPanel={inPanel} onClose={() => setFindOpen(false)} />}
+      <SustainedGoalBanner threadId={group.threadId} />
       <ChatErrorBanner message={state.error} onDismiss={() => dispatch({ type: "error", message: null })} />
       <ChatNotice notice={state.notice} />
       {!setupPending && <RoomContextWarnings group={group} members={members} />}{!setupPending && !remoteClient && !bare && <RoomChiefAbsent group={group} />}

@@ -41,4 +41,27 @@ describe("GoalsStore", () => {
     const again = new GoalsStore({ dataDir: dir });
     expect(again.list("b1")).toEqual([created]);
   });
+
+  it("keeps a sustained goal's thread, run and recap, and finds the thread's active one", () => {
+    const created = store.create("b1", { title: "Review the tests", threadId: "t1", runId: "run-1" })!;
+    expect(created).toMatchObject({ threadId: "t1", runId: "run-1" });
+    expect(store.activeForThread("b1", "t1")).toMatchObject({ id: created.id });
+    expect(store.activeForThread("b1", "t2")).toBeUndefined();
+    const done = store.complete("b1", created.id, "Done: two cases added.");
+    expect(done).toMatchObject({ status: "done", recap: "Done: two cases added." });
+    expect(store.activeForThread("b1", "t1")).toBeUndefined();
+    expect(store.update("b1", created.id, { recap: "Edited recap." })).toMatchObject({ recap: "Edited recap." });
+  });
+
+  it("a second store sees a goal another store wrote after it first read", () => {
+    const first = new GoalsStore({ dataDir: dir });
+    expect(first.list("b1")).toEqual([]);
+    store.create("b1", { title: "written by the second store" });
+    expect(first.list("b1")).toMatchObject([{ title: "written by the second store" }]);
+  });
+
+  it("refuses a sustained goal with a blank thread or run id", () => {
+    expect(store.create("b1", { title: "x", threadId: "  " })).toBeUndefined();
+    expect(store.create("b1", { title: "x", runId: 42 })).toBeUndefined();
+  });
 });

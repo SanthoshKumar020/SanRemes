@@ -134,6 +134,17 @@ describe("buildSystemPrompt", () => {
     expect(built.volatile).toContain("today 20:48");
     expect(built.volatile).not.toContain("Search past sessions");
   });
+  it("pins the thread's sustained goal in the volatile half, and nothing when there is none", () => {
+    const goal = { id: "g1", title: "Review the tests", status: "active" as const, createdAt: 1, updatedAt: 1, threadId: "t1", runId: "run-1" };
+    const withGoal = buildSystemPrompt("You are Kiwi.", "", [], undefined, { sustainedGoal: goal });
+    expect(withGoal.volatile).toContain("Sustained goal for this conversation: Review the tests.");
+    expect(withGoal.volatile).toContain("say so plainly instead of starting something new");
+    expect(withGoal.stable).not.toContain("Review the tests");
+    expect(withGoal.sections.map((section) => section.id)).toContain("sustained-goal");
+    const withoutGoal = buildSystemPrompt("You are Kiwi.", "", []);
+    expect(withoutGoal.text).not.toContain("Sustained goal for this conversation");
+    expect(withoutGoal.sections.map((section) => section.id)).not.toContain("sustained-goal");
+  });
 
   // How memory works and how to choose a computer are the same every turn, so they are cached; what memory holds and
   // whether this turn may choose are not.

@@ -11,6 +11,8 @@ import { REPLY_HABITS_PROMPT } from "./reply-habits.ts";
 import { DEFAULT_BEHAVIOUR_PROMPT } from "./default-behaviour.ts";
 import type { SessionMode } from "./readonly-guard.ts";
 import { topicAccessPrompt, type TopicAccessScope } from "./topic-access.ts";
+import type { Goal } from "../shared/goals.ts";
+import { redactSecretsInText } from "../shared/redact.ts";
 
 export type PromptPart = { id: string; label: string; text: string };
 export type PromptSection = PromptPart & { bytes: number };
@@ -50,7 +52,7 @@ export function heavyPrompt(sections: readonly PromptSection[]): boolean {
 // runs of a bot and not others) and an automation run's reply rule ("automation-reply"), which otherwise makes every
 // routine run write a new cached prefix.
 const VOLATILE_SECTIONS = new Set(["memory", "mentions", "outstanding", "teammate-questions", "long-waits", "recent", "availability", "active-routines",
-  "plan", "assignment", "routine-execution", "automation-reply", "skill-instructions", "playbooks", "system", "device-place", "files", "tool-bridge", "mode"]);
+  "plan", "assignment", "routine-execution", "automation-reply", "skill-instructions", "playbooks", "system", "device-place", "files", "tool-bridge", "mode", "sustained-goal"]);
 /** In the stable half, so it is not sent again whenever availability changes, but no part of what a per-thread process is
  * keyed on: a warm process gets a changed roster as a note instead of a relaunch (SendTurnInput.systemRoster). */
 const ROSTER_SECTION = "roster";
@@ -100,18 +102,27 @@ export function modePrompt(mode: SessionMode | undefined): string {
   return "";
 }
 
+/** The thread's sustained goal, pinned on every turn until it is marked complete. */
+export function sustainedGoalPrompt(goal: Goal | undefined): string {
+  if (!goal) return "";
+  const text = redactSecretsInText(goal.description ? `${goal.title} — ${goal.description}` : goal.title).trim();
+  if (!text) return "";
+  return ` Sustained goal for this conversation: ${text}. Keep working toward it across turns; it stays active until the person marks it complete, so do not drop it when the conversation moves on. When the work is done, say so plainly instead of starting something new; do not claim it is done while work remains.`;
+}
+
 export function buildSystemPrompt(
   persona: string,
   soul: string,
   parts: PromptPart[],
   agents?: { env?: Record<string, string | undefined> },
-  opts?: { replyStyle?: ReplyStyle; rules?: string; mode?: SessionMode; topicAccess?: TopicAccessScope },
+  opts?: { replyStyle?: ReplyStyle; rules?: string; mode?: SessionMode; topicAccess?: TopicAccessScope; sustainedGoal?: Goal },
 ): { text: string; sections: PromptSection[]; stable: string; volatile: string; roster: string } {
   const ordered: PromptPart[] = [
     { id: "persona", label: "Identity", text: persona },
     { id: "every-bot-rules", label: "Rules for every bot", text: everyBotRulesPrompt(opts?.rules) },
     { id: "soul", label: "Standing instructions (SOUL.md)", text: soulSystemPrompt(soul) },
     { id: "mode", label: "Turn mode", text: modePrompt(opts?.mode) },
+    { id: "sustained-goal", label: "Sustained goal", text: sustainedGoalPrompt(opts?.sustainedGoal) },
     { id: "topic-access", label: "Topic access", text: topicAccessPrompt(opts?.topicAccess) },
     // Right after the soul: on a direct turn, ahead of every section that names a tool.
     { id: "tool-bridge", label: "Tool search", text: agentsToolBridged(agents) ? AGENTS_TOOL_BRIDGE_PROMPT : "" },

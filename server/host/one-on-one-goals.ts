@@ -181,7 +181,7 @@ export function createOneOnOneGoals(deps: OneOnOneGoalDeps) {
     });
     store.titleTaskFromFirstMessage(botId, text, threadId);
     const goal: LiveGoal = {
-      run: deps.cards.start(threadId, bot, text, options.runId ?? `goal-${Date.now().toString(36)}-${randomUUID()}`),
+      run: deps.cards.start(threadId, bot, text, options.runId ?? `goal-${Date.now().toString(36)}-${randomUUID()}`, !options.runId),
       botId,
       cancelled: false,
     };
