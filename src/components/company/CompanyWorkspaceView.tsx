@@ -4,6 +4,7 @@ import type { CompanyRecord } from "../../../shared/company";
 import type { WorkspaceActivityEvent, WorkspaceCommandResult, WorkspaceComment, WorkspaceFileContent, WorkspaceGitStatus, WorkspaceListing, WorkspaceProposalFile, WorkspaceProposalStatus, WorkspaceProposalSummary, WorkspaceTestRun } from "../../../shared/workspace";
 import { lineDiff, MAX_DIFF_LINES } from "../../../shared/line-diff";
 import { addWorkspaceComment, getWorkspaceGitStatus, listWorkspaceActivity, listWorkspaceComments, listWorkspaceEntries, listWorkspaceProposals, proposeWorkspaceChanges, readWorkspaceFile, runWorkspaceCommand, runWorkspaceTests, updateCompany, getWorkspaceProposal } from "@/lib/company-client";
+import { vscodeOpenError, type VsCodeStatus } from "@/lib/vscode-open";
 import { t } from "@/lib/i18n";
 import { relativeTime } from "@/lib/memory";
 import { useStore } from "@/state/store";
@@ -218,6 +219,7 @@ export function CompanyWorkspaceView({ company, onChanged }: { company: CompanyR
   const [savingFolder, setSavingFolder] = useState(false);
   const [folderError, setFolderError] = useState("");
   const [vscodeError, setVscodeError] = useState("");
+  const [vscodeStatus, setVscodeStatus] = useState<VsCodeStatus | null>(null);
   const [gitStatus, setGitStatus] = useState<WorkspaceGitStatus | null>(null);
   const [activity, setActivity] = useState<WorkspaceActivityEvent[]>([]);
   const [testRun, setTestRun] = useState<WorkspaceTestRun | null>(null);
@@ -269,6 +271,13 @@ export function CompanyWorkspaceView({ company, onChanged }: { company: CompanyR
     const timer = window.setInterval(() => { void loadActivity(); }, 30_000);
     return () => window.clearInterval(timer);
   }, [loadActivity]);
+  useEffect(() => {
+    let cancelled = false;
+    void window.ogb?.vscodeStatus?.()
+      .then((found) => { if (!cancelled && found) setVscodeStatus(found); })
+      .catch(() => { if (!cancelled) setVscodeStatus(null); });
+    return () => { cancelled = true; };
+  }, []);
 
   const refreshAfterDecision = useCallback(() => {
     void loadProposals();
@@ -360,7 +369,13 @@ export function CompanyWorkspaceView({ company, onChanged }: { company: CompanyR
     if (!company.workspaceRoot) return;
     setVscodeError("");
     const result = await window.ogb?.openInVsCode?.(company.workspaceRoot);
-    if (result && result !== "opened") setVscodeError(t("workspace.vscodeFailed"));
+    if (!result) return;
+    setVscodeError(vscodeOpenError(result, t));
+    if (result.status === "opened" && result.foundAt) {
+      setVscodeStatus({ found: true, source: result.resolvedFrom ?? "path", path: result.foundAt });
+    } else if (result.status === "not-installed") {
+      setVscodeStatus({ found: false, source: null, path: null });
+    }
   };
 
   const segments = rel ? rel.split("/") : [];
@@ -404,6 +419,16 @@ export function CompanyWorkspaceView({ company, onChanged }: { company: CompanyR
           )}
         </div>
         {company.workspaceRoot && <p className="mt-2 text-[12px] leading-4 text-ink-tertiary">{t("workspace.vscodeExtensionHint")}</p>}
+        {vscodeAvailable && vscodeStatus && (
+          <p className="mt-2 text-[12px] leading-4 text-ink-tertiary">
+            {vscodeStatus.found && vscodeStatus.path
+              ? t("workspace.vscodeFound", { path: vscodeStatus.path })
+              : t("workspace.vscodeNotFound")}
+          </p>
+        )}
+        {vscodeStatus?.found && vscodeStatus.source === "known-location" && vscodeStatus.path && (
+          <p className="mt-2 text-[12px] leading-4 text-ink-tertiary">{t("workspace.vscodeNotOnPath", { path: vscodeStatus.path })}</p>
+        )}
         {(folderError || vscodeError) && <p role="alert" className="mt-2 text-[12px] leading-4 text-danger">{folderError || vscodeError}</p>}
       </div>
 

@@ -5,6 +5,7 @@ import { activeGrants, companyPack } from "@/lib/company";
 import { openTeamMeeting } from "@/lib/company-meeting";
 import { listCompanies, revokeCompanyConnection } from "@/lib/company-client";
 import { t } from "@/lib/i18n";
+import { vscodeOpenError } from "@/lib/vscode-open";
 import { openThread, useStore } from "@/state/store";
 import { useShowThreads } from "@/lib/thread-preferences";
 import { CompanyWorkspaceView } from "./CompanyWorkspaceView";
@@ -103,7 +104,7 @@ function CompanyRow({ company, onChanged, defaultOpenWorkspace }: { company: Com
               onClick={async () => {
                 setVscodeError("");
                 const result = await window.ogb?.openInVsCode?.(company.workspaceRoot!);
-                if (result && result !== "opened") setVscodeError(t("workspace.vscodeFailed"));
+                if (result) setVscodeError(vscodeOpenError(result, t));
               }}>
               <Code size={14} aria-hidden="true" />{t("company.openInVsCode")}
             </button>

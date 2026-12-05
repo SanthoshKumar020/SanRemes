@@ -502,8 +502,10 @@ const __APP_VERSION__: string;
       revealInFolder?(filePath: string): Promise<"shown" | "missing" | "invalid">;
       /** Opens a folder (never a file) in Finder or Explorer; "not-folder" means keep the page's own handling. */
       openFolder?(folderPath: string): Promise<"opened" | "not-folder" | "missing" | "invalid" | "failed">;
-      /** Opens a folder in VS Code with the `code` command; "failed" means VS Code is not installed. */
-      openInVsCode?(folderPath: string): Promise<"opened" | "not-folder" | "missing" | "invalid" | "failed">;
+      /** Opens a folder in VS Code, resolving `code`, its Windows shim, or the install folder first. "not-installed" means VS Code is nowhere on this computer; "launch-failed" carries the launch error in `detail`. */
+      openInVsCode?(folderPath: string): Promise<{ status: "opened" | "not-folder" | "missing" | "invalid" | "not-installed" | "launch-failed"; detail?: string; resolvedFrom?: "path" | "known-location"; foundAt?: string }>;
+      /** Where VS Code would launch from, before anyone clicks: "path" when the `code` command resolves, "known-location" when only an install folder has it. */
+      vscodeStatus?(): Promise<{ found: boolean; source: "path" | "known-location" | null; path: string | null }>;
       /** Opens this app's logs folder in Explorer or Finder and says where it is. */
       openLogsFolder?(): Promise<{ folder: string; opened: boolean; error?: string }>;
       /** This app's own login item, which opens the window. `available`: false in a build that cannot add one. */

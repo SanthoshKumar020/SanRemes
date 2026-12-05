@@ -43,7 +43,7 @@ import { createScreenControl } from "./screen-control.mjs"; import { createAskPr
 let startupScreen = null;
 let desktopTray = null, linuxTray = null; // Linux: an Open/Quit icon the window never hides into, since not every desktop shows it.
 import { collisionFreeDownloadPath, defaultSaveName, openFolder, openHtmlCopy, openLogsFolder, revealDownloadWhenDone, revealInFolder, withSavableFile } from "./save-file.mjs";
-import { openInVsCode } from "./vscode-open.mjs";
+import { openInVsCode, vscodeStatus } from "./vscode-open.mjs";
 import { desktopViewerPermissionAllowed } from "./desktop-viewer-permissions.mjs";
 import { appPermissionHandlers, externalLinkUrl } from "./app-permissions.mjs";
 import { appFrameNavigationAllowed } from "./app-frame-guard.mjs";
@@ -1928,6 +1928,7 @@ ipcMain.handle("desktop:save-file", localOnly("desktop:save-file", async (event,
 ipcMain.handle("desktop:reveal-file", localOnly("desktop:reveal-file", async (_event, rawPath) => revealInFolder(rawPath, { reveal: (target) => shell.showItemInFolder(target) })));
 ipcMain.handle("desktop:open-folder", localOnly("desktop:open-folder", async (_event, rawPath) => openFolder(rawPath, { open: (target) => shell.openPath(target) })));
 ipcMain.handle("desktop:open-in-vscode", localOnly("desktop:open-in-vscode", async (_event, rawPath) => openInVsCode(rawPath)));
+ipcMain.handle("desktop:vscode-status", localOnly("desktop:vscode-status", async () => vscodeStatus()));
 ipcMain.handle("desktop:open-html", localOnly("desktop:open-html", (_event, source, name) => openHtmlCopy(source, name, { dir: path.join(app.getPath("userData"), "open-html"), t: nativeT, open: (file) => shell.openPath(file) })));
 ipcMain.handle("desktop:open-logs", localOrHome("desktop:open-logs", () => openLogsFolder(LOG_DIR, { open: (folder) => shell.openPath(folder) })));
 ipcMain.handle("desktop:skin", (event, skin) => {
