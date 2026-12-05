@@ -1,0 +1,176 @@
+import { readFileSync, writeFileSync } from "node:fs";
+import { emptySim, loadSim, saveSim } from "../sim-memory/index.ts";
+import { runGepaEvolution } from "./gepa.ts";
+import { reflectiveMutations } from "./mutations.ts";
+import { addProposal, applyProposal, loadProposalLog, rejectProposal, saveProposalLog, type GepaProposalLog } from "./proposals.ts";
+import { EVALUATOR_PROMPT_TASKS, scoreCandidate } from "./tasks.ts";
+
+/** Parsed CLI arguments. */
+export interface GepaCliArgs {
+  /** File holding the text to evolve. */
+  target: string;
+  /** SIM JSON file the run records into. Created when missing. */
+  sim: string;
+  /** Proposal log JSON file. Created when missing. */
+  proposals: string;
+  maxRounds?: number;
+  candidatesPerRound?: number;
+  /** When set, apply this proposal id instead of running a loop. */
+  apply?: string;
+  /** When set, reject this proposal id instead of running a loop. */
+  reject?: string;
+}
+
+const USAGE =
+  "Usage: gepa-evolve --target <file> --sim <file> --proposals <file> [--rounds N] [--candidates N]\n" +
+  "       gepa-evolve --target <file> --sim <file> --proposals <file> --apply <GEPA-N>\n" +
+  "       gepa-evolve --target <file> --sim <file> --proposals <file> --reject <GEPA-N>";
+
+function flagValue(argv: readonly string[], flag: string): string | undefined {
+  const index = argv.indexOf(flag);
+  if (index === -1) return undefined;
+  const value = argv[index + 1];
+  if (value === undefined || value.startsWith("--")) throw new Error(`${flag} needs a value`);
+  return value;
+}
+
+function intValue(argv: readonly string[], flag: string): number | undefined {
+  const raw = flagValue(argv, flag);
+  if (raw === undefined) return undefined;
+  const parsed = Number.parseInt(raw, 10);
+  if (!Number.isInteger(parsed)) throw new Error(`${flag} must be a whole number, got "${raw}"`);
+  return parsed;
+}
+
+/** Parses argv (without the node/script entries). Throws on bad input. */
+export function parseGepaArgs(argv: readonly string[]): GepaCliArgs {
+  const known = new Set(["--target", "--sim", "--proposals", "--rounds", "--candidates", "--apply", "--reject"]);
+  for (const entry of argv) {
+    if (entry.startsWith("--") && !known.has(entry)) throw new Error(`unknown flag "${entry}"\n${USAGE}`);
+  }
+  const target = flagValue(argv, "--target");
+  const sim = flagValue(argv, "--sim");
+  const proposals = flagValue(argv, "--proposals");
+  if (!target || !sim || !proposals) throw new Error(`--target, --sim and --proposals are all required\n${USAGE}`);
+  const apply = flagValue(argv, "--apply");
+  const reject = flagValue(argv, "--reject");
+  if (apply && reject) throw new Error("use --apply or --reject, not both");
+  return {
+    target,
+    sim,
+    proposals,
+    maxRounds: intValue(argv, "--rounds"),
+    candidatesPerRound: intValue(argv, "--candidates"),
+    ...(apply ? { apply } : {}),
+    ...(reject ? { reject } : {}),
+  };
+}
+
+function loadSimOrEmpty(path: string): ReturnType<typeof emptySim> {
+  try {
+    return loadSim(path);
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === "ENOENT") return emptySim();
+    throw error;
+  }
+}
+
+function loadLogOrEmpty(path: string): GepaProposalLog {
+  return loadProposalLog(path) ?? { nextId: 1, proposals: [] };
+}
+
+/** Runs one evolution loop and records the winner as a proposal. Returns the report text. */
+export async function runGepaCli(args: GepaCliArgs): Promise<string> {
+  const baseline = readFileSync(args.target, "utf8");
+  if (baseline.trim().length === 0) throw new Error(`target file "${args.target}" is empty`);
+  const sim = loadSimOrEmpty(args.sim);
+  const result = await runGepaEvolution({
+    targetName: "evaluator-prompt",
+    baseline,
+    tasks: EVALUATOR_PROMPT_TASKS,
+    scorer: scoreCandidate,
+    proposer: reflectiveMutations,
+    sim,
+    domain: "gepa/evaluator-prompt",
+    files: [args.target],
+    maxRounds: args.maxRounds,
+    candidatesPerRound: args.candidatesPerRound,
+  });
+  saveSim(args.sim, result.sim);
+  const lines = [
+    `GEPA evolution: evaluator-prompt`,
+    `Baseline: ${result.baselineScore.passed}/${result.baselineScore.total}`,
+    ...result.rounds.map((round) =>
+      round.score === null
+        ? `Round ${round.round}: no candidate evaluated (${round.rejected.join("; ")})`
+        : `Round ${round.round}: ${round.score.passed}/${round.score.total} — ${round.candidate?.rationale ?? ""}`,
+    ),
+    result.stoppedEarly === "perfect" ? "Stopped early: perfect score." : "",
+  ];
+  if (result.improved) {
+    const log = loadLogOrEmpty(args.proposals);
+    const added = addProposal(log, {
+      targetName: "evaluator-prompt",
+      targetFile: args.target,
+      winnerText: result.winner,
+      baselineText: baseline,
+      baselinePassed: result.baselineScore.passed,
+      winnerPassed: result.winnerScore.passed,
+      total: result.baselineScore.total,
+      rounds: result.rounds.length,
+      simPath: args.sim,
+    });
+    saveProposalLog(args.proposals, added.log);
+    lines.push(
+      `Winner: ${result.winnerScore.passed}/${result.winnerScore.total} — proposed as ${added.proposal.id}.`,
+      `Nothing was applied. Review ${added.proposal.id} in ${args.proposals}, then apply it with --apply ${added.proposal.id}.`,
+    );
+  } else {
+    lines.push("No round beat the baseline — no proposal recorded. Baseline kept as the winner.");
+  }
+  return lines.filter((line) => line.length > 0).join("\n");
+}
+
+/** Applies a proposed winner to the target file. Returns the report text. */
+export function applyGepaProposal(args: GepaCliArgs): string {
+  if (!args.apply) throw new Error("--apply needs a proposal id");
+  const log = loadLogOrEmpty(args.proposals);
+  const proposal = log.proposals.find((entry) => entry.id === args.apply);
+  if (!proposal) throw new Error(`unknown proposal id "${args.apply}"`);
+  if (proposal.status !== "proposed") throw new Error(`proposal ${args.apply} is ${proposal.status}, not proposed`);
+  if (proposal.targetFile !== args.target) {
+    throw new Error(`proposal ${args.apply} targets "${proposal.targetFile}", not "${args.target}"`);
+  }
+  const current = readFileSync(args.target, "utf8");
+  if (current !== proposal.baselineText) {
+    throw new Error(
+      `target file "${args.target}" no longer matches the text the proposal was built from — re-run the evolution instead of applying`,
+    );
+  }
+  const backupFile = `${args.target}.gepa-bak`;
+  writeFileSync(backupFile, current, "utf8");
+  writeFileSync(args.target, proposal.winnerText, "utf8");
+  const applied = applyProposal(log, args.apply, backupFile);
+  saveProposalLog(args.proposals, applied.log);
+  return [
+    `Applied ${args.apply} to ${args.target}.`,
+    `Score: ${proposal.baselinePassed}/${proposal.total} -> ${proposal.winnerPassed}/${proposal.total}.`,
+    `Backup of the previous text: ${backupFile}.`,
+  ].join("\n");
+}
+
+/** Rejects a proposal. Returns the report text. */
+export function rejectGepaProposal(args: GepaCliArgs): string {
+  if (!args.reject) throw new Error("--reject needs a proposal id");
+  const log = loadLogOrEmpty(args.proposals);
+  const rejected = rejectProposal(log, args.reject);
+  saveProposalLog(args.proposals, rejected.log);
+  return `Rejected ${args.reject}. It stays in ${args.proposals} as rejected and can never be applied.`;
+}
+
+/** Dispatches run / apply / reject from parsed args. Returns the report text. */
+export async function dispatchGepaCli(args: GepaCliArgs): Promise<string> {
+  if (args.apply) return applyGepaProposal(args);
+  if (args.reject) return rejectGepaProposal(args);
+  return runGepaCli(args);
+}
