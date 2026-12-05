@@ -86,6 +86,13 @@ not start the server itself.
    run `pnpm sanremes serve` from the repo, then **SanRemes: Retry
    Connection**.
 
+   **Company workspaces.** If the bot sits on a company team, **SanRemes:
+   Company Workspace** lists the bot's companies (the one matching the open
+   folder first), shows git status, pending proposals and recent activity,
+   and lets you approve or reject a proposal from the editor — the same
+   approval the desktop app shows. It needs a desktop app with the company
+   workspace routes — an older desktop answers that it needs an update.
+
 Settings:
 
 | Setting | Default | Meaning |

@@ -3,11 +3,13 @@ import { createServer, type IncomingMessage, type Server, type ServerResponse } 
 import test from "node:test";
 import {
   BotApiError,
+  listCompanies,
   messagesEndpoint,
   pollThread,
   probe,
   sendMessage,
   waitForReply,
+  workspaceSummary,
   type BotApiConfig,
 } from "./botApi";
 
@@ -141,6 +143,56 @@ test("pollThread maps a missing thread to no_such_thread", async () => {
   const { server, config } = await startFake((_req, res) => json(res, 404, { error: "no such thread" }));
   try {
     await assert.rejects(pollThread(config, "gone"), (error: unknown) => error instanceof BotApiError && error.code === "no_such_thread");
+  } finally {
+    server.close();
+  }
+});
+
+test("listCompanies keeps only well-formed companies", async () => {
+  const { server, config } = await startFake((req, res) => {
+    assert.equal(req.url, "/hooks/api/bots/bot-1/companies");
+    json(res, 200, { companies: [
+      { id: "co-1", name: "Acme", packId: "software", status: "active", workspaceRoot: "/work/acme" },
+      { id: "co-2", name: "Other", packId: "data", status: "active" },
+      { name: "No id" },
+    ] });
+  });
+  try {
+    assert.deepEqual(await listCompanies(config), [
+      { id: "co-1", name: "Acme", packId: "software", status: "active", workspaceRoot: "/work/acme" },
+      { id: "co-2", name: "Other", packId: "data", status: "active", workspaceRoot: null },
+    ]);
+  } finally {
+    server.close();
+  }
+});
+
+test("workspaceSummary returns the company, proposals, git state and activity", async () => {
+  const { server, config } = await startFake((req, res) => {
+    assert.equal(req.url, "/hooks/api/bots/bot-1/companies/co-1/workspace");
+    json(res, 200, {
+      company: { id: "co-1", name: "Acme", packId: "software", status: "active", workspaceRoot: "/work/acme" },
+      proposals: [{ proposalId: "p1", requestId: "r1", threadId: "t1", status: "pending", files: [{ path: "app.ts" }], createdAt: 7 }],
+      gitStatus: { isRepo: true, branch: "main", dirty: true, changed: 2 },
+      activity: [{ id: "a1", at: 1, actor: "You", action: "ran", detail: "npm test" }],
+    });
+  });
+  try {
+    const found = await workspaceSummary(config, "co-1");
+    assert.equal(found?.company.name, "Acme");
+    assert.equal(found?.proposals.length, 1);
+    assert.equal(found?.proposals[0]?.requestId, "r1");
+    assert.deepEqual(found?.gitStatus, { isRepo: true, branch: "main", dirty: true, changed: 2 });
+    assert.equal(found?.activity.length, 1);
+  } finally {
+    server.close();
+  }
+});
+
+test("workspaceSummary returns null when the company is missing", async () => {
+  const { server, config } = await startFake((_req, res) => json(res, 200, { company: null, proposals: [], gitStatus: null, activity: [] }));
+  try {
+    assert.equal(await workspaceSummary(config, "gone"), null);
   } finally {
     server.close();
   }

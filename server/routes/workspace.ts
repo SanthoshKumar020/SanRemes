@@ -9,6 +9,10 @@
 //   GET  /api/companies/:id/workspace/git-status   the folder's git branch and state
 //   POST /api/companies/:id/workspace/test-run     detect and run the project's tests
 //   POST /api/companies/:id/workspace/run {command}  run one command in the folder
+//   POST /api/companies/:id/workspace/terminal/start  open a persistent shell in the folder
+//   POST /api/companies/:id/workspace/terminal/input {sessionId, text}  type into the shell
+//   GET  /api/companies/:id/workspace/terminal/output?sessionId=&after=  output since a sequence
+//   POST /api/companies/:id/workspace/terminal/stop {sessionId}  kill the shell
 //   GET  /api/companies/:id/workspace/activity     recorded workspace activity, newest first
 //   GET  /api/companies/:id/workspace/comments?proposalId=<id>  diff-line comments
 //   POST /api/companies/:id/workspace/comments     add one, and post it to the room
@@ -38,6 +42,7 @@ import { readWorkspaceGitStatus } from "../workspace/git-status.ts";
 import { MAX_PROPOSAL_BYTES, MAX_PROPOSAL_FILES, type WorkspaceProposalStore } from "../workspace/proposals.ts";
 import { resolveWorkspacePath, sha256Hex } from "../workspace/roots.ts";
 import { runWorkspaceCommand, WORKSPACE_TEST_TIMEOUT_MS } from "../workspace/run-command.ts";
+import { TerminalSessionManager } from "../workspace/terminal-session.ts";
 import { detectTestCommand } from "../workspace/test-command.ts";
 import type { WorkspaceActivityEvent, WorkspaceCommentBody, WorkspaceEntry, WorkspaceProposeBody } from "../../shared/workspace.ts";
 import type { CompanyRecord } from "../../shared/company.ts";
@@ -51,6 +56,8 @@ export interface WorkspaceRouteDeps {
   proposals: WorkspaceProposalStore;
   activity: WorkspaceActivityStore;
   comments: WorkspaceCommentStore;
+  /** The live terminal sessions; a fresh manager when the caller passes none. */
+  terminals?: TerminalSessionManager;
   store: Pick<Store, "appendMessage" | "bot" | "group">;
   language(threadId: string): string | undefined;
   decide(row: Omit<DecisionRow, "at">): void;
@@ -69,6 +76,10 @@ const WORKSPACE_PROPOSE = /^\/api\/companies\/([\w-]{1,128})\/workspace\/propose
 const WORKSPACE_GIT_STATUS = /^\/api\/companies\/([\w-]{1,128})\/workspace\/git-status$/;
 const WORKSPACE_TEST_RUN = /^\/api\/companies\/([\w-]{1,128})\/workspace\/test-run$/;
 const WORKSPACE_RUN = /^\/api\/companies\/([\w-]{1,128})\/workspace\/run$/;
+const WORKSPACE_TERMINAL_START = /^\/api\/companies\/([\w-]{1,128})\/workspace\/terminal\/start$/;
+const WORKSPACE_TERMINAL_INPUT = /^\/api\/companies\/([\w-]{1,128})\/workspace\/terminal\/input$/;
+const WORKSPACE_TERMINAL_OUTPUT = /^\/api\/companies\/([\w-]{1,128})\/workspace\/terminal\/output$/;
+const WORKSPACE_TERMINAL_STOP = /^\/api\/companies\/([\w-]{1,128})\/workspace\/terminal\/stop$/;
 const WORKSPACE_ACTIVITY = /^\/api\/companies\/([\w-]{1,128})\/workspace\/activity$/;
 const WORKSPACE_COMMENTS = /^\/api\/companies\/([\w-]{1,128})\/workspace\/comments$/;
 const WORKSPACE_CHECKPOINTS = /^\/api\/workspaces\/checkpoints$/;
@@ -93,6 +104,7 @@ function runDir(root: string): string {
 
 export function createWorkspaceRoutes(deps: WorkspaceRouteDeps): RouteHandler {
   const { companyStore, proposals, store } = deps;
+  const terminals = deps.terminals ?? new TerminalSessionManager();
 
   /** One gated command run: the governance gate (shell class, so the safety
    * floor scans the command) decides first; a deny refuses and is logged.
@@ -287,6 +299,66 @@ export function createWorkspaceRoutes(deps: WorkspaceRouteDeps): RouteHandler {
       }
       const run = await gatedRun(company, body.command.trim(), undefined, "ran-command");
       return json(res, run.status, run.body);
+    }
+    m = path.match(WORKSPACE_TERMINAL_START);
+    if (m && method === "POST") {
+      const company = companyStore.get(m[1]!);
+      if (!company) return json(res, 404, { error: "no such company" });
+      if (!company.workspaceRoot) return json(res, 400, { error: "no workspace folder bound yet" });
+      const botId = company.bots[0]?.botId;
+      const bot = botId ? store.bot(botId) : undefined;
+      if (!botId || !bot) return json(res, 400, { error: "the company has no bots yet" });
+      const group = company.groupId ? store.group(company.groupId) : undefined;
+      const threadId = group?.threadId;
+      const gate = evaluateGate({ botId, tool: "shell", threadId, args: { companyId: company.id, command: "interactive terminal" } });
+      const requestId = `workspace-terminal-${randomUUID()}`;
+      if (gate.verdict === "deny") {
+        if (threadId) {
+          deps.decide({ threadId, requestId, botId, botName: bot.name, tool: "shell", summary: "interactive terminal", decision: "auto-denied", source: "governance", rule: gate.rule });
+        }
+        return json(res, 403, { error: gate.reason });
+      }
+      const session = terminals.start(company.id, runDir(company.workspaceRoot));
+      if (threadId) {
+        deps.decide({ threadId, requestId, botId, botName: bot.name, tool: "shell", summary: "interactive terminal", decision: "auto-approved", source: "governance", rule: gate.rule });
+      }
+      deps.activity.record(company.id, "You", "ran-command", "interactive terminal");
+      return json(res, 200, session);
+    }
+    m = path.match(WORKSPACE_TERMINAL_INPUT);
+    if (m && method === "POST") {
+      const company = companyStore.get(m[1]!);
+      if (!company) return json(res, 404, { error: "no such company" });
+      if (!company.workspaceRoot) return json(res, 400, { error: "no workspace folder bound yet" });
+      const body = await readBody(req);
+      if (!isObject(body) || typeof body.sessionId !== "string" || !body.sessionId || typeof body.text !== "string" || !body.text || body.text.length > MAX_COMMAND_LENGTH) {
+        return json(res, 400, { error: "give a session and text to type, at most 2000 characters" });
+      }
+      if (!terminals.write(company.id, body.sessionId, body.text)) {
+        return json(res, 404, { error: "no such terminal session" });
+      }
+      return json(res, 200, { ok: true });
+    }
+    m = path.match(WORKSPACE_TERMINAL_OUTPUT);
+    if (m && method === "GET") {
+      const company = companyStore.get(m[1]!);
+      if (!company) return json(res, 404, { error: "no such company" });
+      const sessionId = url.searchParams.get("sessionId") ?? "";
+      const after = Number(url.searchParams.get("after") ?? "0");
+      const out = terminals.read(company.id, sessionId, Number.isFinite(after) && after >= 0 ? after : 0);
+      if (!out) return json(res, 404, { error: "no such terminal session" });
+      return json(res, 200, out);
+    }
+    m = path.match(WORKSPACE_TERMINAL_STOP);
+    if (m && method === "POST") {
+      const company = companyStore.get(m[1]!);
+      if (!company) return json(res, 404, { error: "no such company" });
+      const body = await readBody(req);
+      if (!isObject(body) || typeof body.sessionId !== "string" || !body.sessionId) {
+        return json(res, 400, { error: "give a session to stop" });
+      }
+      const stopped = terminals.stop(company.id, body.sessionId);
+      return json(res, 200, { stopped });
     }
     m = path.match(WORKSPACE_ACTIVITY);
     if (m && method === "GET") {

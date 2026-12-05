@@ -17,15 +17,20 @@ import {
 import { AuditLog, auditLogRows, createAuditEntry, type AuditRow } from "./auditLog";
 import { createDirectCompletionProvider, InlineCompletionEngine } from "./autocomplete";
 import {
+  answerApproval,
   BotApiError,
   DEFAULT_WAIT_SECONDS,
+  listCompanies,
   MAX_MESSAGE_CHARS,
   probe,
   sendMessage,
   waitForReply,
+  workspaceSummary,
   type BotApiConfig,
   type BotApiResult,
+  type CompanySummary,
 } from "./botApi";
+import { formatWorkspaceSummary, matchCompanyForFolder, pendingProposalRows } from "./companyWorkspace";
 import {
   checkpointFromChanges,
   diffSnapshots,
@@ -2984,6 +2989,80 @@ class ChatProvider implements vscode.WebviewViewProvider {
     await this.checkConnection();
   }
 
+  async openCompanyWorkspace(): Promise<void> {
+    const { config, missing } = await this.config();
+    if (!config) {
+      this.append("notice", `Set up the Bot API first: ${missing.join(" and ")} missing. Run SanRemes: Set Bot API Key and SanRemes: Set Bot ID.`);
+      return;
+    }
+    let companies: CompanySummary[];
+    try {
+      companies = await listCompanies(config);
+    } catch (error) {
+      this.append("notice", error instanceof Error ? error.message : "Could not list the bot's companies.");
+      return;
+    }
+    if (companies.length === 0) {
+      this.append("notice", "This bot sits on no company team yet. Create a company in the desktop app first.");
+      return;
+    }
+    const folder = vscode.workspace.workspaceFolders?.[0]?.uri.fsPath;
+    const matched = matchCompanyForFolder(companies, folder);
+    const ordered = [...companies].sort((a, b) => (a === matched ? -1 : b === matched ? 1 : 0));
+    const picked = companies.length === 1
+      ? companies[0]
+      : await vscode.window.showQuickPick(
+        ordered.map((company) => ({
+          label: company.name,
+          description: company === matched ? "this folder" : company.packId,
+          detail: company.workspaceRoot ?? "no folder bound yet",
+          company,
+        })),
+        { placeHolder: "Pick a company workspace" },
+      ).then((item) => item?.company);
+    if (!picked) return;
+    let summary;
+    try {
+      summary = await workspaceSummary(config, picked.id);
+    } catch (error) {
+      this.append("notice", error instanceof Error ? error.message : "Could not read that workspace.");
+      return;
+    }
+    if (!summary) {
+      this.append("notice", "That company is gone from the desktop app.");
+      return;
+    }
+    const rows = pendingProposalRows(summary);
+    const choice = await vscode.window.showQuickPick(
+      [
+        ...rows.map((row) => ({ ...row, detail: "Answer this proposal" })),
+        { label: "Show workspace summary", description: "git status, proposals and recent activity", requestId: "" },
+      ],
+      { placeHolder: rows.length === 0 ? `${picked.name} — nothing waiting` : `${picked.name} — ${rows.length} proposal${rows.length === 1 ? "" : "s"} waiting` },
+    );
+    if (!choice) return;
+    if (choice.requestId === "") {
+      const channel = vscode.window.createOutputChannel("SanRemes Workspace");
+      channel.appendLine(formatWorkspaceSummary(summary));
+      channel.show(true);
+      return;
+    }
+    const verdict = await vscode.window.showQuickPick(
+      [
+        { label: "Approve", description: "Apply the proposed changes" },
+        { label: "Reject", description: "Discard the proposed changes" },
+      ],
+      { placeHolder: choice.label },
+    );
+    if (!verdict) return;
+    try {
+      await answerApproval(config, choice.requestId, { behavior: verdict.label === "Approve" ? "allow" : "deny" });
+      this.append("notice", verdict.label === "Approve" ? `Approved: ${choice.label}` : `Rejected: ${choice.label}`);
+    } catch (error) {
+      this.append("notice", error instanceof Error ? error.message : "Could not answer that proposal.");
+    }
+  }
+
   newChat(): void {
     void this.saveSession();
     this.abort?.abort();
@@ -3104,6 +3183,7 @@ export function activate(context: vscode.ExtensionContext): void {
       await provider.checkConnection();
     }),
     vscode.commands.registerCommand("sanremes.newChat", () => provider.newChat()),
+    vscode.commands.registerCommand("sanremes.companyWorkspace", () => provider.openCompanyWorkspace()),
     vscode.commands.registerCommand("sanremes.retryConnection", () => provider.checkConnection()),
     vscode.commands.registerCommand("sanremes.switchBot", () => provider.switchBot()),
     vscode.commands.registerCommand("sanremes.switchChatMode", () => provider.pickChatMode()),

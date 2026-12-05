@@ -108,6 +108,25 @@ export function createBotApiExtendedDoor(deps: BotApiExtendedDoorDeps) {
     return dispatchRoutes(ROUTES, { req, res, url: rewritten, path, method, auth: OWNER_AUTH, json: answer, readBody });
   }
 
+  /** The same replay, but the body comes back here instead of to the caller:
+   * the door reshapes it (a bot only ever sees its own companies) before
+   * answering. Only routes that answer through `json` may use this. */
+  async function replayJson(
+    req: IncomingMessage, url: URL, path: string, method: string,
+  ): Promise<{ status: number; body: unknown } | null> {
+    const rewritten = new URL(url.toString());
+    rewritten.pathname = path;
+    let captured: { status: number; body: unknown } | null = null;
+    const handled = await dispatchRoutes(ROUTES, {
+      req,
+      res: { headersSent: false, writableEnded: false } as unknown as ServerResponse,
+      url: rewritten, path, method, auth: OWNER_AUTH,
+      json: ((_res, status, body) => { captured = { status, body }; }) as RouteContext["json"],
+      readBody: readHarnessBody as RouteContext["readBody"],
+    });
+    return handled ? captured : null;
+  }
+
   function unansweredCards(botId: string): ApprovalCard[] {
     const bot = store.bot(botId);
     if (!bot) return [];
@@ -265,6 +284,56 @@ export function createBotApiExtendedDoor(deps: BotApiExtendedDoorDeps) {
         ...(typeof body.message === "string" ? { message: body.message } : {}),
         ...(body.always === true ? { always: true } : {}),
       });
+    }
+
+    // Companies: the teams this bot sits on, and one team's workspace, for
+    // the VS Code extension. A bot only ever sees the companies whose roster
+    // carries it; anything else is a 404, never a list of other teams.
+    const companyOfBot = (companies: unknown, botId: string): Array<Record<string, unknown>> => {
+      if (!Array.isArray(companies)) return [];
+      return companies.filter((entry): entry is Record<string, unknown> =>
+        Boolean(entry) && typeof entry === "object" && Array.isArray((entry as { bots?: unknown }).bots)
+        && (entry as { bots: Array<{ botId?: unknown }> }).bots.some((seat) => seat.botId === botId));
+    };
+    if (parts[2] === "bots" && parts[4] === "companies" && method === "GET" && parts.length === 5) {
+      const botId = botOr404(3);
+      if (!botId) return true;
+      const listed = await replayJson(req, url, "/api/companies", "GET");
+      if (!listed || listed.status !== 200) {
+        send(res, listed?.status ?? 500, { error: "could not list the companies" });
+        return true;
+      }
+      const companies = companyOfBot((listed.body as { companies?: unknown }).companies, botId);
+      return send(res, 200, { companies }), true;
+    }
+    if (parts[2] === "bots" && parts[4] === "companies" && parts[6] === "workspace" && method === "GET" && parts.length === 7) {
+      const botId = botOr404(3);
+      if (!botId) return true;
+      const companyId = parts[5]!;
+      if (!/^[\w-]{1,128}$/.test(companyId)) {
+        send(res, 404, { error: "no such company" });
+        return true;
+      }
+      const listed = await replayJson(req, url, "/api/companies", "GET");
+      const company = listed?.status === 200
+        ? companyOfBot((listed.body as { companies?: unknown }).companies, botId)
+          .find((entry) => entry.id === companyId)
+        : undefined;
+      if (!company) {
+        send(res, 404, { error: "no such company" });
+        return true;
+      }
+      const [proposals, gitStatus, activity] = await Promise.all([
+        replayJson(req, url, `/api/companies/${companyId}/workspace/proposals`, "GET"),
+        replayJson(req, url, `/api/companies/${companyId}/workspace/git-status`, "GET"),
+        replayJson(req, url, `/api/companies/${companyId}/workspace/activity`, "GET"),
+      ]);
+      return send(res, 200, {
+        company: { id: company.id, name: company.name, packId: company.packId, status: company.status, workspaceRoot: company.workspaceRoot ?? null },
+        proposals: proposals?.status === 200 ? (proposals.body as { proposals?: unknown }).proposals ?? [] : [],
+        gitStatus: gitStatus?.status === 200 ? gitStatus.body : null,
+        activity: activity?.status === 200 ? (activity.body as { events?: unknown }).events ?? [] : [],
+      }), true;
     }
 
     // Systems: list, presets, and attaching one to the bot's current thread.

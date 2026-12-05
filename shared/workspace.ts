@@ -66,6 +66,32 @@ export interface WorkspaceCommandResult {
   durationMs: number;
 }
 
+/** One chunk of a live terminal session's output, in arrival order. */
+export interface WorkspaceTerminalChunk {
+  seq: number;
+  text: string;
+  stream: "stdout" | "stderr";
+}
+
+/** A live terminal session: one persistent shell in the workspace folder. */
+export interface WorkspaceTerminalSession {
+  sessionId: string;
+  companyId: string;
+  cwd: string;
+  running: boolean;
+  exitCode: number | null;
+}
+
+/** Terminal output since a sequence number, for polling. */
+export interface WorkspaceTerminalOutput {
+  sessionId: string;
+  running: boolean;
+  cwd: string;
+  exitCode: number | null;
+  chunks: WorkspaceTerminalChunk[];
+  nextSeq: number;
+}
+
 /** A test run: the detected command plus its result, or why none was found. */
 export interface WorkspaceTestRun {
   command: string | null;

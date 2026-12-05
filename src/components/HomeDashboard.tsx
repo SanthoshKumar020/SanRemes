@@ -160,6 +160,7 @@ export function HomeDashboard() {
   const [libraryFocusBot, setLibraryFocusBot] = useState<string | null>(null);
   const [companyWizardOpen, setCompanyWizardOpen] = useState(false);
   const [companiesRefreshKey, setCompaniesRefreshKey] = useState(0);
+  const [workspaceCompanyId, setWorkspaceCompanyId] = useState<string | null>(null);
   useEffect(() => onOpenTeamLibrary((botId) => { setLibraryFocusBot(botId); setLibraryOpen(true); }), []);
   const findBotRef = useRef<HTMLButtonElement | null>(null);
   const bots = useMemo(() => state.bots.filter((bot) => !bot.hidden), [state.bots]);
@@ -506,7 +507,7 @@ export function HomeDashboard() {
           )}
         </section>
 
-        <CompanySection refreshKey={companiesRefreshKey} />
+        <CompanySection refreshKey={companiesRefreshKey} openWorkspaceCompanyId={workspaceCompanyId} />
 
         {state.config?.onboarding?.firstWin && !firstWinHidden ? (
           <FirstWinCard record={state.config.onboarding} onDismiss={dismissWin} />
@@ -590,7 +591,8 @@ export function HomeDashboard() {
         )}
       </div>
       {libraryOpen && <TeamLibraryPanel returnFocusRef={findBotRef} focusBotId={libraryFocusBot} onClose={() => setLibraryOpen(false)} onImported={() => setLibraryOpen(false)} />}
-      {companyWizardOpen && <CompanyWizard onClose={() => setCompanyWizardOpen(false)} onStarted={() => setCompaniesRefreshKey((key) => key + 1)} />}
+      {companyWizardOpen && <CompanyWizard onClose={() => setCompanyWizardOpen(false)} onStarted={() => setCompaniesRefreshKey((key) => key + 1)}
+        onOpenWorkspace={(created) => { setWorkspaceCompanyId(created.id); setCompaniesRefreshKey((key) => key + 1); setCompanyWizardOpen(false); }} />}
     </main>
   );
 }

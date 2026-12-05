@@ -72,12 +72,8 @@ describe("companySlug and workspace folders", () => {
     expect(defaultWorkspaceDisplay("abc-123", "Acme Tools")).toBe("~/SanRemes/Companies/abc-123-acme-tools/");
   });
 
-  it("asks software and data teams for a folder, and skips marketing, student and small-business", () => {
-    expect(workspaceFolderNeeded("software")).toBe(true);
-    expect(workspaceFolderNeeded("data")).toBe(true);
-    expect(workspaceFolderNeeded("marketing")).toBe(false);
-    expect(workspaceFolderNeeded("student")).toBe(false);
-    expect(workspaceFolderNeeded("small-business")).toBe(false);
+  it("asks every pack for a folder", () => {
+    for (const pack of COMPANY_PACKS) expect(workspaceFolderNeeded(pack.id)).toBe(true);
   });
 });
 

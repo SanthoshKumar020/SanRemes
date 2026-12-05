@@ -17,6 +17,8 @@ import type {
   WorkspaceListing,
   WorkspaceProposalFile,
   WorkspaceProposalSummary,
+  WorkspaceTerminalOutput,
+  WorkspaceTerminalSession,
   WorkspaceTestRun,
 } from "../../shared/workspace.ts";
 
@@ -85,6 +87,31 @@ export async function runWorkspaceCommand(id: string, command: string): Promise<
   return api<WorkspaceCommandResult>(`/api/companies/${encodeURIComponent(id)}/workspace/run`, {
     method: "POST",
     body: JSON.stringify({ command }),
+  });
+}
+
+export async function startTerminalSession(id: string): Promise<WorkspaceTerminalSession> {
+  return api<WorkspaceTerminalSession>(`/api/companies/${encodeURIComponent(id)}/workspace/terminal/start`, {
+    method: "POST",
+    body: JSON.stringify({}),
+  });
+}
+
+export async function sendTerminalInput(id: string, sessionId: string, text: string): Promise<{ ok: boolean }> {
+  return api<{ ok: boolean }>(`/api/companies/${encodeURIComponent(id)}/workspace/terminal/input`, {
+    method: "POST",
+    body: JSON.stringify({ sessionId, text }),
+  });
+}
+
+export async function pollTerminalOutput(id: string, sessionId: string, after: number): Promise<WorkspaceTerminalOutput> {
+  return api<WorkspaceTerminalOutput>(`/api/companies/${encodeURIComponent(id)}/workspace/terminal/output?sessionId=${encodeURIComponent(sessionId)}&after=${after}`);
+}
+
+export async function stopTerminalSession(id: string, sessionId: string): Promise<{ stopped: boolean }> {
+  return api<{ stopped: boolean }>(`/api/companies/${encodeURIComponent(id)}/workspace/terminal/stop`, {
+    method: "POST",
+    body: JSON.stringify({ sessionId }),
   });
 }
 

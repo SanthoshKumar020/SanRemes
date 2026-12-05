@@ -13,6 +13,7 @@ import { WorkspaceActivityStore } from "../workspace/activity.ts";
 import { WorkspaceCommentStore } from "../workspace/comments.ts";
 import { WorkspaceProposalStore } from "../workspace/proposals.ts";
 import { sha256Hex } from "../workspace/roots.ts";
+import { TerminalSessionManager } from "../workspace/terminal-session.ts";
 import { createWorkspaceRoutes } from "./workspace.ts";
 import { PASS, type RouteContext } from "./table.ts";
 
@@ -53,7 +54,7 @@ function fixture() {
     group: (id: string) => (id === "g1" ? { id: "g1", threadId: "t1" } : undefined) as never,
   };
   const handler = createWorkspaceRoutes({
-    companyStore, proposals, activity, comments, store,
+    companyStore, proposals, activity, comments, terminals: new TerminalSessionManager(), store,
     language: () => undefined,
     decide: (row) => { decisions.push(row); },
     notify: () => {},
