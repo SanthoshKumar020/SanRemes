@@ -2,6 +2,7 @@
 import { randomUUID } from "node:crypto";
 import { redactSecretsInText } from "../shared/redact.ts";
 import { compressContextText, type HeadroomCompression } from "./headroom.ts";
+import { searchToolResult, type ToolResultSearch } from "./tool-result-compress.ts";
 
 export const TOOL_RESULT_PREVIEW_CHARS = 16_000;
 export const TOOL_RESULT_MAX_CHARS = 128 * 1024;
@@ -84,5 +85,20 @@ export class ToolResults {
     if (!compressed.compressed) return page;
     if (compressed.tokensSaved > 0) this.onCompressed?.({ botId: owner.botId, threadId: owner.threadId, tokensSaved: compressed.tokensSaved });
     return { ...page, text: compressed.text };
+  }
+
+  /** The saved result's lines matching a query, with line numbers and one line of context each side: the
+   * searchable half of the handle. A query that matches nothing still answers, so the model can try other words. */
+  search(owner: Owner, id: string, query: string): (ToolResultSearch & { id: string; query: string; length: number; truncated: boolean; expiresAt: number }) | null {
+    this.expire();
+    const result = this.results.get(id);
+    if (!result || result.botId !== owner.botId || result.threadId !== owner.threadId) return null;
+    const found = searchToolResult(result.text, query);
+    return { id, query: query.trim(), ...found, length: result.text.length, truncated: result.truncated, expiresAt: result.expiresAt };
+  }
+
+  async readOrSearch(owner: Owner, id: string, offset: number, query: string,
+    compress: (text: string) => Promise<HeadroomCompression> = compressContextText) {
+    return query.trim() ? this.search(owner, id, query) : this.readCompressed(owner, id, offset, compress);
   }
 }

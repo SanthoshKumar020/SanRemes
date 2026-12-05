@@ -42,3 +42,32 @@ it("does not repeat the operation or claim failure when storing its output fails
   expect(reply).toContain("The original operation was not retried");
   expect(reply).not.toContain(id);
 });
+
+const filler = (n: number) => Array.from({ length: n }, (_, i) => `filler line ${i} with nothing to keep`).join("\n");
+
+it("shows a compressed summary with facts from the middle and tail, and names the search query", async () => {
+  const save = vi.fn().mockResolvedValue({ id });
+  const middle = "ERROR: build failed at step 41: missing module 'acme-auth' (exit code 3)";
+  const tail = "Tests: 41 passed, 3 failed, 2 skipped. Total: 46.";
+  const text = `${filler(300)}\n${middle}\n${filler(200)}\n${tail}\n${filler(200)}`;
+  const reply = await boundedAgentResult(text, save);
+  expect(reply.length).toBeLessThan(17_000);
+  expect(reply).toContain("compressed summary");
+  expect(reply).toContain(middle);
+  expect(reply).toContain(tail);
+  expect(reply).toContain(`with query "..." to search the saved result`);
+  expect(reply).toContain(`id "${id}" and offset `);
+  // The retained text is still the full bounded result: paging from the notice offset walks it.
+  expect(save).toHaveBeenCalledExactlyOnceWith(expect.any(String), false);
+  expect(save.mock.calls[0]![0].length).toBe(text.length);
+});
+
+it("falls back to the plain head cut when compression is disabled", async () => {
+  const save = vi.fn().mockResolvedValue({ id });
+  const middle = "ERROR: build failed at step 41";
+  const text = `${filler(500)}\n${middle}\n${filler(200)}`;
+  const reply = await boundedAgentResult(text, save, { compress: false });
+  expect(reply).not.toContain("compressed summary");
+  expect(reply).not.toContain(middle);
+  expect(reply).toContain("showing the first 16000 characters");
+});

@@ -318,11 +318,25 @@ export async function callTool(called: string, input: Json, context: ToolCallCon
     return { text: JSON.stringify(result) };
   }
   if (name === "tool_result_read") {
+    const query = typeof args.query === "string" ? args.query.trim() : "";
     if (typeof args.id !== "string" || !/^r-[0-9a-f-]{36}$/.test(args.id) ||
-      (args.offset !== undefined && (!Number.isSafeInteger(args.offset) || Number(args.offset) < 0))) {
-      return { text: "Use the saved result id and a non-negative integer offset from its notice.", isError: true };
+      (args.offset !== undefined && (!Number.isSafeInteger(args.offset) || Number(args.offset) < 0)) || query.length > 200) {
+      return { text: "Use the saved result id and a non-negative integer offset from its notice, or a search query of at most 200 characters.", isError: true };
     }
-    const r = await api(`/api/internal/tool-result?id=${encodeURIComponent(args.id)}&offset=${args.offset ?? 0}`, { signal: AbortSignal.timeout(3_000) });
+    const params = new URLSearchParams({ id: args.id, offset: String(args.offset ?? 0) });
+    if (query) params.set("query", query);
+    const r = await api(`/api/internal/tool-result?${params.toString()}`, { signal: AbortSignal.timeout(3_000) });
+    if (query && Array.isArray(r.matches)) {
+      const matches = r.matches.filter(jsonRecord);
+      if (!matches.length) return { text: `No lines in the saved result match ${JSON.stringify(query)}. Try other words, or read it by offset.` };
+      const lines = matches.map((match) => {
+        const line = typeof match.line === "number" ? `line ${match.line}` : "line ?";
+        const before = typeof match.before === "string" && match.before.trim() ? `\n  (before) ${match.before}` : "";
+        const after = typeof match.after === "string" && match.after.trim() ? `\n  (after) ${match.after}` : "";
+        return `${line}: ${String(match.text ?? "")}${before}${after}`;
+      }).join("\n");
+      return { text: `${Number(r.shown) || matches.length} of ${Number(r.totalMatches) || matches.length} matching lines for ${JSON.stringify(query)}:\n${lines}\n\n[Search the same result again with different words, or read it by offset with tool_result_read.]` };
+    }
     const text = String(r.text ?? "");
     return { text: `${text}\n\n[${Number(r.nextOffset) < Number(r.length)
       ? `Read more with tool_result_read id "${args.id}" and offset ${r.nextOffset}.`

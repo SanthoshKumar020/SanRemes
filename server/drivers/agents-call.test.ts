@@ -975,3 +975,45 @@ describe("agent mixer", () => {
     expect(queued[0]!.rule).toBe("agent-mixer.new-dependencies");
   });
 });
+
+describe("tool_result_read", () => {
+  const id = "r-37a58e8d-4411-4a9c-bc1a-00c4278201db";
+  const searchContext = (payload: Record<string, unknown>) => context({
+    client: {
+      api: async (path: string) => {
+        expect(path).toContain("query=");
+        return payload;
+      },
+      apiResponse: async () => ({ ok: true, status: 200, body: {} }),
+    },
+  });
+
+  it("formats search matches with line numbers and context", async () => {
+    const result = await callTool("tool_result_read", { id, query: "beta" }, searchContext({
+      matches: [{ line: 2, text: "beta error line", before: "alpha one", after: "gamma two" }],
+      shown: 1,
+      totalMatches: 1,
+    }));
+    expect(result.isError).toBeFalsy();
+    expect(result.text).toContain("1 of 1 matching lines for \"beta\"");
+    expect(result.text).toContain("line 2: beta error line");
+    expect(result.text).toContain("(before) alpha one");
+    expect(result.text).toContain("(after) gamma two");
+  });
+
+  it("says so when a search matches nothing", async () => {
+    const result = await callTool("tool_result_read", { id, query: "zzz" }, searchContext({
+      matches: [],
+      shown: 0,
+      totalMatches: 0,
+    }));
+    expect(result.isError).toBeFalsy();
+    expect(result.text).toContain("No lines in the saved result match \"zzz\"");
+  });
+
+  it("refuses a query over 200 characters", async () => {
+    const result = await callTool("tool_result_read", { id, query: "x".repeat(201) }, context());
+    expect(result.isError).toBe(true);
+    expect(result.text).toContain("at most 200 characters");
+  });
+});

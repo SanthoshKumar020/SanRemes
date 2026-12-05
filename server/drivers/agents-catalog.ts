@@ -145,12 +145,13 @@ const TOOL_DEFINITIONS = [
   },
   {
     name: "tool_result_read",
-    description: "Read a missing portion of an oversized agents-tool result using the saved id and next offset from its notice. Returns at most 16,000 characters, only from this bot in this conversation. Use only when the preview is insufficient; do not load every page by default. Results expire after one hour, on app restart, or under cache pressure. This never reruns the original action.",
+    description: "Read a missing portion of an oversized agents-tool result using the saved id and next offset from its notice, or search the saved result for lines matching a query. Returns at most 16,000 characters, or at most 20 matching lines, only from this bot in this conversation. Use only when the preview is insufficient; do not load every page by default. Results expire after one hour, on app restart, or under cache pressure. This never reruns the original action.",
     inputSchema: {
       type: "object", additionalProperties: false,
       properties: {
         id: { type: "string", description: "Saved result id copied from the truncation notice." },
         offset: { type: "integer", minimum: 0, description: "Character offset copied from the previous result's notice. Defaults to 0." },
+        query: { type: "string", maxLength: 200, description: "Words to search for in the saved result, instead of paging by offset. Returns matching lines with their line numbers." },
       },
       required: ["id"],
     },

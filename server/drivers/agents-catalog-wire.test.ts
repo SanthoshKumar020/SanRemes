@@ -79,7 +79,7 @@ const TEAMWORK_TOOLS = ["list_room_targets", "coordinate_bots", "assignment_stat
 const SANREMES_TOOLS = ["list_unread_notifications", "mark_notifications_read"];
 /** SanRemes's tools may make its list at most this much longer than the same Chief's without them. */
 const SANREMES_ADDS = 0.02;
-const RESEARCH_TOOLS = ["x_search", "research_search", "research_endpoint", "research_call"];
+const RESEARCH_TOOLS = ["x_search", "research_search", "research_endpoint", "research_call", "agent_reach"];
 /** Only on the person's own Cloud: never on the fullest profile, a Team Cloud's. */
 const OWN_CLOUD_TOOLS = ["ask_for_computer"];
 /** The fullest profile, checked in whole; every other one is pinned by tool names, bytes and sha256. */

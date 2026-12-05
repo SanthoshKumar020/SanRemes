@@ -47,6 +47,7 @@
     "test:e2e:packaged": "playwright test -c playwright.packaged.config.ts --project=packaged",
     "bench:observation": "node --experimental-strip-types scripts/bench-observation.ts",
     "bench:persistence": "node --experimental-strip-types scripts/bench-persistence.ts",
+    "bench:tool-compression": "node --experimental-strip-types scripts/bench-tool-compression.ts",
     "bench:registry": "node --experimental-strip-types scripts/bench-registry.ts",
     "bench:runtime-reads": "node --experimental-strip-types scripts/bench-runtime-reads.ts",
     "bench:today": "node --experimental-strip-types scripts/bench-today.ts",

@@ -102,4 +102,29 @@ describe("temporary agent tool results", () => {
     expect(saved).toEqual([]);
     expect(await results.readCompressed(owner, "r-00000000-0000-0000-0000-000000000000", 0)).toBeNull();
   });
+
+  it("searches the saved result by query, scoped to the same owner", () => {
+    const results = new ToolResults();
+    const text = ["alpha one", "beta error line", "gamma two", "beta second hit", "delta three"].join("\n");
+    const stored = results.save(owner, text);
+    const found = results.search(owner, stored.id, "beta");
+    expect(found?.totalMatches).toBe(2);
+    expect(found?.shown).toBe(2);
+    expect(found?.matches[0]?.line).toBe(2);
+    expect(found?.matches[0]?.before).toBe("alpha one");
+    expect(found?.matches[1]?.after).toBe("delta three");
+    expect(results.search(owner, stored.id, "zzz")?.matches).toEqual([]);
+    expect(results.search({ ...owner, botId: "peer" }, stored.id, "beta")).toBeNull();
+    expect(results.search(owner, "r-00000000-0000-0000-0000-000000000000", "beta")).toBeNull();
+  });
+
+  it("readOrSearch pages by offset without a query and searches with one", async () => {
+    const results = new ToolResults();
+    const stored = results.save(owner, "hello world\nsecond line");
+    const page = await results.readOrSearch(owner, stored.id, 0, "");
+    if (!page || !("text" in page)) throw new Error("expected a page");
+    expect(page.text).toContain("hello world");
+    const found = await results.readOrSearch(owner, stored.id, 0, "second");
+    expect(found && "matches" in found ? found.matches[0]?.line : 0).toBe(2);
+  });
 });

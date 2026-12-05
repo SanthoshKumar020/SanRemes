@@ -12907,10 +12907,10 @@ const handleRequest = async (req: IncomingMessage, res: ServerResponse) => {
       if (method === "GET" && path === "/api/internal/tool-result") {
         const id = url.searchParams.get("id") ?? "";
         const offset = Number(url.searchParams.get("offset") ?? "0");
-        if (!/^r-[0-9a-f-]{36}$/.test(id) || !Number.isSafeInteger(offset) || offset < 0) {
-          return json(res, 400, { error: "Expected a saved result id and a non-negative integer offset." });
+        if (!/^r-[0-9a-f-]{36}$/.test(id) || !Number.isSafeInteger(offset) || offset < 0 || (url.searchParams.get("query") ?? "").length > 200) {
+          return json(res, 400, { error: "Expected a saved result id, a non-negative integer offset, and a search query of at most 200 characters." });
         }
-        const result = await toolResults.readCompressed(internalCapability, id, offset);
+        const result = await toolResults.readOrSearch(internalCapability, id, offset, url.searchParams.get("query") ?? "");
         return result ? json(res, 200, result) : json(res, 404, { error: "Saved result unavailable in this bot's conversation, expired, or offset out of range. Do not repeat an action to retrieve its output." });
       }
       if (method === "POST" && path === "/api/internal/options-card") {
