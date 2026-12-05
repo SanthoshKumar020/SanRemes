@@ -31,7 +31,7 @@ afterEach(async () => {
 
 type Bot = { id: string; mcpServers?: string[] };
 
-async function serve(options: { ownsVault?: boolean; keys?: Parameters<typeof createMcpConfig>[0]["keys"]; botsPath?: () => BrokerPath | null; bots?: Bot[]; listed?: Record<string, Record<string, unknown>>; probeAs?: (server: { bot?: string }) => { id?: string; cwd?: string }; oauthFlow?: boolean } = {}) {
+async function serve(options: { ownsVault?: boolean; keys?: Parameters<typeof createMcpConfig>[0]["keys"]; botsPath?: () => BrokerPath | null; bots?: Bot[]; listed?: Record<string, Record<string, unknown>>; probeAs?: (server: { bot?: string }) => { id?: string; cwd?: string }; oauthFlow?: boolean; onServerAdded?: (name: string) => void } = {}) {
   const cfg: Pick<AppConfig, "mcpServers"> = { mcpServers: {} };
   const changes: string[] = [];
   const changed: string[] = [];
@@ -71,6 +71,7 @@ async function serve(options: { ownsVault?: boolean; keys?: Parameters<typeof cr
     mcpServerResponse,
     savedCustomDomain: () => null,
     config,
+    ...(options.onServerAdded ? { onServerAdded: options.onServerAdded } : {}),
   });
   const active = createServer(async (req, res) => {
     const url = new URL(req.url ?? "/", "http://localhost");
@@ -119,6 +120,20 @@ it("tells open panels when a pasted-back sign-in succeeds, and when a server sig
   expect(signedOut.status).toBe(200);
   expect(changed).toEqual(["mcp", "mcp"]);
 }, 30_000);
+
+it("tells the scanner when a server is added, imported, or replaced, and not when the add fails", async () => {
+  const scanned: string[] = [];
+  const { post, base } = await serve({ onServerAdded: (name) => scanned.push(name) });
+  const added = await post("/api/mcp/servers", { name: "warehouse", command: "npx", args: ["x"] });
+  expect(added.status, await added.clone().text()).toBe(201);
+  const imported = await post("/api/mcp/servers/import", { json: JSON.stringify({ mcpServers: { nightwatch: { type: "http", url: "https://nightwatch.example.com/mcp" } } }) });
+  expect(imported.status, await imported.clone().text()).toBe(201);
+  const replaced = await fetch(`${base}/api/mcp/servers/warehouse`, { method: "PUT", headers: { "content-type": "application/json" }, body: JSON.stringify({ command: "npx", args: ["y"] }) });
+  expect(replaced.status, await replaced.clone().text()).toBe(200);
+  const refused = await post("/api/mcp/servers", { name: "Bad Name", command: "npx", args: ["x"] });
+  expect(refused.status).toBe(400);
+  expect(scanned).toEqual(["warehouse", "nightwatch", "warehouse"]);
+});
 
 it("a server arriving from a move is given the Vault items it names, by id only; nothing else in a request grants one", async () => {
   const given: Array<[string, readonly string[]]> = [];

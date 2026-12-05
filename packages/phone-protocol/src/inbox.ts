@@ -7,8 +7,9 @@ import type { OptionCardData, SecretRequestCardData, SignInRequestCardData } fro
  * came from. */
 export interface InboxItem {
   /** "message": a teammate's or a bot's message, or an @mention; "ask": a question or approval card, copied here
-   * and answered here as there; "result": a routine's report; "notice": a failure or a sign-in it needs. */
-  kind: "message" | "ask" | "result" | "notice";
+   * and answered here as there; "result": a routine's report; "notice": a failure or a sign-in it needs; "scan": a
+   * security scan's finding about an MCP server or a skill, answered by dismissing it or opening the report. */
+  kind: "message" | "ask" | "result" | "notice" | "scan";
   /** Who it is from: a teammate (their address) or a bot (its id). */
   from: { name: string; email?: string; botId?: string };
   /** The bot that passed a teammate's message on. */
@@ -59,6 +60,19 @@ export interface InboxRow {
   answers?: InboxItem["answers"];
   /** An ask's card as the inbox holds it: answering it answers the card where it was asked. */
   card?: OptionCardData;
+  /** A security scan's finding, on a "scan" line: which source it is about, how bad it is, and what it says. */
+  scan?: {
+    /** The scanned source's key: "mcp:<name>" or "skill:<botId>:<name>". */
+    source: string;
+    kind: "mcp" | "skill";
+    severity: "low" | "medium" | "high" | "critical";
+    /** How many live findings this source has. */
+    findings: number;
+    /** The worst finding's rule. */
+    rule: string;
+    /** The worst finding's reason, in plain words. */
+    detail: string;
+  };
   /** A password the bot asked for, answered with the chat's own card for it. */
   secret?: SecretRequestCardData;
   /** A sign-in the bot asked the person to do, answered with the chat's own card for it. */

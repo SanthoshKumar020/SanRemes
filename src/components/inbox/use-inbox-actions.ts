@@ -41,9 +41,10 @@ export function useInboxActions(view: InboxView | null) {
     if (action === "allow" || action === "deny") answer(row, { behavior: action });
     else if (action === "close") answer(row, closeResponse(row));
     else if (action === "done") doneInboxRow(row);
+    else if (action === "open" && row.kind === "scan") dispatch({ type: "togglePlugins", open: true, surface: "mcp" });
     else if (action === "open") openInChat(row);
     else { readInboxRow(row); openInbox({ reading: row.id }); }
-  }, [answer, openInChat]);
+  }, [answer, openInChat, dispatch]);
 
   return { run, answer, openInChat };
 }

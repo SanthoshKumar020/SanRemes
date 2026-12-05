@@ -119,6 +119,16 @@ export interface PersonInboxDeps {
   changed?(threadId: string): void;
   /** A line reached a person's inbox. */
   delivered?(item: Item, delivery: Delivery): void;
+  /** Security scan findings as inbox rows for one person, newest first; empty when nothing is flagged. */
+  scanRows?(person: string): InboxRow[];
+  /** Dismiss a scan row: every live finding of its source. False when the row is not a scan row. */
+  dismissScanRow?(id: string): boolean;
+  /** Mark one scan row read. False when the row is not a scan row. */
+  readScanRow?(id: string): boolean;
+  /** Mark every scan row read; how many changed. */
+  readAllScanRows?(): number;
+  /** Work parked on a question for one person, newest first; empty when nothing is held. */
+  heldRows?(person: string): InboxRow[];
   now?: () => number;
 }
 
@@ -505,7 +515,7 @@ export function createPersonInbox(deps: PersonInboxDeps) {
       }
       const lines = new Map(store.messagesFor(at.threadId).map((message) => [message.id, message]));
       const own = items.filter((item) => item.person === person && item.threadId === at.threadId && lines.has(item.id)).sort((a, b) => b.at - a.at);
-      const rows = own.slice(0, VIEW_ROWS).map((item): InboxRow => {
+      const rows = [...own.slice(0, VIEW_ROWS).map((item): InboxRow => {
         const posted = lines.get(item.id)!;
         return {
           id: item.id, kind: item.kind, tab: tabOf(item, posted), from: posted.inbox?.from ?? { name: item.from }, ...(posted.inbox?.via ? { via: posted.inbox.via } : {}),
@@ -513,12 +523,13 @@ export function createPersonInbox(deps: PersonInboxDeps) {
           ...(posted.inbox?.replies ? { replies: true as const } : {}), ...(posted.inbox?.answers?.length ? { answers: posted.inbox.answers } : {}),
           ...(item.kind === "ask" && posted.card ? { card: posted.card } : {}),
         };
-      });
+      }), ...(deps.scanRows?.(person) ?? []), ...(deps.heldRows?.(person) ?? [])].sort((a, b) => b.at - a.at).slice(0, VIEW_ROWS);
       const anchor = own.find((item) => item.kind === "ask") ?? own[0];
       return { botId: at.botId, threadId: at.threadId, rows, anchor: anchor?.id ?? null };
     },
     /** The person is done with a line of news; an ask is done only once its card is answered or closed where it was asked. */
     markDone(person: string, id: string): "done" | "unknown" | "an ask" {
+      if (deps.dismissScanRow?.(id)) return "done";
       const item = items.find((one) => one.person === person && one.id === id);
       if (!item) return "unknown";
       if (item.kind === "ask" && item.requestId) return "an ask";
@@ -527,6 +538,8 @@ export function createPersonInbox(deps: PersonInboxDeps) {
     },
     /** The person read a line. */
     markRead(person: string, id: string): boolean {
+      if (deps.readScanRow?.(id)) return true;
+      if (id.startsWith("held:")) return (deps.heldRows?.(person) ?? []).some((row) => row.id === id);
       const item = items.find((one) => one.person === person && one.id === id);
       if (!item) return false;
       if (!item.seen) { item.seen = true; save(); touch(item.threadId); }
@@ -535,11 +548,12 @@ export function createPersonInbox(deps: PersonInboxDeps) {
     /** The person read every line of their inbox that still waits on them; an ask stays open, only unmarked as new. */
     markAllRead(person: string): number {
       const unread = items.filter((item) => item.person === person && !item.seen && !settled(item));
-      if (!unread.length) return 0;
+      const readScans = deps.readAllScanRows?.() ?? 0;
+      if (!unread.length && !readScans) return 0;
       for (const item of unread) item.seen = true;
       save();
       for (const inbox of new Set(unread.map((item) => item.threadId))) touch(inbox);
-      return unread.length;
+      return unread.length + readScans;
     },
     /** The person wrote in a conversation: their inbox's list changes when a message from there waited on them. */
     wrote(person: string, threadId: string): void {

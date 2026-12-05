@@ -4,6 +4,7 @@ import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 
 import type { Notification } from "../../shared/notification.ts";
+import type { InboxRow } from "../../shared/inbox.ts";
 import type { PersonWait } from "../../shared/person-wait.ts";
 import type { OptionCardData } from "../../shared/wire.ts";
 import type { RequestAuth } from "../request-auth.ts";
@@ -477,5 +478,47 @@ describe("the inbox of a place that is no team's", () => {
       expect(f.inbox.view(SHELL).rows).toEqual([]);
       expect(f.inbox.count(SHELL)).toBe(0);
     });
+  });
+});
+
+describe("scan findings and held work", () => {
+  const scanRow = (at = 1_000): InboxRow => ({
+    id: "scan:mcp:evil", kind: "scan", tab: "info", from: { name: "Security scan" },
+    text: "MCP server “evil” has 2 findings", at, unread: true,
+    scan: { source: "mcp:evil", kind: "mcp", severity: "high", findings: 2, rule: "exfiltration", detail: "The tool reads a file and sends it out." },
+  });
+  const heldRow = (at = 2_000): InboxRow => ({
+    id: "held:abc", kind: "ask", tab: "needs-you", from: { name: "Eli", botId: "eli" },
+    origin: { botId: "eli", threadId: "eli-main", title: "Eli" }, text: "Which file should I use?", at, unread: true,
+  });
+
+  it("lists scan findings with the rest, newest first, and counts both", () => {
+    const f = setup({ scanRows: () => [scanRow()], heldRows: () => [heldRow()] });
+    expect(f.inbox.view(OWNER).rows.map((row) => row.id)).toEqual(["held:abc", "scan:mcp:evil"]);
+    expect(f.inbox.count(OWNER)).toBe(2);
+  });
+
+  it("dismisses a scan row through its source, and never dismisses held work", () => {
+    const dismissed: string[] = [];
+    const f = setup({ scanRows: () => [scanRow()], dismissScanRow: (id) => { if (!id.startsWith("scan:")) return false; dismissed.push(id); return true; }, heldRows: () => [heldRow()] });
+    expect(f.inbox.markDone(OWNER, "scan:mcp:evil")).toBe("done");
+    expect(dismissed).toEqual(["scan:mcp:evil"]);
+    expect(f.inbox.markDone(OWNER, "held:abc")).toBe("unknown");
+  });
+
+  it("marks a scan row read, and counts it in mark-all-read", () => {
+    const read: string[] = [];
+    let all = 0;
+    const f = setup({ scanRows: () => [scanRow()], readScanRow: (id) => { read.push(id); return true; }, readAllScanRows: () => { all += 1; return 1; } });
+    expect(f.inbox.markRead(OWNER, "scan:mcp:evil")).toBe(true);
+    expect(read).toEqual(["scan:mcp:evil"]);
+    expect(f.inbox.markAllRead(OWNER)).toBe(1);
+    expect(all).toBe(1);
+  });
+
+  it("marks a held row read without state: the row stays until the work resumes", () => {
+    const f = setup({ heldRows: () => [heldRow()] });
+    expect(f.inbox.markRead(OWNER, "held:abc")).toBe(true);
+    expect(f.inbox.view(OWNER).rows.map((row) => row.id)).toEqual(["held:abc"]);
   });
 });

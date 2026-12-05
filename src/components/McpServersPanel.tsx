@@ -27,6 +27,7 @@ import { visibleToolNames, type McpToolFilter } from "@/lib/mcp-tool-filter";
 import { api, useStore } from "@/state/store";
 
 import { McpAppsSwitch } from "./McpAppsSwitch";
+import { SecurityScanPanel, SecurityScanSeverityBadge } from "./SecurityScanPanel";
 import { Switch } from "./SettingsPrimitives";
 import { ClaudeCodeSwitches } from "./ClaudeCodeSwitches";
 import { ConnectButton } from "./ConnectButton";
@@ -36,6 +37,7 @@ import { McpServerEditor, type McpServerSubmission } from "./McpServerEditor";
 import { McpToolPicker } from "./McpToolPicker";
 import { isRemoteMcpListing, type McpServerListing } from "./mcp-draft";
 import { HOSTED_KEY_HEADER, HOSTED_MCP_APPS, hostedConnections, hostedMcpApp, hostedServerName, mcpServerConnected, ownMcpServer, type HostedApp, type HostedConnections, type HostedMcpAppId } from "@/lib/hosted-mcp-apps";
+import { useSecurityScanReport, worstSecuritySeverityFor } from "@/lib/security-scan";
 import { CHAT_TOOL_LIMIT, chatToolBudgetFit } from "../../shared/tool-budget";
 import { openBotSettings } from "./bot-panel/panel-link";
 
@@ -146,6 +148,7 @@ export function McpServersPanel({ embedded = false, hostedCards, hideHosted = fa
   const [cardFailure, setCardFailure] = useState<{ id: HostedMcpAppId; message: string } | null>(null);
   const [keys, setKeys] = useState<Partial<Record<HostedMcpAppId, string>>>({});
   const [loadError, setLoadError] = useState<string | null>(null);
+  const scan = useSecurityScanReport();
   const loadGeneration = useRef(0);
   const mounted = useRef(true);
   const hostedOf = (server: McpServerListing) => isRemoteMcpListing(server) ? hostedMcpApp(server) : undefined;
@@ -745,6 +748,7 @@ export function McpServersPanel({ embedded = false, hostedCards, hideHosted = fa
             </div>
           </div>
         )}
+        <SecurityScanPanel report={scan.report} onReport={scan.update} />
 
         {servers === null ? (
           <div className="flex items-center justify-center gap-2 py-24 text-[13px] text-ink-secondary"><Loader2 size={14} className="animate-spin" /><span>{t("mcp.loading")}</span></div>
@@ -772,6 +776,7 @@ export function McpServersPanel({ embedded = false, hostedCards, hideHosted = fa
                       <div className="flex flex-wrap items-center gap-2">
                         <span className="min-w-0 truncate text-[14px] font-medium text-ink">{hosted ? hosted.label : server.name}</span>
                         <span className={cn("rounded-full px-2 py-0.5 text-[11px]", server.enabled ? "bg-success/10 text-success" : "bg-raised text-ink-secondary")}>{t(server.enabled ? "mcp.badge.on" : "mcp.badge.off")}</span>
+                        {(() => { const worst = scan.report ? worstSecuritySeverityFor(scan.report, `mcp:${server.name}`) : null; return worst ? <SecurityScanSeverityBadge severity={worst} /> : null; })()}
                         {auth && <span className={cn("rounded-full px-2 py-0.5 text-[11px]", auth === "signed-in" ? "bg-success/10 text-success" : "bg-warning/10 text-warning")}>{t(auth === "signed-in" ? "mcp.auth.signedIn" : "mcp.auth.needsSignIn")}</span>}
                         {server.managedBy && <span className="rounded-full bg-raised px-2 py-0.5 text-[11px] text-ink-secondary">{t("policy.managedBy", { organization: server.managedBy })}</span>}
                       </div>
