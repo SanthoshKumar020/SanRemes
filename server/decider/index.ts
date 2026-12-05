@@ -4,13 +4,14 @@ import { userError, type UserError } from "../user-errors.ts";
 import type { AppConfig } from "../config.ts";
 import { deciderCredential } from "../included-services.ts";
 import {
-  cerebrasAccount, customAccount, geminiAccount, helpersOn, includedAccount, jevAccount, mistralAccount, openrouterAccount, sharedOpenRouterKey, workersAiAccount, type HelperAccount,
+  cerebrasAccount, customAccount, geminiAccount, helpersOn, includedAccount, jevAccount, mistralAccount, ollamaAccount, openrouterAccount, sharedOpenRouterKey, workersAiAccount, type HelperAccount,
 } from "./accounts.ts";
 import { cerebrasBackend, mistralBackend } from "./chat.ts";
 import { geminiBackend } from "./gemini.ts";
 import { CUSTOM_DEFAULT_API, customApiOf, customBackend, customEndpoint } from "./custom.ts";
 import { jevBackend } from "./jev.ts";
 import { appendDeciderLog, stateHash } from "./log.ts";
+import { OLLAMA_DECIDER_BASE_URL, ollamaBackend, ollamaEndpoint } from "./ollama.ts";
 import { OPENROUTER_DEFAULT_API, OPENROUTER_DEFAULT_MODEL, openrouterBackend } from "./openrouter.ts";
 import { KEY_CHECK_QUESTION, KEY_CHECK_STATE, relayAccepts, relaySeam } from "./relay.ts";
 import type {
@@ -37,7 +38,7 @@ function retryable(result: { reason: DeciderFailure; status?: number }): boolean
 
 const BACKENDS: Record<DeciderProvider, DeciderBackend> = {
   jev: jevBackend, workersai: workersAiBackend, openrouter: openrouterBackend, custom: customBackend, gemini: geminiBackend,
-  cerebras: cerebrasBackend, mistral: mistralBackend,
+  cerebras: cerebrasBackend, mistral: mistralBackend, ollama: ollamaBackend,
 };
 
 type DeciderConfig = NonNullable<AppConfig["decider"]>;
@@ -61,7 +62,8 @@ export function deciderApi(cfg: AppConfig): OpenRouterApi {
   return cfg.decider.openrouterApi === "decisions" ? "decisions" : "chat";
 }
 
-/** A chosen custom gateway decides alone, or nothing does until it is set up. Otherwise, in order: the person's own Jev
+/** A chosen custom gateway decides alone, or nothing does until it is set up. A chosen local model decides alone,
+ * or nothing does until one is named. Otherwise, in order: the person's own Jev
  * key, their own Workers AI key (Clef), Cloud's included relay (only for seams it accepts), the OpenRouter LLM fallback,
  * a Cerebras key saved for the engine, a Mistral key saved for the engine, a Gemini key saved for speech or images,
  * nothing. */
@@ -69,6 +71,10 @@ export function deciderAccounts(cfg: AppConfig, seam?: DeciderSeam): HelperAccou
   if (cfg.decider?.provider === "custom") {
     const custom = customAccount(cfg);
     return custom ? [custom] : [];
+  }
+  if (cfg.decider?.provider === "ollama") {
+    const ollama = ollamaAccount(cfg);
+    return ollama ? [ollama] : [];
   }
   const jev = jevAccount(cfg);
   const candidates = [jev, workersAiAccount(cfg), jev?.included ? null : includedAccount(), openrouterAccount(cfg), cerebrasAccount(cfg), mistralAccount(cfg), geminiAccount(cfg)];
@@ -131,6 +137,10 @@ export function describeDecider(cfg: AppConfig) {
       api: customDeciderApi(cfg),
       baseUrl: cfg.decider?.customBaseUrl?.trim() ?? "",
     } : {}),
+    ...(provider === "ollama" ? {
+      model: cfg.decider?.localModel?.trim() ?? "",
+      baseUrl: cfg.decider?.localBaseUrl?.trim() || OLLAMA_DECIDER_BASE_URL,
+    } : {}),
     configured: Boolean(account),
     ...(account?.keySource ? { keySource: account.keySource } : {}),
     ...(provider === "openrouter" && deciderSharedKeyUsable(cfg) ? { sharedKey: true as const } : {}),
@@ -158,28 +168,33 @@ export function deciderSavePatch(
   fallback: DeciderKeyFallback = {},
 ): { ok: true; patch: Partial<DeciderConfig> } | ({ ok: false } & UserError) {
   const next: Partial<DeciderConfig> = { ...patch };
-  for (const field of [...KEY_FIELDS, "workersAiAccountId"] as const) if (typeof patch[field] === "string") next[field] = patch[field].trim();
+  for (const field of [...KEY_FIELDS, "workersAiAccountId", "localModel", "localBaseUrl"] as const) if (typeof patch[field] === "string") next[field] = patch[field].trim();
   const saving = KEY_FIELDS.some((field) => Boolean(next[field]));
+  const savingLocal = Boolean(next.localModel);
   const clearing = KEY_FIELDS.some((field) => next[field] === "");
+  const clearingLocal = next.localModel === "";
   const after = (field: (typeof KEY_FIELDS)[number] | "workersAiAccountId" | "customBaseUrl") =>
     (typeof next[field] === "string" ? next[field] : current?.[field]?.trim()) || "";
   const ownAfter = Boolean(
     after("key") || after("openrouterKey") || (after("workersAiToken") && after("workersAiAccountId")) || (after("customKey") && after("customBaseUrl")),
   );
+  const localAfter = (typeof next.localModel === "string" ? next.localModel : current?.localModel?.trim()) || "";
   const fallbackHere = fallback.included === true || fallback.shared === true;
   if (patch.openrouterModel !== undefined && patch.openrouterApi === undefined) next.openrouterApi = "chat";
   if (next.workersAiToken && !after("workersAiAccountId")) return { ok: false, ...userError("serverError.decider.accountRequired") };
   if (next.customKey && !customEndpoint(after("customBaseUrl"), CUSTOM_DEFAULT_API)) return { ok: false, ...userError("serverError.decider.baseUrlRequired") };
-  if (saving) {
+  if (next.localBaseUrl && !ollamaEndpoint(next.localBaseUrl)) return { ok: false, ...userError("serverError.decider.localBaseUrlRequired") };
+  if (saving || savingLocal) {
     next.enabled = patch.enabled ?? true;
     next.jobs = { ...current?.jobs, roomRouting: true, ...patch.jobs };
-  } else if (clearing) {
-    if (!ownAfter && !fallbackHere) next.enabled = false;
+  } else if (clearing || clearingLocal) {
+    if (!ownAfter && !localAfter && !fallbackHere) next.enabled = false;
   } else if (patch.jobs) {
     next.jobs = { ...current?.jobs, ...patch.jobs };
   }
-  if (next.enabled === true && !saving && !ownAfter && !fallbackHere) {
-    return { ok: false, ...userError("serverError.decider.keyRequired") };
+  if (next.enabled === true && !saving && !savingLocal && !ownAfter && !localAfter && !fallbackHere) {
+    const advisor = patch.provider === "ollama" || (patch.provider === undefined && current?.provider === "ollama");
+    return { ok: false, ...userError(advisor ? "serverError.decider.localModelRequired" : "serverError.decider.keyRequired") };
   }
   return { ok: true, patch: next };
 }
@@ -202,6 +217,7 @@ export const DECIDER_KEY_REJECTED: Record<DeciderProvider, string> = {
   gemini: "Google rejected the saved Gemini key. Check it at aistudio.google.com/apikey and paste it again under API keys.",
   cerebras: "Cerebras rejected the saved key. Check it at cloud.cerebras.ai and paste it again under API keys.",
   mistral: "Mistral rejected the saved key. Check it at console.mistral.ai/api-keys and paste it again under API keys.",
+  ollama: "Ollama needs no key. Save a local model name instead.",
 };
 
 /** The key a save brings, to be tested before it is kept: a custom gateway's, Jev's, Workers AI's, then OpenRouter's. */
@@ -245,6 +261,7 @@ function checkAccount(cfg: AppConfig, input: { key?: string; provider?: DeciderP
   if (provider === "workersai") return workersAiAccount(cfg, { token: draft, accountId: input.accountId });
   if (provider === "openrouter") return openrouterAccount(cfg, draft);
   if (provider === "custom") return customAccount(cfg, draft);
+  if (provider === "ollama") return ollamaAccount(cfg);
   if (provider === "cerebras") return cerebrasAccount(cfg, draft);
   if (provider === "mistral") return mistralAccount(cfg, draft);
   if (provider === "gemini") return geminiAccount(cfg);
@@ -374,6 +391,10 @@ export function createDecider(deps: DeciderDeps): Decider {
     if (account.provider === "custom") {
       const model = input.model?.trim() || cfg.decider?.customModel?.trim();
       return { ...(model ? { model } : {}), api: input.api ? customApiOf(input.api) : customDeciderApi(cfg) };
+    }
+    if (account.provider === "ollama") {
+      const model = input.model?.trim() || cfg.decider?.localModel?.trim();
+      return { ...(model ? { model } : {}), api: "chat" as const };
     }
     if (account.provider === "cerebras" || account.provider === "mistral") {
       return input.model?.trim() ? { model: input.model.trim(), api: "chat" as const } : {};

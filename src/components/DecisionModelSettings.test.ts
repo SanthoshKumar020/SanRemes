@@ -48,6 +48,8 @@ function render() {
     provider: byTestId("decider-provider")[0],
     model: byTestId("decider-model")[0],
     customApi: byTestId("decider-custom-api")[0],
+    ollamaModel: all.find((node) => node.props.testId === "decider-ollama-model"),
+    ollamaBaseUrl: all.find((node) => node.props.testId === "decider-ollama-base-url"),
     save: byTestId("decider-save")[0]!,
     test: byTestId("decider-test")[0]!,
     manage: byTestId("decider-manage-keys")[0],
@@ -106,7 +108,7 @@ describe("DecisionModelSettings", () => {
   it("offers every provider, with Jev selected for an existing install and no model picker", () => {
     const view = render();
     expect(view.provider!.props.value).toBe("jev");
-    expect(optionsOf(view.provider!)).toEqual(["jev", "openrouter", "custom"]);
+    expect(optionsOf(view.provider!)).toEqual(["jev", "openrouter", "custom", "ollama"]);
     expect(view.html).toContain("TypeSafe Jev");
     expect(view.model).toBeUndefined();
     expect(fixture.effects).toHaveLength(1);
@@ -129,6 +131,24 @@ describe("DecisionModelSettings", () => {
     expect(fixture.api).toHaveBeenCalledWith("/api/config", { method: "PUT", body: JSON.stringify({ decider: { customKey: "gw-key" } }) });
     expect(deciderFailureText({ reason: "malformed" }, false, "custom")).toContain("Check the protocol and model ID.");
     expect(deciderFailureText({ reason: "http_error", status: 500 }, false, "custom")).toBe("Your endpoint sent back an error (500).");
+  });
+
+  it("asks a local Ollama model for its name and address, with no key field", async () => {
+    fixture.config = status({ provider: "ollama", model: "qwen3:4b", baseUrl: "http://127.0.0.1:11434/v1", configured: true, enabled: true, jobs: { roomRouting: true } });
+    const view = render();
+    expect(view.provider!.props.value).toBe("ollama");
+    expect(view.html).toContain('value="qwen3:4b"');
+    expect(view.html).toContain('value="http://127.0.0.1:11434/v1"');
+    expect(view.html).not.toContain("data-decider-key");
+    expect(view.save.props.disabled).toBe(true);
+    expect(view.test.props.disabled).toBe(false);
+    expect(helpersStatusLine(fixture.config)).toContain("your local Ollama model");
+    fixture.api.mockResolvedValue(fixture.config);
+    (view.ollamaModel!.props.onSave as (value: string) => void)("qwen3:8b");
+    await flush();
+    expect(fixture.api).toHaveBeenCalledWith("/api/config", { method: "PUT", body: JSON.stringify({ decider: { localModel: "qwen3:8b" } }) });
+    expect(deciderFailureText({ reason: "unreachable" }, false, "ollama")).toContain("ollama serve");
+    expect(deciderFailureText({ reason: "http_error", status: 500 }, false, "ollama")).toBe("Ollama sent back an error (500). Try again in a moment.");
   });
 
   it("offers OpenAI-compatible chat as a custom endpoint protocol and saves it", async () => {

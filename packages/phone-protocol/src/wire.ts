@@ -575,7 +575,7 @@ export interface WireMessage extends ServerTextLine, HelperIntroField, SetupCard
   /** A room reply whose speaker the decision model picked (an Auto room),
    * with how sure it was. Absent on every other message; clients that do
    * not know it ignore it. */
-  routedBy?: { provider: "jev" | "workersai" | "openrouter" | "custom" | "gemini" | "cerebras" | "mistral"; probability: number };
+  routedBy?: { provider: "jev" | "workersai" | "openrouter" | "custom" | "gemini" | "cerebras" | "mistral" | "ollama"; probability: number };
   /** A Chief auto-pick attached to the routing line it posts: which bot the request matches, why it matched,
    * and whether that bot already exists (`botId`) or is a ready-made template to create (`templateId`).
    * Clients that do not know it ignore it and show the routing line alone. */

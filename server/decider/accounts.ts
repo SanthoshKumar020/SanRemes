@@ -6,6 +6,7 @@ import { CEREBRAS_DECIDER_URL, MISTRAL_DECIDER_URL } from "./chat.ts";
 import { WORKERS_AI_ACCOUNT_ID } from "./config.ts";
 import { customEndpoint } from "./custom.ts";
 import { GEMINI_DECIDER_URL } from "./gemini.ts";
+import { OLLAMA_DECIDER_BASE_URL, ollamaEndpoint } from "./ollama.ts";
 import { OPENROUTER_DEFAULT_BASE_URL } from "./openrouter.ts";
 import type { DeciderProvider } from "./types.ts";
 import { WORKERS_AI_DEFAULT_BASE_URL } from "./workers-ai.ts";
@@ -54,6 +55,14 @@ export function customAccount(cfg: AppConfig, draft?: string): HelperAccount | n
   const base = cfg.decider?.customBaseUrl?.trim();
   if (!token || !base || !customEndpoint(base, "systemone")) return null;
   return { provider: "custom", token, api: base, included: false };
+}
+
+/** The person's local Ollama server: a pulled model, no key, no account. */
+export function ollamaAccount(cfg: AppConfig): HelperAccount | null {
+  if (!cfg.decider?.localModel?.trim()) return null;
+  const base = cfg.decider?.localBaseUrl?.trim() || OLLAMA_DECIDER_BASE_URL;
+  if (!ollamaEndpoint(base)) return null;
+  return { provider: "ollama", token: "", api: base, included: false };
 }
 
 /** Cloud's included relay, a Jev base URL whose `/v1/extract` also extracts. */

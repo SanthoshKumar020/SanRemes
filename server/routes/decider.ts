@@ -31,14 +31,14 @@ export function createDeciderRoutes(deps: DeciderRouteDeps): RouteHandler {
     if (draft.length > MAX_KEY_LENGTH) return json(res, 400, { error: "That does not look like an API key." });
     res.setHeader("cache-control", "no-store");
     const provider = body?.provider === "jev" || body?.provider === "openrouter" || body?.provider === "workersai" || body?.provider === "custom"
-      || body?.provider === "cerebras" || body?.provider === "mistral"
+      || body?.provider === "cerebras" || body?.provider === "mistral" || body?.provider === "ollama"
       ? body.provider : undefined;
     if (body?.accountId !== undefined && (typeof body.accountId !== "string" || !WORKERS_AI_ACCOUNT_ID.test(body.accountId.trim()))) {
       return json(res, 400, userError("serverError.decider.accountId"));
     }
     const accountId = typeof body?.accountId === "string" ? body.accountId.trim() : undefined;
     if (body?.model !== undefined && (typeof body.model !== "string" || body.model.length > OPENROUTER_MODEL_ID_MAX)) {
-      return json(res, 400, { error: "model must be an OpenRouter model id" });
+      return json(res, 400, { error: provider === "ollama" ? "model must be at most 128 characters" : "model must be an OpenRouter model id" });
     }
     const model = typeof body?.model === "string" && body.model.trim() ? body.model.trim() : undefined;
     const api = body?.api === "decisions" || body?.api === "chat" || body?.api === "systemone" ? body.api : undefined;

@@ -19,18 +19,19 @@ const KEY_SLOT = {
   openrouter: { credential: "openrouterDeciderKey", field: "openrouterKey" },
   custom: { credential: "customDeciderKey", field: "customKey" },
 } as const;
-const COPY: Record<"jev" | "openrouter" | "custom", { master: LocaleKey; needsKey: LocaleKey; keyLabel: LocaleKey; placeholder: LocaleKey }> = {
+const COPY: Record<"jev" | "openrouter" | "custom" | "ollama", { master: LocaleKey; needsKey: LocaleKey; keyLabel: LocaleKey; placeholder: LocaleKey }> = {
   jev: { master: "decider.master", needsKey: "decider.masterNeedsKey", keyLabel: "decider.key.label", placeholder: "decider.key.placeholder" },
   openrouter: {
     master: "decider.openrouter.master", needsKey: "decider.masterNeedsKey.openrouter",
     keyLabel: "decider.openrouter.key.label", placeholder: "decider.openrouter.key.placeholder",
   },
   custom: { master: "decider.custom.master", needsKey: "decider.custom.masterNeedsKey", keyLabel: "decider.custom.key.label", placeholder: "decider.custom.key.placeholder" },
+  ollama: { master: "decider.ollama.master", needsKey: "decider.ollama.masterNeedsModel", keyLabel: "decider.ollama.model.label", placeholder: "decider.ollama.model.placeholder" },
 };
 /** The room decision budget in server/decider/room-routing.ts; slower falls back to the lead. */
 const ROOM_BUDGET_MS = 1_500;
 
-type Provider = "jev" | "openrouter" | "custom";
+type Provider = "jev" | "openrouter" | "custom" | "ollama";
 type ModelList = { source: "openrouter" | "builtin"; models: Array<{ id: string; name: string; group: "recommended" | "more" | "chat"; api?: "chat" | "decisions" }> };
 const MODEL_GROUP = { recommended: "decider.model.recommended", more: "decider.model.more", chat: "decider.model.geminiChat" } as const satisfies Record<string, LocaleKey>;
 type TestResult = { ok: true; latencyMs: number } | { ok: false; reason: string; status?: number };
@@ -73,6 +74,14 @@ const CUSTOM_FAILURES: Record<string, LocaleKey> = {
   misconfigured: "decider.custom.error.misconfigured",
 };
 
+const OLLAMA_FAILURES: Record<string, LocaleKey> = {
+  ...FAILURES,
+  unreachable: "decider.ollama.error.unreachable",
+  timeout: "decider.ollama.error.timeout",
+  malformed: "decider.ollama.error.malformed",
+  misconfigured: "decider.ollama.error.misconfigured",
+};
+
 const WORKERS_AI_FAILURES: Record<string, LocaleKey> = {
   ...FAILURES,
   rejected: "decider.workersAi.error.rejected",
@@ -83,9 +92,9 @@ const WORKERS_AI_FAILURES: Record<string, LocaleKey> = {
   malformed: "decider.workersAi.error.malformed",
 };
 
-const BY: Record<"jev" | "workersai" | "openrouter" | "custom" | "gemini", LocaleKey> = {
+const BY: Record<"jev" | "workersai" | "openrouter" | "custom" | "gemini" | "ollama", LocaleKey> = {
   jev: "decider.status.byJev", workersai: "decider.status.byWorkersAi", openrouter: "decider.status.byOpenRouter", custom: "decider.status.byCustom",
-  gemini: "decider.status.byGemini",
+  gemini: "decider.status.byGemini", ollama: "decider.status.byOllama",
 };
 
 /** Who decides and who reads, in a word each: the person's own key, the Cloud plan's, or nothing yet. */
@@ -104,6 +113,11 @@ export function deciderFailureText(result: { reason: string; status?: number }, 
   if (provider === "workersai") {
     if (result.reason === "http_error") return t("decider.workersAi.error.http", { status: String(result.status ?? "?") });
     const key = WORKERS_AI_FAILURES[result.reason];
+    return key ? t(key) : t("decider.error.other");
+  }
+  if (provider === "ollama") {
+    if (result.reason === "http_error") return t("decider.ollama.error.http", { status: String(result.status ?? "?") });
+    const key = OLLAMA_FAILURES[result.reason];
     return key ? t(key) : t("decider.error.other");
   }
   if (provider === "custom") {
@@ -125,7 +139,7 @@ export function deciderFailureText(result: { reason: string; status?: number }, 
   return key ? t(key) : t("decider.error.other");
 }
 
-const asProvider = (value: string | undefined): Provider => (value === "openrouter" || value === "custom" ? value : "jev");
+const asProvider = (value: string | undefined): Provider => (value === "openrouter" || value === "custom" || value === "ollama" ? value : "jev");
 
 /** A text setting saved when it loses focus or on Enter, and only when it changed. */
 function SavedText({ saved, onSave, disabled, label, placeholder, testId }: {
@@ -158,6 +172,7 @@ export function DecisionModelSettings() {
   const provider = asProvider(decider?.chosen ?? decider?.provider);
   const openrouter = provider === "openrouter";
   const custom = provider === "custom";
+  const ollama = provider === "ollama";
   const configured = decider?.configured ?? false;
   const included = configured && decider?.included === true;
   // The shared OpenRouter key decides, whether OpenRouter is chosen or it stands in for a chosen Jev with no key yet.
@@ -177,7 +192,7 @@ export function DecisionModelSettings() {
   const [models, setModels] = useState<ModelList | null>(null);
   const [more, setMore] = useState(false);
   const draft = value.trim();
-  const clearing = !draft && ownKey;
+  const clearing = !draft && ownKey && !ollama;
   const keyHint: LocaleKey | null = !openrouter || included
     ? null
     : usingShared
@@ -220,14 +235,14 @@ export function DecisionModelSettings() {
   };
 
   const save = async () => {
-    if (saving || (!draft && !ownKey)) return;
+    if (saving || ollama || (!draft && !ownKey)) return;
     setSaving(true);
     setError(null);
     setVerdict(null);
     try {
       const status = window.ogb?.setCredential
-        ? await window.ogb.setCredential(KEY_SLOT[provider].credential, draft)
-        : await api<ConfigStatus>("/api/config", { method: "PUT", body: JSON.stringify({ decider: { [KEY_SLOT[provider].field]: draft } }) });
+        ? await window.ogb.setCredential(KEY_SLOT[provider as "jev" | "openrouter" | "custom"].credential, draft)
+        : await api<ConfigStatus>("/api/config", { method: "PUT", body: JSON.stringify({ decider: { [KEY_SLOT[provider as "jev" | "openrouter" | "custom"].field]: draft } }) });
       applied(status);
       setValue("");
     } catch (cause) {
@@ -251,9 +266,9 @@ export function DecisionModelSettings() {
       setVerdict(result.ok
         ? {
           ok: true,
-          text: openrouter || custom || testingShared || testingGemini
+          text: openrouter || custom || ollama || testingShared || testingGemini
             ? [
-              t(testingGemini ? "decider.gemini.test.ok" : custom ? "decider.custom.test.ok" : testingShared ? "decider.openrouter.test.okShared" : "decider.openrouter.test.ok", { ms: String(result.latencyMs) }),
+              t(testingGemini ? "decider.gemini.test.ok" : custom ? "decider.custom.test.ok" : ollama ? "decider.ollama.test.ok" : testingShared ? "decider.openrouter.test.okShared" : "decider.openrouter.test.ok", { ms: String(result.latencyMs) }),
               ...(result.latencyMs > ROOM_BUDGET_MS ? [t("decider.test.slow")] : []),
             ].join(" ")
             : t("decider.test.ok", { ms: String(result.latencyMs) }),
@@ -312,8 +327,23 @@ export function DecisionModelSettings() {
               <option value="jev">{t("decider.provider.jev")}</option>
               <option value="openrouter">{t("decider.provider.openrouter")}</option>
               <option value="custom">{t("decider.provider.custom")}</option>
+              <option value="ollama">{t("decider.provider.ollama")}</option>
             </Select>
           </SettingRow>
+          {ollama && (
+            <>
+              <SettingRow title={t("decider.ollama.model")} subtitle={t("decider.ollama.modelDetail")}>
+                <SavedText testId="decider-ollama-model" saved={decider?.model ?? ""} disabled={switching}
+                  label={t("decider.ollama.model")} placeholder={t("decider.ollama.model.placeholder")}
+                  onSave={(localModel) => void patch({ localModel })} />
+              </SettingRow>
+              <SettingRow title={t("decider.ollama.baseUrl")} subtitle={t("decider.ollama.baseUrlDetail")}>
+                <SavedText testId="decider-ollama-base-url" saved={decider?.baseUrl ?? ""} disabled={switching}
+                  label={t("decider.ollama.baseUrl")} placeholder={t("decider.ollama.baseUrlPlaceholder")}
+                  onSave={(localBaseUrl) => void patch({ localBaseUrl })} />
+              </SettingRow>
+            </>
+          )}
           {custom && (
             <>
               <SettingRow title={t("decider.custom.baseUrl")} subtitle={t("decider.custom.baseUrlDetail")}>
@@ -367,6 +397,7 @@ export function DecisionModelSettings() {
               </Select>
             </SettingRow>
           )}
+          {!ollama && (
           <div data-decider-key="" className="flex flex-col gap-2 px-4 pb-1 pt-3">
             <SettingsField label={keyLabel}>
               <input
@@ -395,6 +426,7 @@ export function DecisionModelSettings() {
               )}
             </p>
           </div>
+          )}
           <SettingsFormFoot status={<span className="flex flex-col gap-1">
             <span role="status" className="flex items-center"><StatusDot tone={configured ? "success" : null} />{!configured && <span aria-hidden="true" className="mr-1.5 inline-block size-1.5 rounded-full bg-ink/20" />}{keyStatus}</span>
             {error && <span role="alert" className="text-danger">{error}</span>}
@@ -413,7 +445,7 @@ export function DecisionModelSettings() {
               type="button"
               data-testid="decider-save"
               onClick={() => void save()}
-              disabled={saving || (!draft && !ownKey)}
+              disabled={saving || ollama || (!draft && !ownKey)}
               title={clearing ? t("keys.removeKey") : t("common.save")}
               className={cn("ui-button ui-button-md cursor-pointer rounded-full", clearing && "!text-danger")}
             >

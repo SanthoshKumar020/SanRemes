@@ -125,17 +125,18 @@ export interface ConfigStatus {
    * itself never comes back. `enabled` is the switch as it takes effect
    * (off while no key is saved). `included`: Cloud Pro's decisions, no key
    * saved. OpenRouter only: `keySource` says which key is in use (its own, or
-   * the one under Settings → AI & models → Other services); `sharedKey`: that one is on file. */
+   * the one under Settings → AI & models → Other services); `sharedKey`: that one is on file.
+   * Ollama: no key; `model` is the local model name. */
   decider?: {
-    provider: "jev" | "workersai" | "openrouter" | "custom" | "gemini";
+    provider: "jev" | "workersai" | "openrouter" | "custom" | "gemini" | "ollama";
     /** Jev, when the person picked it but the shared OpenRouter key decides until a Jev key is saved; OpenRouter, when
      * it was picked but a saved Gemini key decides until an OpenRouter key is saved. */
     chosen?: "jev" | "openrouter";
-    /** The OpenRouter or custom model in use; present only while that is the provider. */
+    /** The OpenRouter, custom or Ollama model in use; present only while that is the provider. */
     model?: string;
     /** The custom endpoint's protocol, or the OpenRouter API. */
     api?: "chat" | "decisions" | "systemone";
-    /** The custom endpoint's base URL (the person's own setting, not a secret); custom only. */
+    /** The custom endpoint's or Ollama's base URL (the person's own setting, not a secret); custom and Ollama only. */
     baseUrl?: string;
     configured: boolean;
     keySource?: "own" | "shared";

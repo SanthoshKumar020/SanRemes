@@ -1,7 +1,8 @@
 /** workersai: Cloudflare's Clef on Workers AI, Jev-compatible. custom: a gateway the person points at. gemini: Google's
  * Decisions API with the Gemini key saved for speech or images. cerebras, mistral: the person's own engine key from
- * Settings → AI & models → Other services, asked over OpenAI-compatible chat. */
-export type DeciderProvider = "jev" | "workersai" | "openrouter" | "custom" | "gemini" | "cerebras" | "mistral";
+ * Settings → AI & models → Other services, asked over OpenAI-compatible chat. ollama: a local Ollama server, no key:
+ * the model the person pulled. */
+export type DeciderProvider = "jev" | "workersai" | "openrouter" | "custom" | "gemini" | "cerebras" | "mistral" | "ollama";
 
 /** chat: a chat model asked for strict JSON; decisions: OpenRouter's Decisions API (output modality `decisions`). */
 export type OpenRouterApi = "chat" | "decisions";

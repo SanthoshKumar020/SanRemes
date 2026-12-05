@@ -10,6 +10,8 @@ export const WORKERS_AI_ACCOUNT_ID = /^[0-9a-f]{32}$/i;
 
 const optionalText = z.string().optional();
 export const CUSTOM_MODEL_ID_MAX = 128;
+/** A local Ollama model name: the same length cap as a custom model id. */
+export const LOCAL_MODEL_ID_MAX = 128;
 
 /** The decision and extraction models (server/decider, server/extractor):
  * fast classifiers and extractors that pick and read things for bots, starting
@@ -21,12 +23,13 @@ export const CUSTOM_MODEL_ID_MAX = 128;
  * server instead of the vendor's (operator settings with no UI);
  * `openrouterModel` is an OpenRouter model id and `openrouterApi` says
  * whether it is a chat model or one of OpenRouter's decisions models
- * (`chat` when absent); `jobs` switches each
+ * (`chat` when absent); `localModel` is the Ollama model that decides when the provider is `ollama` (no key),
+ * at `localBaseUrl` (absent is this machine's Ollama); `jobs` switches each
  * decision on or off. Not `decisions`: that section is the authorization
  * log's retention. */
 export const deciderConfigSchema = z.object({
   enabled: z.boolean().optional(),
-  provider: z.enum(["jev", "openrouter", "custom", "off"]).optional(),
+  provider: z.enum(["jev", "openrouter", "custom", "ollama", "off"]).optional(),
   key: optionalText,
   openrouterKey: optionalText,
   customKey: optionalText,
@@ -38,6 +41,13 @@ export const deciderConfigSchema = z.object({
     .optional(),
   customModel: z.string().trim().max(CUSTOM_MODEL_ID_MAX).optional(),
   customApi: z.enum(["systemone", "decisions", "chat"]).optional(),
+  localModel: z.string().trim().max(LOCAL_MODEL_ID_MAX).optional(),
+  localBaseUrl: z
+    .string()
+    .trim()
+    .max(2048)
+    .refine((value) => !value || /^https?:\/\//i.test(value), "the Ollama address must start with http:// or https://")
+    .optional(),
   workersAiToken: optionalText,
   workersAiAccountId: z.string().trim().refine((value) => !value || WORKERS_AI_ACCOUNT_ID.test(value), "a Cloudflare account ID is 32 letters and digits").optional(),
   workersAiBaseUrl: z
@@ -71,7 +81,7 @@ export const deciderConfigSchema = z.object({
 /** The decision model; see `deciderConfigSchema`. */
 export interface DeciderConfig {
   enabled?: boolean;
-  provider?: "jev" | "openrouter" | "custom" | "off";
+  provider?: "jev" | "openrouter" | "custom" | "ollama" | "off";
   key?: string;
   customKey?: string;
   /** The gateway's root, e.g. `https://gateway.example.com/v1`: requests go to `{customBaseUrl}/systemone`, `/decisions` or `/chat/completions`. */
@@ -79,6 +89,10 @@ export interface DeciderConfig {
   customModel?: string;
   /** Absent is `systemone`. */
   customApi?: "systemone" | "decisions" | "chat";
+  /** The Ollama model that decides when the provider is `ollama`, e.g. `qwen3:4b`: a model pulled in Ollama, no key. */
+  localModel?: string;
+  /** Where Ollama listens; absent is this machine's default. */
+  localBaseUrl?: string;
   baseUrl?: string;
   openrouterKey?: string;
   openrouterModel?: string;
