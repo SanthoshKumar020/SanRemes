@@ -13,6 +13,7 @@ import {
   type SkillListing, type StagedSkillWrite,
 } from "../skills.ts";
 import type { BotRecord, Store } from "../store.ts";
+import type { SkillActivationCheck } from "../security-scan/host.ts";
 import { PASS, type RouteHandler } from "./table.ts";
 
 export interface BotSkillsRouteDeps {
@@ -23,6 +24,7 @@ export interface BotSkillsRouteDeps {
   stagedSkillListing(staged: StagedSkillWrite): Omit<StagedSkillWrite, "files" | "baseSha256" | "baseAppliedStageId">;
   /** The built-in security scan of one skill, run after it is installed or enabled. */
   scanSkill?(botId: string, name: string): Promise<{ ok: true; findings: number } | { ok: false; error: string }>;
+  activationCheck?(botId: string, name: string): Promise<SkillActivationCheck>;
 }
 
 export function createBotSkillsRoutes(deps: BotSkillsRouteDeps): RouteHandler {
@@ -43,6 +45,10 @@ export function createBotSkillsRoutes(deps: BotSkillsRouteDeps): RouteHandler {
       const scan = await scanInstalledSkill(m[1], input.name);
       await deps.scanSkill?.(m[1], input.name);
       if (input.enabled) {
+        const check = await deps.activationCheck?.(m[1], input.name);
+        if (check && !check.allowed) {
+          return json(res, 422, { error: check.reason ?? "This skill cannot be enabled while the security scan flags it.", skillspector: scan, scan: { mode: check.mode, worst: check.worst, findings: check.findings } });
+        }
         const enabled = setSkillEnabled(m[1], input.name, true);
         if ("error" in enabled) return json(res, 422, { error: enabled.error, skillspector: scan });
       }
@@ -98,12 +104,16 @@ export function createBotSkillsRoutes(deps: BotSkillsRouteDeps): RouteHandler {
       if (!parsed.success) return json(res, 400, { error: "enabled must be true or false" });
       const bot = store.bot(m[1]);
       if (parsed.data.enabled && bot) {
+        const check = await deps.activationCheck?.(m[1]!, m[2]!);
+        if (check && !check.allowed) {
+          return json(res, 422, { error: check.reason ?? "This skill cannot be enabled while the security scan flags it.", scan: { mode: check.mode, worst: check.worst, findings: check.findings } });
+        }
         const listing = listBotSkills(bot).find((skill) => skill.name === m![2]);
         const scanState = (listing as { skillspector?: { state?: string } } | undefined)?.skillspector?.state;
         if (scanState === "findings" || scanState === "unscanned") {
           if ((listing as { origin?: string } | undefined)?.origin === "imported") await scanImportedSkill(m[2]!);
           else await scanInstalledSkill(m[1]!, m[2]!);
-          await deps.scanSkill?.(m[1]!, m[2]!);
+          if (!check?.scanned) await deps.scanSkill?.(m[1]!, m[2]!);
         }
       }
       // A skill from this computer that none of the bot's own or library skills shadows: this bot's switch for it.

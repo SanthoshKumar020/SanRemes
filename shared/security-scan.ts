@@ -4,6 +4,13 @@
 /** How bad one finding is: critical blocks, high needs a look before use, medium is worth knowing, low is informational. */
 export type SecurityScanSeverity = "low" | "medium" | "high" | "critical";
 
+/** What the scanner does when a skill is enabled with live findings: refuse it (block), let it through with a
+ * warning (warn, the default), or skip the built-in scan for enabling (off). The external SkillSpector gate is
+ * separate and is not changed by this setting. */
+export type SecurityScanMode = "block" | "warn" | "off";
+
+export const SECURITY_SCAN_MODES: readonly SecurityScanMode[] = ["block", "warn", "off"];
+
 export const SECURITY_SCAN_SEVERITIES: readonly SecurityScanSeverity[] = ["low", "medium", "high", "critical"];
 
 export const SECURITY_SEVERITY_RANK: Record<SecurityScanSeverity, number> = { low: 1, medium: 2, high: 3, critical: 4 };
@@ -48,10 +55,16 @@ export interface SecurityScanSource {
   fileCount?: number;
   findings: SecurityScanFinding[];
   worst: SecurityScanSeverity | null;
+  /** SHA-256 of the skill files' path:size:mtime at scan time. Internal bookkeeping for the stale check; the UI does not show it. */
+  fingerprint?: string;
+  /** A skill whose files changed since the scan was taken: the findings describe the old files, not the current ones. */
+  stale?: boolean;
 }
 
 /** The whole report: every source scanned, newest scan first. */
 export interface SecurityScanReport {
   scannedAt: string | null;
   sources: SecurityScanSource[];
+  /** What enabling a flagged skill does: block, warn, or skip the built-in scan. */
+  mode: SecurityScanMode;
 }

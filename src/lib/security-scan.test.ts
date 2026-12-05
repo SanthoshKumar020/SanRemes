@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import type { SecurityScanReport } from "../../shared/security-scan";
 import { worstSecuritySeverityFor } from "./security-scan";
 
-const report = (sources: SecurityScanReport["sources"]): SecurityScanReport => ({ scannedAt: "2026-12-05T00:00:00.000Z", sources });
+const report = (sources: SecurityScanReport["sources"]): SecurityScanReport => ({ scannedAt: "2026-12-05T00:00:00.000Z", sources, mode: "warn" });
 
 describe("worstSecuritySeverityFor", () => {
   it("names the worst live finding of one source, and nothing for a clean or missing one", () => {

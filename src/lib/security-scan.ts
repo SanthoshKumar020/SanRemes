@@ -4,7 +4,7 @@
 import { useCallback, useEffect, useState } from "react";
 
 import { api } from "@/state/store";
-import { securityScanSourceKey, type SecurityScanReport, type SecurityScanSeverity } from "../../shared/security-scan";
+import { securityScanSourceKey, type SecurityScanMode, type SecurityScanReport, type SecurityScanSeverity } from "../../shared/security-scan";
 
 /** The report: every scanned source with its findings, newest scan first. */
 export async function fetchSecurityScanReport(): Promise<SecurityScanReport> {
@@ -20,6 +20,10 @@ export async function runSecurityScan(options?: { server?: string; skill?: strin
 /** Dismiss every live finding of one source, by its `mcp:<name>` or `skill:<botId>:<name>` key. */
 export async function dismissSecurityScan(source: string): Promise<void> {
   await api("/api/security-scan/dismiss", { method: "POST", body: JSON.stringify({ source }) });
+}
+
+export async function setSecurityScanMode(mode: SecurityScanMode): Promise<SecurityScanReport> {
+  return api<SecurityScanReport>("/api/security-scan/mode", { method: "POST", body: JSON.stringify({ mode }) });
 }
 
 /** The worst live finding severity for one source, or null when it has none. */

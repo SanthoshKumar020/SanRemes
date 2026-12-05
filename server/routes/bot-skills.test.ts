@@ -8,6 +8,7 @@ import { DATA_DIR, type AppConfig } from "../config.ts";
 import { json, readBody } from "../harness/http.ts";
 import type { RequestAuth } from "../request-auth.ts";
 import { installLibrarySkill, readLibrarySkillFile, setLibrarySkillEveryBot } from "../skill-library.ts";
+import type { SkillActivationCheck } from "../security-scan/host.ts";
 import type { Store } from "../store.ts";
 import { installSkill, listSkills, resolveBotSkills } from "../skills.ts";
 import { fakeGitHub } from "../testing/fake-github.ts";
@@ -23,7 +24,7 @@ afterEach(async () => {
   await Promise.all(servers.splice(0).map((server) => new Promise((done) => server.close(done))));
 });
 
-async function serve(botId: string, scanSkill?: (botId: string, name: string) => Promise<{ ok: true; findings: number } | { ok: false; error: string }>) {
+async function serve(botId: string, scanSkill?: (botId: string, name: string) => Promise<{ ok: true; findings: number } | { ok: false; error: string }>, activationCheck?: (botId: string, name: string) => Promise<SkillActivationCheck>) {
   const store = { bot: (id: string) => (id === botId ? { id } : undefined), bots: [] } as unknown as Store;
   const routes = [createBotSkillsRoutes({
     store,
@@ -32,6 +33,7 @@ async function serve(botId: string, scanSkill?: (botId: string, name: string) =>
     readBotSkillFile: () => null,
     stagedSkillListing: (staged) => staged,
     ...(scanSkill ? { scanSkill } : {}),
+    ...(activationCheck ? { activationCheck } : {}),
   })];
   const server = createServer(async (req, res) => {
     const url = new URL(req.url ?? "/", "http://localhost");
@@ -94,6 +96,41 @@ describe("the built-in security scan", () => {
     });
     expect(response.status).toBe(201);
     expect(scanned).toEqual([[botId, "pdf-forms"]]);
+  });
+
+  it("block mode refuses to enable a flagged skill, and warn mode lets the request through", async () => {
+    const botId = `route-bot-${Math.random().toString(36).slice(2, 10)}`;
+    const refused = await serve(botId, undefined, async () => ({ allowed: false, mode: "block" as const, worst: "critical" as const, findings: 2, scanned: true, reason: "This skill cannot be enabled while the security scan flags critical risk (2 live findings). Dismiss the findings on the Connectors page, or fix the skill and import it again." }));
+    const denied = await fetch(`${refused}/api/bots/${botId}/skills/pdf-forms`, {
+      method: "PATCH",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ enabled: true }),
+    });
+    expect(denied.status).toBe(422);
+    const deniedBody = await denied.json() as { error: string; scan: unknown };
+    expect(deniedBody.error).toContain("critical risk");
+    expect(deniedBody.scan).toEqual({ mode: "block", worst: "critical", findings: 2 });
+
+    const allowed = await serve(botId, undefined, async () => ({ allowed: true, mode: "warn" as const, worst: "critical" as const, findings: 2, scanned: true }));
+    const enabled = await fetch(`${allowed}/api/bots/${botId}/skills/pdf-forms`, {
+      method: "PATCH",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ enabled: true }),
+    });
+    expect(enabled.status).toBe(404);
+  });
+
+  it("block mode refuses an install that asks to enable a flagged skill", async () => {
+    const botId = `route-bot-${Math.random().toString(36).slice(2, 10)}`;
+    const base = await serve(botId, async () => ({ ok: true, findings: 0 }), async () => ({ allowed: false, mode: "block" as const, worst: "high" as const, findings: 1, scanned: true, reason: "blocked" }));
+    const response = await fetch(`${base}/api/bots/${botId}/skill-template`, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ name: "pdf-forms", description: "Fills PDF forms.", source: "template", text: SKILL, enabled: true }),
+    });
+    expect(response.status).toBe(422);
+    const body = await response.json() as { error: string };
+    expect(body.error).toBe("blocked");
   });
 });
 

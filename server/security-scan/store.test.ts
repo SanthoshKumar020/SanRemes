@@ -118,6 +118,34 @@ describe("SecurityScanStore", () => {
     }
   });
 
+  it("defaults the scan mode to warn and persists a changed mode across restarts", () => {
+    const dir = tempDir();
+    try {
+      const first = new SecurityScanStore(dir);
+      expect(first.scanMode()).toBe("warn");
+      expect(first.report().mode).toBe("warn");
+      first.setScanMode("block");
+      expect(first.scanMode()).toBe("block");
+      const second = new SecurityScanStore(dir);
+      expect(second.scanMode()).toBe("block");
+      expect(second.report().mode).toBe("block");
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  it("round-trips a skill fingerprint with its source", () => {
+    const dir = tempDir();
+    try {
+      const first = new SecurityScanStore(dir);
+      first.record(source({ kind: "skill", id: "notes", botId: "bot-1", label: "Skill “notes”", fingerprint: "abc123" }));
+      const second = new SecurityScanStore(dir);
+      expect(second.report().sources[0]?.fingerprint).toBe("abc123");
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
   it("starts fresh on a corrupt file", () => {
     const dir = tempDir();
     try {

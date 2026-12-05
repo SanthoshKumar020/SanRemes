@@ -12,15 +12,19 @@ const runBodySchema = z.object({
   skill: z.string().min(1).max(200).optional(),
   botId: z.string().min(1).max(100).optional(),
 }).strict();
+const modeBodySchema = z.object({
+  mode: z.enum(["block", "warn", "off"]),
+}).strict();
 const dismissBodySchema = z.object({
   source: z.string().min(1).max(300),
   finding: z.string().min(1).max(512).optional(),
 }).strict();
 
 /** GET /api/security-scan: the latest report. POST /api/security-scan/run: scan one server or skill now, or every
- * server and skill in the background (202) when the body names nothing. POST /api/security-scan/dismiss: dismiss one
- * finding, or a whole source's findings when no finding is named. A scan lists tools and reads files only; it never
- * calls a tool or runs a skill. */
+ * server and skill in the background (202) when the body names nothing. POST /api/security-scan/mode: what enabling
+ * a flagged skill does (block, warn, or off). POST /api/security-scan/dismiss: dismiss one finding, or a whole
+ * source's findings when no finding is named. A scan lists tools and reads files only; it never calls a tool or
+ * runs a skill. */
 export function createSecurityScanRoutes(deps: SecurityScanRouteDeps): RouteHandler {
   const { host } = deps;
   return async ({ req, res, path, method, json, readBody }) => {
@@ -45,6 +49,13 @@ export function createSecurityScanRoutes(deps: SecurityScanRouteDeps): RouteHand
       }
       void host.scanAll().catch(() => {});
       return json(res, 202, { started: true, report: host.report() });
+    }
+    if (path === "/api/security-scan/mode") {
+      if (method !== "POST") return json(res, 405, { error: "method not allowed" });
+      const parsed = modeBodySchema.safeParse(await readBody(req, 20_480).catch(() => null));
+      if (!parsed.success) return json(res, 400, { error: "mode must be block, warn, or off" });
+      host.setMode(parsed.data.mode);
+      return json(res, 200, host.report());
     }
     if (path === "/api/security-scan/dismiss") {
       if (method !== "POST") return json(res, 405, { error: "method not allowed" });

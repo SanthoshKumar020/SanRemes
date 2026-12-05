@@ -4,7 +4,7 @@ import type { SecurityScanHost } from "../security-scan/host.ts";
 import { createSecurityScanRoutes } from "./security-scan.ts";
 import { PASS, type RouteHandler } from "./table.ts";
 
-const report = { scannedAt: null, sources: [] };
+const report = { scannedAt: null, sources: [], mode: "warn" as const };
 
 function fakeHost(overrides: Partial<SecurityScanHost> = {}): SecurityScanHost {
   return {
@@ -19,6 +19,8 @@ function fakeHost(overrides: Partial<SecurityScanHost> = {}): SecurityScanHost {
     readRow: vi.fn(() => true),
     markRead: vi.fn(() => true),
     markAllRead: vi.fn(() => 0),
+    setMode: vi.fn(() => undefined),
+    activationCheck: vi.fn(async () => ({ allowed: true as const, mode: "warn" as const, worst: null, findings: 0, scanned: false })),
     ...overrides,
   };
 }
@@ -71,6 +73,18 @@ describe("createSecurityScanRoutes", () => {
     expect(sent[0]?.status).toBe(400);
     await handler(ctx("/api/security-scan/run", "POST", { server: "a", skill: "b", botId: "c" }));
     expect(sent[1]?.status).toBe(400);
+  });
+
+  it("POST /api/security-scan/mode sets the mode and returns the report, and rejects anything else", async () => {
+    const host = fakeHost();
+    const { handler, sent, ctx } = harness(host);
+    await handler(ctx("/api/security-scan/mode", "POST", { mode: "block" }));
+    expect(host.setMode).toHaveBeenCalledWith("block");
+    expect(sent[0]?.status).toBe(200);
+    await handler(ctx("/api/security-scan/mode", "POST", { mode: "maybe" }));
+    expect(sent[1]?.status).toBe(400);
+    await handler(ctx("/api/security-scan/mode", "GET"));
+    expect(sent[2]?.status).toBe(405);
   });
 
   it("POST /api/security-scan/dismiss dismisses and returns the report, 404 when already gone", async () => {

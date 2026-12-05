@@ -3,8 +3,8 @@ import { Loader2, RefreshCw, ShieldAlert, ShieldCheck } from "lucide-react";
 
 import { cn } from "@/lib/cn";
 import { t } from "@/lib/i18n";
-import { dismissSecurityScan, fetchSecurityScanReport, runSecurityScan } from "@/lib/security-scan";
-import { securityScanSourceKey, type SecurityScanReport, type SecurityScanSeverity } from "../../shared/security-scan";
+import { dismissSecurityScan, fetchSecurityScanReport, runSecurityScan, setSecurityScanMode } from "@/lib/security-scan";
+import { securityScanSourceKey, SECURITY_SCAN_MODES, type SecurityScanMode, type SecurityScanReport, type SecurityScanSeverity } from "../../shared/security-scan";
 
 const SEVERITY_CLS: Record<SecurityScanSeverity, string> = {
   critical: "bg-danger/15 text-danger",
@@ -22,8 +22,16 @@ export function SecurityScanSeverityBadge({ severity }: { severity: SecurityScan
  * A scan of everything runs in the background, so the panel polls until the report's scan time moves. */
 export function SecurityScanPanel({ report, onReport }: { report: SecurityScanReport | null; onReport(report: SecurityScanReport): void }) {
   const [busy, setBusy] = useState<string | null>(null);
+  const [modeBusy, setModeBusy] = useState(false);
   if (!report) return null;
   const flagged = report.sources.filter((source) => source.findings.length > 0);
+  const shown = report.sources.filter((source) => source.findings.length > 0 || source.stale);
+  const setMode = async (mode: SecurityScanMode) => {
+    setModeBusy(true);
+    try {
+      onReport(await setSecurityScanMode(mode));
+    } catch { /* the mode stays as it was; a retry is one click away */ } finally { setModeBusy(false); }
+  };
   const refresh = async () => onReport(await fetchSecurityScanReport());
   const scanAll = async () => {
     setBusy("all");
@@ -68,7 +76,17 @@ export function SecurityScanPanel({ report, onReport }: { report: SecurityScanRe
           {busy === "all" ? <Loader2 size={14} className="animate-spin" /> : <RefreshCw size={14} />} {t(busy === "all" ? "security-scan.scanning" : "security-scan.scanAll")}
         </button>
       </div>
-      {flagged.map((source) => {
+      <div className="mt-3 flex flex-wrap items-center gap-2 text-[12px] text-ink-secondary">
+        <label htmlFor="security-scan-mode" className="font-medium text-ink">{t("security-scan.mode")}</label>
+        <select id="security-scan-mode" value={report.mode} disabled={modeBusy} onChange={(event) => void setMode(event.target.value as SecurityScanMode)}
+          className="rounded-lg border border-hairline/50 bg-card px-2 py-1.5 text-[12px] text-ink disabled:opacity-40">
+          {SECURITY_SCAN_MODES.map((mode) => (
+            <option key={mode} value={mode}>{t(`security-scan.mode.${mode}`)}</option>
+          ))}
+        </select>
+        <span className="min-w-0 flex-[1_1_200px] leading-relaxed">{t(`security-scan.mode.${report.mode}Hint`)}</span>
+      </div>
+      {shown.map((source) => {
         const key = securityScanSourceKey(source);
         return (
           <div key={key} className="mt-3 rounded-xl border border-hairline/50 px-3 py-3">
@@ -76,7 +94,8 @@ export function SecurityScanPanel({ report, onReport }: { report: SecurityScanRe
               <span className="min-w-0 truncate text-[13px] font-medium text-ink">{source.label}</span>
               <span className="rounded-full bg-raised px-2 py-0.5 text-[11px] text-ink-secondary">{t(`security-scan.kind.${source.kind}`)}</span>
               {source.worst && <SecurityScanSeverityBadge severity={source.worst} />}
-              <span className="text-[12px] text-ink-tertiary">{t(source.findings.length === 1 ? "security-scan.finding.one" : "security-scan.finding.many", { count: source.findings.length })}</span>
+              {source.stale && <span className="rounded-full bg-warning/10 px-2 py-0.5 text-[11px] text-warning">{t("security-scan.stale")}</span>}
+              <span className="text-[12px] text-ink-tertiary">{source.findings.length === 0 && source.stale ? t("security-scan.staleHint") : t(source.findings.length === 1 ? "security-scan.finding.one" : "security-scan.finding.many", { count: source.findings.length })}</span>
               <span className="ml-auto flex items-center gap-1">
                 <button type="button" disabled={busy !== null} onClick={() => void rescan(source)}
                   className="flex items-center gap-1 rounded-lg px-2 py-1.5 text-[12px] text-ink-secondary hover:bg-raised hover:text-ink disabled:opacity-40">

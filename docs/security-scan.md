@@ -22,6 +22,35 @@ added, imported, or replaced, and after a skill is installed or enabled.
 The external SkillSpector CLI (`server/skillspector.ts`) stays the install
 gate; this scanner is the always-available second look.
 
+## Scan mode: what enabling a flagged skill does
+
+The mode lives in `security-scan.json` and is set on the Connectors page
+(`SecurityScanPanel`) or `POST /api/security-scan/mode`. Default `warn`.
+
+- `warn` — enable flagged skills, but show the findings. This was the only
+  behaviour before the mode existed.
+- `block` — refuse to enable a skill with live `high` or `critical`
+  findings (HTTP 422, with the worst severity and the live count). The
+  check scans first when the stored report is stale or missing, so the
+  decision never rests on old files. Dismissing the findings is the
+  person's explicit override: dismissed findings do not count.
+- `off` — skip the built-in scan when enabling a skill. The SkillSpector
+  gate and the manifest's content-hash check are separate and still apply.
+
+The mode only governs the built-in scan's verdict at activation. Library
+skills are approved through the SkillSpector gate, and native skills ship
+with the app, so neither goes through this mode.
+
+## Stale reports
+
+A skill's report carries a fingerprint of its files (path, size, and
+modification time) taken at scan time. When the files change, the report
+reads as `stale` on the Connectors page and in `GET /api/security-scan`:
+its findings describe the old files, not the current ones. Enabling a
+stale skill re-scans it first. The fingerprint cannot see a rewrite that
+keeps the same size and modification time; the manifest's content-hash
+check (`skillContentMatches`) still blocks enabling those.
+
 ## What a finding means
 
 A finding flags a **capability, not intent**. A file-upload tool really can
@@ -50,11 +79,12 @@ actions, typosquatting a built-in provider, shell pipes),
 
 ## Storage
 
-`security-scan.json` in the data dir, beside `place-inbox.json`: the latest
-report per source, which finding ids were dismissed, and which sources were
-read. A finding dismissed once stays dismissed across re-scans — only a NEW
-finding (a new rule, tool, file, or line) surfaces again. A re-scan replaces
-a source's findings; sources that no longer exist are pruned on a scan-all.
+`security-scan.json` in the data dir, beside `place-inbox.json`: the scan
+mode, the latest report per source (with each skill's file fingerprint),
+which finding ids were dismissed, and which sources were read. A finding
+dismissed once stays dismissed across re-scans — only a NEW finding (a new
+rule, tool, file, or line) surfaces again. A re-scan replaces a source's
+findings; sources that no longer exist are pruned on a scan-all.
 
 ## Limits
 

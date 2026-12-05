@@ -6,7 +6,7 @@ import { join } from "node:path";
 import { z } from "zod";
 
 import type { InboxRow } from "../../shared/inbox.ts";
-import { SECURITY_SEVERITY_RANK, securityScanSourceKey, worstSecuritySeverity, type SecurityScanFinding, type SecurityScanReport, type SecurityScanSource } from "../../shared/security-scan.ts";
+import { SECURITY_SEVERITY_RANK, securityScanSourceKey, worstSecuritySeverity, type SecurityScanFinding, type SecurityScanMode, type SecurityScanReport, type SecurityScanSource } from "../../shared/security-scan.ts";
 import { writeFileAtomic } from "../atomic.ts";
 
 export const SECURITY_SCAN_FILE = "security-scan.json";
@@ -32,10 +32,14 @@ const sourceSchema = z.object({
   scannedAt: z.string(),
   toolCount: z.number().int().nonnegative().optional(),
   fileCount: z.number().int().nonnegative().optional(),
+  /** SHA-256 of the skill files' path:size:mtime at scan time; the host compares it to spot files changed since. */
+  fingerprint: z.string().max(100).optional(),
   findings: z.array(findingSchema).max(MAX_SCAN_FINDINGS),
 });
 const fileSchema = z.object({
   version: z.literal(1),
+  /** What enabling a flagged skill does. Old files carry no mode and read as warn. */
+  mode: z.enum(["block", "warn", "off"]).default("warn"),
   sources: z.record(z.string().max(300), sourceSchema),
   dismissed: z.record(z.string().max(300), z.array(z.string().max(512)).max(MAX_SCAN_FINDINGS)),
   read: z.record(z.string().max(300), z.number()),
@@ -48,6 +52,7 @@ const keyOf = (source: Pick<SecurityScanSource, "kind" | "id" | "botId">): strin
 
 export class SecurityScanStore {
   private file: string;
+  private mode: SecurityScanMode = "warn";
   private sources = new Map<string, SecurityScanSource>();
   private dismissed = new Map<string, Set<string>>();
   private read = new Map<string, number>();
@@ -58,6 +63,7 @@ export class SecurityScanStore {
       const parsed = fileSchema.safeParse(JSON.parse(readFileSync(this.file, "utf8")));
       if (parsed.success) {
         const data: StoredFile = parsed.data;
+        this.mode = data.mode;
         for (const [key, source] of Object.entries(data.sources)) this.sources.set(key, { ...source, worst: worstSecuritySeverity(source.findings.map((finding) => finding.severity)) });
         for (const [key, ids] of Object.entries(data.dismissed)) this.dismissed.set(key, new Set(ids));
         for (const [key, at] of Object.entries(data.read)) this.read.set(key, at);
@@ -65,6 +71,15 @@ export class SecurityScanStore {
     } catch (error) {
       if ((error as NodeJS.ErrnoException).code !== "ENOENT") console.warn(`security scan: ${this.file} is unreadable; starting fresh`);
     }
+  }
+
+  scanMode(): SecurityScanMode {
+    return this.mode;
+  }
+
+  setScanMode(mode: SecurityScanMode): void {
+    this.mode = mode;
+    this.save();
   }
 
   private save(): void {
@@ -75,7 +90,7 @@ export class SecurityScanStore {
     const read: Record<string, number> = {};
     for (const [key, at] of this.read) read[key] = at;
     try {
-      writeFileAtomic(this.file, `${JSON.stringify({ version: 1, sources, dismissed, read })}\n`, { mode: 0o600 });
+      writeFileAtomic(this.file, `${JSON.stringify({ version: 1, mode: this.mode, sources, dismissed, read })}\n`, { mode: 0o600 });
     } catch (error) {
       console.warn(`security scan: could not save ${this.file}: ${error instanceof Error ? error.message : String(error)}`);
     }
@@ -119,7 +134,7 @@ export class SecurityScanStore {
       sources.push({ ...source, findings: live, worst: worstSecuritySeverity(live.map((finding) => finding.severity)) });
     }
     sources.sort((a, b) => b.scannedAt.localeCompare(a.scannedAt));
-    return { scannedAt: sources[0]?.scannedAt ?? null, sources };
+    return { scannedAt: sources[0]?.scannedAt ?? null, sources, mode: this.mode };
   }
 
   /** One inbox row per source with live findings: the worst finding up front, the count behind it. */

@@ -12018,7 +12018,7 @@ ROUTES.push(createBotLifecycleRoutes({
   store, routines: () => routines, interruptAllDirectThreads, cancelDirectTurnDispatch, revokeInternalCapabilitiesForThread,
   activeGroupTurnForBot, cancelGroupTurnOperations, runningTurnInstance, closeOpenApprovals, deleteBotWithLifecycle, deleteRefusal: (auth, botId) => memberDeleteRefusal(auth, store.bot(botId), Boolean(CLOUD_TEAM)),
 }));
-const skillsRoutes = createBotSkillsRoutes({ store, cfg, listBotSkills, readBotSkillFile, stagedSkillListing, scanSkill: (botId, name) => securityScan.scanSkill(botId, name) }); ROUTES.push(skillsRoutes);
+const skillsRoutes = createBotSkillsRoutes({ store, cfg, listBotSkills, readBotSkillFile, stagedSkillListing, scanSkill: (botId, name) => securityScan.scanSkill(botId, name), activationCheck: (botId, name) => securityScan.activationCheck(botId, name) }); ROUTES.push(skillsRoutes);
 ROUTES.push(createEmailRoutes({ service: emailService }));
 ROUTES.push(createBotDefaultsRoutes({
   config: () => cfg, hostedModels: Boolean(hostedModels), registry, botNames: () => store.bots.map((bot) => bot.name),
