@@ -63,4 +63,14 @@ describe("guardAllows", () => {
     expect(setSessionMode("", "plan")).toBe(false);
     clearSessionMode("thread-plan");
   });
+
+  it("lets a debug session keep every tool, and stores the mode for the prompt", () => {
+    expect(setSessionMode("thread-debug", "debug")).toBe(true);
+    expect(sessionMode("thread-debug")).toBe("debug");
+    expect(guardAllows("thread-debug", "write_file", { path: "a.txt", content: "x" })).toBeNull();
+    expect(guardAllows("thread-debug", "vm_exec", { command: "npm install foo" })).toBeNull();
+    expect(setSessionMode("thread-debug", "bogus" as never)).toBe(false);
+    expect(sessionMode("thread-debug")).toBe("debug");
+    clearSessionMode("thread-debug");
+  });
 });

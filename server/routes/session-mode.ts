@@ -1,5 +1,5 @@
 // GET /api/session-mode?threadId= reads a thread's tool-guard mode; POST
-// /api/session-mode { threadId, mode } sets it to "read-only", "plan" or "normal".
+// /api/session-mode { threadId, mode } sets it to "read-only", "plan", "debug" or "normal".
 // The guard itself lives in server/readonly-guard.ts; this route only reads and
 // writes the person's choice for one session.
 import { sessionMode, setSessionMode, type SessionMode } from "../readonly-guard.ts";
@@ -18,8 +18,8 @@ export function createSessionModeRoutes(): RouteHandler {
     const record = body && typeof body === "object" && !Array.isArray(body) ? body as Record<string, unknown> : null;
     const threadId = typeof record?.threadId === "string" ? record.threadId : "";
     const mode = typeof record?.mode === "string" ? record.mode : "";
-    if (!threadId || (mode !== "read-only" && mode !== "plan" && mode !== "normal")) {
-      return json(res, 400, { error: "Send threadId and mode \"read-only\", \"plan\" or \"normal\"." });
+    if (!threadId || (mode !== "read-only" && mode !== "plan" && mode !== "debug" && mode !== "normal")) {
+      return json(res, 400, { error: "Send threadId and mode \"read-only\", \"plan\", \"debug\" or \"normal\"." });
     }
     if (!setSessionMode(threadId, mode as SessionMode)) return json(res, 400, { error: "That thread cannot hold a mode." });
     return json(res, 200, { threadId, mode: sessionMode(threadId) });

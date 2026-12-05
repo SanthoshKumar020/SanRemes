@@ -9,6 +9,7 @@ import { vaultNameKey } from "../shared/vault.ts";
 import { isConversational, type ReplyStyle } from "../shared/reply-style.ts";
 import { REPLY_HABITS_PROMPT } from "./reply-habits.ts";
 import { DEFAULT_BEHAVIOUR_PROMPT } from "./default-behaviour.ts";
+import type { SessionMode } from "./readonly-guard.ts";
 
 export type PromptPart = { id: string; label: string; text: string };
 export type PromptSection = PromptPart & { bytes: number };
@@ -48,7 +49,7 @@ export function heavyPrompt(sections: readonly PromptSection[]): boolean {
 // runs of a bot and not others) and an automation run's reply rule ("automation-reply"), which otherwise makes every
 // routine run write a new cached prefix.
 const VOLATILE_SECTIONS = new Set(["memory", "mentions", "outstanding", "teammate-questions", "long-waits", "recent", "availability", "active-routines",
-  "plan", "assignment", "routine-execution", "automation-reply", "skill-instructions", "playbooks", "system", "device-place", "files", "tool-bridge"]);
+  "plan", "assignment", "routine-execution", "automation-reply", "skill-instructions", "playbooks", "system", "device-place", "files", "tool-bridge", "mode"]);
 /** In the stable half, so it is not sent again whenever availability changes, but no part of what a per-thread process is
  * keyed on: a warm process gets a changed roster as a note instead of a relaunch (SendTurnInput.systemRoster). */
 const ROSTER_SECTION = "roster";
@@ -87,17 +88,29 @@ export function botPersona(bot: { name: string; title?: string; description?: st
     .join(" ");
 }
 
+/** What the person chose for this thread's turn: Ask answers without changing anything (the read-only guard enforces it per tool call); Debug traces the problem and suggests a fix instead of acting on it. Normal and Plan say nothing here. */
+export function modePrompt(mode: SessionMode | undefined): string {
+  if (mode === "read-only") {
+    return " Turn mode is Ask: answer the person's questions from what you can read — files, the conversation, the web. Do not change, create, delete, send or run anything: every tool that would change state is refused, so do not call one and do not look for another way to do the same thing. If the answer needs a change, describe exactly what to change and let the person ask for it in a normal turn.";
+  }
+  if (mode === "debug") {
+    return " Turn mode is Debug: find what is wrong before fixing anything. Read the failing code, the recent transcript and the last error first; trace the cause to the one place it breaks; then explain the cause in plain words and suggest the fix. Apply a fix only when the person says to — a diagnosis is the work, not a silent repair.";
+  }
+  return "";
+}
+
 export function buildSystemPrompt(
   persona: string,
   soul: string,
   parts: PromptPart[],
   agents?: { env?: Record<string, string | undefined> },
-  opts?: { replyStyle?: ReplyStyle; rules?: string },
+  opts?: { replyStyle?: ReplyStyle; rules?: string; mode?: SessionMode },
 ): { text: string; sections: PromptSection[]; stable: string; volatile: string; roster: string } {
   const ordered: PromptPart[] = [
     { id: "persona", label: "Identity", text: persona },
     { id: "every-bot-rules", label: "Rules for every bot", text: everyBotRulesPrompt(opts?.rules) },
     { id: "soul", label: "Standing instructions (SOUL.md)", text: soulSystemPrompt(soul) },
+    { id: "mode", label: "Turn mode", text: modePrompt(opts?.mode) },
     // Right after the soul: on a direct turn, ahead of every section that names a tool.
     { id: "tool-bridge", label: "Tool search", text: agentsToolBridged(agents) ? AGENTS_TOOL_BRIDGE_PROMPT : "" },
     { id: "reply-style", label: "Reply style", text: replyStylePrompt(opts?.replyStyle) },

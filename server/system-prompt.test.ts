@@ -210,6 +210,23 @@ describe("buildSystemPrompt", () => {
     expect(soul.bytes).toBe(Buffer.byteLength(soul.text, "utf8"));
     expect(built.text).toBe("You are Kiwi." + soul.text + " Your memory file is X." + DEFAULT_BEHAVIOUR_PROMPT + REPLY_HABITS_PROMPT);
   });
+
+  it("adds a volatile mode section after the soul for Ask and Debug, and none otherwise", () => {
+    const ask = buildSystemPrompt("You are Kiwi.", "Be brief.", [], undefined, { mode: "read-only" });
+    expect(ask.sections.map((s) => s.id)).toEqual(["persona", "soul", "mode", "default-behaviour", "reply-habits"]);
+    expect(ask.sections[2]!.text).toContain("Turn mode is Ask");
+    expect(ask.sections[2]!.text).toContain("Do not change, create, delete, send or run anything");
+    expect(ask.volatile).toContain("Turn mode is Ask");
+    expect(ask.stable).not.toContain("Turn mode is Ask");
+    const debug = buildSystemPrompt("You are Kiwi.", "Be brief.", [], undefined, { mode: "debug" });
+    expect(debug.sections.map((s) => s.id)).toEqual(["persona", "soul", "mode", "default-behaviour", "reply-habits"]);
+    expect(debug.sections[2]!.text).toContain("Turn mode is Debug");
+    expect(debug.sections[2]!.text).toContain("find what is wrong before fixing anything");
+    for (const mode of [undefined, "normal", "plan"] as const) {
+      const built = buildSystemPrompt("You are Kiwi.", "Be brief.", [], undefined, { mode });
+      expect(built.sections.map((s) => s.id)).toEqual(["persona", "soul", "default-behaviour", "reply-habits"]);
+    }
+  });
 });
 
 describe("computerPrompt", () => {

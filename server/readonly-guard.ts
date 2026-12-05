@@ -1,11 +1,14 @@
-// Readonly guard: a per-session tool guard in three modes. Read-only runs inspection
-// tools and allowlisted read-only shell commands, and blocks everything that writes,
-// sends or drives a computer. Plan adds planning tools to that. Normal has no opinion.
-// A session mode, not a governance rewrite: Layer C still denies what it denies, and
-// this guard runs before it. Modes live in memory per thread, like the session scope.
+// Readonly guard: a per-session tool guard in three modes, plus a fourth that only
+// changes what the model is told. Read-only runs inspection tools and allowlisted
+// read-only shell commands, and blocks everything that writes, sends or drives a
+// computer. Plan adds planning tools to that. Debug keeps every tool (kilocode's
+// Debug traces issues with full tools) and only changes the turn's instructions.
+// Normal has no opinion. A session mode, not a governance rewrite: Layer C still
+// denies what it denies, and this guard runs before it. Modes live in memory per
+// thread, like the session scope.
 import { classifyTool } from "./governance/classify.ts";
 
-export type SessionMode = "read-only" | "plan" | "normal";
+export type SessionMode = "read-only" | "plan" | "debug" | "normal";
 
 export interface GuardResult {
   allowed: boolean;
@@ -65,7 +68,7 @@ export function sessionMode(threadId: string | undefined): SessionMode {
 
 /** Sets a thread's mode; false when the thread id or mode is not usable. */
 export function setSessionMode(threadId: string, mode: SessionMode): boolean {
-  if (!threadId || (mode !== "read-only" && mode !== "plan" && mode !== "normal")) return false;
+  if (!threadId || (mode !== "read-only" && mode !== "plan" && mode !== "debug" && mode !== "normal")) return false;
   if (mode === "normal") modes.delete(threadId);
   else modes.set(threadId, mode);
   return true;
@@ -86,7 +89,7 @@ function commandArg(args: unknown): unknown {
  */
 export function guardAllows(threadId: string | undefined, tool: string, args: unknown): GuardResult | null {
   const mode = sessionMode(threadId);
-  if (mode === "normal" || !tool) return null;
+  if (mode === "normal" || mode === "debug" || !tool) return null;
   const bare = bareToolName(tool);
   const toolClass = classifyTool(tool);
   if (toolClass === "read" || READONLY_EXTRA_TOOLS.has(bare)) return null;

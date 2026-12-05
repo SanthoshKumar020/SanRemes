@@ -1,10 +1,11 @@
 import { useMemo, useState, type JSX } from "react";
-import { Bug, Copy, Cpu, Download, Gauge, LayoutTemplate, ListChecks, MessagesSquare, Monitor, MoreHorizontal, RotateCcw, Search, Share, SquarePen, UserPlus, UserRound, Users } from "lucide-react";
+import { Bug, Copy, Cpu, Download, Gauge, LayoutTemplate, ListChecks, MessagesSquare, Monitor, MoreHorizontal, RotateCcw, Search, Share, SlidersHorizontal, SquarePen, UserPlus, UserRound, Users } from "lucide-react";
 import { currentTaskBot, openBotThread, visibleMessages, type Bot } from "@/state/store";
 import { usePowerMode } from "@/lib/interface-mode";
 import { useShowThreads } from "@/lib/thread-preferences";
 import { requestChatFind, useChatFindOpen } from "@/lib/chat-find";
 import { usageSummary } from "@/lib/chat-usage-summary";
+import { SESSION_MODES, sessionModeLabelKey, useSessionMode } from "@/lib/session-mode";
 import {
   copyTranscriptToClipboard,
   downloadMarkdownTranscript,
@@ -44,6 +45,7 @@ export function useChatMoreItems(profile: Bot, phoneHeader = false): { items: Si
   const usage = usageSummary(bot, state.instances);
   const hasMessages = messages.length > 0;
   const contextAction = useContextAction();
+  const { mode: turnMode, setMode: setTurnMode } = useSessionMode(bot.threadId);
   const atFreshStart = messages.at(-1)?.compaction?.fresh === true;
   const transcript = () => conversationTranscript({ threadId: bot.threadId, hasMore: bot.hasMore, activeLeafId: bot.activeLeafId, title: bot.name, messages, botName: bot.name, isGroup: false });
   const side = useConversationSide(profile);
@@ -130,6 +132,19 @@ export function useChatMoreItems(profile: Bot, phoneHeader = false): { items: Si
       title: t(bot.busy ? "contextWarning.busy" : "chat.startFresh.hint"),
       onSelect: () => contextAction.run(`/api/bots/${profile.id}/start-fresh`, { threadId: bot.threadId }),
     },
+    {
+      key: "turn-mode",
+      label: t("chat.turnMode"),
+      icon: <SlidersHorizontal size={16} />,
+      value: t(sessionModeLabelKey(turnMode)),
+      submenu: SESSION_MODES.map((mode) => ({
+        key: `turn-mode:${mode}`,
+        label: t(sessionModeLabelKey(mode)),
+        checked: turnMode === mode,
+        onSelect: () => { void setTurnMode(mode).catch(() => dispatch({ type: "error", message: t("chat.turnMode.setFailed") })); },
+      })),
+      onSelect: () => {},
+    } satisfies SidebarMenuItem,
     ...shareItems,
     {
       key: "copy",
