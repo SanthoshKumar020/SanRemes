@@ -367,6 +367,11 @@ export function JobBotPage() {
     if (botId === null) return t("jobs.page.taskUnassigned");
     return bots.find((bot) => bot.id === botId)?.name ?? botId;
   };
+  const jumpToSource = (task: Task) => {
+    if (!task.sourceThreadId || !task.sourceOwnerId) return;
+    if (task.sourceKind === "group") dispatch({ type: "switchGroupTask", groupId: task.sourceOwnerId, threadId: task.sourceThreadId });
+    else dispatch({ type: "switchTask", botId: task.sourceOwnerId, threadId: task.sourceThreadId });
+  };
   const lockAge = (lockedAt: number | null): string => {
     if (lockedAt === null) return "";
     const minutes = Math.max(0, Math.floor((Date.now() - lockedAt) / 60000));
@@ -631,10 +636,21 @@ export function JobBotPage() {
                           {task === undefined ? (
                             <p className="mt-0.5 text-[12px] text-ink-secondary">{t("jobs.page.taskGone")}</p>
                           ) : (
-                            <p className="mt-0.5 text-[12px] text-ink-secondary">
-                              {t(`jobs.page.taskState.${task.state}`)} · {botName(task.assigneeBotId)}
-                              {task.lockedAt !== null && ` · ${t("jobs.page.taskHeldFor", { age: lockAge(task.lockedAt) })}`}
-                            </p>
+                            <>
+                              <p className="mt-0.5 text-[12px] text-ink-secondary">
+                                {t(`jobs.page.taskState.${task.state}`)} · {botName(task.assigneeBotId)}
+                                {task.lockedAt !== null && ` · ${t("jobs.page.taskHeldFor", { age: lockAge(task.lockedAt) })}`}
+                              </p>
+                              {task.sourceThreadId && (
+                                <button
+                                  type="button"
+                                  onClick={() => jumpToSource(task)}
+                                  className="mt-0.5 block truncate text-left text-[12px] text-accent-text hover:underline"
+                                >
+                                  {t("jobs.page.taskFrom", { title: task.sourceThreadTitle ?? task.title })}
+                                </button>
+                              )}
+                            </>
                           )}
                         </li>
                       );

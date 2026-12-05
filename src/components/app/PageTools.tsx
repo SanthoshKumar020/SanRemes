@@ -55,13 +55,15 @@ export function usePageVersion(app: AppPayload): { rev: number; first: number; l
 
 type Share =
   | { kind: "idle" }
+  | { kind: "reviewing"; rev: number }
   | { kind: "busy" }
   | { kind: "refused"; text: string; card?: PublishedPageCard }
   | { kind: "unpublishing" }
   | { kind: "unpublish-failed" };
 
 /** The page's public link, as the row's published card says (publish_page's, or this card's own Share), and Share and
- * Unpublish. The server patches the card, so every window sees the same link. */
+ * Unpublish. Share first shows the review step — what will go out, and that anyone with the link can open it — and
+ * only the review's Publish shares it. The server patches the card, so every window sees the same link. */
 export function usePageShare(threadId: string, messageId: string, published: PublishedPageCard | undefined) {
   const [share, setShare] = useState<Share>({ kind: "idle" });
   const [again, setAgain] = useState(false);
@@ -73,13 +75,19 @@ export function usePageShare(threadId: string, messageId: string, published: Pub
     if (outcome.ok) setShare({ kind: "idle" });
     else setShare({ kind: "refused", text: outcome.card?.message ?? outcome.error, ...(outcome.card ? { card: outcome.card } : {}) });
   };
+  const review = (rev: number) => setShare({ kind: "reviewing", rev });
+  const confirm = () => {
+    if (share.kind !== "reviewing") return;
+    void run(share.rev);
+  };
+  const cancel = () => setShare({ kind: "idle" });
   const unpublish = async () => {
     if (!live?.pageId) return;
     setShare({ kind: "unpublishing" });
     setShare(await unpublishPage(live.pageId) ? { kind: "idle" } : { kind: "unpublish-failed" });
     setAgain(false);
   };
-  return { share, url: live?.url, again, unpublished: published?.state === "unpublished", run, unpublish };
+  return { share, url: live?.url, again, unpublished: published?.state === "unpublished", run, review, confirm, cancel, unpublish };
 }
 
 /** On a phone the OS share sheet (Save to Files, Share); elsewhere a download, which Electron turns into its save dialog. */
@@ -258,7 +266,7 @@ export function PageToolbar({ version, point, share, save, install, title, ready
           <Crosshair size={14} />{t("chat.preview.point")}
         </button>
         {!room && <>
-          <button type="button" onClick={() => void share.run(version.rev)} disabled={busy} className={cn(ASK_CHIP, ASK_CHIP_IDLE)}>
+          <button type="button" onClick={() => share.review(version.rev)} disabled={busy} className={cn(ASK_CHIP, ASK_CHIP_IDLE)}>
             {busy ? <Loader2 size={14} className="animate-spin" /> : <Share2 size={14} />}{t("chat.preview.share")}
           </button>
           {pin?.show && (
@@ -287,6 +295,17 @@ export function PageToolbar({ version, point, share, save, install, title, ready
           {fullScreen.open ? <X size={16} /> : <Maximize2 size={14} />}
         </button>
       </div>
+      {share.share.kind === "reviewing" && (
+        <div data-page-review className="flex min-w-0 basis-full flex-col gap-1.5 rounded-2xl bg-inset px-3 py-2.5 text-[13px]">
+          <span className="font-medium text-ink">{t("chat.preview.reviewTitle")}</span>
+          <span dir="auto" className="truncate text-ink-secondary" title={title}>{title} · {t("chat.preview.version", { n: share.share.rev + 1 })}</span>
+          <span className="text-ink-secondary">{t("chat.preview.reviewPublic")}</span>
+          <span className="mt-1 flex flex-wrap gap-1.5">
+            <button type="button" onClick={() => share.confirm()} className={ASK_PRIMARY_BUTTON}>{t("chat.preview.publish")}</button>
+            <button type="button" onClick={share.cancel} className={cn(ASK_CHIP, ASK_CHIP_IDLE)}>{t("common.cancel")}</button>
+          </span>
+        </div>
+      )}
       {!room && pin?.show && pin.full && <p data-page-pin-full className="basis-full text-end text-xs text-ink-secondary">{t("chat.preview.pinFull", { max: MAX_WEB_PANELS })}</p>}
       {install.failed && <p role="alert" className="basis-full px-1 text-[13px] text-danger">{t("chat.preview.installAsAppFailed")}</p>}
     </div>
@@ -311,7 +330,7 @@ export function PageNotes({ version, point, share, save, room, className }: Pick
           {copied === "copied" ? <Check size={14} /> : <Copy size={14} />}{t(copied === "copied" ? "chat.page.copied" : "chat.page.copyLink")}
         </button>
         {!room && (
-          <button type="button" onClick={() => void share.run(version.rev)} disabled={state.kind === "busy"} className={cn(ASK_CHIP, ASK_CHIP_IDLE)}>
+          <button type="button" onClick={() => share.review(version.rev)} disabled={state.kind === "busy"} className={cn(ASK_CHIP, ASK_CHIP_IDLE)}>
             {t("chat.preview.republish")}
           </button>
         )}

@@ -18,6 +18,13 @@ export const runningTaskRowSchema = z.object({
   startedAt: z.number(),
   state: runningTaskStateSchema,
   threadId: z.string().optional(),
+  /** The chat a queued task was assigned from, so the work links back to it. */
+  source: z.object({
+    kind: z.enum(["bot", "group"]),
+    ownerId: z.string(),
+    threadId: z.string(),
+    title: z.string(),
+  }).optional(),
 }).strict();
 export type RunningTaskRow = z.infer<typeof runningTaskRowSchema>;
 

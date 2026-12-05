@@ -20,6 +20,7 @@ import { useCaptionChrome } from "./DesktopCapabilities";
 import { ExportTranscriptMenu } from "./ExportTranscriptMenu";
 import { RoomHeaderCallButton } from "./GroupCallView";
 import { GroupUsageChip } from "./GroupUsageChip";
+import { RoomBranchChip } from "./RoomBranchChip";
 import { PinnedMessagesMenu, pinnedPreview } from "./PinnedMessagesMenu";
 import { PlaceIcon } from "./PlaceIcon";
 import { roomMemberQueueTitle } from "./RoomQueueList";
@@ -202,6 +203,7 @@ export function RoomHeader({
               <ChevronRight size={14} aria-hidden="true" className="-ml-1 w-0 shrink-0 text-ink-secondary opacity-0 transition-[width,margin,opacity] duration-150 group-hover:ml-0 group-hover:w-3.5 group-hover:opacity-100 group-focus-visible:ml-0 group-focus-visible:w-3.5 group-focus-visible:opacity-100" />
             </button>
             {group.description && <p className="max-w-full truncate text-[12px] leading-4 text-ink-secondary">{group.description}</p>}
+            <RoomBranchChip groupId={group.id} repoDir={group.cwd ?? group.pinnedCwd ?? null} />
           </div>
           <div data-roomhead-controls className="flex shrink-0 items-center gap-1.5">
             {!feed && <ThreadPresenceFaces threadId={group.threadId} />}
@@ -248,6 +250,7 @@ export function RoomHeader({
               {!setupPending && !group.dm && !feed && <GroupTaskPicker group={group} />}
             </div>
             {group.description && <p className="truncate text-[12px] leading-4 text-ink-secondary">{group.description}</p>}
+            <RoomBranchChip groupId={group.id} repoDir={group.cwd ?? group.pinnedCwd ?? null} />
           </div>
         </div>
         <div

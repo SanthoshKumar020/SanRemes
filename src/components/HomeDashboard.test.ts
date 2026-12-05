@@ -383,20 +383,84 @@ describe("HomeDashboard", () => {
     expect(homeGuideComputerOpened()).toBe(true);
   });
 
-  it("getting-started asks one question and dismisses forever", () => {
+  it("getting-started lists four numbered steps above the shortcuts, and dismisses forever", () => {
     render();
     const guide = host.querySelector('[data-home-section="guide"]');
     expect(guide).not.toBeNull();
     expect(guide?.textContent).toContain("What do you want to achieve today?");
+    expect(guide?.textContent).toContain("0 of 4 done");
+    for (const step of ["Create your first bot", "Connect a model", "Send your first message", "Open your computer"]) {
+      expect(guide?.textContent).toContain(step);
+    }
     for (const choice of ["Get help with code", "Organize my work", "Create something", "Set up a team"]) {
       expect(guide?.textContent).toContain(choice);
     }
-    expect(guide?.textContent).not.toContain("Create your first bot");
+    const steps = [...(guide?.querySelectorAll("[data-guide-step]") ?? [])].map((one) => one.getAttribute("data-guide-step"));
+    expect(steps).toEqual(["bot", "model", "message", "computer"]);
+    expect((guide?.textContent ?? "").indexOf("Create your first bot")).toBeLessThan((guide?.textContent ?? "").indexOf("Get help with code"));
     click(host.querySelector('[data-home-section="guide"] button[aria-label="Dismiss"]'));
     expect(host.querySelector('[data-home-section="guide"]')).toBeNull();
     expect(homeGuideDismissed()).toBe(true);
     render();
     expect(host.querySelector('[data-home-section="guide"]')).toBeNull();
+  });
+
+  it("checklist counts live progress and locks each step until the one before it is done", () => {
+    state = {
+      ...state,
+      bots: [makeBot()],
+      instances: [makeInstance("available")],
+    };
+    render();
+    const guide = host.querySelector('[data-home-section="guide"]');
+    expect(guide?.textContent).toContain("2 of 4 done");
+    const step = (key: string) => guide?.querySelector(`[data-guide-step="${key}"]`);
+    expect(step("bot")?.textContent).toContain("Done");
+    expect(step("model")?.textContent).toContain("Done");
+    expect((step("message") as HTMLButtonElement | null)?.disabled).toBe(false);
+    expect((step("computer") as HTMLButtonElement | null)?.disabled).toBe(true);
+    expect(step("computer")?.textContent).toContain("Send a message first.");
+  });
+
+  it("a locked step says which step comes first instead of acting", () => {
+    render();
+    const guide = host.querySelector('[data-home-section="guide"]');
+    const step = (key: string) => guide?.querySelector(`[data-guide-step="${key}"]`);
+    expect((step("bot") as HTMLButtonElement | null)?.disabled).toBe(false);
+    expect((step("model") as HTMLButtonElement | null)?.disabled).toBe(true);
+    expect(step("model")?.textContent).toContain("Create a bot first.");
+    expect((step("message") as HTMLButtonElement | null)?.disabled).toBe(true);
+    expect(step("message")?.textContent).toContain("Connect a model first.");
+    expect((step("computer") as HTMLButtonElement | null)?.disabled).toBe(true);
+    expect(step("computer")?.textContent).toContain("Send a message first.");
+    click(step("model") ?? null);
+    expect(dispatched).toEqual([]);
+    expect(openBotMock).not.toHaveBeenCalled();
+  });
+
+  it("the first step creates a bot, and the second opens the model settings", () => {
+    render();
+    const guide = host.querySelector('[data-home-section="guide"]');
+    click(guide?.querySelector('[data-guide-step="bot"]') ?? null);
+    expect(dispatched).toContainEqual({ type: "newBot" });
+
+    state = { ...state, bots: [makeBot()], selectedId: "bot-1" };
+    render();
+    click(host.querySelector('[data-home-section="guide"] [data-guide-step="model"]') ?? null);
+    expect(dispatched).toContainEqual({ type: "toggleAppSettings", open: true, section: "engines" });
+  });
+
+  it("the send-a-message step opens the chat without sending anything", () => {
+    state = {
+      ...state,
+      bots: [makeBot()],
+      selectedId: "bot-1",
+      instances: [makeInstance("available")],
+    };
+    render();
+    click(host.querySelector('[data-home-section="guide"] [data-guide-step="message"]') ?? null);
+    expect(openBotMock).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({ id: "bot-1" }), expect.anything());
+    expect(dispatched.filter((action) => action.type === "send")).toEqual([]);
   });
 
   it("getting-started stays gone once a first message exists, and the ready card shows", () => {

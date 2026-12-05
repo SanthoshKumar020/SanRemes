@@ -22,6 +22,11 @@ export const taskSchema = z.object({
   goal: textSchema(5000).optional(),
   /** Null until a bot claims the task; the claim sets this and the lock together. */
   assigneeBotId: z.string().max(128).nullable(),
+  /** The chat the task was assigned from, so the assignee's work links back to it. */
+  sourceThreadId: z.string().max(128).optional(),
+  sourceThreadTitle: z.string().max(300).optional(),
+  sourceKind: z.enum(["bot", "group"]).optional(),
+  sourceOwnerId: z.string().max(128).optional(),
   state: taskStateSchema,
   /** The bot holding the task, if any; null while queued or finished. */
   lockedBy: z.string().max(128).nullable(),

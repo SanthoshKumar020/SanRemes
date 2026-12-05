@@ -11,6 +11,30 @@ export async function fetchTasks(state?: TaskState, request: Request = api): Pro
   return request<{ version: number; tasks: Task[] }>(path);
 }
 
+/** Adds a task to the queue, assigned to one bot and linked to the chat it came from. */
+export async function createTask(input: {
+  title: string;
+  goal?: string;
+  assigneeBotId?: string | null;
+  sourceThreadId?: string;
+  sourceThreadTitle?: string;
+  sourceKind?: "bot" | "group";
+  sourceOwnerId?: string;
+}, request: Request = api): Promise<{ task: Task }> {
+  return request<{ task: Task }>("/api/tasks", {
+    method: "POST",
+    body: JSON.stringify(input),
+  });
+}
+
+/** The queued tasks assigned from one chat, newest first. */
+export async function tasksAssignedFrom(threadId: string, request: Request = api): Promise<Task[]> {
+  const { tasks } = await fetchTasks(undefined, request);
+  return tasks.filter((task) => task.sourceThreadId === threadId);
+}
+
+export const ASSIGNMENTS_CHANGED = "sanremes:assignments-changed";
+
 /** Checks a queued task out to one bot; refused when the task is not queued. */
 export async function claimTask(id: string, botId: string, request: Request = api): Promise<{ task: Task }> {
   return request<{ task: Task }>(`/api/tasks/${encodeURIComponent(id)}/claim`, {

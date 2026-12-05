@@ -22,6 +22,10 @@ const createBody = z.object({
   title: z.string().min(1).max(300),
   goal: z.string().max(5000).optional(),
   assigneeBotId: z.string().max(128).nullable().optional(),
+  sourceThreadId: z.string().max(128).optional(),
+  sourceThreadTitle: z.string().max(300).optional(),
+  sourceKind: z.enum(["bot", "group"]).optional(),
+  sourceOwnerId: z.string().max(128).optional(),
 }).strict();
 const claimBody = z.object({ botId: z.string().max(128) }).strict();
 const finishBody = z.object({ botId: z.string().max(128), result: z.string().max(500).optional() }).strict();

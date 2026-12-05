@@ -85,6 +85,12 @@ export function RunningTasksPage() {
     if (row.threadId) dispatch({ type: "switchTask", botId: row.botId, threadId: row.threadId });
   };
 
+  const jumpToSource = (row: RunningTaskRow) => {
+    if (!row.source) return;
+    if (row.source.kind === "group") dispatch({ type: "switchGroupTask", groupId: row.source.ownerId, threadId: row.source.threadId });
+    else dispatch({ type: "switchTask", botId: row.source.ownerId, threadId: row.source.threadId });
+  };
+
   return (
     <ToolPage label={t("running.title")}>
       <ToolPageHeader backLabel={t("automations.back")} onBack={() => dispatch({ type: "showChat" })} backRef={back}>
@@ -135,6 +141,15 @@ export function RunningTasksPage() {
                       {row.detail ? ` · ${row.detail}` : ""}
                       {` · ${t("running.runningFor", { elapsed: formatElapsed(now - row.startedAt) })}`}
                     </span>
+                    {row.source && (
+                      <button
+                        type="button"
+                        onClick={() => jumpToSource(row)}
+                        className="mt-0.5 block truncate text-left text-[12px] text-accent-text hover:underline"
+                      >
+                        {t("jobs.page.taskFrom", { title: row.source.title })}
+                      </button>
+                    )}
                   </button>
                   <RunningStateChip state={row.state} />
                   <span className="flex shrink-0 items-center gap-1">
