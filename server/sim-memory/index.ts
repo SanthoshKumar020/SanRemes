@@ -1,4 +1,9 @@
 export {
+  parseSimMarkdown,
+  renderSimMarkdown,
+  searchSim,
+} from "./markdown.ts";
+export {
   buildProposerPrompt,
   buildSelectorPrompt,
   renderSim,

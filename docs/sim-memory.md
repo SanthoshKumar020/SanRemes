@@ -48,6 +48,26 @@ One JSON file per run: `{next_id, carried_from, aliases, problems[]}`.
 - `record.ts` — `openAttempt` (record prediction before evaluation),
   `closeAttempt` (record outcome after), `mergeProblem` / `mergeSim`,
   `createSimHandle` (one mutable handle over a ledger for an optimizer loop).
+- `markdown.ts` — the Markdown view of the ledger: `renderSimMarkdown`
+  (deterministic; index with `#p1` anchors, aliases, one `## P<n>`
+  section per problem, `### Attempt N` subsections, free text as JSON
+  strings so any content round-trips exactly), `parseSimMarkdown`
+  (strict; rejects malformed edits without touching the JSON),
+  `searchSim` (case-insensitive substring match across names, attempts,
+  files and tasks; a blank query returns every problem). The JSON ledger
+  stays the machine-readable source of truth; the Markdown is the
+  human-readable, editable view of it.
+
+## The Markdown view
+
+`gepa-evolve` renders and applies it:
+
+- `gepa-evolve --sim sim.json --markdown-out sim.md` — write the
+  Markdown view of a ledger. Also accepted after a full run
+  (`--target … --proposals … --markdown-out sim.md`).
+- `gepa-evolve --sim sim.json --markdown-in sim.md` — apply an edited
+  Markdown file back to the JSON. The Markdown is parsed and validated
+  first; a malformed edit is rejected and the JSON is left untouched.
 
 ## Using it later
 

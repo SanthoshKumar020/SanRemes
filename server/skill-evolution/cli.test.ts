@@ -3,7 +3,8 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 
-import { applyGepaProposal, dispatchGepaCli, parseGepaArgs, rejectGepaProposal, runGepaCli } from "./cli.ts";
+import { applyGepaProposal, dispatchGepaCli, parseGepaArgs, rejectGepaProposal, renderSimMarkdownFile, runGepaCli } from "./cli.ts";
+import { loadSim, parseSimMarkdown } from "../sim-memory/index.ts";
 import { loadProposalLog } from "./proposals.ts";
 import { EVALUATOR_PROMPT_BASELINE, EVALUATOR_PROMPT_TASKS } from "./tasks.ts";
 
@@ -134,5 +135,66 @@ describe("applyGepaProposal / rejectGepaProposal", () => {
       parseGepaArgs(["--target", target, "--sim", sim, "--proposals", proposals, "--apply", "GEPA-1"]),
     );
     expect(applyReport).toContain("Applied GEPA-1");
+  });
+});
+
+describe("Markdown modes", () => {
+  it("parses --markdown-out and --markdown-in without --target/--proposals", () => {
+    const out = parseGepaArgs(["--sim", "s.json", "--markdown-out", "s.md"]);
+    expect(out).toEqual({ sim: "s.json", markdownOut: "s.md" });
+    const input = parseGepaArgs(["--sim", "s.json", "--markdown-in", "s.md"]);
+    expect(input).toEqual({ sim: "s.json", markdownIn: "s.md" });
+  });
+
+  it("rejects conflicting Markdown and apply/reject combinations", () => {
+    expect(() => parseGepaArgs(["--sim", "s", "--markdown-out", "a.md", "--markdown-in", "b.md"])).toThrow("not both");
+    expect(() =>
+      parseGepaArgs(["--target", "t", "--sim", "s", "--proposals", "p", "--apply", "GEPA-1", "--markdown-out", "a.md"]),
+    ).toThrow("cannot be combined");
+    expect(() => parseGepaArgs(["--markdown-out", "a.md"])).toThrow("--sim is required");
+  });
+
+  it("renders the ledger to Markdown and back without loss", async () => {
+    const { dir, target, sim, proposals } = setup();
+    await runGepaCli({ target, sim, proposals });
+    const markdown = join(dir, "sim.md");
+    const report = await dispatchGepaCli(parseGepaArgs(["--sim", sim, "--markdown-out", markdown]));
+    expect(report).toContain("Wrote the Markdown view");
+    expect(parseSimMarkdown(readFileSync(markdown, "utf8"))).toEqual(loadSim(sim));
+  });
+
+  it("writes the Markdown view after a run", async () => {
+    const { dir, target, sim, proposals } = setup();
+    const markdown = join(dir, "sim.md");
+    await runGepaCli({ target, sim, proposals, markdownOut: markdown });
+    expect(parseSimMarkdown(readFileSync(markdown, "utf8"))).toEqual(loadSim(sim));
+  });
+
+  it("applies an edited Markdown file back to the SIM JSON", async () => {
+    const { dir, target, sim, proposals } = setup();
+    await runGepaCli({ target, sim, proposals });
+    const markdown = join(dir, "sim.md");
+    renderSimMarkdownFile({ sim, markdownOut: markdown });
+    const before = loadSim(sim);
+    const edited = readFileSync(markdown, "utf8").split(before.problems[0]!.name).join("Renamed root cause");
+    writeFileSync(markdown, edited, "utf8");
+    const report = await dispatchGepaCli(parseGepaArgs(["--sim", sim, "--markdown-in", markdown]));
+    expect(report).toContain("Applied");
+    const applied = loadSim(sim);
+    expect(report).toContain(`(${applied.problems.length} problems)`);
+    expect(applied.problems[0]!.name).toBe("Renamed root cause");
+  });
+
+  it("refuses malformed Markdown and leaves the SIM JSON untouched", async () => {
+    const { dir, target, sim, proposals } = setup();
+    await runGepaCli({ target, sim, proposals });
+    const markdown = join(dir, "sim.md");
+    renderSimMarkdownFile({ sim, markdownOut: markdown });
+    writeFileSync(markdown, "# Not a SIM document\n", "utf8");
+    const before = readFileSync(sim, "utf8");
+    await expect(dispatchGepaCli(parseGepaArgs(["--sim", sim, "--markdown-in", markdown]))).rejects.toThrow(
+      "Self-Improvement Memory",
+    );
+    expect(readFileSync(sim, "utf8")).toBe(before);
   });
 });
