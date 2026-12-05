@@ -81,7 +81,7 @@ describe("a skill's scripts in a template", () => {
   it("are read from a folder only when the manifest names them, never through a link", () => {
     const made = host([{ path: "scripts/report.py", content: SCRIPT }]).export({ scope: "bot", bot: helper }, []);
     writeFileSync(join(made.dir, "skills", "report", "notes.txt"), "not named");
-    expect(Object.keys(readFolderFromDisk(made.dir)).sort()).toEqual(["bot.md", "skills/report/SKILL.md", "skills/report/scripts/report.py"]);
+    expect(Object.keys(readFolderFromDisk(made.dir)).sort()).toEqual(["bot.md", "plugin.json", "skills/report/SKILL.md", "skills/report/scripts/report.py"]);
     const outside = scratch();
     writeFileSync(join(outside, "secret.py"), "print('outside')\n");
     rmSync(join(made.dir, "skills", "report", "scripts"), { recursive: true });
@@ -100,7 +100,7 @@ describe("a skill's scripts in a template", () => {
     const share = host([{ path: "scripts/report.py", content: SCRIPT }], submitted);
     const made = share.export({ scope: "bot", bot: helper }, []);
     expect((await share.publish(made.card.id)).status).toBe("published");
-    expect(Object.keys(submitted[0]!.files).sort()).toEqual(["bot.md", "skills/report/SKILL.md"]);
+    expect(Object.keys(submitted[0]!.files).sort()).toEqual(["bot.md", "mcp.json", "plugin.json", "skills/report/SKILL.md"]);
     expect(String(submitted[0]!.files["bot.md"])).not.toContain("skillFiles");
     expect(share.files(made.card.id).files).toHaveProperty(["skills/report/scripts/report.py"]);
   });

@@ -147,6 +147,23 @@ cancellation is honored while a tool is waiting.
 return the stored message's `messageId` and `at`, or `queued: true` when the message waits behind the turn
 running there.
 
+## Narrowing the tools
+
+By default the server exposes all 20 tools above. Two environment variables narrow it further, for a
+client that should only inspect, or only drive one bot:
+
+- `SANREMES_MCP_TOOLS` — a comma list of tool names or globs (`list_*,get_system_health`) the client may see;
+- `SANREMES_MCP_EXCLUDE` — a comma list of names or globs to hide, applied after the include list.
+
+A hidden tool is gone from `tools/list` and refused by `tools/call` with `Unknown tool`. The server logs
+what it exposed on startup, for example `MCP tools: 18 of 20 exposed (excluded: send_bot_message, create_bot)`.
+
+Some names can never be exposed, whatever a filter asks for: anything shaped like a secret, a credential,
+a token, a password, an API key, an approval grant or a deletion (`*secret*`, `*credential*`, `*token*`,
+`*password*`, `*api_key*`, `*approval*`, `*grant*`, `*delete*`). The v1 surface holds none of those, so
+the list is a guard for the future, not a hole in the present. The same filter lives in
+`shared/mcp-tool-filter.ts` and is shared with the Connectors picker.
+
 ## Safety and data scope
 
 Transcript reads are paged and capped at 200 messages. Search is capped at 100 hits. Screenshot pixels and

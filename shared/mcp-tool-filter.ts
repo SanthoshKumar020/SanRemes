@@ -1,7 +1,17 @@
-/** Which of a server's tools a bot may see: an include list of exact tool names, and an exclude list of globs. */
+// One tool filter for every MCP surface: the Connectors picker and the MCP
+// server share this type and this deny list, but they read a filter
+// differently, because their filters come from different places. A filter a
+// user saved in the picker names tools exactly: a present include list admits
+// only its names, and an empty one admits none. A filter the server reads
+// from the environment names globs: an absent or empty include narrows
+// nothing. Both readings refuse the never-expose list below, whatever a
+// filter asks for.
+
 export interface McpToolFilter {
-  include?: string[];
-  exclude?: string[];
+  /** Exact tool names (picker) or globs (server env); empty means all for the server, none for the picker. */
+  include?: readonly string[];
+  /** Glob patterns that hide a tool, applied after include. */
+  exclude?: readonly string[];
 }
 
 export const MCP_TOOL_FILTER_MAX_ENTRIES = 256;
@@ -15,15 +25,6 @@ function isPlainObject(value: unknown): value is Record<string, unknown> {
   return prototype === Object.prototype || prototype === null;
 }
 
-/** An include entry names one tool exactly; an exclude entry may use `*` for any run of characters and `?` for one. */
-export function isMcpToolName(value: unknown): value is string {
-  return typeof value === "string" && MCP_TOOL_NAME.test(value);
-}
-
-export function isMcpToolGlob(value: unknown): value is string {
-  return typeof value === "string" && MCP_TOOL_GLOB.test(value) && (value.includes("*") || value.includes("?") || MCP_TOOL_NAME.test(value));
-}
-
 /** A glob as a full-string match: `*` matches any run of characters, `?` matches one character. */
 export function mcpToolGlobRegExp(glob: string): RegExp {
   const body = [...glob].map((char) => char === "*" ? ".*" : char === "?" ? "." : char.replace(/[|\\{}()[\]^$+*?.]/g, "\\$&")).join("");
@@ -32,6 +33,39 @@ export function mcpToolGlobRegExp(glob: string): RegExp {
 
 export function mcpToolGlobMatches(glob: string, name: string): boolean {
   return mcpToolGlobRegExp(glob).test(name);
+}
+
+/** A glob where `*` matches any run of characters and `?` matches one. */
+export function matchesToolGlob(pattern: string, name: string): boolean {
+  return mcpToolGlobMatches(pattern, name);
+}
+
+/** Tool-name shapes that are never exposed over MCP, even when a filter asks for them. */
+export const DENIED_MCP_TOOL_GLOBS: readonly string[] = [
+  "*secret*",
+  "*credential*",
+  "*token*",
+  "*password*",
+  "*api_key*",
+  "*apikey*",
+  "*private_key*",
+  "*approval*",
+  "*approve*",
+  "*grant*",
+  "*delete*",
+];
+
+export function isMcpToolDenied(name: string): boolean {
+  return DENIED_MCP_TOOL_GLOBS.some((pattern) => matchesToolGlob(pattern, name));
+}
+
+/** An include entry names one tool exactly; an exclude entry may use `*` for any run of characters and `?` for one. */
+export function isMcpToolName(value: unknown): value is string {
+  return typeof value === "string" && MCP_TOOL_NAME.test(value);
+}
+
+export function isMcpToolGlob(value: unknown): value is string {
+  return typeof value === "string" && MCP_TOOL_GLOB.test(value) && (value.includes("*") || value.includes("?") || MCP_TOOL_NAME.test(value));
 }
 
 type ParsedMcpToolFilter = { ok: true; filter: McpToolFilter } | { ok: false; error: string };
@@ -63,8 +97,9 @@ export function parseMcpToolFilter(value: unknown): ParsedMcpToolFilter {
   return { ok: true, filter };
 }
 
-/** Whether this tool reaches the model: an include list admits only its names, an empty one admits none; an exclude pattern refuses its matches. */
+/** Whether this tool reaches the model: a denied name never does; an include list admits only its exact names, an empty one admits none; an exclude pattern refuses its matches. */
 export function mcpToolAllowed(filter: McpToolFilter | undefined, name: string): boolean {
+  if (isMcpToolDenied(name)) return false;
   if (filter === undefined) return true;
   if (filter.include !== undefined && !filter.include.includes(name)) return false;
   if (filter.exclude !== undefined && filter.exclude.some((glob) => mcpToolGlobMatches(glob, name))) return false;
@@ -77,4 +112,42 @@ export function mcpToolFilterOf(value: unknown): McpToolFilter | undefined {
   const parsed = parseMcpToolFilter(value.tools);
   if (!parsed.ok) return undefined;
   return Object.keys(parsed.filter).length ? parsed.filter : undefined;
+}
+
+export interface FilteredMcpTools {
+  allowed: string[];
+  excluded: string[];
+}
+
+/** The deny list first, then include globs, then exclude globs; an absent or empty include narrows nothing; input order is kept. */
+export function applyMcpToolFilter(names: readonly string[], filter: McpToolFilter): FilteredMcpTools {
+  const allowed: string[] = [];
+  const excluded: string[] = [];
+  const include = filter.include ?? [];
+  const exclude = filter.exclude ?? [];
+  for (const name of new Set(names)) {
+    const hidden = isMcpToolDenied(name) ||
+      (include.length > 0 && !include.some((pattern) => matchesToolGlob(pattern, name))) ||
+      exclude.some((pattern) => matchesToolGlob(pattern, name));
+    (hidden ? excluded : allowed).push(name);
+  }
+  return { allowed, excluded };
+}
+
+function splitEnvList(raw: string | undefined): string[] {
+  if (raw === undefined) return [];
+  return raw.split(",").map((part) => part.trim()).filter((part) => part.length > 0);
+}
+
+/** The filter from the MCP server's environment: SANREMES_MCP_TOOLS narrows to a
+ * comma list of names or globs, SANREMES_MCP_EXCLUDE hides a comma list. */
+export function parseMcpToolFilterEnv(env: Record<string, string | undefined>): McpToolFilter {
+  return { include: splitEnvList(env.SANREMES_MCP_TOOLS), exclude: splitEnvList(env.SANREMES_MCP_EXCLUDE) };
+}
+
+export function describeMcpToolFilter(total: number, excluded: readonly string[]): string {
+  const shown = total - excluded.length;
+  return excluded.length === 0
+    ? `MCP tools: ${shown} of ${total} exposed`
+    : `MCP tools: ${shown} of ${total} exposed (excluded: ${excluded.join(", ")})`;
 }

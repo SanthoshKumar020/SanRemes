@@ -166,7 +166,7 @@ describe("publishing", () => {
     const total = Object.values(files).reduce((sum, value) => sum + (typeof value === "string" ? Buffer.byteLength(value) : Buffer.from(value.base64, "base64").byteLength), 0);
     expect(total).toBeLessThanOrEqual(4 * 1024 * 1024);
     for (const [path, value] of Object.entries(files)) {
-      expect(path).toMatch(/^(team\.md|bot\.md|README\.md|skills\/[a-z0-9-]+\/SKILL\.md|avatars\/[a-z0-9_-]+\.(webp|png|jpg))$/);
+      expect(path).toMatch(/^(team\.md|bot\.md|README\.md|plugin\.json|mcp\.json|skills\/[a-z0-9-]+\/SKILL\.md|avatars\/[a-z0-9_-]+\.(webp|png|jpg))$/);
       if (path.startsWith("avatars/")) expect(typeof value === "object" && Buffer.from(value.base64, "base64").byteLength).toBeLessThanOrEqual(64 * 1024);
       else expect(typeof value).toBe("string");
       if (typeof value === "string") expect(redactSecretsInText(value)).toBe(value);
