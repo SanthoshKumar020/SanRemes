@@ -26,6 +26,7 @@ import { PiDriver } from "./pi.ts";
 import { MistralDriver } from "./mistral.ts";
 import { CerebrasDriver } from "./cerebras.ts";
 import { GroqDriver } from "./groq.ts";
+import { GeminiDriver } from "./gemini.ts";
 import { GreenferenceDriver } from "./greenference.ts";
 import { ModelgoDriver } from "./modelgo.ts";
 import { MetaDriver } from "./meta.ts";
@@ -60,6 +61,7 @@ export const BUILT_IN_DRIVERS: readonly AnyProviderDriver[] = [
   MistralDriver,
   CerebrasDriver,
   GroqDriver,
+  GeminiDriver,
   GreenferenceDriver,
   ModelgoDriver,
   MetaDriver,

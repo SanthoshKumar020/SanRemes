@@ -23,7 +23,7 @@ export const API_KEY_FLEET: InstanceConfigMap = {
 };
 
 // Google retired Gemini CLI for the free/Pro/Ultra tiers on 2026-06-18; enterprise licences restore it with
-// `{"instances": {"gemini": {"driver": "geminiAgent"}}}`.
+// `{"instances": {"gemini": {"driver": "geminiAgent"}}}`. That configured entry wins over the API driver below.
 export const DEFAULT_FLEET: InstanceConfigMap = {
   grok: { driver: "grokAgent" },
   kimi: { driver: "kimiAgent" },
@@ -43,6 +43,7 @@ export const DEFAULT_FLEET: InstanceConfigMap = {
   mistralVibe: { driver: "mistralVibeAgent" },
   cerebras: { driver: "cerebras" },
   groq: { driver: "groq" },
+  gemini: { driver: "gemini" },
   greenference: { driver: "greenference" },
   modelgo: { driver: "modelgo" },
   meta: { driver: "meta" },
@@ -77,6 +78,7 @@ export const PRODUCT_FLEET_ADDITIONS = {
   mistral: { driver: "mistral" },
   cerebras: { driver: "cerebras" },
   groq: { driver: "groq" },
+  gemini: { driver: "gemini" },
   greenference: { driver: "greenference" },
   modelgo: { driver: "modelgo" },
   meta: { driver: "meta" },

@@ -7,6 +7,7 @@ export const WORKSPACE_CREDENTIALS = [
   { section: "mistral", field: "key", name: "mistralApiKey", env: "MISTRAL_API_KEY" },
   { section: "cerebras", field: "key", name: "cerebrasApiKey", env: "CEREBRAS_API_KEY" },
   { section: "groq", field: "key", name: "groqApiKey", env: "SANREMES_GROQ_API_KEY" },
+  { section: "gemini", field: "key", name: "geminiApiKey", env: "GEMINI_API_KEY" },
   { section: "greenference", field: "key", name: "greenferenceApiKey", env: "SANREMES_GREENFERENCE_API_KEY" },
   { section: "modelgo", field: "key", name: "modelgoApiKey", env: "SANREMES_MODELGO_API_KEY" },
   { section: "meta", field: "key", name: "metaApiKey", env: "SANREMES_META_API_KEY" },

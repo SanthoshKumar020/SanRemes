@@ -89,6 +89,12 @@ export const CREDENTIAL_TARGETS = {
     placeholder: "gsk_…",
     helpUrl: "https://console.groq.com/keys",
   },
+  geminiApiKey: {
+    label: "Gemini API key",
+    description: "Runs Gemini models with your own key. The free tier needs no card.",
+    placeholder: "AIza…",
+    helpUrl: "https://aistudio.google.com/apikey",
+  },
   greenferenceApiKey: {
     label: "Greenference API key",
     description: "Runs Greenference models with your own key.",
@@ -121,7 +127,7 @@ export type LoginCredentialTargetId = "onePasswordToken";
 export type ConfigCredentialTargetId = Exclude<CredentialTargetId, LoginCredentialTargetId>;
 /** AI provider keys: refused where Admin manages the models, and typed only in the computer's own app or a desktop paired to it, never on a phone. */
 export const PROVIDER_CREDENTIAL_TARGETS = [
-  "openaiApiKey", "anthropicApiKey", "openrouterApiKey", "mistralApiKey", "cerebrasApiKey", "groqApiKey", "greenferenceApiKey", "modelgoApiKey", "metaApiKey", "deepseekApiKey",
+  "openaiApiKey", "anthropicApiKey", "openrouterApiKey", "mistralApiKey", "cerebrasApiKey", "groqApiKey", "geminiApiKey", "greenferenceApiKey", "modelgoApiKey", "metaApiKey", "deepseekApiKey",
 ] as const satisfies readonly ConfigCredentialTargetId[];
 export type DesktopCredentialSlot = ConfigCredentialTargetId;
 export type CredentialConfig = {
@@ -137,6 +143,7 @@ export type CredentialConfig = {
   mistral?: { key?: string };
   cerebras?: { key?: string };
   groq?: { key?: string };
+  gemini?: { key?: string; url?: string };
   greenference?: { key?: string };
   modelgo?: { key?: string };
   meta?: { key?: string };
@@ -205,6 +212,8 @@ export function credentialConfigPatch(id: ConfigCredentialTargetId, value: strin
       return { cerebras: { key: value } };
     case "groqApiKey":
       return { groq: { key: value } };
+    case "geminiApiKey":
+      return { gemini: { key: value } };
     case "greenferenceApiKey":
       return { greenference: { key: value } };
     case "modelgoApiKey":
@@ -246,6 +255,8 @@ export function credentialIsConfigured(config: CredentialConfig, id: CredentialT
       return Boolean(config.cerebras?.key);
     case "groqApiKey":
       return Boolean(config.groq?.key);
+    case "geminiApiKey":
+      return Boolean(config.gemini?.key);
     case "greenferenceApiKey":
       return Boolean(config.greenference?.key);
     case "modelgoApiKey":

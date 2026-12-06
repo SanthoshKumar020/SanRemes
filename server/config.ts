@@ -306,7 +306,7 @@ const appConfigSchema = z.object({
   agentReach: z.object({ channels: z.record(z.string(), z.boolean()).optional() }).optional(),
   /** Connector Hub endpoint the person pointed SanRemes at; the token lives in the Vault, never here. */
   connectorHub: z.object({ endpoint: optionalText }).optional(),
-  groq: z.object({ key: optionalText, url: optionalText }).optional(), langfuse: z.object({ enabled: z.boolean().optional(), publicKey: optionalText, secretKey: optionalText, url: optionalText }).optional(), /** Langfuse Cloud latency traces: masked turn traces, off by default; keys are the project's public/secret pair, url a self-hosted server. */
+  groq: z.object({ key: optionalText, url: optionalText }).optional(), gemini: z.object({ key: optionalText, url: optionalText }).optional(), langfuse: z.object({ enabled: z.boolean().optional(), publicKey: optionalText, secretKey: optionalText, url: optionalText }).optional(), /** Langfuse Cloud latency traces: masked turn traces, off by default; keys are the project's public/secret pair, url a self-hosted server. */
   greenference: z.object({ key: optionalText }).optional(), modelgo: z.object({ key: optionalText }).optional(),
   meta: z.object({ key: optionalText, url: optionalText }).optional(),
   deepseek: z.object({ key: optionalText }).optional(),
@@ -440,7 +440,7 @@ export interface AppConfig extends HelperConfig {
   xai?: { key?: string; url?: string };
   mistral?: { key?: string };
   cerebras?: { key?: string }; treg?: { key?: string }; /** Agent Reach login channels opted in to, by channel name. */ agentReach?: { channels?: Record<string, boolean> }; /** Connector Hub endpoint; the token lives in the Vault, never here. */ connectorHub?: { endpoint?: string }; /** Postiz: an organisation API key and the server it belongs to (blank: Postiz Cloud). */ postiz?: { key?: string; url?: string };
-  groq?: { key?: string; url?: string }; langfuse?: { enabled?: boolean; publicKey?: string; secretKey?: string; url?: string };
+  groq?: { key?: string; url?: string }; gemini?: { key?: string; url?: string }; langfuse?: { enabled?: boolean; publicKey?: string; secretKey?: string; url?: string };
   greenference?: { key?: string }; modelgo?: { key?: string };
   meta?: { key?: string; url?: string };
   /** DeepSeek API key for the DeepSeek Harness engine (`dsh`). */
@@ -677,6 +677,7 @@ function fallbackEnv(entry: InstanceConfigMap[string]): string[] {
   switch (entry.driver) {
     case "mistral": return ["MISTRAL_API_KEY"];
     case "cerebras": return ["CEREBRAS_API_KEY"];
+    case "gemini": return ["GEMINI_API_KEY"];
     case "grok": return [named ?? "XAI_API_KEY"];
     case "openai-compat":
       return named && Object.values(API_KEY_FLEET).some((own) => (own.config as { apiKeyEnv?: string } | undefined)?.apiKeyEnv === named)
@@ -728,7 +729,7 @@ export function loadConfig(): AppConfig {
     }
   }
   // Env wins over the file for every credential: the desktop shell injects them as env at spawn.
-  for (const [name, env] of [["mistral", "MISTRAL_API_KEY"], ["cerebras", "CEREBRAS_API_KEY"], ["groq", "SANREMES_GROQ_API_KEY"], ["meta", "SANREMES_META_API_KEY"],
+  for (const [name, env] of [["mistral", "MISTRAL_API_KEY"], ["cerebras", "CEREBRAS_API_KEY"], ["groq", "SANREMES_GROQ_API_KEY"], ["gemini", "GEMINI_API_KEY"], ["meta", "SANREMES_META_API_KEY"],
     ["deepseek", "SANREMES_DEEPSEEK_API_KEY"], ["greenference", "SANREMES_GREENFERENCE_API_KEY"], ["modelgo", "SANREMES_MODELGO_API_KEY"], ["xai", "XAI_API_KEY"]] as const) {
     cfg[name] = { ...cfg[name], ...(process.env[env] !== undefined ? { key: process.env[env] } : {}) };
   }
@@ -900,7 +901,7 @@ export function saveConfig(
   const keepImageModels = keepKeysOutOfImageModels(disk, checkedPatch.imageGen);
   const storedProfiles = storedBrowserProfilesSchema.safeParse(disk.browserProfiles);
   if (storedProfiles.success) disk.browserProfiles = storedProfiles.data;
-  for (const key of ["xai", "anthropic", "mistral", "cerebras", "treg", "agentReach", "connectorHub", "postiz", "groq", "langfuse", "greenference", "modelgo", "meta", "deepseek", "openai", "openrouter", "openaiCompat", "composio", "box", "opencodeGo", "tts", "decider", "imageGen", "live", "profile", "rooms", "mcp", "threads", "context", "memory", "localVm", "features", "budgets", "billing", "decisions", "memoryJournal", "usage", "loopGuard", "onboarding", "browserEngine", "newBots", "safetyFloor"] as const) {
+  for (const key of ["xai", "anthropic", "mistral", "cerebras", "gemini", "treg", "agentReach", "connectorHub", "postiz", "groq", "langfuse", "greenference", "modelgo", "meta", "deepseek", "openai", "openrouter", "openaiCompat", "composio", "box", "opencodeGo", "tts", "decider", "imageGen", "live", "profile", "rooms", "mcp", "threads", "context", "memory", "localVm", "features", "budgets", "billing", "decisions", "memoryJournal", "usage", "loopGuard", "onboarding", "browserEngine", "newBots", "safetyFloor"] as const) {
     const section = checkedPatch[key];
     if (!section) continue;
     const current = jsonObjectSchema.safeParse(disk[key]);
@@ -1099,6 +1100,8 @@ export function instanceOwnsRouting(
       return own(entry.environment?.CEREBRAS_API_KEY) || ownUrl("https://api.cerebras.ai/v1");
     case "groq":
       return own(entry.environment?.GROQ_API_KEY) || ownUrl("https://api.groq.com/openai/v1", cfg.groq?.url);
+    case "gemini":
+      return own(entry.environment?.GEMINI_API_KEY) || own(entry.environment?.GOOGLE_API_KEY) || ownUrl("https://generativelanguage.googleapis.com/v1beta/openai", cfg.gemini?.url);
     case "greenference":
       return own(entry.environment?.GREENFERENCE_API_KEY) || ownUrl("https://llm.eu.greenference.com/v1");
     case "modelgo": return own(entry.environment?.MODELGO_API_KEY) || ownUrl("https://api.modelgo.ai/v1");
@@ -1121,6 +1124,7 @@ function injectedEnvironment(cfg: AppConfig, instanceId: string, driver: string)
   if ((driver === "mistral" || driver === "mistralVibeAgent") && cfg.mistral?.key) environment.set("MISTRAL_API_KEY", cfg.mistral.key);
   if (driver === "cerebras" && cfg.cerebras?.key) environment.set("CEREBRAS_API_KEY", cfg.cerebras.key);
   if (driver === "groq" && cfg.groq?.key) environment.set("GROQ_API_KEY", cfg.groq.key);
+  if (driver === "gemini" && cfg.gemini?.key) environment.set("GEMINI_API_KEY", cfg.gemini.key);
   if (driver === "greenference" && cfg.greenference?.key) environment.set("GREENFERENCE_API_KEY", cfg.greenference.key); if (driver === "modelgo" && cfg.modelgo?.key) environment.set("MODELGO_API_KEY", cfg.modelgo.key);
   if (driver === "meta" && cfg.meta?.key) environment.set("META_API_KEY", cfg.meta.key);
   if (driver === "deepseekAgent" && cfg.deepseek?.key) environment.set("DEEPSEEK_API_KEY", cfg.deepseek.key);
@@ -1181,6 +1185,9 @@ export function instanceConfigs(cfg: AppConfig): InstanceConfigMap {
     entry.environment = environment;
     if (entry.driver === "groq" && cfg.groq?.url && !ownsRouting) {
       entry.config = { ...entry.config as object, url: cfg.groq.url };
+    }
+    if (entry.driver === "gemini" && cfg.gemini?.url && !ownsRouting) {
+      entry.config = { ...entry.config as object, url: cfg.gemini.url };
     }
     if (entry.driver === "meta" && cfg.meta?.url && !ownsRouting) {
       entry.config = { ...entry.config as object, url: cfg.meta.url };

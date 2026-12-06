@@ -7,6 +7,7 @@ export const CREDENTIAL_PATCH = {
   mistralApiKey: (value) => ({ mistral: { key: value } }),
   cerebrasApiKey: (value) => ({ cerebras: { key: value } }),
   groqApiKey: (value) => ({ groq: { key: value } }),
+  geminiApiKey: (value) => ({ gemini: { key: value } }),
   greenferenceApiKey: (value) => ({ greenference: { key: value } }),
   modelgoApiKey: (value) => ({ modelgo: { key: value } }),
   metaApiKey: (value) => ({ meta: { key: value } }),

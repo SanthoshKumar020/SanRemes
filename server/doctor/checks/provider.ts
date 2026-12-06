@@ -9,10 +9,10 @@ import type { DoctorCheck } from "../types.ts";
 import { asRecord, nonEmpty, readConfig } from "./config-file.ts";
 
 /** The config sections holding a provider's API key (AppConfig in server/config.ts). Values are never quoted. */
-const KEY_SECTIONS = ["groq", "anthropic", "openai", "openrouter", "xai", "mistral", "cerebras", "deepseek", "meta", "greenference", "modelgo", "openaiCompat", "treg"] as const;
+const KEY_SECTIONS = ["groq", "anthropic", "openai", "openrouter", "xai", "mistral", "cerebras", "gemini", "deepseek", "meta", "greenference", "modelgo", "openaiCompat", "treg"] as const;
 
 /** The environment variables loadConfig reads a provider key from; the desktop shell injects them at spawn. */
-const KEY_ENV = ["MISTRAL_API_KEY", "CEREBRAS_API_KEY", "SANREMES_GROQ_API_KEY", "SANREMES_META_API_KEY", "SANREMES_DEEPSEEK_API_KEY", "SANREMES_GREENFERENCE_API_KEY", "SANREMES_MODELGO_API_KEY", "XAI_API_KEY", "SANREMES_TREG_KEY", "SANREMES_ANTHROPIC_API_KEY", "SANREMES_OPENAI_API_KEY", "SANREMES_OPENROUTER_API_KEY", "OPENAI_COMPAT_API_KEY", "OPENCODE_API_KEY"] as const;
+const KEY_ENV = ["MISTRAL_API_KEY", "CEREBRAS_API_KEY", "GEMINI_API_KEY", "SANREMES_GROQ_API_KEY", "SANREMES_META_API_KEY", "SANREMES_DEEPSEEK_API_KEY", "SANREMES_GREENFERENCE_API_KEY", "SANREMES_MODELGO_API_KEY", "XAI_API_KEY", "SANREMES_TREG_KEY", "SANREMES_ANTHROPIC_API_KEY", "SANREMES_OPENAI_API_KEY", "SANREMES_OPENROUTER_API_KEY", "OPENAI_COMPAT_API_KEY", "OPENCODE_API_KEY"] as const;
 
 const CONNECT = "Connect an AI in Settings → AI models → Providers — sign in with Copilot, Claude or ChatGPT, or add a Groq API key — then pick it as the default model.";
 

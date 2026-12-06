@@ -175,6 +175,7 @@ const AI_PROVIDER_KEYS = [
   ["mistral", "mistralApiKey", "MISTRAL_API_KEY"],
   ["cerebras", "cerebrasApiKey", "CEREBRAS_API_KEY"],
   ["groq", "groqApiKey", "SANREMES_GROQ_API_KEY"],
+  ["gemini", "geminiApiKey", "GEMINI_API_KEY"],
   ["greenference", "greenferenceApiKey", "SANREMES_GREENFERENCE_API_KEY"],
   ["modelgo", "modelgoApiKey", "SANREMES_MODELGO_API_KEY"],
   ["meta", "metaApiKey", "SANREMES_META_API_KEY"],

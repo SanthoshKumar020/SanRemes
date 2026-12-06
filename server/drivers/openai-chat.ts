@@ -96,6 +96,9 @@ interface RuntimeOptions<Config> extends EffortRequestOptions {
   httpErrorLabel: string;
   /** A refusal this provider words itself: the sentence the person sees instead of the HTTP line, or undefined. */
   plainRefusal?: (status: number, body: string) => string | undefined;
+  /** Reads a failed turn's error text for a usage limit the engine reports: the `runtime.error` event then carries it,
+   * so the harness holds the engine and the next turn falls over to a backup provider instead of failing there again. */
+  limitFacts?: (text: string) => { limit: "engine" | "model"; limitModels?: string[]; limitResetsAt?: number } | undefined;
   missingKeyError: string;
   unavailableReason: string;
   timeoutMs: number;
@@ -902,7 +905,7 @@ export function createOpenAIChatRuntime<Config>(options: RuntimeOptions<Config>)
           // "upstream" (an OpenAI-compatible URL) names no provider, and the Cloud trial credit reads its raw line.
           const words = options.httpErrorLabel === "upstream" ? { message: failure } : plainFailure(options.httpErrorLabel, failure);
           const replyShownFirst = stopReason === "tool_error";
-          emit({ ...base(turn.threadId, turnId), type: "runtime.error", ...words, ...(!cleanupFailed && failureText ? { text: failureText } : {}), terminal: !abort.signal.aborted, ...(replyShownFirst ? { partial: true, ...(blockedAfterReply ? { blockedAfterReply: true } : {}) } : {}) });
+          emit({ ...base(turn.threadId, turnId), type: "runtime.error", ...words, ...(!cleanupFailed && failureText ? { text: failureText } : {}), terminal: !abort.signal.aborted, ...(replyShownFirst ? { partial: true, ...(blockedAfterReply ? { blockedAfterReply: true } : {}) } : {}), ...(failure ? options.limitFacts?.(failure) ?? {} : {}) });
         }
         if (!ok && !abort.signal.aborted) {
           const continuable = classifyContinuable(stopReason, failure);

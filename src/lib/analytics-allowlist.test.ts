@@ -56,7 +56,7 @@ describe("engine slugs", () => {
     expect(engineSlug([], "chatgpt")).toBe("codex");
     expect(engineSlug([], "xaiApi")).toBe("grok_api");
     expect(engineSlug([], "openrouter")).toBe("openai_compat");
-    expect(engineSlug([], "gemini")).toBe("gemini");
+    expect(engineSlug([], "gemini")).toBe("gemini_api");
     for (const instanceId of ["claude-3f0c2b1e-9d1a-4c55-8a51-0a3a6f1e2b7c", "Ada's work Claude", "company-claude", "__proto__", "toString", "constructor", ""]) {
       expect(engineSlug([], instanceId), instanceId).toBe("other");
     }
@@ -75,7 +75,7 @@ describe("app, role and key lists", () => {
   it("names a provider for every Settings key row", () => {
     const rows = Object.fromEntries(KEY_CATALOG.flatMap((entry) => entry.target ? [[entry.id, entry.target.analytics]] : []));
     expect(rows).toEqual({
-      openai: "openai", anthropic: "anthropic", xai: "xai", openrouter: "openrouter", mistral: "mistral", cerebras: "cerebras", groq: "groq",
+      openai: "openai", anthropic: "anthropic", xai: "xai", openrouter: "openrouter", mistral: "mistral", cerebras: "cerebras", groq: "groq", gemini: "gemini",
       greenference: "greenference", modelgo: "modelgo", meta: "meta", deepseek: "deepseek", opencodeGo: "opencode_go", openaiCompat: "openai_compat", liveKey: "openai_live",
       fishAudio: "fish_audio", geminiTts: "gemini_tts", box: "boat", composio: "composio", treg: "treg", jev: "jev",
       openrouterHelper: "openrouter_decider", imageOpenai: "openai_image", postiz: "postiz",
@@ -89,7 +89,7 @@ describe("app, role and key lists", () => {
       boxToken: "boat", xaiApiKey: "xai", opencodeGoApiKey: "opencode_go", fishAudioKey: "fish_audio", geminiTtsKey: "gemini_tts",
       openaiImageApiKey: "openai_image",
       onePasswordToken: "onepassword", composioApiKey: "composio", openaiApiKey: "openai", anthropicApiKey: "anthropic",
-      openrouterApiKey: "openrouter", mistralApiKey: "mistral", cerebrasApiKey: "cerebras", groqApiKey: "groq", greenferenceApiKey: "greenference", modelgoApiKey: "modelgo", metaApiKey: "meta",
+      openrouterApiKey: "openrouter", mistralApiKey: "mistral", cerebrasApiKey: "cerebras", groqApiKey: "groq", geminiApiKey: "gemini", greenferenceApiKey: "greenference", modelgoApiKey: "modelgo", metaApiKey: "meta",
       deepseekApiKey: "deepseek",
     };
     expect(Object.keys(expected).sort()).toEqual(Object.keys(CREDENTIAL_TARGETS).filter((key) => key !== "ttsKey").sort());
