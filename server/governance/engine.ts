@@ -5,6 +5,7 @@ import { standingGate } from "../standing.ts";
 import { classifyTool, isAlwaysAskTool } from "./classify.ts";
 import { isPaymentTool } from "../../shared/outbound.ts";
 import { touchesConfidential } from "./labels.ts";
+import { isPinnedDestructiveClass, pinDecision, pinnedActionClass } from "./pins.ts";
 import { getSessionScope } from "./sessions.ts";
 import { getManifest } from "./store.ts";
 import type { GovernanceDecision, GovernanceToolClass, ScopeManifest, SessionScope } from "./types.ts";
@@ -58,6 +59,10 @@ function evaluate(input: GateInput): GovernanceDecision {
       scope,
     };
   }
+  // A destructive action inside another tool's arguments (shared_computer with action delete_file) is judged as
+  // that action's class, so the pin below sees it; every other call keeps the tool's own class.
+  const pinnedClass = pinnedActionClass(input.tool, input.args) ?? (isPinnedDestructiveClass(toolClass) ? toolClass : null);
+  const effectiveClass = pinnedClass ?? toolClass;
   const floor = floorHit(toolClass, input.args);
   if (floor) {
     return {
@@ -78,8 +83,8 @@ function evaluate(input: GateInput): GovernanceDecision {
     };
   }
   const sessionScope = input.sessionScope ?? getSessionScope(input.threadId);
-  if (LABEL_GUARDED.includes(toolClass) && touchesConfidential(input.args, manifest)) {
-    const explicitAllow = manifest.classes[toolClass] === "allow";
+  if (LABEL_GUARDED.includes(effectiveClass) && touchesConfidential(input.args, manifest)) {
+    const explicitAllow = manifest.classes[effectiveClass] === "allow";
     if (!(explicitAllow && sessionScope?.allowConfidential === true)) {
       return {
         verdict: "deny",
@@ -90,6 +95,35 @@ function evaluate(input: GateInput): GovernanceDecision {
     }
   }
   const named = manifest.tools?.[input.tool];
+  // A pinned destructive class always asks a person: a manifest allow, a named-tool allow, a class grant and a
+  // trusted standing tier can never run it unsupervised. A manifest deny still denies.
+  if (pinnedClass) {
+    if (named === "deny") {
+      return {
+        verdict: "deny",
+        rule: "governance.tool.deny",
+        reason: `The scope manifest denies "${input.tool}".`,
+        scope,
+      };
+    }
+    if (manifest.classes[toolClass] === "deny") {
+      return {
+        verdict: "deny",
+        rule: `governance.class.${toolClass}.deny`,
+        reason: `The scope manifest denies ${toolClass} tools.`,
+        scope,
+      };
+    }
+    if (manifest.classes[pinnedClass] === "deny") {
+      return {
+        verdict: "deny",
+        rule: `governance.class.${pinnedClass}.deny`,
+        reason: `The scope manifest denies ${pinnedClass} tools.`,
+        scope,
+      };
+    }
+    return pinDecision(pinnedClass, scope);
+  }
   if (isAlwaysAskTool(input.tool)) {
     if (named === "allow" || (named === undefined && manifest.classes[toolClass] === "allow")) {
       return {

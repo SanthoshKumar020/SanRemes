@@ -117,6 +117,8 @@ function bareToolName(tool: string): string {
   return tool.replace(/^(?:mcp__[^_]+__|agents__?)/, "").toLowerCase();
 }
 
+export { bareToolName };
+
 /**
  * The class a tool name belongs to, or null when no rule knows it: the gate
  * denies what it cannot classify. MCP tools name their server first, so the
