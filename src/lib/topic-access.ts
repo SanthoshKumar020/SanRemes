@@ -14,7 +14,7 @@ export function isTopicAccessMode(value: unknown): value is TopicAccessMode {
 }
 
 /** The i18n key for a mode's menu label. */
-export function topicAccessLabelKey(mode: TopicAccessMode): string {
+export function topicAccessLabelKey(mode: TopicAccessMode): "chat.topicAccess.restricted" | "chat.topicAccess.full" {
   return mode === "restricted" ? "chat.topicAccess.restricted" : "chat.topicAccess.full";
 }
 

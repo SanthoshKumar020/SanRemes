@@ -14,7 +14,7 @@ export function isSessionMode(value: unknown): value is SessionMode {
 }
 
 /** The i18n key for a mode's menu label. */
-export function sessionModeLabelKey(mode: SessionMode): string {
+export function sessionModeLabelKey(mode: SessionMode): "chat.turnMode.ask" | "chat.turnMode.debug" | "chat.turnMode.plan" | "chat.turnMode.normal" {
   if (mode === "read-only") return "chat.turnMode.ask";
   if (mode === "debug") return "chat.turnMode.debug";
   if (mode === "plan") return "chat.turnMode.plan";

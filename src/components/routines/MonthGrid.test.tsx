@@ -16,7 +16,7 @@ const runAt = (id: string, at: number, status: RoutineRun["status"] = "completed
   ({ id, routineId: routine.id, routineName: name, target: "bot", botId: routine.botId, runOn: "sanremes", scheduledFor: at, createdAt: at, status, manual: false });
 const itemAt = (id: string, at: number, run: RoutineRun | null = null): CalendarEventItem =>
   ({ kind: "routine", id, at, durationMinutes: 30, routine, run });
-const call: CalendarCall = { id: "call", name: "Weekly sync", botIds: ["scout"], schedule: { type: "once", at: new Date(2026, 11, 12, 15, 0).getTime() }, durationMinutes: 30, createdAt: 1, updatedAt: 1 };
+const call: CalendarCall = { id: "call", name: "Weekly sync", description: "", botIds: ["scout"], schedule: { type: "once", at: new Date(2026, 11, 12, 15, 0).getTime() }, durationMinutes: 30, attachments: [], nextRunAt: null, createdAt: 1, updatedAt: 1 };
 
 function grid(items: CalendarEventItem[]) {
   return renderToStaticMarkup(createElement(MonthGrid, {

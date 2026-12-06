@@ -12,13 +12,13 @@ vi.mock("./HandoffExchange", () => ({ HandoffExchangeHost: ({ children }: { chil
 
 import { MultiPaneView } from "./MultiPaneView";
 
-function pane(threadId: string, title: string, loading = false) {
+function pane(threadId: string, loading = false) {
   return { kind: "bot" as const, ownerId: "B", threadId, messages: [], activeLeafId: null, loading, loadId: `load-${threadId}`, loadFailed: false };
 }
 
 function renderPanes(threadIds: string[]) {
   const owner = { id: "B", name: "Bee", tasks: threadIds.map((threadId, index) => ({ threadId, title: `Thread ${index + 1}` })) };
-  store.state = { panes: { panes: threadIds.map((threadId) => pane(threadId, "")), activeId: threadIds[0] ?? null }, bots: [owner], groups: [] };
+  store.state = { panes: { panes: threadIds.map((threadId) => pane(threadId)), activeId: threadIds[0] ?? null }, bots: [owner], groups: [] };
   store.dispatch.mockClear();
   const container = document.createElement("div");
   document.body.append(container);
@@ -84,7 +84,7 @@ it("pressing a pane focuses it", () => {
 
 it("a loading pane says so instead of showing its chat", () => {
   const owner = { id: "B", name: "Bee", tasks: [{ threadId: "t1", title: "Thread 1" }] };
-  store.state = { panes: { panes: [pane("t1", "", true)], activeId: "t1" }, bots: [owner], groups: [] };
+  store.state = { panes: { panes: [pane("t1", true)], activeId: "t1" }, bots: [owner], groups: [] };
   const container = document.createElement("div");
   document.body.append(container);
   const root = createRoot(container);

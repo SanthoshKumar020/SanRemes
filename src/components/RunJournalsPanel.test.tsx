@@ -79,7 +79,7 @@ it("lists journals and opens one to step through it", async () => {
   expect(host.textContent).toContain("Read a file");
   expect(host.textContent).toContain("Step 1 of 2");
   expect(host.textContent).toContain('{"path":"a.txt"}');
-  const next = host.querySelector('button[aria-label="Next step"]')!;
+  const next = host.querySelector<HTMLElement>('button[aria-label="Next step"]')!;
   await act(async () => next.click());
   expect(host.textContent).toContain("Step 2 of 2");
   expect(host.textContent).toContain("Ran a command");

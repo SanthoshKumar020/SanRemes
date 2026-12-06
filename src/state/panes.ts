@@ -42,13 +42,13 @@ export const isPaneOpen = (state: AppState, threadId: string): boolean =>
   state.panes.panes.some((pane) => pane.threadId === threadId);
 
 /** A pane's messages for the send-reconciled arrival check, when the send went to that pane. */
-export function paneMessagesFor(state: AppState, kind: "bot" | "group", ownerId: string, threadId: string): Message[] | undefined {
+export function paneMessagesFor(state: AppState, kind: "bot" | "group", ownerId: string, threadId: string | undefined): Message[] | undefined {
   const pane = state.panes.panes.find((candidate) => candidate.kind === kind && candidate.ownerId === ownerId && candidate.threadId === threadId);
   return pane?.messages;
 }
 
 /** The message list a send reconciles against: the fork panel's when the send went there, else the pane's, else the bot's or group's own. */
-export function messagesForSend(state: AppState, kind: "bot" | "group", ownerId: string, threadId: string): Message[] | undefined {
+export function messagesForSend(state: AppState, kind: "bot" | "group", ownerId: string, threadId: string | undefined): Message[] | undefined {
   const panel = state.forkPanel;
   if (panel?.kind === kind && panel.ownerId === ownerId && panel.threadId === threadId) return panel.messages;
   return paneMessagesFor(state, kind, ownerId, threadId) ?? (kind === "bot"

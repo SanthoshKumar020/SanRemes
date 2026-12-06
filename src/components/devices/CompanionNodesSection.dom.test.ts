@@ -6,6 +6,7 @@ import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { setLocale } from "@/lib/i18n";
+import type { CompanionNode } from "../../../packages/phone-protocol/src/companion-node.ts";
 import { CompanionNodesSection } from "./CompanionNodesSection";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -15,7 +16,7 @@ let root: Root;
 let requests: string[];
 
 const NOW = Date.now();
-const NODES = [
+const NODES: CompanionNode[] = [
   { id: "sess-1", label: "Pixel", registeredAt: NOW - 3_600_000, enabled: true, lastSeenAt: NOW - 60_000, lastReport: { online: true, batteryLevel: 0.61, reportedAt: NOW - 60_000 } },
 ];
 const ACTIONS = [
