@@ -1,6 +1,6 @@
 import { expect, it, vi } from "vitest";
 import { EXCERPT_SUMMARY_HEADER } from "../shared/wire.ts";
-import { deterministicSummary, draftSummary, foldPoint, summaryPrompt } from "./compaction-summary.ts";
+import { deterministicSummary, draftSummary, foldPoint, PINNED_STANDING_RULES, summaryPrompt } from "./compaction-summary.ts";
 import { MAX_SUMMARY_BYTES, selectReplay, type CompactionRecord, type ReplayEntry } from "./context-rebuild.ts";
 import { createSideJobs, type SideJobInstance, type SideJobsDeps } from "./side-jobs.ts";
 
@@ -26,6 +26,29 @@ it("preserves corrections, signs, paths and unfinished outcomes without promotin
   expect(summary).toContain("Work remains unfinished");
   expect(summary).toContain("newer corrections override older requests");
   expect(summary.indexOf("Deploy release")).toBeLessThan(summary.indexOf("Cancel deployment"));
+});
+
+it("pins the standing safety rules to every summary, so compaction can never drop them", () => {
+  expect(deterministicSummary(history)).toContain(PINNED_STANDING_RULES);
+  expect(summaryPrompt(history)).toContain(PINNED_STANDING_RULES);
+});
+
+it("keeps the pinned rules even when the model-written summary omits them", async () => {
+  const summary = await draftSummary(history, {
+    signal: new AbortController().signal,
+    generateText: async () => "The person cancelled the deployment and moved on.",
+  });
+  expect(summary).toContain(PINNED_STANDING_RULES);
+});
+
+it("keeps the pinned rules exactly once across a second compaction round", () => {
+  const first = deterministicSummary(history);
+  const second = deterministicSummary([
+    { id: "c", role: "assistant", text: "[summary]", priorSummary: first },
+    { id: "m", role: "user", text: "next" },
+  ]);
+  expect(second).toContain(PINNED_STANDING_RULES);
+  expect(second.split(PINNED_STANDING_RULES).length - 1).toBe(1);
 });
 
 it("under pressure keeps recent corrections rather than pinning obsolete instructions", () => {
@@ -81,10 +104,10 @@ it("falls back to quoting the entry when the prior summary is empty or blank", (
 it("keeps a model-written prior summary verbatim", () => {
   const priorSummary = 'The person said "ship it"\nand cancelled the rollback.';
   const summary = deterministicSummary([{ id: "c", role: "assistant", text: JSON.stringify(priorSummary), priorSummary }]);
-  expect(summary).toBe(`${EXCERPT_SUMMARY_HEADER}\n${priorSummary}`);
+  expect(summary).toBe(`${EXCERPT_SUMMARY_HEADER}\n${PINNED_STANDING_RULES}\n${priorSummary}`);
 });
 
-it.each([512, 3_200, MAX_SUMMARY_BYTES])("keeps multibyte summaries valid and within a %i byte budget", maxBytes => {
+it.each([1_024, 3_200, MAX_SUMMARY_BYTES])("keeps multibyte summaries valid and within a %i byte budget", maxBytes => {
   const priorSummary = "摘要🙂".repeat(580);
   expect(Buffer.byteLength(priorSummary)).toBeGreaterThan(5_500);
   const summary = deterministicSummary([
@@ -93,6 +116,16 @@ it.each([512, 3_200, MAX_SUMMARY_BYTES])("keeps multibyte summaries valid and wi
   ], maxBytes);
   expect(Buffer.byteLength(summary)).toBeLessThanOrEqual(maxBytes);
   expect(summary).toContain("最新訊息🙂");
+  expect(summary).not.toContain("\uFFFD");
+});
+
+it("keeps the pinned rules, not the excerpts, when the budget holds nothing else", () => {
+  const summary = deterministicSummary([
+    { id: "c", role: "assistant", text: JSON.stringify("摘要🙂".repeat(580)), priorSummary: "摘要🙂".repeat(580) },
+    { id: "m", role: "user", text: "最新訊息🙂" },
+  ], 512);
+  expect(Buffer.byteLength(summary)).toBeLessThanOrEqual(512);
+  expect(summary).toContain(PINNED_STANDING_RULES);
   expect(summary).not.toContain("\uFFFD");
 });
 

@@ -111,6 +111,8 @@ export interface EngineUpdaterOptions {
   configuredClis?(): readonly string[];
   /** After an update: engine statuses are read again. */
   updated?(): void;
+  /** Off the grid: no version check runs and no copy is downloaded while this says so. */
+  offTheGrid?(): boolean;
   log?(line: string): void;
   now?(): number;
   steps?: Partial<UpdateSteps>;
@@ -394,6 +396,7 @@ export function createEngineUpdater(options: EngineUpdaterOptions): EngineUpdate
   };
 
   const check = (): Promise<void> => {
+    if (options.offTheGrid?.()) return Promise.resolve();
     running ??= pass().finally(() => { running = null; });
     return running;
   };
@@ -409,6 +412,7 @@ export function createEngineUpdater(options: EngineUpdaterOptions): EngineUpdate
       return version ? { autoUpdated: { version, at: engine.updatedAt } } : {};
     },
     start() {
+      if (options.offTheGrid?.()) return { poke() {}, stop() {} };
       return startDueTimer({
         now,
         next: dueAt,

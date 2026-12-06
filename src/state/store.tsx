@@ -414,6 +414,7 @@ import type { BrowserEngineSummary, BrowserProfile, ConfigStatus, ManagedPolicyS
 export type { BrowserEngineSummary, BrowserProfile, ConfigStatus, ManagedPolicySummary };
 
 import { configStatusFromFrame, type ConfigStatusFrame } from "@/lib/config-status-frame";
+import { noteServerOffTheGrid } from "@/lib/analytics";
 export { configStatusFromFrame, type ConfigStatusFrame };
 
 export type { EngineInstall } from "./engine-install";
@@ -3148,6 +3149,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         case "window-pref": applyWindowPref(frame); break;
         case "theme": applyThemeFrame(frame); break; case "apps-catalog": appCatalogAnnounced(); break;
         case "config": forgetSharedSession();
+          noteServerOffTheGrid((frame as unknown as ConfigStatusFrame).features?.offTheGrid === true);
           rawDispatch({
             type: "configStatus",
             config: configStatusFromFrame(frame as unknown as ConfigStatusFrame, store.getState().config),

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { connectorCallsIn, effectiveOutboundPolicy, isOutboundTool, isReadOnlyTool, normalizeOutboundPolicy, outboundCallsIn, trimOutboundPolicy } from "./outbound.ts";
+import { connectorCallsIn, effectiveOutboundPolicy, isOutboundTool, isPaymentTool, isReadOnlyTool, normalizeOutboundPolicy, outboundCallsIn, trimOutboundPolicy } from "./outbound.ts";
 
 describe("isOutboundTool", () => {
   it("flags tools that send, reply, post, publish, invite, share, or move money", () => {
@@ -80,6 +80,43 @@ describe("isOutboundTool", () => {
     ]) {
       expect(isOutboundTool(name), name).toBe(false);
     }
+  });
+});
+
+describe("isPaymentTool", () => {
+  it("flags the money-moving tools, in every spelling the gate sees", () => {
+    for (const name of [
+      "STRIPE_CREATE_PAYMENT_INTENT",
+      "STRIPE_CREATE_CHECKOUT_SESSION",
+      "STRIPE_CREATE_PAYMENT_LINK",
+      "STRIPE_CREATE_SUBSCRIPTION",
+      "STRIPE_CREATE_REFUND",
+      "STRIPE_CREATE_PAYOUT",
+      "PAYPAL_SEND_MONEY",
+      "SQUARE_CREATE_PAYMENT",
+      "RAZORPAY_CREATE_ORDER",
+      "create_payment",
+      "create_checkout_session",
+      "pay_invoice",
+      "place_order",
+      "purchase_item",
+      "subscribe",
+      "donate",
+      "mcp__composio__STRIPE_CREATE_PAYMENT_INTENT",
+      "mcp__stripe__create_payment_intent",
+    ]) expect(isPaymentTool(name), name).toBe(true);
+  });
+
+  it("leaves payment reads and unrelated tools alone", () => {
+    for (const name of [
+      "STRIPE_LIST_CUSTOMERS",
+      "STRIPE_GET_PAYMENT_INTENT",
+      "STRIPE_LIST_PAYMENTS",
+      "PAYPAL_GET_ORDER",
+      "GMAIL_SEND_EMAIL",
+      "SLACK_POST_MESSAGE",
+      "read_file",
+    ]) expect(isPaymentTool(name), name).toBe(false);
   });
 });
 

@@ -3,6 +3,7 @@ import { homedir } from "node:os";
 import { floorReading } from "../safety-floor.ts";
 import { standingGate } from "../standing.ts";
 import { classifyTool, isAlwaysAskTool } from "./classify.ts";
+import { isPaymentTool } from "../../shared/outbound.ts";
 import { touchesConfidential } from "./labels.ts";
 import { getSessionScope } from "./sessions.ts";
 import { getManifest } from "./store.ts";
@@ -63,6 +64,16 @@ function evaluate(input: GateInput): GovernanceDecision {
       verdict: "deny",
       rule: "governance.safety-floor",
       reason: `Blocked by the safety floor: ${floor}. This command is never approved automatically.`,
+      scope,
+    };
+  }
+  // A payment never completes on its own: it asks a person first, even when the scope manifest allows the class
+  // or names the tool, and no standing tier can earn it unsupervised.
+  if (isPaymentTool(input.tool)) {
+    return {
+      verdict: "ask",
+      rule: "governance.payment",
+      reason: `The tool "${input.tool}" moves money, so it never runs without a person: payments and purchases always ask first.`,
       scope,
     };
   }

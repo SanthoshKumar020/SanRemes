@@ -198,6 +198,35 @@ describe("the key and the opt-in", () => {
   });
 });
 
+describe("off the grid", () => {
+  it("stops analytics even when the local switch is on", async () => {
+    const fresh = await freshOptedInAnalytics();
+    expect(fresh.analyticsEnabled()).toBe(true);
+    fresh.noteServerOffTheGrid(true);
+    expect(fresh.analyticsEnabled()).toBe(false);
+    await fresh.initAnalytics();
+    fresh.track("onboarding_step");
+    expect(ph.loads).toBe(0);
+    expect(ph.calls).toEqual([]);
+  });
+
+  it("opts a running client out at once when the server says so", async () => {
+    const fresh = await freshOptedInAnalytics();
+    await fresh.initAnalytics();
+    expect(ph.calls).toContain("init");
+    fresh.noteServerOffTheGrid(true);
+    expect(ph.calls).toContain("opt_out_capturing");
+  });
+
+  it("hands the local switch back when the server switch turns off", async () => {
+    const fresh = await freshOptedInAnalytics();
+    fresh.noteServerOffTheGrid(true);
+    expect(fresh.analyticsEnabled()).toBe(false);
+    fresh.noteServerOffTheGrid(false);
+    expect(fresh.analyticsEnabled()).toBe(true);
+  });
+});
+
 describe("initAnalytics while opted out", () => {
   it("returns before loading the client or touching the install marker", async () => {
     store.set("sanremes-analytics-opt-out", "1");

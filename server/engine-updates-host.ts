@@ -88,6 +88,8 @@ export function engineUpdatesFor(deps: {
   /** Antigravity is in use on this server (antigravityInUse). */
   antigravityWanted?(): boolean;
   updated(): void;
+  /** Off the grid: no version check runs while this says so. */
+  offTheGrid?(): boolean;
 }): EngineUpdater {
   return createEngineUpdater({
     plans: enginePlans(deps.drivers, managedRuntimes(deps.configuredClis, () => deps.antigravityWanted?.() === true, deps.updated)),
@@ -95,5 +97,6 @@ export function engineUpdatesFor(deps: {
     turnRunning: deps.turnRunning,
     configuredClis: deps.configuredClis,
     updated: deps.updated,
+    offTheGrid: deps.offTheGrid,
   });
 }

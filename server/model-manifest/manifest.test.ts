@@ -72,6 +72,15 @@ describe("reading the current list", () => {
     expect(fetchMock).not.toHaveBeenCalled();
   });
 
+  it("never fetches while off the grid, even forced", async () => {
+    const fetchMock = vi.fn();
+    const { manifest: subject } = store({ fetch: fetchMock, offTheGrid: () => true });
+    expect(subject.fetchDisabled).toBe(true);
+    await subject.refresh({ force: true });
+    expect(fetchMock).not.toHaveBeenCalled();
+    expect(subject.current().engines.claude!.models[0]!.id).toBe("bundled-model");
+  });
+
   it("loads a newer disk cache", () => {
     const dir = dataDir();
     writeCache(dir, manifest("2026-11-05T00:00:00Z", ["cached-model"]));

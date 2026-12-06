@@ -13802,5 +13802,9 @@
   "governance.widen.change": "{name}: {from} → {to}",
   "governance.widen.confirm": "Save anyway",
   "governance.widen.title": "This loosens what {name} may do",
-  "settings.section.governanceAudit": "Governance audit"
+  "settings.section.governanceAudit": "Governance audit",
+  "settings.offTheGrid.title": "Off the grid",
+  "settings.offTheGrid.subtitle": "Stop every network call that is not your own model call: usage analytics, engine updates, announcements and the model list. Your bots keep working with the models you already use.",
+  "settings.offTheGrid.aria": "Go off the grid",
+  "settings.simple.offTheGrid": "Stop every network call that is not your own model call."
 }

@@ -6,6 +6,7 @@ import { dirname, join } from "node:path";
 
 import { writeFileAtomic } from "../atomic.ts";
 import { DATA_DIR } from "../config.ts";
+import { offTheGridFromDisk } from "../off-the-grid.ts";
 import type { ModelCatalog } from "../contracts.ts";
 import { parseVersionTriple, versionAtLeast, type VersionTriple } from "../drivers/acp/version-probe.ts";
 import { BUNDLED_MODEL_MANIFEST, bundledEngineCatalog, engineCatalogFrom } from "./bundled.ts";
@@ -35,6 +36,8 @@ export interface ModelManifestOptions {
   timeoutMs?: number;
   maxBytes?: number;
   log?: (message: string) => void;
+  /** Off the grid: no download runs while this says so. */
+  offTheGrid?: () => boolean;
 }
 
 function updatedAtMs(manifest: ModelManifestData): number {
@@ -68,7 +71,7 @@ export class ModelManifestStore {
   }
 
   get fetchDisabled(): boolean {
-    return (this.options.env ?? process.env)[MANIFEST_DISABLE_ENV] === "1";
+    return (this.options.env ?? process.env)[MANIFEST_DISABLE_ENV] === "1" || this.options.offTheGrid?.() === true;
   }
 
   /** The newest usable manifest. Reads the disk cache once and never waits on the network. */
@@ -223,7 +226,7 @@ function message(error: unknown): string {
 let store: ModelManifestStore | undefined;
 
 export function modelManifest(): ModelManifestStore {
-  return store ??= new ModelManifestStore({ dataDir: DATA_DIR });
+  return store ??= new ModelManifestStore({ dataDir: DATA_DIR, offTheGrid: () => offTheGridFromDisk() });
 }
 
 let backgroundTimer: ReturnType<typeof setInterval> | undefined;

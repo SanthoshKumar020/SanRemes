@@ -101,6 +101,30 @@ describe("waking from a sleep", () => {
       await removeTempDir(scratch);
     }
   });
+  it("runs no check at all while off the grid, scheduled or manual", async () => {
+    vi.useFakeTimers();
+    const start = Date.UTC(2026, 10, 7, 9);
+    vi.setSystemTime(start);
+    const scratch = mkdtempSync(join(tmpdir(), "sanremes-engine-updates-"));
+    let passes = 0;
+    const updater = createEngineUpdater({
+      plans: [], baseDir: scratch, statePath: join(scratch, "state.json"), turnRunning: () => false,
+      steps: { ...noSteps(), sweep: async () => { passes += 1; } },
+      offTheGrid: () => true,
+    });
+    const timer = updater.start();
+    try {
+      await vi.advanceTimersByTimeAsync(ENGINE_UPDATE_START_DELAY_MS + 60_000);
+      await updater.check();
+      expect(passes).toBe(0);
+      await vi.advanceTimersByTimeAsync(ENGINE_UPDATE_EVERY_MS + 60_000);
+      expect(passes).toBe(0);
+    } finally {
+      timer.stop();
+      vi.useRealTimers();
+      await removeTempDir(scratch);
+    }
+  });
 });
 
 describe.skipIf(process.platform === "win32")("updating the app's engine copies", () => {

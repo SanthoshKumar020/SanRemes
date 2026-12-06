@@ -188,8 +188,10 @@ export function attachUpdaterWindow(mainWindow) {
   win = mainWindow;
 }
 
-/** `signals` (quietSignals): what tells a quiet moment; without them a downloaded update installs only on Restart or quit. */
-export function startUpdater(signals = null) {
+/** `signals` (quietSignals): what tells a quiet moment; without them a downloaded update installs only on Restart or quit.
+ * `offTheGrid`: while it says so, no automatic update check runs and nothing is downloaded. A check the person starts
+ * from Settings still runs: that one is their call, not the app phoning home. */
+export function startUpdater(signals = null, { offTheGrid = () => false } = {}) {
   if (!app.isPackaged) {
     updaterCoordinator = null;
     setState({ status: "idle" });
@@ -228,6 +230,6 @@ export function startUpdater(signals = null) {
     setState({});
   }
 
-  setTimeout(() => void updaterCoordinator?.check(), 15_000).unref?.();
-  setInterval(() => void updaterCoordinator?.check(), 60 * 60 * 1000).unref?.();
+  setTimeout(() => { if (!offTheGrid()) void updaterCoordinator?.check(); }, 15_000).unref?.();
+  setInterval(() => { if (!offTheGrid()) void updaterCoordinator?.check(); }, 60 * 60 * 1000).unref?.();
 }

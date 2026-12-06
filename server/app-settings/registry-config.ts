@@ -73,6 +73,10 @@ export function configEntries(deps: Pick<RegistryDeps, "cfg" | "saveConfig" | "b
       patch: ({ enabled }) => ({ langfuse: { enabled } }),
       says: ({ enabled }) => (enabled ? "Turn on Langfuse latency traces: masked turn traces (latency, model, token counts) go to Langfuse Cloud; traces never hold message text" : "Turn off Langfuse latency traces"),
     }),
+    feature("general.offTheGrid", "Off the grid", "Stop every network call that is not your own model call: usage analytics, engine updates, announcements and the model list.", "analytics",
+      ["off the grid", "offline", "no telemetry", "airplane", "privacy"], "offTheGrid", false,
+      "Stop every network call that is not your own model call: usage analytics, engine updates, announcements and the model list",
+      "Let the app check for updates, announcements and analytics again"),
     section({
       id: "profile.name", label: "Your name", help: "What bots call you.", where: "about-you", synonyms: ["my name", "name", "profile", "about me"],
       value: z.string().trim().max(200), allowed: "your name, or empty to clear", current: () => cfg().profile?.name ?? "", patch: (name) => ({ profile: { name } }),

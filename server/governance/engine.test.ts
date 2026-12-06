@@ -167,6 +167,18 @@ describe("evaluateGate", () => {
     expect(decision.verdict).toBe("ask");
   });
 
+  it("asks on a payment even when the manifest allows the class and names the tool", () => {
+    const allowed = manifest({
+      classes: { ...defaultManifest("bot-1").classes, other: "allow", send: "allow" },
+      tools: { STRIPE_CREATE_PAYMENT_INTENT: "allow" },
+    });
+    for (const tool of ["STRIPE_CREATE_PAYMENT_INTENT", "STRIPE_CREATE_CHECKOUT_SESSION", "pay_invoice", "mcp__composio__STRIPE_CREATE_REFUND"]) {
+      const decision = evaluateGate({ botId: "bot-1", tool, manifest: allowed });
+      expect(decision.verdict, tool).toBe("ask");
+      expect(decision.rule, tool).toBe("governance.payment");
+    }
+  });
+
   it("denies when the gate itself throws", () => {
     const decision = evaluateGate({ botId: "bot-1", tool: "write_file", manifest: manifest(), args: throwingArgs() });
     expect(decision.verdict).toBe("deny");

@@ -28,6 +28,7 @@ import { ServerUpdateRow } from "../../ServerUpdateRow";
 import { TalkShortcutRow } from "../../TalkShortcutRow";
 import { DictationShortcutRow } from "../../DictationShortcutRow";
 import { AnalyticsRow } from "../../AnalyticsRow";
+import { OffTheGridRow } from "../../OffTheGridRow";
 import { LangfuseRow } from "../../LangfuseRow";
 import { OpenAtLoginRow } from "../../OpenAtLoginRow";
 import { DeviceNotificationsRow, NotificationFeedRow, NotificationSoundsRow } from "../../NotificationSettingsRows";
@@ -83,7 +84,7 @@ export function GeneralSection() {
       <SettingsRows>{window.ogb?.openAtLogin ? <OpenAtLoginRow simple /> : <InertRow title={t("settings.openAtLogin.title")} control={<Switch checked={false} tabIndex={-1} aria-label={t("settings.openAtLogin.title")} />} />}</SettingsRows>
     </SettingsGroup></PowerSection>}
     <PowerSection anchor="privacy"><SettingsGroup label={t("settings.general.privacy")} block="privacy">
-      <SettingsRows><AnalyticsRow simple /><LangfuseRow simple /></SettingsRows>
+      <SettingsRows><AnalyticsRow simple /><LangfuseRow simple /><OffTheGridRow simple /></SettingsRows>
     </SettingsGroup></PowerSection>
     <AccountPage />
   </>;

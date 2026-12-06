@@ -22,7 +22,19 @@ let pending: Array<(ph: PostHog) => void> = [];
 // Outranks storage, so a rejected write cannot lose an opt-out.
 let choice: boolean | undefined;
 
+// The server's off-the-grid switch: when it is on, no analytics runs on this page, whatever the local switch says.
+// The server tells the page through its config frames (store.tsx); until one arrives the local switch decides.
+let serverOffTheGrid = false;
+
+/** The server's off-the-grid switch, as its latest config frame has it. Turning it on opts an already-running
+ * client out at once; turning it off leaves the local switch in charge. */
+export function noteServerOffTheGrid(on: boolean) {
+  serverOffTheGrid = on;
+  if (on && client) client.opt_out_capturing();
+}
+
 export function analyticsEnabled(): boolean {
+  if (serverOffTheGrid) return false;
   if (choice !== undefined) return choice;
   const desktop = desktopSwitch()?.enabled();
   if (typeof desktop === "boolean") return desktop;

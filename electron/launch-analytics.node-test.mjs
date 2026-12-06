@@ -1,6 +1,9 @@
 import assert from "node:assert/strict";
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import test from "node:test";
-import { createLaunchAnalytics, launchAnalyticsAllowed } from "./launch-analytics.mjs";
+import { createLaunchAnalytics, launchAnalyticsAllowed, offTheGridFromConfig } from "./launch-analytics.mjs";
 
 const ON = { packaged: true, env: {} };
 
@@ -75,6 +78,33 @@ test("nothing is sent without a key, even when the switch is on", () => {
   analytics.stage("started");
   analytics.stage("server_failed");
   assert.equal(sent.length, 0);
+});
+
+test("nothing is sent while off the grid, even with the switch on and a key", () => {
+  assert.equal(launchAnalyticsAllowed({ ...ON, choice: true, offTheGrid: true }), false);
+  const sent = [];
+  const analytics = createLaunchAnalytics({
+    fetch: async (url, init) => { sent.push(init); return { ok: true }; },
+    choice: () => true, lastVersion: null, version: "0.1.170", platform: "darwin", packaged: true, env: {}, token: "phc_test_launch_key",
+    offTheGrid: () => true,
+  });
+  analytics.stage("started");
+  analytics.stage("server_failed");
+  assert.equal(sent.length, 0);
+});
+
+test("offTheGridFromConfig reads the server switch from its config file, and never throws", () => {
+  const dir = mkdtempSync(join(tmpdir(), "sanremes-launch-off-the-grid-"));
+  try {
+    assert.equal(offTheGridFromConfig(dir), false);
+    assert.equal(offTheGridFromConfig(null), false);
+    writeFileSync(join(dir, "config.json"), JSON.stringify({ features: { offTheGrid: true } }));
+    assert.equal(offTheGridFromConfig(dir), true);
+    writeFileSync(join(dir, "config.json"), "{not json");
+    assert.equal(offTheGridFromConfig(dir), false);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
 });
 
 test("a send that throws or rejects never reaches the launch", async () => {

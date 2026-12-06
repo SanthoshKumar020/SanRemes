@@ -1,4 +1,4 @@
-import { isOutboundTool, isReadOnlyTool } from "../../shared/outbound.ts";
+import { isOutboundTool, isPaymentTool, isReadOnlyTool } from "../../shared/outbound.ts";
 import { isReadOnlyAgentTool } from "../agent-tool-policy.ts";
 import type { GovernanceToolClass } from "./types.ts";
 
@@ -130,6 +130,9 @@ export function classifyTool(tool: string): GovernanceToolClass | null {
   if (FILE_DELETE_TOOLS.has(bare)) return "file-delete";
   if (COMPUTER_USE_TOOLS.has(bare) || bare.startsWith("computer_") || bare.startsWith("browser_")) return "computer-use";
   if (CREDENTIAL_TOOLS.has(bare)) return "other";
+  // A payment step is not a send: it classifies as other so no send allowance ever covers it, and the gate asks
+  // on it before it reads the manifest.
+  if (isPaymentTool(tool)) return "other";
   if (isOutboundTool(tool) || AGENTS_SEND_TOOLS.has(bare)) return "send";
   if (NETWORK_TOOLS.has(bare)) return "network";
   if (READ_TOOLS.has(bare) || AGENTS_READ_TOOLS.has(bare) || isReadOnlyAgentTool(bare) || isReadOnlyTool(tool)) return "read";

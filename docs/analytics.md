@@ -36,6 +36,44 @@ each browser you use) keeps its own switch in that page's storage. With the swit
 that the app's window shows, My Cloud's included, starts with it off too once that server runs this version; turning it
 on there lasts until that page reloads. In a browser, switch it off on each server's page.
 
+## Off the grid
+
+**Settings → General → Privacy → Off the grid** (or `SANREMES_OFF_THE_GRID=1`) stops every network call on this page
+that is not your own model call: the usage analytics above, the desktop app's launch events, the app's own update
+checks, engine update checks, the announcements and release-notes downloads, and the model-list download. It is off
+until you turn it on. Your bots keep working with the models you already use: their model calls, and anything you ask
+a bot to fetch, are untouched. A check you start yourself — Check for updates in Settings — still runs; the model list,
+announcements and release notes simply keep their bundled copies while the switch is on.
+
+## Everything else the app sends
+
+Besides the analytics above, the app sends only what its job needs. None of it is telemetry, and none of it carries
+your conversations except where the job is the conversation itself.
+
+- **Your model calls.** Every turn sends that conversation — your messages, the bot's replies, attached files and the
+  tools it ran — to the model provider that bot runs on, so the model can answer. The providers are the ones in the
+  Key provider list above; which one depends on the bot, and the call goes nowhere else. The decision model (Settings →
+  AI → Decision and extraction) likewise receives conversation text when it routes a room or sorts the inbox. Image
+  generation sends the image prompt to the provider you chose. Nothing here is stored by SanRemes itself: the provider
+  keeps what its own terms say it keeps.
+- **Engine updates.** Once a day, and two minutes after the server starts, the server asks npm for the newest version
+  of each engine it installed itself, and downloads the new copy from npm or the engine's own release when one is
+  newer. An engine the app did not install is never touched. The request names the package and its version, nothing
+  of yours.
+- **The model list.** About hourly, the server downloads the model manifest from
+  `raw.githubusercontent.com/SanthoshKumar020/SanRemes/main/server/model-manifest/model-manifest.json`: a plain
+  anonymous GET, no cookie, no id, no version. A bundled copy ships with the release and is used when the download
+  fails or has never run.
+- **Announcements and release notes.** About hourly, when a page asks, the server downloads the announcements file
+  and the release notes from the same GitHub repository, the same way: a plain anonymous GET, no cookie, no id, no
+  version. The bundled copies ship with the release and are used when the download fails.
+- **App updates.** The packaged desktop app checks GitHub for a newer SanRemes release fifteen seconds after it
+  starts and then hourly, and downloads it only when you say so. A self-hosted server's Check for updates asks
+  `api.github.com` for the newest release and reads the promoted version from the repository's stable channel file;
+  it never replaces itself.
+- **Langfuse latency traces.** Only when you turn them on in Settings → General → Privacy: masked turn traces
+  (latency, model, token counts) to Langfuse Cloud. Traces never hold message text.
+
 ## Never sent
 
 - API keys, tokens or passwords, or anything derived from them: no length, prefix, hash or last characters.

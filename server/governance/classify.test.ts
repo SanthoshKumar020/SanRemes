@@ -71,6 +71,23 @@ describe("classifyTool", () => {
     }
   });
 
+  it("classifies payment tools as other, so no send allowance ever covers them", () => {
+    for (const tool of [
+      "STRIPE_CREATE_PAYMENT_INTENT",
+      "STRIPE_CREATE_CHECKOUT_SESSION",
+      "PAYPAL_SEND_MONEY",
+      "create_payment",
+      "pay_invoice",
+      "place_order",
+      "mcp__composio__STRIPE_CREATE_PAYMENT_INTENT",
+      "mcp__stripe__create_payment_intent",
+    ]) {
+      expect(classifyTool(tool), tool).toBe("other");
+    }
+    expect(classifyTool("STRIPE_LIST_CUSTOMERS")).toBe("read");
+    expect(classifyTool("STRIPE_GET_PAYMENT_INTENT")).toBe("read");
+  });
+
   it("keeps the catch-all for any other mcp__ server's tool", () => {
     expect(classifyTool("mcp__agents__frobnicate")).toBe("other");
     expect(classifyTool("mcp__thirdparty__frobnicate")).toBe("other");

@@ -5,6 +5,7 @@ import { join } from "node:path";
 import bundledFeedJson from "../../announcements/announcements.json" with { type: "json" };
 import { ANNOUNCEMENTS_URL, liveCards, parseAnnouncementFeed, type AnnouncementCard, type AnnouncementFeed } from "../../shared/announcements.ts";
 import { DATA_DIR } from "../config.ts";
+import { offTheGridFromDisk } from "../off-the-grid.ts";
 import {
   ANNOUNCEMENTS_DISABLE_ENV, REMOTE_FILE_FETCH_TIMEOUT_MS, REMOTE_FILE_FIRST_WAIT_MS, REMOTE_FILE_RETRY_MS, REMOTE_FILE_TTL_MS, RemoteJsonFile,
   type RemoteFileOptions,
@@ -61,5 +62,5 @@ export class AnnouncementStore extends RemoteJsonFile<AnnouncementFeed> {
 let store: AnnouncementStore | undefined;
 
 export function announcementStore(): AnnouncementStore {
-  return store ??= new AnnouncementStore({ dataDir: DATA_DIR });
+  return store ??= new AnnouncementStore({ dataDir: DATA_DIR, offTheGrid: () => offTheGridFromDisk() });
 }

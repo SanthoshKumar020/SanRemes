@@ -20,10 +20,10 @@ const feed = (updatedAt: string, cards: unknown[]): AnnouncementFeed => ({ versi
 const bundled = feed("2026-11-01T00:00:00Z", []);
 const answer = (body: unknown, init: ResponseInit = { status: 200 }) => new Response(typeof body === "string" ? body : JSON.stringify(body), init);
 
-function subject(options: { fetch?: typeof fetch; dir?: string; env?: NodeJS.ProcessEnv; bundled?: AnnouncementFeed } = {}) {
+function subject(options: { fetch?: typeof fetch; dir?: string; env?: NodeJS.ProcessEnv; bundled?: AnnouncementFeed; offTheGrid?: () => boolean } = {}) {
   let time = NOW;
   const log = vi.fn();
-  const store = new AnnouncementStore({ dataDir: options.dir ?? dataDir(), bundled: options.bundled ?? bundled, now: () => time, log, env: options.env ?? {}, fetch: options.fetch });
+  const store = new AnnouncementStore({ dataDir: options.dir ?? dataDir(), bundled: options.bundled ?? bundled, now: () => time, log, env: options.env ?? {}, fetch: options.fetch, offTheGrid: options.offTheGrid });
   return { store, log, advance: (ms: number) => { time += ms; } };
 }
 
@@ -39,6 +39,15 @@ it("bundles the repository's file, and never fetches while switched off", async 
 
 it("tests never reach the network: the suite switches it off for every server it starts", () => {
   expect(process.env[ANNOUNCEMENTS_DISABLE_ENV]).toBe("1");
+});
+
+it("never fetches while off the grid, even forced", async () => {
+  const fetchMock = vi.fn();
+  const { store } = subject({ fetch: fetchMock, offTheGrid: () => true, bundled: feed("2026-11-01T00:00:00Z", [card("bundled-card")]) });
+  expect(await store.cardsForPage()).toEqual([]);
+  await store.refresh({ force: true });
+  expect(fetchMock).not.toHaveBeenCalled();
+  expect(store.disabled).toBe(true);
 });
 
 describe("downloading the file", () => {

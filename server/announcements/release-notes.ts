@@ -5,6 +5,7 @@ import { join } from "node:path";
 import bundledReleasesJson from "../../announcements/releases.json" with { type: "json" };
 import { parseReleaseFeed, RELEASES_URL, type ReleaseEntry, type ReleaseFeed } from "../../shared/release-notes.ts";
 import { DATA_DIR } from "../config.ts";
+import { offTheGridFromDisk } from "../off-the-grid.ts";
 import { RemoteJsonFile, type RemoteFileOptions } from "./remote-file.ts";
 
 /** Twenty releases' notes come to about 60 KB. */
@@ -47,5 +48,5 @@ export class ReleaseNotesStore extends RemoteJsonFile<ReleaseFeed> {
 let store: ReleaseNotesStore | undefined;
 
 export function releaseNotesStore(): ReleaseNotesStore {
-  return store ??= new ReleaseNotesStore({ dataDir: DATA_DIR });
+  return store ??= new ReleaseNotesStore({ dataDir: DATA_DIR, offTheGrid: () => offTheGridFromDisk() });
 }

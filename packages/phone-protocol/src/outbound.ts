@@ -104,6 +104,21 @@ export function isOutboundTool(name: string): boolean {
   return tokens.some((token) => CREATE_VERBS.has(token)) && tokens.some((token) => SENT_NOUNS.has(token));
 }
 
+/** Action words that move money: a charge, a payout, a purchase, a subscription, an order. A read stays a read. */
+const MONEY_VERBS = new Set([
+  "REFUND", "CHARGE", "PAY", "PAYMENT", "PAYOUT", "TRANSFER", "BUY", "PURCHASE",
+  "SUBSCRIBE", "SUBSCRIPTION", "CHECKOUT", "ORDER", "MONEY", "DONATE", "WITHDRAW", "DEPOSIT",
+]);
+
+/** Does this tool move money? A payment step never completes without a person asking first, whatever the scope
+ * manifest allows: the governance gate asks on it before it reads the manifest. */
+export function isPaymentTool(name: string): boolean {
+  const tokens = actionTokens(name);
+  if (tokens.length === 0) return false;
+  if (isReadOnlyTool(name)) return false;
+  return tokens.some((token) => MONEY_VERBS.has(token));
+}
+
 /** The stored shape, or null when the value is not one. Fields other than `policy` are dropped. */
 export function normalizeOutboundPolicy(value: unknown): OutboundPolicy | null {
   if (!value || typeof value !== "object" || Array.isArray(value)) return null;
