@@ -227,13 +227,13 @@ export function rankRecallPassages(passages: readonly RecallPassage[], query: st
   return scored.map((entry) => entry.passage);
 }
 
-export function buildRecall(input: RecallInput, opts: { tokenBudget?: number; summaryText?: string } = {}): RecallResult | null {
+export function buildRecall(input: RecallInput, opts: { tokenBudget?: number; summaryText?: string; extraPassages?: readonly RecallPassage[] } = {}): RecallResult | null {
   const query = recallQuery(input.message);
   if (!query) return null;
   const memoryIds = input.memoryIds?.length ? input.memoryIds : [input.botId];
   const topics = memoryIds.flatMap((id) => topicPassages(id, query));
   const notes = selectMemoryPassages(memoryIds.flatMap((id) => memoryPassages(id, query)), topics);
-  const ranked = rankRecallPassages([...notes, ...conversationPassages(input, query)], query).slice(0, RECALL_MAX_PASSAGES);
+  const ranked = rankRecallPassages([...notes, ...conversationPassages(input, query), ...(opts.extraPassages ?? [])], query).slice(0, RECALL_MAX_PASSAGES);
   const reserved = opts.summaryText ? estimateTokens(opts.summaryText) : 0;
   const budget = Math.max(0, (opts.tokenBudget ?? DEFAULT_RECALL_TOKEN_BUDGET) - reserved);
   return renderRecall(ranked, { maxTokens: budget });
