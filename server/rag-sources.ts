@@ -1,6 +1,7 @@
 import { join } from "node:path";
 
 import { DATA_DIR } from "./config.ts";
+import { readDocumentDocuments } from "./rag-documents.ts";
 import { loadBundledSkills, loadUserSkills, mergeSkills } from "./skill-library.ts";
 import { listNotes, listSkills, loadNotesDoc, noteExpired } from "./memory-notes.ts";
 import { withoutExpired, withoutSuperseded } from "./memory-entries.ts";
@@ -13,7 +14,7 @@ import { memoryDate, memoryFilesOnDisk, readMemoryFile, readMemoryTopic, workspa
  * notes stay out too: another conversation's notes reach a turn only through
  * session_search, never automatically. */
 
-export type RagSourceKind = "memory" | "note" | "skill" | "journal";
+export type RagSourceKind = "memory" | "note" | "skill" | "journal" | "document";
 
 export interface RagDocument {
   source: string;
@@ -34,6 +35,7 @@ export interface RagSourceReaders {
   notes?: (botId: string) => RagDocument[];
   skills?: (botId: string) => RagDocument[];
   journals?: (botId: string) => RagDocument[];
+  documents?: (botId: string) => RagDocument[];
 }
 
 function truncate(text: string, max: number): string {
@@ -122,14 +124,15 @@ export const defaultRagReaders: RagSourceReaders = {
   notes: (botId: string) => readNotesDocuments(botId),
   skills: () => readSkillDocuments(),
   journals: (botId: string) => readJournalDocuments(botId),
+  documents: () => readDocumentDocuments(),
 };
 
 /** Every retrievable document for one bot, in source order: memory files,
- * structured notes and learned skills, skills library, then run journals.
- * Each reader is replaceable so tests can feed documents without touching disk. */
+ * structured notes and learned skills, skills library, run journals, then
+ * parsed documents. Each reader is replaceable so tests can feed documents without touching disk. */
 export function collectRagDocuments(botId: string, readers: RagSourceReaders = defaultRagReaders): RagDocument[] {
   const docs: RagDocument[] = [];
-  for (const read of [readers.memoryFiles, readers.notes, readers.skills, readers.journals]) {
+  for (const read of [readers.memoryFiles, readers.notes, readers.skills, readers.journals, readers.documents]) {
     if (!read) continue;
     try {
       docs.push(...read(botId));

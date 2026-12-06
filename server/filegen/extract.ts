@@ -1,19 +1,30 @@
 // Reading a document back: the text inside a .pdf, .docx or .pptx file, so a
 // bot can work with a file the person already has, not only generate a new
 // one. The format work lives here, in code; the skill prose only says when
-// to call it. PDF goes through unpdf (Mozilla's PDF.js, pure JavaScript),
-// Word through mammoth, PowerPoint through the ZIP reader below — a .pptx
+// to call it. PDF goes through LiteParse when enhanced parsing is on and
+// falls back to unpdf (Mozilla's PDF.js, pure JavaScript), Word through
+// mammoth, PowerPoint through the ZIP reader below — a .pptx
 // is a ZIP of XML, and its slides hold their text in <a:t> runs. A .xlsx is
 // read the same way the excel skill already reads one: DuckDB read_xlsx.
 import { existsSync, statSync } from "node:fs";
-import { isAbsolute, join, resolve } from "node:path";
+import { basename, isAbsolute, join, resolve } from "node:path";
 import { inflateRawSync } from "node:zlib";
 
 import mammoth from "mammoth";
 import { extractText } from "unpdf";
 
+import { loadConfig } from "../config.ts";
+import { resolveLiteParseBackend, tryLiteParseDocument, type LiteParseBackend, type LiteParseOptions } from "../ocr/liteparse.ts";
+import { saveParsedDocument } from "../rag-documents.ts";
 import { isInside, resolveThroughLinks } from "../sentinel/paths.ts";
 import { fail, FilegenFailure } from "./types.ts";
+
+export interface DocumentExtractOptions {
+  liteparse?: boolean;
+  backend?: LiteParseBackend;
+  liteparseLoad?: LiteParseOptions["load"];
+  dataDir?: string;
+}
 
 export const EXTRACT_MAX_BYTES = 10_000_000;
 export const EXTRACT_MAX_CHARS = 200_000;
@@ -112,7 +123,7 @@ async function extractPptx(buffer: Buffer): Promise<ExtractedDocument> {
   return { kind: "pptx", text, pages: slides.length };
 }
 
-export async function extractDocumentText(buffer: Buffer, filename: string): Promise<ExtractedDocument> {
+export async function extractDocumentText(buffer: Buffer, filename: string, opts: DocumentExtractOptions = {}): Promise<ExtractedDocument> {
   const kind = extractKindFor(filename);
   if (!kind) {
     throw new FilegenFailure(
@@ -127,8 +138,17 @@ export async function extractDocumentText(buffer: Buffer, filename: string): Pro
   let result: ExtractedDocument;
   try {
     if (kind === "pdf") {
-      const parsed = await extractText(new Uint8Array(buffer), { mergePages: true });
-      result = { kind, text: parsed.text, pages: parsed.totalPages };
+      const lite = await tryLiteParseDocument(buffer, {
+        backend: resolveLiteParseBackend(opts, loadConfig()),
+        load: opts.liteparseLoad,
+      });
+      if (lite) {
+        result = { kind, text: lite.text, pages: lite.pages };
+        if (lite.text.trim()) saveParsedDocument(basename(filename), lite.text, { dataDir: opts.dataDir });
+      } else {
+        const parsed = await extractText(new Uint8Array(buffer), { mergePages: true });
+        result = { kind, text: parsed.text, pages: parsed.totalPages };
+      }
     } else if (kind === "docx") {
       result = { kind, text: (await mammoth.extractRawText({ buffer })).value, pages: null };
     } else {

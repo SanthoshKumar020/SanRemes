@@ -36,6 +36,7 @@ import { roomContextSettings } from "./room-context-settings.ts"; import { usage
 import { localVmConfigSchema } from "./local-vm-settings.ts";
 export * from "./local-vm-settings.ts";
 export * from "./vps-config.ts";
+export { documentParsingStatus, type DocumentParsingStatus } from "./ocr/liteparse.ts";
 
 const optionalText = z.string().optional();
 const LEGACY_BROWSER_PROFILE_ID = /^[A-Za-z0-9_-]{1,40}$/;
@@ -293,6 +294,12 @@ const appConfigSchema = z.object({
   defaultModelSelection: defaultModelSelectionSchema.optional(),
   automaticRecovery: automaticRecoverySchema.optional(),
   cacheKeepWarm: cacheKeepWarmSchema.optional(),
+  /** Enhanced document parsing (LiteParse): off unless true. `ocriaAcceptedAt`
+   * records when the person accepted the OCRia-nano-1 licence in Settings. */
+  documentParsing: z.object({
+    liteparse: z.boolean().optional(),
+    ocriaAcceptedAt: z.string().trim().max(40).optional(),
+  }).strict().optional(),
   newBotDefaults: newBotDefaultsSchema.optional(),
   newBots: newBotsConfigSchema.optional(),
   /** CLI launch preferences; never enables remote access implicitly. */
@@ -428,6 +435,7 @@ export interface AppConfig extends HelperConfig {
   /** Off by default; one backup attempt only before any work starts. */
   automaticRecovery?: { enabled: boolean; backup?: ModelSelection };
   cacheKeepWarm?: { enabled: boolean; windowMinutes?: number };
+  documentParsing?: { liteparse?: boolean; ocriaAcceptedAt?: string };
   /** UI creation template. Saving it never mutates a bot or grants access. */
   newBotDefaults?: NewBotDefaults;
   newBots?: { effort?: EffortLevel };
@@ -901,7 +909,7 @@ export function saveConfig(
   const keepImageModels = keepKeysOutOfImageModels(disk, checkedPatch.imageGen);
   const storedProfiles = storedBrowserProfilesSchema.safeParse(disk.browserProfiles);
   if (storedProfiles.success) disk.browserProfiles = storedProfiles.data;
-  for (const key of ["xai", "anthropic", "mistral", "cerebras", "gemini", "treg", "agentReach", "connectorHub", "postiz", "groq", "langfuse", "greenference", "modelgo", "meta", "deepseek", "openai", "openrouter", "openaiCompat", "composio", "box", "opencodeGo", "tts", "decider", "imageGen", "live", "profile", "rooms", "mcp", "threads", "context", "memory", "localVm", "features", "budgets", "billing", "decisions", "memoryJournal", "usage", "loopGuard", "onboarding", "browserEngine", "newBots", "safetyFloor"] as const) {
+  for (const key of ["xai", "anthropic", "mistral", "cerebras", "gemini", "treg", "agentReach", "connectorHub", "postiz", "groq", "langfuse", "greenference", "modelgo", "meta", "deepseek", "openai", "openrouter", "openaiCompat", "composio", "box", "opencodeGo", "tts", "decider", "imageGen", "live", "profile", "rooms", "mcp", "threads", "context", "memory", "localVm", "features", "budgets", "billing", "decisions", "memoryJournal", "usage", "loopGuard", "onboarding", "browserEngine", "newBots", "safetyFloor", "documentParsing"] as const) {
     const section = checkedPatch[key];
     if (!section) continue;
     const current = jsonObjectSchema.safeParse(disk[key]);

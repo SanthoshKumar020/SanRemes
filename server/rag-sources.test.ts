@@ -36,6 +36,16 @@ describe("collectRagDocuments with override readers", () => {
     expect(docs).toHaveLength(1);
     expect(docs[0]!.kind).toBe("note");
   });
+
+  it("collects parsed documents after the other sources", () => {
+    const docs = collectRagDocuments("bot", {
+      memoryFiles: () => [doc("MEMORY.md", "Memory.")],
+      documents: () => [doc("document/offer-ctc.md", "Basic Pay 1,80,000.", "document")],
+    });
+    expect(docs).toHaveLength(2);
+    expect(docs[1]!.kind).toBe("document");
+    expect(docs[1]!.text).toContain("Basic Pay");
+  });
 });
 
 describe("collectRagDocuments from disk", () => {

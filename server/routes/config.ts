@@ -16,6 +16,7 @@ import {
   browserProfileReplacementConflict,
   builtInBrowserEnabled,
   changedInstanceIds,
+  documentParsingStatus,
   engineLaunches,
   loadConfig,
   localVmMode,
@@ -49,6 +50,10 @@ import type { ServerErrorBody } from "../../shared/server-text.ts";
 import type { Postiz } from "../postiz/service.ts";
 import { patchMayChangeEngineStatus } from "./config-engine-effect.ts";
 import { PASS, type RouteHandler } from "./table.ts";
+import { pullOcriaModels, removeOcriaModels } from "../ocr/liteparse.ts";
+
+/** One OCRia-nano-1 download at a time: the pull takes tens of seconds. */
+let documentParsingPullBusy = false;
 
 export interface BusyFlag {
   get(): boolean;
@@ -136,6 +141,38 @@ export function createConfigRoutes(deps: ConfigRouteDeps): RouteHandler {
     // API keys are never echoed back: booleans only.
     if (method === "GET" && path === "/api/config") {
       return json(res, 200, configForAccess(configStatus(), auth));
+    }
+    if (method === "GET" && path === "/api/document-parsing") {
+      return json(res, 200, documentParsingStatus(cfg));
+    }
+    if (method === "POST" && path === "/api/document-parsing/models/pull") {
+      const body = await readBody(req).catch(() => null) as { accepted?: unknown } | null;
+      if (body?.accepted !== true) {
+        return json(res, 400, { error: "Accept the OCRia-nano-1 licence to download the models." });
+      }
+      if (documentParsingPullBusy) return json(res, 409, { error: "The OCRia-nano-1 download is already running." });
+      documentParsingPullBusy = true;
+      try {
+        await pullOcriaModels();
+        const acceptedAt = new Date().toISOString();
+        saveConfig({ documentParsing: { ...cfg.documentParsing, ocriaAcceptedAt: acceptedAt } });
+        cfg.documentParsing = { ...cfg.documentParsing, ocriaAcceptedAt: acceptedAt };
+        broadcast({ kind: "config", ...configStatus() });
+        return json(res, 200, documentParsingStatus(cfg));
+      } catch (error) {
+        return json(res, 502, { error: error instanceof Error ? error.message : "The OCRia-nano-1 download failed." });
+      } finally {
+        documentParsingPullBusy = false;
+      }
+    }
+    if (method === "POST" && path === "/api/document-parsing/models/remove") {
+      try {
+        await removeOcriaModels();
+      } catch {
+        return json(res, 502, { error: "The OCRia-nano-1 models could not be removed." });
+      }
+      broadcast({ kind: "config", ...configStatus() });
+      return json(res, 200, documentParsingStatus(cfg));
     }
     if ((method === "PUT" || method === "PATCH") && path === "/api/config") {
       const body = await readBody(req);

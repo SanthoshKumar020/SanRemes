@@ -15,6 +15,7 @@ export const RAG_RECENCY_FLOOR = 0.5;
 export const RAG_IMPORTANCE: Record<RagSourceKind, number> = {
   note: 1.15,
   skill: 1.1,
+  document: 1.05,
   memory: 1.0,
   journal: 0.9,
 };

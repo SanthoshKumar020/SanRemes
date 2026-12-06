@@ -14,6 +14,7 @@ lexical ranking, and context assembly inside the recall token budget.
 | Structured notes + learned skills (`memory/notes.json`) | Existed (`server/memory-notes.ts`) |
 | Skills library (bundled + user `skills/`) | Existed (`server/skill-library.ts`) |
 | Run journals (`<data>/run-journals/*.json`) | Existed (`server/run-journals.ts`, `docs/run-journals.md`) |
+| Parsed documents (`<data>/documents/*.md`) | New: Markdown a LiteParse parse produced, saved by the three extractors while enhanced parsing is on (`server/rag-documents.ts`, `docs/document-parsing.md`) |
 | Memory journal, the append-only `.ndjson` record | Existed (`server/memory-journal.ts`) — the episodic substrate; RAG reads the stores above, it does not duplicate the journal |
 | Automatic recall: FTS5 keyword search over memory + conversations, rendered with numbered citations inside a token budget | Existed (`server/recall.ts`, `server/message-db.ts`) — FTS5 already orders by its own `bm25()` |
 | **Adaptive chunking** | New: `server/rag-chunk.ts` |
@@ -49,16 +50,17 @@ Constants: target 900 chars, hard cap 1,800 chars per chunk
   scores zero no matter how new it is.
 - **Recency**: 1.0 for a fresh or undated chunk, decaying toward a 0.5 floor
   with a 30-day half-life. Undated chunks (skills) are never penalized.
-- **Importance** by source kind: structured note 1.15, skill 1.1, memory
-  1.0, run journal 0.9. A stated fact outranks a procedure, which outranks a
-  past run's record.
+- **Importance** by source kind: structured note 1.15, skill 1.1, parsed
+  document 1.05, memory 1.0, run journal 0.9. A stated fact outranks a
+  procedure, which outranks a parsed document, which outranks a memory
+  note, which outranks a past run's record.
 - Identical chunks dedupe, keeping the first.
 
 ## Sources (`server/rag-sources.ts`)
 
 `collectRagDocuments(botId)` gathers, in order: memory files, structured
-notes and learned skills, skills library, run journals. Caps: 200 documents,
-8,000 chars each, 20 most recent journals.
+notes and learned skills, skills library, run journals, parsed documents.
+Caps: 200 documents, 8,000 chars each, 20 most recent journals.
 
 Deliberately excluded, for the same reasons recall excludes them:
 

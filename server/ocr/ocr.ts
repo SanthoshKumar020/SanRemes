@@ -2,6 +2,7 @@ import { existsSync } from "node:fs";
 import { join } from "node:path";
 
 import { DATA_DIR } from "../config.ts";
+import type { LiteParseBackend, LiteParseOptions } from "./liteparse.ts";
 
 export const OCR_LANG = "eng";
 export const OCR_LANG_FILE = "eng.traineddata.gz";
@@ -65,6 +66,11 @@ export interface OcrOptions {
   engine?: () => Promise<OcrEngine>;
   langPath?: string | null;
   timeoutMs?: number;
+  /** Enhanced parsing (LiteParse) for PDFs and images; absent follows the saved setting. */
+  liteparse?: boolean;
+  backend?: LiteParseBackend;
+  liteparseLoad?: LiteParseOptions["load"];
+  dataDir?: string;
 }
 
 function withTimeout<T>(promise: Promise<T>, ms: number): Promise<T> {

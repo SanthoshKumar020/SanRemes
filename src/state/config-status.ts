@@ -92,6 +92,10 @@ export interface ConfigStatus {
   automaticRecovery?: { enabled: boolean; backup?: ModelSelection };
   /** Prompt-cache keep-warm for idle Claude threads. Absent from older servers. */
   cacheKeepWarm?: { enabled: boolean; windowMinutes: number };
+  /** Enhanced document parsing (LiteParse): whether the switch is on, whether
+   * the OCRia-nano-1 licence was accepted, and whether its weights are on
+   * this machine. Absent from older servers. */
+  documentParsing?: { enabled: boolean; ocriaAccepted: boolean; ocriaInstalled: boolean; ocriaVersion?: string; ocriaSizeBytes?: number };
   localVm: { mode: "shared" | "per-bot" | "pool"; maxInstances: number; idleTimeoutMinutes?: number; preserveInstalledApps?: boolean };
   /** `providerKeys`: names of the keys saved for OpenCode's other
    * providers, never the keys. */

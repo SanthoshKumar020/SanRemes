@@ -81,6 +81,14 @@ describe("configuration boundaries", () => {
     expect(reloaded({ profile })).toEqual([]);
     expect(() => parseConfigPatch({ profile: { aboutMe: "x".repeat(24_001) } })).toThrow();
   });
+  it("accepts the document-parsing switch and the OCRia licence acceptance, and refuses anything else", () => {
+    const documentParsing = { liteparse: true, ocriaAcceptedAt: "2026-12-06T00:00:00.000Z" };
+    expect(parseConfigPatch({ documentParsing })).toEqual({ documentParsing });
+    expect(parseStoredConfig({ documentParsing })).toEqual({ documentParsing });
+    expect(parseConfigPatch({ documentParsing: { liteparse: false } })).toEqual({ documentParsing: { liteparse: false } });
+    expect(() => parseConfigPatch({ documentParsing: { liteparse: "yes" } })).toThrow("documentParsing");
+    expect(() => parseConfigPatch({ documentParsing: { unknown: true } })).toThrow("documentParsing");
+  });
   it("accepts rules for every bot next to About me, including clearing, without reloading providers", () => {
     const everyBotRules = "Answer in British English.\nNever book anything without asking.";
     expect(parseConfigPatch({ everyBotRules })).toEqual({ everyBotRules });

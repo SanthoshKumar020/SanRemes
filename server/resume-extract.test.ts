@@ -1,6 +1,10 @@
+import { mkdtempSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { deflateRawSync } from "node:zlib";
 import { describe, expect, it } from "vitest";
 
+import { __resetLiteParseForTests } from "./ocr/liteparse.ts";
 import { extractResumeText } from "./resume-extract.ts";
 
 function minimalPdf(lines: string[], pages = 1): Buffer {
@@ -101,6 +105,22 @@ describe("extractResumeText", () => {
     expect(parsed.pages).toBe(1);
     expect(parsed.text).toContain("Santhoshkumar Karthikeyan");
     expect(parsed.text).toContain("Data Engineer");
+  });
+
+  it("reads a PDF with LiteParse when enabled, falling back to unpdf when it cannot load", async () => {
+    const dataDir = mkdtempSync(join(tmpdir(), "resume-liteparse-"));
+    try {
+      __resetLiteParseForTests();
+      const parsed = await extractResumeText(minimalPdf(["Santhoshkumar Karthikeyan", "Data Engineer"]), "resume.pdf", { liteparse: true, backend: "tesseract", dataDir });
+      expect(parsed.kind).toBe("pdf");
+      expect(parsed.pages).toBe(1);
+      expect(parsed.text).toContain("Santhoshkumar Karthikeyan");
+      const failingLoad = () => Promise.reject(new Error("no native module"));
+      const fallback = await extractResumeText(minimalPdf(["Santhoshkumar Karthikeyan"]), "resume.pdf", { liteparse: true, backend: "tesseract", liteparseLoad: failingLoad });
+      expect(fallback.text).toContain("Santhoshkumar Karthikeyan");
+    } finally {
+      rmSync(dataDir, { recursive: true, force: true });
+    }
   });
 
   it("reads a Word document", async () => {

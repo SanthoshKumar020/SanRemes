@@ -1,7 +1,10 @@
-import { readFileSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 
 import { extractAttachmentText } from "./attachment-text.ts";
+import { __resetLiteParseForTests } from "./liteparse.ts";
 import { type OcrEngine } from "./ocr.ts";
 
 const fixtures = (name: string) => new URL(`./fixtures/${name}`, import.meta.url).pathname;
@@ -32,5 +35,26 @@ describe("extractAttachmentText", () => {
     expect(await extractAttachmentText(fixtures("hello.png"), "audio/mpeg")).toEqual({ ok: false, reason: "unsupported-type" });
     expect(await extractAttachmentText("/no/such/file.png", "image/png")).toEqual({ ok: false, reason: "read-failed" });
     expect(readFileSync(fixtures("hello.png")).byteLength).toBeGreaterThan(0);
+  });
+
+  it("parses a PDF with LiteParse when enabled, and still reports a scanned PDF for a blank page", async () => {
+    const dataDir = mkdtempSync(join(tmpdir(), "attachment-liteparse-"));
+    try {
+      __resetLiteParseForTests();
+      const result = await extractAttachmentText(fixtures("hello.pdf"), "application/pdf", { liteparse: true, backend: "tesseract", dataDir });
+      expect(result.ok).toBe(true);
+      if (result.ok) expect(result.text).toContain("HELLO PDF");
+      const blank = await extractAttachmentText(fixtures("blank.pdf"), "application/pdf", { liteparse: true, backend: "tesseract", dataDir });
+      expect(blank).toEqual({ ok: false, reason: "scanned-pdf" });
+    } finally {
+      rmSync(dataDir, { recursive: true, force: true });
+    }
+  });
+
+  it("falls back to unpdf when LiteParse cannot load", async () => {
+    const failingLoad = () => Promise.reject(new Error("no native module"));
+    const result = await extractAttachmentText(fixtures("hello.pdf"), "application/pdf", { liteparse: true, backend: "tesseract", liteparseLoad: failingLoad });
+    expect(result.ok).toBe(true);
+    if (result.ok) expect(result.text).toContain("HELLO PDF");
   });
 });
