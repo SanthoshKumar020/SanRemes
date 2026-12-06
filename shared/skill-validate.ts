@@ -2,7 +2,14 @@
 // SKILL.md at its root, YAML frontmatter with `name` + `description`. Pure
 // text, so the same rules validate a skill wherever it is read.
 
-import { parseSkillMd } from "./skill-md.ts";
+import { parseSkillMd, readSkillFrontmatter } from "./skill-md.ts";
+
+/** Frontmatter fields only another host understands. The spec allows
+ * `allowed-tools`, `compatibility`, `description`, `license`, `metadata` and
+ * `name`; SanRemes additionally reads `tools`, `permissions`, `cost-tier`
+ * and `tags`. A Claude-Code-only field makes the skill non-portable, so it
+ * fails validation instead of being silently ignored. */
+export const UNSUPPORTED_FRONTMATTER_FIELDS = ["disable-model-invocation", "context"] as const;
 
 /** The Agent Skills spec asks for SKILL.md under ~500 lines; detail lives in
  * `references/`, runnable work in `scripts/`, templates in `assets/`. */
@@ -39,6 +46,15 @@ export function validateSkillMd(raw: string, folderName?: string): SkillValidati
   }
   if (folderName !== undefined && folderName !== parsed.name) {
     issues.push({ code: "name-folder-mismatch", message: `frontmatter name ${JSON.stringify(parsed.name)} does not match its folder ${JSON.stringify(folderName)}.` });
+  }
+  const frontmatter = readSkillFrontmatter(raw);
+  for (const field of UNSUPPORTED_FRONTMATTER_FIELDS) {
+    if (frontmatter && field in frontmatter.fields) {
+      issues.push({
+        code: "unsupported-frontmatter-field",
+        message: `frontmatter field ${JSON.stringify(field)} is Claude-Code-only and rejected by the spec validator; keep SanRemes-only behaviour in manifest.json or metadata: instead.`,
+      });
+    }
   }
   if (parsed.description.length < SKILL_DESCRIPTION_MIN_CHARS) {
     issues.push({

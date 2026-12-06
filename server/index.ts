@@ -494,7 +494,8 @@ import type { WebhookTrigger } from "../shared/webhooks.ts";
 import { AGENTS_NODE_FLAG, SPAWNED_PROXIES } from "./proxy-paths.ts";
 import { agentsProxyLaunch, agentsToolBridgeEnv, applyAgentsBridge, bridgedToolTitle, turnEngine } from "./agents-bridge-switch.ts"; import { serverTurnedOff } from "./drivers/agents-tool-groups.ts"; import { availableToolGroups, toolsOffPart } from "./tool-groups.ts"; import { agentsServerEnv, botDrivenConversation, COMPUTER_OFF_REFUSAL, computerPickRefusal, directTurnKind, roomSkillsRefusal, type TurnKind } from "./agents-turn.ts";
 import { harnessMcpTokenEnv } from "./harness-mcp-token.ts";
-import { loadBundledSkills, loadUserSkills, mergeSkills, renderSkillInstructions, selectBundledSkills, skillsLibraryEnabled, readSkillLibraryIndex } from "./skill-library.ts";
+import { loadBundledSkills, loadUserSkills, mergeSkills, renderSkillInstructions, skillsLibraryEnabled, readSkillLibraryIndex } from "./skill-library.ts";
+import { renderSkillIndex, selectActivatedSkills } from "./skill-progressive-load.ts";
 import { runSkillsLibraryBootSweep } from "./skills-library-migration.ts";
 import { installedPlaybookInstructions } from "./installed-playbooks.ts";
 import { intersectToolScope, renderSystemBlock, systemJsonMode } from "./systems/render.ts";
@@ -7815,7 +7816,7 @@ async function beginTurn(
       const integrations: NonNullable<Parameters<typeof instance.adapter.sendTurn>[0]["integrations"]> = {};
       let browser: Awaited<ReturnType<typeof browserIntegration>> = null;
       const skills = availableSkills();
-      const selectedSkills = selectBundledSkills(
+      const selectedSkills = selectActivatedSkills(
         providerText,
         skillAuthoring ? ["skillAuthoring"] : [],
         skills,
@@ -7836,9 +7837,7 @@ async function beginTurn(
         if (bot.memoryEnabled !== false && !skipMemoryForThread(threadId)) beginMemoryTurn(teamHost.layer(bot.id, threadId), threadId); botBox.lend(bot.id, threadId, teamHost.layerDirs(bot.id, threadId)); teamFilesHost.beginTurn(bot.id, threadId);
       }
       const privateWorkspace = worksInWorkspace ? ensureTaskWorkspaceWithSkills(bot.id, threadId, skillsHost.turnImports(bot, threadId, instance)) : undefined;
-      const skillInstructions = renderSkillInstructions(selectedSkills, {
-        includeRoot: worksInWorkspace,
-      });
+      const skillInstructions = renderSkillInstructions(selectedSkills, { includeRoot: worksInWorkspace }) + renderSkillIndex(skills, selectedSkills);
       const packagePlaybooks = installedPlaybookInstructions(providerText, bot.playbooks);
       // A legacy task with a live provider session pins to null, since moving it breaks resume; a Cloud guest's conversation pins its own private folder.
       const pinnedCwd =
@@ -9684,12 +9683,12 @@ async function runClaimedGroupMemberTurn(
   const { images: turnImages, videos: turnVideos, videoLinkNote } = usesNativeImageInput ? await turnMedia([...burstLines, resolvedLatestImages], instance.adapter.capabilities, { videoDownloadDir: workspaceDir(bot.id) }) : { images: [], videos: [] };
   const skills = availableSkills();
   const selectedSkills = mergeSkills(
-    selectBundledSkills(
+    selectActivatedSkills(
       roomContext,
       [],
       skills,
     ),
-    selectBundledSkills(
+    selectActivatedSkills(
       latestUser?.text ?? "",
       skillAuthoring ? ["skillAuthoring"] : [],
       skills,
@@ -10076,7 +10075,7 @@ async function runClaimedGroupMemberTurn(
     { id: "team-memory", label: "Team memory", text: teamMemory.systemPrompt(bot.section) + (integrations.agents ? TEAM_MEMORY_PROMPT : "") },
     { id: "memory-rules", label: "How memory works", text: memoryRulesPrompt(teamHost.layer(bot.id, threadId), roomMemoryOpts) }, { id: "memory", label: "Memory", text: roomMemory ? `\n${roomMemory.trim()}` : "" },
     { id: "skills", label: "Skills index", text: workspace ? skillsHost.skillsIndex(bot, threadId, instance, cwd ?? null) : "" },
-    { id: "skill-instructions", label: "Skill instructions", text: renderSkillInstructions(selectedSkills, { includeRoot: Boolean(workspace) }) },
+    { id: "skill-instructions", label: "Skill instructions", text: renderSkillInstructions(selectedSkills, { includeRoot: Boolean(workspace) }) + renderSkillIndex(skills, selectedSkills) },
     { id: "playbooks", label: "Playbooks", text: installedPlaybookInstructions(text, bot.playbooks) },
     ...systemPromptParts(attachedSystem, bot.id, []),
   ], integrations.agents, { rules: cfg.everyBotRules, mode: sessionMode(threadId), topicAccess: topicAccessScopeFor(store.taskByThread(bot.id, threadId), bot, bot.id, threadId), sustainedGoal: sustainedGoalForThread(bot.id, threadId) });
