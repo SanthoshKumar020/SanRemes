@@ -8,6 +8,7 @@ import { useDevices } from "@/lib/use-devices";
 import { api } from "@/state/api";
 import { useStoreDispatch, useStoreSelector } from "@/state/store-select";
 import { AddDevicePanel, lastInputWasKeys, withinPage, type AddKind } from "../../devices/AddDevicePanel";
+import { CompanionNodesSection } from "../../devices/CompanionNodesSection";
 import { ComputerNameRow } from "../../ComputerNameRow";
 import { DevicesAttention, DevicesNotice, GroupSection, HereSection, type Opened } from "../../devices/DeviceRows";
 import { DeviceMap, deviceMapShown } from "../../devices/DeviceMap";
@@ -196,6 +197,7 @@ export function DevicesPage() {
           onAdd={() => { if (add) startAdding(add.kind, `[data-add-group="${entry.group}"]`); }} />
       </div>;
     })}
+    {ctx.here && <CompanionNodesSection />}
     {ctx.here && <AlwaysOnHomeSection blocked={blocked}
       onAddComputer={() => startAdding("computer", "[data-always-on-add-computer]")} onConnect={() => startAdding("server", "[data-always-on-connect]")} />}
   </>;
