@@ -112,6 +112,8 @@ export interface AutomationReportDeps {
   notify(kind: "done" | "question", bot: BotRecord, threadId: string, detail: string): void;
   /** A run that delivers to the brief completed: its answer is the brief's to read. */
   brief?(run: RoutineRun, turnId?: string): void;
+  /** A run settled or failed: its steps are journaled from its thread's events, whatever its report does. */
+  recordJournal?(run: RoutineRun, turnId?: string): void;
   /** The language a line in this conversation is written in (server/server-lines.ts); absent, English. */
   threadLanguage?(threadId: string): string | undefined;
   /** A line the app adds under a run's reply or its failure line, in the language of the chat it reports to, taken once
@@ -323,6 +325,7 @@ export function createAutomationReports(deps: AutomationReportDeps) {
     flush,
     /** A run's turn ended: once the run is complete, its reply becomes one line in the chat it reports to, or nothing. */
     runSettled(run: RoutineRun, turnId?: string): void {
+      if (run.status === "completed" && run.threadId) deps.recordJournal?.(run, turnId);
       if (run.target !== "bot" || run.status !== "completed" || !run.threadId) return;
       if (run.deliver === "brief") return deps.brief?.(run, turnId);
       const path = store.activePath(run.threadId);
@@ -340,6 +343,7 @@ export function createAutomationReports(deps: AutomationReportDeps) {
     },
     /** A run failed in a way the person is told about: one line says so where its reports go. */
     runFailed(run: RoutineRun, detail: string): void {
+      if (run.status === "failed" && run.threadId) deps.recordJournal?.(run);
       if (run.target === "bot" && run.status === "failed" && run.deliver !== "brief" && run.threadId && destination(run)) hold(run.id, { kind: "failure", run, detail });
     },
     /** This run's result, questions and failure come to its bot's chat as lines of their own, or through the brief.

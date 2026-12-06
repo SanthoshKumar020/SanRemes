@@ -17,6 +17,7 @@ import { useAllAutomationActions } from "./automations/app-actions";
 import { AutomationPanel } from "./automations/AutomationPanel";
 import { AutomationsCalendar } from "./automations/AutomationsCalendar";
 import { CronHealthPanel } from "./CronHealthPanel";
+import { RunJournalsPanel } from "./RunJournalsPanel";
 import { LimitWarnings } from "./automations/LimitWarnings";
 import { NewAutomation, type SetUpKind } from "./automations/NewAutomation";
 import { FixButton, StatusMark } from "./automations/parts";
@@ -47,6 +48,7 @@ export function TriggersPage({ onBack, onOpenRoom }: { onBack: () => void; onOpe
   const [botFilter, setBotFilter] = useState(focus?.botId ?? "all");
   const [department, setDepartment] = useState("all");
   const [newText, setNewText] = useState<string | null>(null);
+  const [journalsOpen, setJournalsOpen] = useState(false);
   const [editing, setEditing] = useState<{ kind: SetUpKind; id?: string; botId?: string } | null>(null);
   const routinesOnly = window.ogb?.remoteClient?.active === true;
   const visibleBots = bots.filter((bot) => !bot.hidden);
@@ -57,6 +59,7 @@ export function TriggersPage({ onBack, onOpenRoom }: { onBack: () => void; onOpe
 
   useEffect(() => {
     setBotFilter(focus?.botId ?? "all");
+    setJournalsOpen(false);
     // "Open" from a chat card or a notice names the automation: open its panel.
     if (focus?.routineId && focus.section !== "logs") setOpenId(focus.routineId);
   }, [focus]);
@@ -103,18 +106,22 @@ export function TriggersPage({ onBack, onOpenRoom }: { onBack: () => void; onOpe
             )}
             <div role="group" aria-label={t("automations.view")} className="flex items-center rounded-lg border border-hairline/50 bg-panel p-0.5">
               {(["list", "calendar"] as const).map((option) => (
-                <button key={option} type="button" aria-pressed={view === option} onClick={() => dispatch({ type: "showRoutines", view: option, botId: botFilter === "all" ? undefined : botFilter })}
-                  className={cn("rounded-md px-3 py-1 text-[13px] font-medium", view === option ? "bg-raised text-ink shadow-sm" : "text-ink-secondary hover:text-ink")}>
+                <button key={option} type="button" aria-pressed={view === option && !journalsOpen} onClick={() => { setJournalsOpen(false); dispatch({ type: "showRoutines", view: option, botId: botFilter === "all" ? undefined : botFilter }); }}
+                  className={cn("rounded-md px-3 py-1 text-[13px] font-medium", view === option && !journalsOpen ? "bg-raised text-ink shadow-sm" : "text-ink-secondary hover:text-ink")}>
                   {option === "list" ? t("automations.list") : t("automations.calendar")}
                 </button>
               ))}
+              <button type="button" aria-pressed={journalsOpen} onClick={() => setJournalsOpen(true)}
+                className={cn("rounded-md px-3 py-1 text-[13px] font-medium", journalsOpen ? "bg-raised text-ink shadow-sm" : "text-ink-secondary hover:text-ink")}>
+                {t("runJournals.journals")}
+              </button>
             </div>
             <button type="button" onClick={() => setNewText("")} className="flex items-center gap-1.5 rounded-lg bg-accent px-3.5 py-2 text-[13px] font-semibold text-accent-ink hover:brightness-110"><Plus size={15} aria-hidden="true" />{t("automations.new")}</button>
           </ToolPageActions>
       </ToolPageHeader>
 
       <div className="relative flex min-h-0 flex-1">
-        {view === "calendar" ? <AutomationsCalendar botFilter={botFilter} department={activeDepartment} selectedAutomationId={openId} onOpenAutomation={setOpenId} onOpenRoom={onOpenRoom} /> : (
+        {journalsOpen ? <div className="min-h-0 flex-1 overflow-y-auto"><RunJournalsPanel /></div> : view === "calendar" ? <AutomationsCalendar botFilter={botFilter} department={activeDepartment} selectedAutomationId={openId} onOpenAutomation={setOpenId} onOpenRoom={onOpenRoom} /> : (
           <div className="min-h-0 flex-1 overflow-y-auto">
             <div className="mx-auto w-full max-w-3xl p-4 sm:p-6">
               <LimitWarnings botFilter={showFilter ? botFilter : "all"} />
