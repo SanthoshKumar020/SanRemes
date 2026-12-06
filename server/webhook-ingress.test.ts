@@ -74,6 +74,19 @@ describe("webhook-only ingress", () => {
     expect((await fetch(`${ingress.baseUrl}/api/bots`)).status).toBe(404);
   });
 
+  it("binds loopback only by default and gives nothing away about unknown endpoints", async () => {
+    expect(ingress.host).toBe("127.0.0.1");
+    const address = ingress.server.address();
+    expect(typeof address === "object" && address !== null ? address.address : "").toBe("127.0.0.1");
+    const unknown = await fetch(`${ingress.baseUrl}/hooks/wh_doesnotexist000`, {
+      method: "POST",
+      headers: { authorization: "Bearer whsec_doesnotexist0000000000000000000000000000", "content-type": "application/json" },
+      body: "{}",
+    });
+    expect(unknown.status).toBe(401);
+    expect(await unknown.json()).toEqual({ error: "Invalid webhook URL or secret" });
+  });
+
   it("accepts capability URLs and deduplicates retries", async () => {
     const credential = webhookCredential(ingress.baseUrl, endpointId, secret);
     const send = () => fetch(credential.url, {
