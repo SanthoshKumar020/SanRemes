@@ -101,6 +101,11 @@ describe("every credential has one home on the keys page", () => {
     expect(t(keyEntry("openai").labelKey)).toBe("OpenAI API key");
   });
 
+  it("reads the Gemini key's saved flag from the Gemini section", () => {
+    const config = { gemini: { configured: true, last4: "a1b2" } } as ConfigStatus;
+    expect(savedState(keyEntry("gemini"), config)).toEqual({ configured: true, last4: "a1b2" });
+  });
+
 });
 
 describe("searching the keys", () => {

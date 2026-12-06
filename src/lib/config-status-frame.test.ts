@@ -11,6 +11,11 @@ it("keeps person-paused bots and departments through a config broadcast", () => 
   expect(configStatusFromFrame(frame)).toMatchObject({ pausedByPerson: frame.pausedByPerson, heldBots: frame.heldBots });
 });
 
+it("carries the Gemini key's saved flag through a config broadcast", () => {
+  const config = configStatusFromFrame({ ...baseFrame, gemini: { configured: true, last4: "a1b2" } });
+  expect(config).toMatchObject({ gemini: { configured: true, last4: "a1b2" } });
+});
+
 it("keeps empty pause lists after the person resumes the last bot or department", () => {
   const frame = { ...baseFrame, pausedByPerson: { bots: [], departments: [] }, heldBots: [] };
   expect(configStatusFromFrame(frame)).toMatchObject({ pausedByPerson: frame.pausedByPerson, heldBots: [] });

@@ -20,6 +20,7 @@ export interface ConfigStatus {
   mistral?: SavedKey;
   cerebras?: SavedKey;
   groq?: SavedKey;
+  gemini?: SavedKey;
   greenference?: SavedKey;
   modelgo?: SavedKey;
   deepseek?: SavedKey;
