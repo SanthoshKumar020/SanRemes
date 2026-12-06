@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { PINNED_STANDING_RULES } from "../compaction-summary.ts";
 import { compactBudget } from "../context-budget.ts";
 import type { BotRecord, Message } from "../store.ts";
 import { claudeCompactionDisabled, createConversationCompaction, foldBackstop, foldDue, type ConversationCompactionDeps } from "./conversation-compaction.ts";
@@ -71,11 +72,13 @@ describe("compactConversation", () => {
   const bot = { id: "bot" } as BotRecord;
   const thread = "thread";
   function setup(options: { tokens: number; nativeCompaction?: boolean; engineCompactionOn?: boolean; engineCompact?: boolean | "stale"; compactAt?: number;
-    generateText?: ConversationCompactionDeps["generateText"]; claimIsCurrent?: () => boolean; resumes?: boolean; applied?: string }) {
+    generateText?: ConversationCompactionDeps["generateText"]; claimIsCurrent?: () => boolean; resumes?: boolean; applied?: string;
+    selfCompact?: boolean; selfCompactMaxSummaries?: number; priorCompaction?: boolean; extra?: string }) {
     const messages: Message[] = ["one", "two", "three", "four"].flatMap((word, index) => [
-      { id: `u${index}`, role: "user", kind: "text", text: `ask ${word}`, at: index * 2 } as Message,
+      { id: `u${index}`, role: "user", kind: "text", text: `ask ${word}${index === 0 && options.extra ? ` ${options.extra}` : ""}`, at: index * 2 } as Message,
       { id: `b${index}`, role: "bot", kind: "text", text: `answer ${word}`, at: index * 2 + 1 } as Message,
     ]);
+    if (options.priorCompaction) messages.push({ id: "c0", role: "bot", kind: "compaction", compaction: { summary: "old", firstKeptId: "", foldedThroughId: "u0", tokensBefore: 1, by: "harness" }, at: 99 } as Message);
     const asked: string[] = [];
     const checks: Array<{ model: string; compactAtSet: boolean; resumes: boolean; current: boolean; selection: { instanceId: string; model: string | null } | undefined }> = [];
     const summarizing: boolean[] = [];
@@ -87,7 +90,13 @@ describe("compactConversation", () => {
         patchTask: (_botId: string, _threadId: string, patch: Record<string, unknown>) => { patches.push(patch); return undefined as never; },
         appendMessage: (_threadId: string, message: Partial<Message>) => { const made = { id: `m${messages.length}`, ...message } as Message; messages.push(made); return made; },
       } as never,
-      context: () => (options.compactAt === undefined ? undefined : { compactAt: options.compactAt }),
+      context: () => {
+        const out: { compactAt?: number; selfCompact?: boolean; selfCompactMaxSummaries?: number } = {};
+        if (options.compactAt !== undefined) out.compactAt = options.compactAt;
+        if (options.selfCompact !== undefined) out.selfCompact = options.selfCompact;
+        if (options.selfCompactMaxSummaries !== undefined) out.selfCompactMaxSummaries = options.selfCompactMaxSummaries;
+        return Object.keys(out).length ? out : undefined;
+      },
       directContext: (_bot, _thread, all) => all.filter((m) => m.kind === "text").map((m) => ({ id: m.id, role: m.role === "user" ? "user" as const : "assistant" as const, text: m.text ?? "" })),
       latestCompaction: () => (options.applied ? { id: options.applied } : undefined) as never,
       nativeCompactTokens: () => 200_000,
@@ -226,5 +235,119 @@ describe("compactConversation", () => {
     const done = setup({ tokens: 50_000, engineCompact: true });
     await done.run(true);
     expect(done.summarizing).toEqual([]);
+  });
+});
+
+describe("compactConversation with SelfCompact", () => {
+  const bot = { id: "bot" } as BotRecord;
+  const calls: string[] = [];
+  let threadCounter = 0;
+  const selfCompactGenerate = (verdict: "COMPRESS" | "CONTINUE", summary: string): ConversationCompactionDeps["generateText"] =>
+    () => async (prompt: string) => {
+      calls.push(prompt.includes("VERDICT:") ? "probe" : "summary");
+      return prompt.includes("VERDICT:")
+        ? `C1: yes - "done"\nC2: yes - "facts"\nC3: yes - "new"\nN1: yes - "progress"\nVERDICT: ${verdict}`
+        : summary;
+    };
+
+  function setupSelfCompact(options: { tokens: number; verdict?: "COMPRESS" | "CONTINUE"; summary?: string;
+    maxSummaries?: number; priorCompaction?: boolean; extra?: string; generateText?: ConversationCompactionDeps["generateText"] }) {
+    const thread = `thread-selfcompact-${++threadCounter}`;
+    const messages: Message[] = ["one", "two", "three", "four"].flatMap((word, index) => [
+      { id: `u${index}`, role: "user", kind: "text", text: `ask ${word}${index === 0 && options.extra ? ` ${options.extra}` : ""}`, at: index * 2 } as Message,
+      { id: `b${index}`, role: "bot", kind: "text", text: `answer ${word}`, at: index * 2 + 1 } as Message,
+    ]);
+    if (options.priorCompaction) messages.push({ id: "c0", role: "bot", kind: "compaction", compaction: { summary: "old", firstKeptId: "", foldedThroughId: "u0", tokensBefore: 1, by: "harness" }, at: 99 } as Message);
+    const summarizing: boolean[] = [];
+    const deps: ConversationCompactionDeps = {
+      store: {
+        taskByThread: () => ({ lastContextModel: "engine:model", usage: { context: { tokens: options.tokens, window: 200_000 } }, resumeCursors: {} }) as never,
+        activePath: () => messages,
+        patchTask: () => undefined as never,
+        appendMessage: (_threadId: string, message: Partial<Message>) => { const made = { id: `m${messages.length}`, ...message } as Message; messages.push(made); return made; },
+      } as never,
+      context: () => ({ selfCompact: true, ...(options.maxSummaries === undefined ? {} : { selfCompactMaxSummaries: options.maxSummaries }) }),
+      directContext: (_bot, _thread, all) => all.filter((m) => m.kind === "text").map((m) => ({ id: m.id, role: m.role === "user" ? "user" as const : "assistant" as const, text: m.text ?? "" })),
+      latestCompaction: () => undefined as never,
+      nativeCompactTokens: () => 200_000,
+      engineCompactionOn: () => true,
+      engineCompact: async () => "skipped",
+      resumesSession: () => true,
+      currentSelection: () => ({ instanceId: "engine", model: "model" }),
+      generateText: options.generateText ?? selfCompactGenerate(options.verdict ?? "COMPRESS", options.summary ?? "The user asked one and two."),
+      claimIsCurrent: () => true,
+      controllers: new Map(),
+      cancelled: (reason) => new Error(reason),
+      idleFraction: 0.85,
+      summarizing: (threadId, active) => { if (threadId === thread) summarizing.push(active); },
+    };
+    const instance = { instanceId: "engine", driverKind: "test", adapter: { capabilities: {} } };
+    const run = () => createConversationCompaction(deps)({ bot, threadId: thread, generation: `g-${calls.length}`, instance, model: "model", excludedIds: new Set(), manual: false });
+    const folds = () => messages.filter((m) => m.kind === "compaction" && m.id !== "c0");
+    return { run, folds, summarizing };
+  }
+
+  it("folds on a COMPRESS verdict, with pins re-injected from code", async () => {
+    calls.length = 0;
+    const set = setupSelfCompact({ tokens: 50_000 });
+    await set.run();
+    expect(set.folds()).toHaveLength(1);
+    expect(set.folds()[0]!.compaction).toMatchObject({ by: "selfcompact", tokensBefore: 50_000 });
+    expect(set.folds()[0]!.compaction!.summary).toContain(PINNED_STANDING_RULES);
+    expect(set.folds()[0]!.compaction!.summary).toContain("The user asked one and two.");
+    expect(calls).toEqual(["probe", "summary"]);
+    expect(set.summarizing).toEqual([true, false]);
+  });
+
+  it("keeps the context on a CONTINUE verdict", async () => {
+    calls.length = 0;
+    const set = setupSelfCompact({ tokens: 50_000, verdict: "CONTINUE" });
+    await set.run();
+    expect(set.folds()).toHaveLength(0);
+    expect(calls).toEqual(["probe"]);
+  });
+
+  it("keeps the context when the judged summary drops an identifier", async () => {
+    const set = setupSelfCompact({ tokens: 50_000, extra: "see reports/bridge.md", summary: "The user asked about things." });
+    await set.run();
+    expect(set.folds()).toHaveLength(0);
+  });
+
+  it("folds on a summary that keeps the identifier", async () => {
+    const set = setupSelfCompact({ tokens: 50_000, extra: "see reports/bridge.md", summary: "The user asked about reports/bridge.md." });
+    await set.run();
+    expect(set.folds()).toHaveLength(1);
+    expect(set.folds()[0]!.compaction!.summary).toContain("reports/bridge.md");
+  });
+
+  it("enforces the summary cap: a prior fold means no second compaction", async () => {
+    calls.length = 0;
+    const set = setupSelfCompact({ tokens: 50_000, priorCompaction: true, maxSummaries: 1 });
+    await set.run();
+    expect(set.folds()).toHaveLength(0);
+    expect(calls).toEqual([]);
+  });
+
+  it("fires the backstop above 65% of the window without probing", async () => {
+    calls.length = 0;
+    const set = setupSelfCompact({ tokens: 150_000 });
+    await set.run();
+    expect(set.folds()).toHaveLength(1);
+    expect(set.folds()[0]!.compaction).toMatchObject({ by: "selfcompact" });
+    expect(calls).toEqual(["summary"]);
+  });
+
+  it("folds nothing when no model is available to probe", async () => {
+    const set = setupSelfCompact({ tokens: 50_000, generateText: () => undefined });
+    await set.run();
+    expect(set.folds()).toHaveLength(0);
+  });
+
+  it("does not fold below the probe gates", async () => {
+    calls.length = 0;
+    const set = setupSelfCompact({ tokens: 5_000 });
+    await set.run();
+    expect(set.folds()).toHaveLength(0);
+    expect(calls).toEqual([]);
   });
 });

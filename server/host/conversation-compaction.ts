@@ -1,6 +1,15 @@
 import { draftSummary, foldPoint } from "../compaction-summary.ts";
 import { compactBudget, compactionReading, contextWindowFor, shouldCompact } from "../context-budget.ts";
 import { MAX_SUMMARY_BYTES, selectReplay } from "../context-rebuild.ts";
+import {
+  createSelfCompactState,
+  decideSelfCompact,
+  extractRequiredItems,
+  probeRubric,
+  resolveSelfCompactConfig,
+  summarizeForSelfCompact,
+  type SelfCompactState,
+} from "../selfcompact.ts";
 import type { ModelCatalog } from "../contracts.ts";
 import type { EngineCompactCheck, EngineCompactOutcome } from "./warm-summary-host.ts";
 import type { ContextMessage } from "../delta-context.ts";
@@ -36,6 +45,22 @@ export function foldDue(input: {
     budget: compactBudget(window, input.configuredCompactAt, nativeCompactAt) * (input.idleFraction ?? 1), floor: input.floor, window, nativeCompactAt });
 }
 
+/** Per-thread SelfCompact probe state, kept in memory: probe spacing and rejection counts. The summary cap itself is read from the stored compaction records, so a restart cannot compact past it. */
+const selfCompactStates = new Map<string, SelfCompactState>();
+const SELF_COMPACT_STATE_LIMIT = 200;
+
+function selfCompactStateFor(threadId: string): SelfCompactState {
+  const existing = selfCompactStates.get(threadId);
+  if (existing) return existing;
+  const state = createSelfCompactState();
+  if (selfCompactStates.size >= SELF_COMPACT_STATE_LIMIT) {
+    const oldest = selfCompactStates.keys().next().value;
+    if (oldest !== undefined) selfCompactStates.delete(oldest);
+  }
+  selfCompactStates.set(threadId, state);
+  return state;
+}
+
 interface CompactionInstance {
   instanceId: string;
   driverKind: string;
@@ -50,7 +75,7 @@ export interface CompactConversationInput {
 
 export interface ConversationCompactionDeps {
   store: Pick<Store, "taskByThread" | "activePath" | "patchTask" | "appendMessage">;
-  context(): { autoCompact?: boolean; compactAt?: number } | undefined;
+  context(): { autoCompact?: boolean; compactAt?: number; selfCompact?: boolean; selfCompactMaxSummaries?: number } | undefined;
   directContext(bot: BotRecord, threadId: string, messages: Message[]): ContextMessage[];
   latestCompaction(messages: readonly Message[]): ({ id: string; firstKeptId?: string } & Record<string, unknown>) | undefined;
   /** Where the engine compacts by itself, in tokens, when SanRemes set that point. */
@@ -102,7 +127,35 @@ export function createConversationCompaction(deps: ConversationCompactionDeps) {
       if (!manual) store.patchTask(bot.id, threadId, { contextFloor: floor });
     }
     const engineCompacts = instance.adapter.capabilities.nativeCompaction === true && deps.engineCompactionOn(instance);
-    if (!manual && !foldDue({ engineCompacts, configuredCompactAt: settings?.compactAt, contextTokens: measurement?.tokens, estimatedBytes: bytes,
+    // SelfCompact (opt-in via context.selfCompact) replaces the token-threshold fold with a rubric probe: the model
+    // decides when to compact, the summary is judged before anything is folded, and a rejected summary keeps the
+    // pre-compaction context. The backstop still fires at 65% of the window, judged the same way.
+    let selfCompactDecided = false;
+    if (!manual && settings?.selfCompact === true) {
+      const state = selfCompactStateFor(threadId);
+      const config = resolveSelfCompactConfig(settings?.selfCompactMaxSummaries);
+      const promptTokens = measurement?.tokens ?? Math.ceil(bytes / 4);
+      const rounds = history.filter((entry) => entry.role === "user").length;
+      const summariesUsed = messages.filter((m) => m.kind === "compaction").length;
+      if (engineCompacts && !positive(settings?.compactAt)) return;
+      const action = decideSelfCompact({ rounds, roundsSinceLastProbe: rounds - state.lastProbeRound, summariesUsed, promptTokens, windowTokens: window }, config);
+      if (action === "skip") return;
+      if (action === "backstop") state.backstopFires++;
+      if (action === "probe") {
+        const generate = deps.generateText(bot.id, instance);
+        if (!generate) return;
+        const probeController = new AbortController();
+        idle?.addEventListener("abort", () => probeController.abort(), { once: true });
+        if (idle?.aborted) probeController.abort();
+        state.probes++;
+        state.lastProbeRound = rounds;
+        const trajectory = history.map((entry) => `${entry.role}: ${entry.text}`).join("\n");
+        const { verdict } = await probeRubric(trajectory, generate, probeController.signal);
+        if (verdict !== "COMPRESS") return;
+      }
+      selfCompactDecided = true;
+    }
+    if (!selfCompactDecided && !manual && !foldDue({ engineCompacts, configuredCompactAt: settings?.compactAt, contextTokens: measurement?.tokens, estimatedBytes: bytes,
       window, nativeCompactAt: deps.nativeCompactTokens(instance, model), floor, idleFraction: idle ? deps.idleFraction : 1 })) return;
     const fold = manual ? { folded: history, firstKeptId: "" } : foldPoint(history);
     if (!fold) return;
@@ -126,7 +179,21 @@ export function createConversationCompaction(deps: ConversationCompactionDeps) {
       if (engine !== "skipped") return;
       if (seededFloor && manual) store.patchTask(bot.id, threadId, { contextFloor: floor });
       if (!idle && deps.summarizing) { shown = true; deps.summarizing(threadId, true); }
-      const summary = await draftSummary(fold.folded, { signal: controller.signal, generateText: deps.generateText(bot.id, instance) });
+      let summary: string;
+      if (selfCompactDecided) {
+        const generate = deps.generateText(bot.id, instance);
+        const trajectory = fold.folded.map((entry) => `${entry.role}: ${entry.text}`).join("\n");
+        const judged = generate
+          ? await summarizeForSelfCompact(trajectory, extractRequiredItems(trajectory), generate, controller.signal, resolveSelfCompactConfig(settings?.selfCompactMaxSummaries))
+          : { accepted: false as const, missing: ["no summary produced"] };
+        if (!judged.accepted) {
+          selfCompactStateFor(threadId).rejections++;
+          return;
+        }
+        summary = judged.summary;
+      } else {
+        summary = await draftSummary(fold.folded, { signal: controller.signal, generateText: deps.generateText(bot.id, instance) });
+      }
       if (!idle && !deps.claimIsCurrent(bot.id, generation, threadId)) throw deps.cancelled("context summarization stopped");
       controller.signal.throwIfAborted();
       if (prefix !== JSON.stringify(sinceFreshStart(store.activePath(threadId)).slice(0, messages.length))) {
@@ -136,7 +203,7 @@ export function createConversationCompaction(deps: ConversationCompactionDeps) {
       store.appendMessage(threadId, {
         role: "bot", kind: "compaction",
         compaction: { summary, firstKeptId: fold.firstKeptId, foldedThroughId,
-          tokensBefore: measurement?.tokens ?? Math.ceil(bytes / 4), by: manual ? "person" : "harness" },
+          tokensBefore: measurement?.tokens ?? Math.ceil(bytes / 4), by: manual ? "person" : selfCompactDecided ? "selfcompact" : "harness" },
       }, { kind: "compaction.append", key: `${threadId}:${messages.at(-1)?.id}:${fold.firstKeptId}` });
     } finally {
       if (shown) deps.summarizing?.(threadId, false);

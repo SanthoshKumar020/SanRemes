@@ -151,7 +151,7 @@ export interface CompactionRecord {
   foldedThroughId: string;
   summary: string;
   tokensBefore: number;
-  by: "person" | "harness";
+  by: "person" | "harness" | "selfcompact";
 }
 
 export const DEFAULT_REBUILD_BYTES = 24_000;
