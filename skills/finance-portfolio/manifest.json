@@ -1,0 +1,1 @@
+{"defaultEnabled":true,"description":"Review an investment portfolio in rupees for compliance, quality, diversification and cost.","id":"finance-portfolio","name":"Portfolio review","requiredCapabilities":[],"triggerTerms":["portfolio","review my investments","are my investments halal","investment review","my holdings"],"version":"1.0.0"}

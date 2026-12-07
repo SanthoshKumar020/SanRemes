@@ -1,0 +1,17 @@
+{
+  "defaultEnabled": true,
+  "description": "Check and fix a Blender clip so every animated camera and object property returns exactly to its frame-0 value at the loop point, and verify the loop by comparing the first and last rendered frames.",
+  "id": "blender-perfect-loop",
+  "name": "Blender Perfect Loop",
+  "requiredCapabilities": [],
+  "triggerTerms": [
+    "perfect loop",
+    "seamless loop",
+    "loop jump",
+    "fix loop",
+    "looping clip",
+    "loop check",
+    "seamless repeat"
+  ],
+  "version": "1.0.0"
+}

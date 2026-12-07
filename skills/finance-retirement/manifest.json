@@ -1,0 +1,1 @@
+{"defaultEnabled":true,"description":"Plan retirement in rupees: the corpus needed, whether current saving gets there, and the gap.","id":"finance-retirement","name":"Retirement","requiredCapabilities":[],"triggerTerms":["retirement","retirement planning","how much to save for retirement","EPF","PPF","NPS","retirement corpus"],"version":"1.0.0"}

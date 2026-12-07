@@ -1,0 +1,17 @@
+{
+  "defaultEnabled": true,
+  "description": "Rise or lower the camera smoothly over a subject while looking down at it, with a slight forward drift and eased start and stop, plus a jib-style rise-and-tilt variant.",
+  "id": "blender-crane-shot",
+  "name": "Blender Crane Shot",
+  "requiredCapabilities": [],
+  "triggerTerms": [
+    "crane shot",
+    "rising camera",
+    "jib shot",
+    "camera rise",
+    "top-down reveal",
+    "aerial reveal",
+    "camera crane"
+  ],
+  "version": "1.0.0"
+}

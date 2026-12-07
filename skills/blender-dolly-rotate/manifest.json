@@ -1,0 +1,17 @@
+{
+  "defaultEnabled": true,
+  "description": "Move a camera along an arc while dollying in or out at the same time, keeping the subject centred with a Track To constraint, so the orbit and the radius change ease together.",
+  "id": "blender-dolly-rotate",
+  "name": "Blender Dolly Rotate",
+  "requiredCapabilities": [],
+  "triggerTerms": [
+    "dolly rotate",
+    "arc shot",
+    "orbit and dolly",
+    "circling push-in",
+    "orbit while zooming",
+    "hero reveal",
+    "camera arc"
+  ],
+  "version": "1.0.0"
+}

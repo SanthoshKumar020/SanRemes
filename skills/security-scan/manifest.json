@@ -1,0 +1,1 @@
+{"defaultEnabled":true,"description":"Audit a SanRemes checkout and bot configuration for secrets, over-permissive MCP servers, and injection risks.","id":"security-scan","name":"Security Scan","requiredCapabilities":[],"triggerTerms":["security scan","audit config","scan for secrets","check for vulnerabilities","security hygiene","audit MCP servers"],"version":"1.0.0"}

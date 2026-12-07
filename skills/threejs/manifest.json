@@ -1,0 +1,1 @@
+{"defaultEnabled":true,"description":"Build 3D scenes, intros, backgrounds and logos with current three.js, verified against release r186.","id":"threejs","name":"Three.js","requiredCapabilities":[],"triggerTerms":["three.js","threejs","3d scene","3d intro","3d background","3d logo","webgl","react three fiber","gltf"],"version":"1.0.0"}

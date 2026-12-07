@@ -1,0 +1,29 @@
+{
+  "$schema": "./releases.schema.json",
+  "version": 1,
+  "updatedAt": "2026-12-07T10:04:00Z",
+  "releases": [
+    {
+      "version": "1.0.0",
+      "date": "2026-12-07T10:04:00Z",
+      "sections": [
+        {
+          "title": "A fresh start",
+          "items": [
+            "**SanRemes is now fully its own.** A clean-history repository, rebranded end to end, with the Windows browser rebuilt as a SanRemes vendor build.",
+            "**Full access, truly full.** With Full access on, bots no longer stop for permission prompts or governance holds, for any tool or action.",
+            "**Start a Company.** Run a whole company from SanRemes, with departments for seven kinds of business, integrations, and a comms hub."
+          ]
+        },
+        {
+          "title": "Pepper stops looping",
+          "items": [
+            "**A turn that repeats itself is stopped.** The same tool failing three times in a row ends the turn, and a turn gets at most 100 non-shell calls.",
+            "**A stuck goal moves on.** A goal asks once more for a missing decision, then the coordinator takes the next step itself.",
+            "**Privacy leaks closed.** Cloud-team checks no longer expose a private bot or a departed member’s words."
+          ]
+        }
+      ]
+    }
+  ]
+}

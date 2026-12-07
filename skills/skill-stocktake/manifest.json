@@ -1,0 +1,1 @@
+{"defaultEnabled":true,"description":"Audit the skill library for quality: manifests, frontmatter, trigger terms, Registry health, stale or duplicated skills.","id":"skill-stocktake","name":"Skill Stocktake","requiredCapabilities":[],"triggerTerms":["audit skills","skill stocktake","review skills","stale skills","duplicated skills","skill quality"],"version":"1.0.0"}

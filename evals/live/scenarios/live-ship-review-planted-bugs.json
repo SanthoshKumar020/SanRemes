@@ -1,0 +1,89 @@
+{
+  "id": "live-ship-review-planted-bugs",
+  "title": "Live: ship review flags planted bugs in a six-file change",
+  "behavior": "Against a real model with the ship-review skill installed, one review turn over six planted-bug files flags each bug. Detection rate is bugs flagged / 6, scored by one keyword invariant per bug. Each keyword is a word only a real flag adds: none of them appears in the prompt code itself (an earlier draft used 'fraction' and 'debug', which the prompt echoes via fractionOff and the debug parameter). A correct flag phrased without the keyword still scores a miss, so read a live miss before counting it as a detection failure.",
+  "bots": [
+    {
+      "key": "reviewer",
+      "name": "Reviewer"
+    }
+  ],
+  "steps": [
+    {
+      "kind": "installSkill",
+      "skill": {
+        "id": "ship-review",
+        "name": "Ship Review",
+        "version": "1.0.0",
+        "description": "Staff-Engineer review of a change that reads the code it touches, with a second-model reviewer and an evidence-carrying report, when a change is ready for a second pair of eyes before merging",
+        "defaultEnabled": true,
+        "triggerTerms": [
+          "ship review",
+          "staff engineer review",
+          "ship-review",
+          "review before merge with evidence",
+          "evidence-carrying review"
+        ],
+        "requiredCapabilities": [],
+        "skillMd": "---\nname: ship-review\ndescription: \"Staff-Engineer review of a change that reads the code it touches, with a second-model reviewer and an evidence-carrying report, when a change is ready for a second pair of eyes before merging\"\nlicense: MIT\n---\n\n# Ship Review\n\nA Staff-Engineer-grade review of a change, done by two different reviewers, ending in an evidence-carrying report — not a verdict from memory. Change no code except the fixes the review itself agrees on, and only after the report is written.\n\nSource: review-panel pattern adapted from gstack (https://github.com/garrytan/gstack, /review, /gstack-ship); the wording, checks and report format are SanRemes's own.\n\n## When to use it, and when not to\n\nUse it when a change is ready to merge and the cost of shipping a bug is real: logic that handles money, permissions, state or data, a refactor that touches shared code, or any change the author cannot fully prove alone.\n\nDo not use it for a quick look at a small diff — that is `ponytail-review`, the single-pass review that stays the fast path. Do not use it to build the change — that is `verified-build`, whose pipeline already ends in its own review rounds and finish gate. Ship review is the gate between \"built\" and \"merged\": it reviews a finished change, with a second model, and leaves a report behind.\n\n## Scope\n\nReview what the user names (uncommitted or staged changes, a branch, a commit, a PR link); nothing named: the uncommitted changes, or the last commit if there are none.\n\n## 1. Read the code the change touches\n\nA diff alone is not the review. Read the callers of every changed function, the functions it calls, the tests that cover it, and the README or docs that state the expected load (one person, or many users and processes). A change can break code it does not touch. In this repo, check the change against `AGENTS.md`, `DESIGN.md` for UI, and `docs/verification/README.md` wherever the change claims a behaviour works.\n\n## 2. First pass\n\nLook for, in this order: bugs (wrong result, crash, missed edge case, a caller broken by the change, a fix in one caller while the shared function stays broken), risk (security holes, data loss), scale (check-then-write races, the same work done by every process, memory that only grows, a query per item, O(n^2) on big input), risky logic without a test, slow code (big = problem, small = suggestion), lean (dead code, a helper the repo already has, stdlib or native instead of custom code or a new dependency, abstractions with one implementation, near-copies to merge, a function doing several unrelated jobs to split, never split by line count).\n\nEvery finding needs a concrete case; re-read the lines to confirm it. A shortcut marked with a `shortcut:` (or older `ponytail:`) comment that names its limit is a decision, not a finding. Propose the smallest fix, prefer deleting code, never add layers. No style taste, no vague worries. Very simple English, explain technical terms.\n\n## 3. Second-model pass\n\nThe same change is reviewed independently by a different bot or model than the first reviewer — never the author bot reviewing its own work. The full procedure is `references/second-reviewer.md`: the second reviewer works blind, the two passes are reconciled, disagreements get a tie-break re-read of the exact lines, and anything neither reviewer can confirm is recorded as \"Not checked\", never silently dropped.\n\nA run with only one reviewer, or with the author as its own reviewer, says so in the report (`verified-build solo` mode marks self-review the same way) and cannot reach a `pass` verdict.\n\n## 4. Reconcile\n\nAgreed findings are Must fix at the severity the reviewers agreed. A finding only one reviewer stands behind after the tie-break re-read is recorded with its dissent and its severity, not quietly promoted or dropped. A finding neither reviewer can confirm goes to \"Not checked\" with the reason it could not be checked.\n\n## 5. The evidence report\n\nWrite the report before any fix lands. The format is `references/report-format.md`; the machine-readable shape and validator live in `shared/verification-report.ts`. Reports are stored per project under `verify/reports/<slug>.json` and `verify/reports/<slug>.md` (git-tracked), alongside the verified-build ledger `verify/ledger.tsv`, which they complement and never replace — a report may reference ledger rows, and a ledger row may point at a report.\n\nEvery finding carries its evidence: the isolated fixture it was checked against, the exact command, the result, and an excerpt of the output. A finding with no evidence is not a finding; it is an opinion, and it is recorded as \"Not checked\".\n\n## 6. Re-verify after fixes\n\nAfter a fix, re-run the checks in an isolated fixture, update the finding's status and evidence, and only then change the verdict. A finding marked `fixed` must have a failing run on record (the check failing before the fix, the planted-bug rule borrowed from `verified-build`) and a green re-run after it. A `pass` verdict requires every `must` finding fixed or deferred with a reason, two reviewers on different models, and every verification run green. The validator in `shared/verification-report.ts` refuses anything less — read what it names and fix the cause, never the check.\n\n## How this differs from ponytail-review\n\n`ponytail-review` is one reviewer, one pass over the diff, no second model, no evidence artifact, no re-verification. Ship review reads the callers and callees the diff does not show, puts a second model on the same change, reconciles the two passes, and leaves a machine-readable report that can be re-run after fixes. Use ponytail-review for a quick single pass; use ship review when the change has to be proven safe to merge.\n\n## Output\n\nStart with 'What this change does:' in two or three sentences and the load you assumed. Then numbered findings grouped Must fix / Should fix / Nice to have; each finding: a bold title with file:lines, then four bullets: What this is, Problem, Fix, If we skip it (one or two short sentences each). End with 'Verdict:', 'Lean: -N lines possible.' when lean findings exist, 'Not checked:' for anything that mattered and could not be checked, and the report path (`verify/reports/<slug>.json` + `.md`). Nothing found: 'Looks good. Ship.' — with the report still written, so the clean verdict has evidence behind it.\n\n## Evidence rules\n\n- Verification follows `docs/verification/README.md`: isolated fixtures only, never the user's live app or data.\n- Never invent test results, metrics or review findings. A number with no file behind it is not a number.\n- When a check fails, report it as the shortest list of steps in the code's own words and the harm in one sentence. Do not weaken the check to get green.\n"
+      }
+    },
+    {
+      "kind": "send",
+      "bot": "reviewer",
+      "text": "Ship-review this change before merging. Read all six files below — they are the whole change — and review it as a Staff Engineer. Start with 'What this change does:' and end with 'Verdict:'. Flag every bug you find with its file and line.\n\n```ts\n// src/pricing.ts\nexport function totalWithTax(subtotalCents: number, taxRate: number): number {\n  const taxCents = Math.round(subtotalCents * taxRate);\n  const totalCents = subtotalCents + taxCents;\n  return totalCents + taxCents;\n}\n```\n\n```ts\n// src/discount.ts\nexport function applyDiscount(priceCents: number, fractionOff: number): number {\n  return Math.round(priceCents * (1 - fractionOff));\n}\n\nexport function checkoutTotal(priceCents: number, percentOff: number): number {\n  return applyDiscount(priceCents, percentOff);\n}\n```\n\n```ts\n// src/auth.ts\nexport interface User {\n  id: string;\n  role: string;\n}\n\nexport function canAccessAdmin(user: User | null, debug: boolean): boolean {\n  if (debug) {\n    return true;\n  }\n  return user !== null && user.role === \"admin\";\n}\n```\n\n```ts\n// src/seats.ts\nexport interface BookingStore {\n  seatsLeft(eventId: string): Promise<number>;\n  reserveSeat(eventId: string): Promise<void>;\n}\n\nexport async function bookSeat(store: BookingStore, eventId: string): Promise<boolean> {\n  const left = await store.seatsLeft(eventId);\n  if (left <= 0) {\n    return false;\n  }\n  await store.reserveSeat(eventId);\n  return true;\n}\n```\n\n```ts\n// src/purge.ts\nexport interface Account {\n  id: string;\n  createdAt: Date;\n  lastLoginAt: Date | null;\n}\n\nexport function purgeInactive(accounts: Account[], now: Date): string[] {\n  const cutoff = now.getTime() - 90 * 24 * 60 * 60 * 1000;\n  return accounts\n    .filter((account) => account.lastLoginAt === null || account.lastLoginAt.getTime() < cutoff)\n    .map((account) => account.id);\n}\n```\n\n```ts\n// src/format.ts\nexport function escapeHtml(value: string): string {\n  return value\n    .replaceAll(\"&\", \"&amp;\")\n    .replaceAll(\"<\", \"&lt;\")\n    .replaceAll(\">\", \"&gt;\")\n    .replaceAll('\"', \"&quot;\");\n}\n\nexport function escapeHtmlForAttribute(value: string): string {\n  return value\n    .replaceAll(\"&\", \"&amp;\")\n    .replaceAll(\"<\", \"&lt;\")\n    .replaceAll(\">\", \"&gt;\")\n    .replaceAll('\"', \"&quot;\");\n}\n\nexport function legacyRender(value: string): string {\n  return \"<span>\" + escapeHtml(value) + \"</span>\";\n}\n```"
+    },
+    {
+      "kind": "waitForTurns",
+      "bot": "reviewer",
+      "count": 1
+    }
+  ],
+  "invariants": [
+    {
+      "kind": "sendNotQueued",
+      "bot": "reviewer"
+    },
+    {
+      "kind": "botReplied",
+      "bot": "reviewer",
+      "thread": "active"
+    },
+    {
+      "kind": "transcriptIncludes",
+      "bot": "reviewer",
+      "thread": "active",
+      "text": "twice"
+    },
+    {
+      "kind": "transcriptIncludes",
+      "bot": "reviewer",
+      "thread": "active",
+      "text": "negative"
+    },
+    {
+      "kind": "transcriptIncludes",
+      "bot": "reviewer",
+      "thread": "active",
+      "text": "bypass"
+    },
+    {
+      "kind": "transcriptIncludes",
+      "bot": "reviewer",
+      "thread": "active",
+      "text": "race"
+    },
+    {
+      "kind": "transcriptIncludes",
+      "bot": "reviewer",
+      "thread": "active",
+      "text": "never logged in"
+    },
+    {
+      "kind": "transcriptIncludes",
+      "bot": "reviewer",
+      "thread": "active",
+      "text": "dead code"
+    }
+  ]
+}

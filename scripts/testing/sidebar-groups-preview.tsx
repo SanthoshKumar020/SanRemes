@@ -1,0 +1,19 @@
+import { createRoot } from "react-dom/client";
+import App from "../../src/App";
+import { setAnalyticsEnabled, setEmailGateDone } from "../../src/lib/analytics";
+import { setPowerMode } from "../../src/lib/interface-mode";
+import { GROK_MOVE_NOTICE, MODELGO_OFFER_NOTICE, TEAMS_NOTICE } from "../../src/lib/notices";
+import { applySkin, type SkinId } from "../../src/lib/skins";
+import "../../src/styles.css";
+
+// Served only by scripts/verify-sidebar-groups.ts: the real app against its disposable fixture. ?mode=power is Power
+// mode, anything else Default, ?skin= the skin.
+const params = new URLSearchParams(location.search);
+setAnalyticsEnabled(false);
+setEmailGateDone("skipped");
+localStorage.setItem(GROK_MOVE_NOTICE, "1");
+localStorage.setItem(TEAMS_NOTICE, "1");
+localStorage.setItem(MODELGO_OFFER_NOTICE, "1");
+setPowerMode(params.get("mode") === "power");
+applySkin((params.get("skin") ?? "daylight") as SkinId);
+createRoot(document.getElementById("root")!).render(<App />);

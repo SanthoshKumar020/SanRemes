@@ -1,0 +1,182 @@
+# macOS installers, built on a real Mac runner and published as a
+# workflow artifact.
+#
+# Why this exists: the mac build previously only ran inside release.yml,
+# so there was no way to build a macOS candidate from an exact ref without
+# cutting a release. This is the mac equivalent of package-win.yml and
+# package-linux.yml: run it from the same commit as the other platform
+# builds and attach the artifact to the release.
+#
+# Deliberately artifact-only and UNSIGNED: the full release workflow is
+# the one place allowed to create a GitHub release, and signing +
+# notarization + stapling happen only in release.yml (Developer ID
+# certificate, Apple API key). A DMG from this workflow installs, but
+# Gatekeeper treats it as an unsigned download until the signed,
+# notarized build replaces it — do not publish this artifact as the
+# release asset. The stable-named copies for the README's
+# /latest/download links (SanRemes.dmg, SanRemes-intel.dmg) are made at
+# release-assembly time, the same way SanRemes-setup.exe is made from
+# the Windows artifact.
+name: Package macOS
+
+on:
+  workflow_dispatch:
+    inputs:
+      ref:
+        description: "Commit/tag/branch to build (defaults to the branch this is run from)"
+        required: false
+        type: string
+
+# least privilege: the build only reads the checkout, it never writes back
+permissions:
+  contents: read
+
+jobs:
+  package:
+    name: DMG + ZIP (macOS arm64 + x64)
+    runs-on: macos-15
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ inputs.ref || github.ref }}
+          persist-credentials: false
+      - uses: pnpm/action-setup@ff378ebe6b225b0680b81c1ad4498ae0d1d3a5e3 # v6.0.10
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        with:
+          node-version: 24
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      # the packaged app ships compiled JS, so a stale dist/, dist-server/
+      # or dist-native/ would ride along unsigned-for and unsealed (the
+      # 0.1.15 "damaged" incident) — a fresh checkout is clean, but be
+      # explicit
+      - name: Clean generated output
+        run: rm -rf dist dist-server dist-native release
+      - name: Package both architectures
+        # macos-15 runners have 7 GB, so Node's default heap stops near 2 GB; the server typecheck now needs a little more.
+        env:
+          NODE_OPTIONS: --max-old-space-size=4096
+        run: pnpm package:mac
+      - name: "Gate: release hygiene (no maps, no plaintext secrets, fuses set)"
+        run: node scripts/check-release-hygiene.mjs --app release/mac-arm64/SanRemes.app --app release/mac/SanRemes.app --platform darwin
+      - name: "Gate: both packaged apps use the canonical updater feed"
+        run: |
+          for app in release/mac-arm64/SanRemes.app release/mac/SanRemes.app; do
+            update="$app/Contents/Resources/app-update.yml"
+            test -f "$update" || { echo "::error::missing $update"; exit 1; }
+            grep -Eq '^owner: SanthoshKumar020$' "$update" || { echo "::error::wrong update owner in $update"; exit 1; }
+            grep -Eq '^repo: SanRemes$' "$update" || { echo "::error::wrong update repo in $update"; exit 1; }
+            # while the build is unsigned, a publisherName makes
+            # electron-updater reject every update as untrusted
+            if grep -q "publisherName" "$update"; then
+              echo "::error::$update carries publisherName on an unsigned build"; exit 1
+            fi
+          done
+      # Four things silently produce an installer that builds fine and is
+      # broken in the field, and none of them can be checked from the Linux
+      # VM the release is prepared on — the artifact carries only the
+      # .dmg/.zip. So assert them here, where the unpacked tree exists,
+      # and fail the build instead of shipping it. (No codesign gates:
+      # this build is unsigned by design; release.yml verifies the
+      # signature before notarization.)
+      - name: "Gate: both packaged servers start and every helper path resolves"
+        run: |
+          for app in release/mac-arm64/SanRemes.app release/mac/SanRemes.app; do
+            res="$app/Contents/Resources"
+            # missing → utilityProcess.fork fails → the 🐭 "Couldn't start the
+            # bot server" page
+            [ -f "$res/server/index.js" ] || { echo "::error::missing $res/server/index.js"; exit 1; }
+            # missing → the desktop falls back to index.js with no compile cache
+            [ -f "$res/server/desktop-entry.mjs" ] || { echo "::error::missing $res/server/desktop-entry.mjs"; exit 1; }
+            # missing → the server has nothing to serve → black window
+            [ -f "$res/ui/index.html" ] || { echo "::error::missing $res/ui/index.html"; exit 1; }
+            [ -f "$res/cloudflared/cloudflared" ] || { echo "::error::missing $res/cloudflared/cloudflared"; exit 1; }
+            [ -x "$res/cloudflared/cloudflared" ] || { echo "::error::$res/cloudflared/cloudflared is not executable"; exit 1; }
+            [ -f "$res/licenses/cloudflared-LICENSE.txt" ] || {
+              echo "::error::missing cloudflared Apache 2.0 license in $app"; exit 1; }
+            [ -f "$res/licenses/cloudflared-README.md" ] || {
+              echo "::error::missing cloudflared release provenance in $app"; exit 1; }
+            [ -f "$res/cua-driver" ] || { echo "::error::missing $res/cua-driver"; exit 1; }
+            [ -f "$res/cua-sdk/cua-sdk.mjs" ] || { echo "::error::missing $res/cua-sdk/cua-sdk.mjs"; exit 1; }
+            [ -f "$res/cua-sdk/native/libcua_driver_sdk.dylib" ] || {
+              echo "::error::missing $res/cua-sdk/native/libcua_driver_sdk.dylib"; exit 1; }
+            [ -f "$res/cua-sdk/native/cua_driver_node_runtime.node" ] || {
+              echo "::error::missing $res/cua-sdk/native/cua_driver_node_runtime.node"; exit 1; }
+            [ -d "$res/duckdb/node_modules" ] || { echo "::error::missing $res/duckdb/node_modules"; exit 1; }
+            [ -x "$res/browser-engine/agent-browser" ] || {
+              echo "::error::missing executable $res/browser-engine/agent-browser"; exit 1; }
+            for browser_bin in "$res/browser-engine/chrome/"*/chrome-headless-shell; do
+              [ -x "$browser_bin" ] || { echo "::error::missing executable $browser_bin"; exit 1; }
+            done
+            # the server tree is plain JS — runnable on the runner's node
+            # regardless of the app binary's arch
+            SANREMES_SMOKE_DIST="$res/server" node scripts/smoke-packaged-server.mjs \
+              || { echo "::error::packaged server in $app failed to start"; exit 1; }
+            node scripts/check-module-scopes.mjs "$res" || exit 1
+            node --input-type=module - "$res/server" <<'EOF'
+          import { existsSync } from "node:fs";
+          import { pathToFileURL } from "node:url";
+          const server = process.argv[2];
+          const { SPAWNED_PROXIES } = await import(pathToFileURL(`${server}/proxy-paths.js`));
+          const missing = Object.entries(SPAWNED_PROXIES).filter(([, p]) => !existsSync(p));
+          if (missing.length) {
+            console.error("unresolved proxies:", missing);
+            process.exit(1);
+          }
+          console.log(`ok: ${Object.keys(SPAWNED_PROXIES).length} proxies resolve in ${server}`);
+          EOF
+            # the speech helper is a nested signed .app and stays universal
+            speech="$res/SanRemes Speech.app/Contents/MacOS/speech-helper"
+            lipo -archs "$speech" | grep -q "x86_64" || { echo "::error::$speech lacks x86_64"; exit 1; }
+            lipo -archs "$speech" | grep -q "arm64" || { echo "::error::$speech lacks arm64"; exit 1; }
+            # every other native payload carries only this app's own CPU slice
+            expected_arch=x86_64
+            case "$app" in *mac-arm64*) expected_arch=arm64 ;; esac
+            for bin in "$res/cua-driver" "$res/cua-sdk/native/libcua_driver_sdk.dylib" \
+              "$res/cua-sdk/native/cua_driver_node_runtime.node" "$res/android-platform-tools/darwin/adb" \
+              "$res/cloudflared/cloudflared"; do
+              test "$(lipo -archs "$bin")" = "$expected_arch" || {
+                echo "::error::$bin is not the expected $expected_arch executable"; exit 1; }
+            done
+            if [ "$(uname -m)" = "$expected_arch" ]; then
+              "$res/cloudflared/cloudflared" version | grep -Fq "cloudflared version 2026.10.3 " || {
+                echo "::error::$res/cloudflared/cloudflared has the wrong version"; exit 1; }
+            fi
+            echo "ok: $app"
+          done
+      - name: "Gate: packaged browser works with an empty home"
+        run: |
+          case "$(node -p process.arch)" in
+            arm64) resources="$PWD/release/mac-arm64/SanRemes.app/Contents/Resources" ;;
+            x64) resources="$PWD/release/mac/SanRemes.app/Contents/Resources" ;;
+            *) exit 1 ;;
+          esac
+          node scripts/smoke-browser-bundle.mjs --resources "$resources"
+          SANREMES_SMOKE_DIST="$resources/server" node scripts/smoke-packaged-server.mjs --browser-bundle "$resources/browser-engine"
+      - name: "Gate: the updater feed lists all four artifacts"
+        run: |
+          v=$(node -p "require('./package.json').version")
+          feed=release/latest-mac.yml
+          test -f "$feed" || { echo "::error::missing $feed"; exit 1; }
+          for f in "SanRemes-$v-arm64.dmg" "SanRemes-$v-x64.dmg" "SanRemes-$v-arm64.zip" "SanRemes-$v-x64.zip"; do
+            grep -Fq "$f" "$feed" || { echo "::error::$feed does not list $f"; exit 1; }
+            test -f "release/$f" || { echo "::error::missing release/$f"; exit 1; }
+            test -f "release/$f.blockmap" || { echo "::error::missing release/$f.blockmap"; exit 1; }
+          done
+          echo "--- latest-mac.yml ---"; cat "$feed"
+      - name: report what was built
+        run: |
+          echo "version: $(node -p "require('./package.json').version")"
+          echo "commit:  $(git rev-parse HEAD)"
+          ls -lh release/*.dmg release/*.zip release/*.blockmap release/latest-mac.yml
+      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: mac-installer
+          path: |
+            release/*.dmg
+            release/*.zip
+            release/*.blockmap
+            release/latest-mac.yml
+          if-no-files-found: error
+          retention-days: 14

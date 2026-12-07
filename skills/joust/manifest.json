@@ -1,0 +1,1 @@
+{"defaultEnabled":true,"description":"Race two or more helpers over the same task, score every output against checks stated up front, and keep only the best.","id":"joust","name":"Joust","requiredCapabilities":[],"triggerTerms":["joust","race the helpers","which helper did best","best of several tries","keep only the best","race them"],"version":"1.0.0"}

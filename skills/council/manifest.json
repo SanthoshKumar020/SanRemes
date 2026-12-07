@@ -1,0 +1,1 @@
+{"defaultEnabled":true,"description":"Convene a four-voice council for ambiguous decisions, tradeoffs, and go/no-go calls.","id":"council","name":"Council","requiredCapabilities":[],"triggerTerms":["second opinion","dissent","multiple perspectives","go no-go","ambiguous decision","tradeoff","council"],"version":"1.0.0"}

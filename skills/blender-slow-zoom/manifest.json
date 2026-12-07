@@ -1,0 +1,17 @@
+{
+  "defaultEnabled": true,
+  "description": "Push a camera slowly toward a subject, or pull it away, with eased keyframes and a fixed 50 mm focal length so the move reads as a dolly rather than a lens zoom.",
+  "id": "blender-slow-zoom",
+  "name": "Blender Slow Zoom",
+  "requiredCapabilities": [],
+  "triggerTerms": [
+    "slow zoom",
+    "push in",
+    "pull out",
+    "dolly in",
+    "cinematic zoom",
+    "slow push-in",
+    "camera zoom"
+  ],
+  "version": "1.0.0"
+}

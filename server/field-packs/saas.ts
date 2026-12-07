@@ -1,0 +1,145 @@
+import type { FieldPack } from "../../shared/departments.ts";
+
+export const SAAS_PACK: FieldPack = {
+  id: "saas",
+  label: "SaaS / software product",
+  blurb: "Ships a product, wins trials, keeps customers renewing.",
+  vocabulary: { customer: "user", customerPlural: "users", unit: "trial", unitPlural: "trials", money: "MRR" },
+  departments: [
+    {
+      name: "Product & Engineering",
+      goal: "Ship releases that work, with the bugs found before customers do.",
+      lead: "Product Lead",
+      roles: [
+        {
+          role: "Product Lead",
+          focus: "Owns the roadmap, feature requests, releases, and docs.",
+          botTemplateId: "agency-product-manager",
+          allowedTools: ["github", "googledocs", "notion", "files"],
+          checklist: ["Spec written before build", "Release notes drafted", "Docs updated with the release"],
+          doneCriteria: ["Release shipped with notes", "Known bugs listed, none hidden"],
+        },
+        {
+          role: "Engineer",
+          focus: "Builds the product and fixes what breaks.",
+          botTemplateId: "agency-ai-engineer",
+          allowedTools: ["github", "files", "web-search"],
+          checklist: ["Change built in a branch", "Tests run and passing", "Review requested"],
+          doneCriteria: ["Change merged with review", "Tests green on the branch"],
+        },
+        {
+          role: "QA Engineer",
+          focus: "Tests each release and files what breaks.",
+          botTemplateId: "agency-test-automation-engineer",
+          allowedTools: ["github", "files", "web-search"],
+          checklist: ["Release tested against the spec", "Failures filed with steps to reproduce", "Retest done after fixes"],
+          doneCriteria: ["No open blocker on the release", "Test report filed"],
+        },
+      ],
+      starterWorkflow: { name: "Idea to release", steps: ["Idea", "Spec", "Build", "Test", "Release", "Announce"] },
+    },
+    {
+      name: "Sales",
+      goal: "Turn trials into paying customers with a pipeline that is honest.",
+      lead: "Sales Lead",
+      roles: [
+        {
+          role: "Sales Lead",
+          focus: "Owns the lead board, deal pipeline, trials to paid, and quotes.",
+          botTemplateId: "agency-deal-strategist",
+          allowedTools: ["gmail", "googlesheets", "googledocs", "calendar"],
+          checklist: ["Lead qualified before a demo", "Quote matches the price list", "Next step dated on every deal"],
+          doneCriteria: ["Pipeline value matches open deals", "Trial conversions counted weekly"],
+        },
+      ],
+      starterWorkflow: { name: "Lead to paid", steps: ["Lead", "Demo", "Trial", "Convert", "Onboard", "Renew"] },
+    },
+    {
+      name: "Marketing",
+      goal: "Bring in the right trials and say clearly what the product does.",
+      lead: "Marketing Lead",
+      roles: [
+        {
+          role: "Marketing Lead",
+          focus: "Owns campaigns, the content calendar, the brand library, and lead sources.",
+          botTemplateId: "agency-social-media-strategist",
+          allowedTools: ["postiz", "googledocs", "googlesheets", "web-search", "canva"],
+          checklist: ["Content scheduled before the week starts", "Claims checked", "Lead source recorded"],
+          doneCriteria: ["Calendar published", "Every post links to a real page"],
+        },
+        {
+          role: "Content Writer",
+          focus: "Writes the pages and posts the product is judged by.",
+          botTemplateId: "agency-content-creator",
+          allowedTools: ["googledocs", "web-search", "files"],
+          checklist: ["Draft written", "Facts checked", "Edited once before review"],
+          doneCriteria: ["Copy approved", "No claim without a source"],
+        },
+      ],
+      starterWorkflow: { name: "Campaign to leads", steps: ["Plan", "Write", "Publish", "Measure", "Improve"] },
+    },
+    {
+      name: "Customer Success & Support",
+      goal: "Onboard every trial, answer every ticket, watch churn before it happens.",
+      lead: "Success Lead",
+      roles: [
+        {
+          role: "Success Lead",
+          focus: "Owns onboarding, tickets, CSAT, renewals, and churn watch.",
+          botTemplateId: "agency-customer-success-manager",
+          allowedTools: ["gmail", "googledocs", "googlesheets", "calendar"],
+          checklist: ["New trial onboarded within a day", "Ticket answered with a next step", "At-risk accounts listed weekly"],
+          doneCriteria: ["No ticket older than a day without a reply", "Churn watch reviewed weekly"],
+        },
+        {
+          role: "Support Responder",
+          focus: "Answers customers clearly and kindly, and files what recurs.",
+          botTemplateId: "agency-support-responder",
+          allowedTools: ["gmail", "googledocs", "files"],
+          checklist: ["Reply answers the actual question", "Workaround or fix named", "Recurring issue filed"],
+          doneCriteria: ["Customer has a next step", "Issue tracked, not just answered"],
+        },
+      ],
+      starterWorkflow: { name: "Trial to renewal", steps: ["Trial", "Onboard", "Check in (day 7)", "Renew", "Expand"] },
+    },
+    {
+      name: "Finance",
+      goal: "Know the MRR, the runway, and what is owed — every week.",
+      lead: "Finance Lead",
+      roles: [
+        {
+          role: "Finance Lead",
+          focus: "Owns MRR, invoices, expenses, budget vs actual, and pay runs.",
+          botTemplateId: "agency-financial-analyst",
+          allowedTools: ["googlesheets", "stripe", "gmail", "files"],
+          checklist: ["MRR counted from live subscriptions", "Expenses logged", "Failed payments listed"],
+          doneCriteria: ["MRR reported weekly", "No failed payment older than a week unchased"],
+        },
+      ],
+      starterWorkflow: { name: "Bill and reconcile", steps: ["Invoice", "Collect", "Chase failures", "Reconcile", "Report"] },
+    },
+    {
+      name: "People & Knowledge",
+      goal: "Hire carefully, onboard once, and keep the SOPs current.",
+      lead: "Ops Lead",
+      roles: [
+        {
+          role: "Ops Lead",
+          focus: "Owns the hiring board, onboarding checklists, SOPs, and decisions log.",
+          botTemplateId: "agency-discovery-coach",
+          allowedTools: ["googledocs", "notion", "files", "gmail"],
+          checklist: ["Checklist written for the hire", "SOPs linked, not pasted", "Decisions logged"],
+          doneCriteria: ["New hire completes onboarding alone", "Decisions findable in one search"],
+        },
+      ],
+      starterWorkflow: { name: "Hire to productive", steps: ["Define role", "Hire", "Onboard", "Check in", "Review"] },
+    },
+  ],
+  kpis: [
+    { label: "Trials (wk)", hint: "New trials this week" },
+    { label: "Paying customers", hint: "Customers on a paid plan" },
+    { label: "MRR", hint: "Monthly recurring revenue" },
+    { label: "Churn (mo)", hint: "Customers lost this month" },
+  ],
+  watchlist: ["Trial ending in 2 days, no activation", "Churned customer, no exit note", "Release overdue"],
+};

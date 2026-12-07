@@ -1,0 +1,1 @@
+{"defaultEnabled":true,"description":"Build a monthly budget in rupees from income and spending, find the waste, and set a savings target.","id":"finance-budget","name":"Budget","requiredCapabilities":[],"triggerTerms":["budget","build me a budget","where is my money going","analyze my spending","how much can I save","monthly budget"],"version":"1.0.0"}

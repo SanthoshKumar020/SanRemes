@@ -1,0 +1,57 @@
+// @vitest-environment happy-dom
+// Settings → Computers in Default: Your computers (where a server is added and its lend switch is) shows there too,
+// on This computer's own page and on a server's own page, where that server's switch sits under its row.
+import { act, createElement, type ReactNode } from "react";
+import { createRoot, type Root } from "react-dom/client";
+import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { setLocale } from "@/lib/i18n";
+import { initialState, StoreContext } from "@/state/store";
+
+let power = false;
+vi.mock("../settings-shell", () => ({ useSettingsShell: () => ({
+  ctx: { desktop: true, power, client: false, home: false, here: true, cloud: false },
+  place: { kind: "server", name: "hetzner-1", color: null, named: true }, page: "computers", anchor: null, go: vi.fn(),
+}) }));
+vi.mock("../settings-context", () => ({ useOtherPlaces: () => [], versionLine: () => "SanRemes 0.1.178" }));
+vi.mock("../inert", () => ({ useSwitchToComputer: () => ({ name: "This computer" }), InertRow: ({ title }: { title: string }) => createElement("div", { "data-inert": title }) }));
+vi.mock("@/state/store-select", async (original) => ({ ...(await original<object>()), useStoreDispatch: () => vi.fn() }));
+vi.mock("../../ConnectedWorkspacesSettings", () => ({ ConnectedWorkspacesSettings: ({ label }: { label: string }) => createElement("section", { "data-your-computers": label }) }));
+vi.mock("../../DesktopCapabilities", () => ({ useDesktopCapabilities: () => ({ capabilities: { host: { label: "macOS", platform: "darwin" }, localComputer: { reasonCode: "remote-server", available: false } }, ready: true }) }));
+const { ComputersSection } = await import("./UnifiedSections");
+
+(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+let host: HTMLDivElement, root: Root | null = null;
+const mount = async (children?: ReactNode) => {
+  root = createRoot(host);
+  await act(async () => { root!.render(createElement(StoreContext.Provider, { value: { state: initialState, dispatch: vi.fn() } as never },
+    children ?? createElement(ComputersSection))); });
+  await act(async () => { await Promise.resolve(); await Promise.resolve(); });
+};
+
+beforeEach(() => {
+  setLocale("en");
+  power = false;
+  vi.stubGlobal("fetch", vi.fn(async () => Response.json({})));
+  host = document.createElement("div");
+  document.body.append(host);
+});
+afterEach(async () => { await act(async () => root?.unmount()); root = null; host.remove(); vi.unstubAllGlobals(); });
+
+it("Default shows Your computers on This computer's own page, as Advanced does", async () => {
+  Object.assign(window, { ogb: { environments: { state: vi.fn(async () => ({})) } } });
+  await mount();
+  expect(host.querySelector("[data-your-computers]")?.getAttribute("data-your-computers")).toBe("Your computers");
+  await act(async () => root!.unmount()); root = null;
+  power = true;
+  await mount();
+  expect(host.querySelector("[data-your-computers]")).toBeTruthy();
+});
+
+it("on a server's own page in Default, its lend switch sits under its row, and the inert environments group stays Power mode", async () => {
+  const lendComputer = { state: vi.fn(async () => ({ name: "hetzner-1", lendable: true, on: false, connected: false, paused: false })), set: vi.fn(), allowScreen: vi.fn() };
+  Object.assign(window, { ogb: { workspaces: { add: vi.fn() }, lendComputer } });
+  await mount();
+  expect(lendComputer.state).toHaveBeenCalledWith(null);
+  expect(host.querySelector("[data-lend-switch]")?.textContent).toContain("Let hetzner-1’s bots use this computer");
+  expect(host.querySelector("[data-settings-block=\"environments\"]"), "the inert environments group stays Advanced").toBeNull();
+});
