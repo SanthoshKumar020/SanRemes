@@ -1,6 +1,11 @@
 # Windows installer, built on a real Windows runner and published as a
 # workflow artifact.
 #
+# Release path for v1.0.0 and later: run this workflow_dispatch from the
+# release commit, download the windows-installer artifact (exe, blockmap,
+# latest.yml), and attach all three to the release with gh release upload.
+# This workflow never creates the release itself.
+#
 # Why this exists: releases are cut by hand from a Mac, which cannot build
 # an NSIS installer (electron-builder needs wine, and a cross-built exe
 # that never ran on Windows is exactly the artifact that looks fine and
