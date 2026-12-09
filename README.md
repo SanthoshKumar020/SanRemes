@@ -10,6 +10,17 @@
 
 SanRemes is built on open-source foundations — it started from [OpenMausBot](https://github.com/milind-soni/OpenMausBot) by Milind Soni, open source under the [Apache License 2.0](LICENSE); upstream copyright and third-party attributions are kept in [NOTICE](NOTICE). It is now built by [Santo Square Automation](https://santo-square-automation.vercel.app) as the open-source edition: free model first (GitHub Copilot's free plan — sign in with GitHub in the app, no card — gets you started; a free Groq API key at [console.groq.com](https://console.groq.com) works too — no Claude, Codex or Grok subscription needed), no enterprise layer, and one-click install via `install.sh` (macOS/Linux/WSL) or `install.ps1` (Windows). The upstream names and mascot are trademarks of Supamaus Software Private Limited and are not used in this project's branding.
 
+## What I built on top
+
+The base came from upstream OpenMausBot; what is in this repo now is my work on top of it:
+
+- **The bot roster at scale** — 322 bots: 18 built-in, 283 agency bots and 21 BotDirectory templates, each with its own personality, model and computer.
+- **Job Bot v2** — an auto-apply agent with a daily cap of 10 applications that stops on CAPTCHA and hands off to the user.
+- **Start a Company** — one person running a whole company in the app: development, testing, deployment, marketing and social, across domains.
+- **Bring-your-own brain** — GitHub Copilot free by default, plus free Groq, Gemini, Claude and OpenAI engines; no proxy in the middle.
+- **Distribution** — one-click installers for Windows, macOS and Linux, a VS Code extension, the sanremes-web deployment, and Telegram + WhatsApp bridges.
+- **Docs, tests and growth** — release process, QA harness, and the public site at sanremes-website.vercel.app.
+
 ![TypeScript](https://img.shields.io/badge/TypeScript-strict-3178C6?logo=typescript&logoColor=white)
 ![React](https://img.shields.io/badge/React-19-61DAFB?logo=react&logoColor=black)
 ![Electron](https://img.shields.io/badge/Electron-macOS%20%C2%B7%20Windows%20%C2%B7%20Ubuntu-2B2E3A?logo=electron&logoColor=9FEAF9)
