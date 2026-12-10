@@ -386,6 +386,44 @@ Keep the JSON from `wait` and `messages`, the exact command sequence, and the
 fixture's printed log path. Evidence must show both the action and the resulting
 state. A green unit test alone does not prove a user workflow.
 
+## Template verification
+
+Every ready-made template (322: 283 agency, 21 BotDirectory, 18 built-in) is
+checked before it reaches users. The checks live in
+`server/template-verification.ts`; the runner is
+`scripts/verify-templates.mts`; the committed evidence is
+`server/template-verification-report.json` (plus `.md`); the release gate is
+`server/template-verification.test.ts`, which fails while the report is stale
+or any template fails.
+
+Four layers, each labelled by what it proves:
+
+- Static: the definition is well-formed under the gallery's own rules (fields,
+  soul length, category, look, prompt count, paused routines, note paths,
+  partner and manifest one-to-one, no unavailable services promised).
+- Routing: at least one of the template's own "try asking" prompts surfaces it
+  in the top 3 auto-pick ranks. Per-prompt ranks are recorded; a generic
+  prompt can legitimately match many templates, so every prompt ranking top 3
+  is not required. Measured 11 Dec 2026: 907 of 966 prompts rank top 3, and
+  all 322 templates surface on at least one of their own prompts.
+- Prompt: building the system prompt from the template's soul puts the soul's
+  text into the "Standing instructions" section the model receives.
+- Dry-run: a disposable fixture server (fake engine, no live model, no user
+  data) creates a bot from the template, applies its soul, sends its first
+  "try asking" prompt, and checks the turn settles with a non-empty reply and
+  the fake engine's dump shows the soul reached the model.
+
+The dry-run proves a template executes end to end offline. It does not prove
+a live model's answer is correct, good, or complete; live-model correctness
+cannot be verified offline and is never claimed. Failing templates are named
+in the report with the check that failed, and the gate blocks the release.
+
+Re-run after any template change:
+
+```sh
+node --experimental-strip-types scripts/verify-templates.mts
+```
+
 ## Cleanup
 
 Interrupt the `launch` process with Ctrl-C. It stops the exact child it owns and
