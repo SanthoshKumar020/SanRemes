@@ -29,12 +29,12 @@ const {
   summarizeResults,
   templatePasses,
   verifyTemplatesOffline,
-} = await import("../server/template-verification.ts");
+} = await import("./template-verification.ts");
 import type {
   TemplateCheck,
   TemplateVerificationReport,
   TemplateVerificationResult,
-} from "../server/template-verification.ts";
+} from "./template-verification.ts";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 const jsonPath = join(root, "server", "template-verification-report.json");
