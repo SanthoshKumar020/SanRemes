@@ -10,7 +10,7 @@ import { describe, expect, it } from "vitest";
 
 import pkg from "../package.json" with { type: "json" };
 import { READY_BOTS, type ReadyBot } from "../src/lib/ready-bots.ts";
-import report from "./template-verification-report.json" with { type: "json" };
+import report from "../server/template-verification-report.json" with { type: "json" };
 import {
   allTemplatesHash,
   collectionChecks,

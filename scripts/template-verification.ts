@@ -10,8 +10,8 @@ import { BOTDIRECTORY_BOT_MANIFEST, BOTDIRECTORY_READY_BOTS, botdirectoryBotMani
 import { READY_BOT_CATEGORIES, READY_BOTS, type ReadyBot } from "../src/lib/ready-bots.ts";
 import { MASCOT_BODY_IDS } from "../shared/mascot-bodies.ts";
 import { isSanRemesColor } from "../shared/wire.ts";
-import { rankAutoPick, readyBotCandidate } from "./auto-pick.ts";
-import { botPersona, buildSystemPrompt } from "./system-prompt.ts";
+import { rankAutoPick, readyBotCandidate } from "../server/auto-pick.ts";
+import { botPersona, buildSystemPrompt } from "../server/system-prompt.ts";
 
 export type TemplateSource = "agency" | "botdirectory" | "built-in";
 

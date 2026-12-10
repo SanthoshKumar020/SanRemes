@@ -390,10 +390,10 @@ state. A green unit test alone does not prove a user workflow.
 
 Every ready-made template (322: 283 agency, 21 BotDirectory, 18 built-in) is
 checked before it reaches users. The checks live in
-`server/template-verification.ts`; the runner is
+`scripts/template-verification.ts`; the runner is
 `scripts/verify-templates.mts`; the committed evidence is
 `server/template-verification-report.json` (plus `.md`); the release gate is
-`server/template-verification.test.ts`, which fails while the report is stale
+`scripts/template-verification.test.ts`, which fails while the report is stale
 or any template fails.
 
 Four layers, each labelled by what it proves:
