@@ -197,3 +197,17 @@ Routes: `GET jarvis/status|screen`, `POST jarvis/devices|voice|control|
 confirm|screen/frame|overlay|speech-done` under `/api/next-agent`.
 Phone reaches the laptop over same Wi-Fi or a private mesh
 (Tailscale/WireGuard) with the existing admin auth — never port-forward.
+- `skyvern.ts` — AI page commands + reusable browser workflows (original
+  code; concepts inspired by Skyvern, AGPL-3.0, no source copied):
+  `classifyTask` picks the cheapest sufficient command, `AiPage.act`
+  is selector-first then deterministic prompt parsing then a pluggable
+  model hook (`registerSkyvernModel`, none bundled/faked),
+  `extract` (schema fields from the page snapshot), `validate`
+  (yes/no with evidence), `prompt`, `fillForm` (label-matched, sensitive
+  fields never filled, submit explicit + confirm-gated), `downloadFile`
+  (https/localhost only, size cap, sha256), and `SkyvernManager`
+  workflows (navigate/act/extract/validate/form/download/for-each/
+  condition blocks, run history, livestream events + pollable status).
+  Existing gates unchanged. Routes: `GET skyvern/status|workflows`,
+  `POST skyvern/classify|act|extract|validate|prompt|form|download|
+  workflows|workflow/run` under `/api/next-agent`.

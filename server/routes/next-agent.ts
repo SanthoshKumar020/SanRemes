@@ -26,6 +26,7 @@ import { BrowserDomExecutor, type BrowserAction } from "../next-agent/browser-ex
 import { RemoteExecutor, remoteConfigFromEnv } from "../next-agent/remote-executor.ts";
 import { renderOverlayOnFrame } from "../next-agent/overlay-render.ts";
 import { JarvisManager } from "../next-agent/jarvis.ts";
+import { classifyTask, SkyvernManager, type ExtractSchema, type WorkflowBlock } from "../next-agent/skyvern.ts";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
 import { PASS, type RouteHandler } from "./table.ts";
@@ -56,6 +57,9 @@ export function createNextAgentRoutes(deps: { service?: NextAgentService } = {})
     browser.setStream(sky.session?.stream);
     return browser;
   };
+  let skyvern: SkyvernManager | null = null;
+  const skyvernMgr = () => (skyvern ??= new SkyvernManager(browserExec(),
+    { downloadDir: join(tmpdir(), "sanremes-downloads") }));
   const remoteExec = () => new RemoteExecutor(remoteConfigFromEnv(), {
     confirms: sky.confirms, assertAlive: () => svc().assertAlive(),
   });
@@ -83,6 +87,8 @@ export function createNextAgentRoutes(deps: { service?: NextAgentService } = {})
           svg: sky.session?.overlay.toSvg(1920, 1080, now) ?? "" });
       }
       if (rest === "jarvis/status" && method === "GET") return json(res, 200, jarvis.status(Date.now()));
+      if (rest === "skyvern/status" && method === "GET") return json(res, 200, skyvernMgr().status());
+      if (rest === "skyvern/workflows" && method === "GET") return json(res, 200, { workflows: skyvernMgr().listWorkflows(), runs: skyvernMgr().listRuns() });
       if (rest === "jarvis/screen" && method === "GET") return json(res, 200, jarvis.screen(Date.now()));
       if (rest === "edit/project" && method === "GET") return json(res, 200, svc().getEditProject());
       if (rest === "edit/export" && method === "GET") return json(res, 200, { projectJson: svc().exportEditProject() });
@@ -281,6 +287,46 @@ export function createNextAgentRoutes(deps: { service?: NextAgentService } = {})
         return json(res, 200, jarvis.screen(Date.now()));
       }
       if (rest === "jarvis/speech-done") return json(res, 200, { spoken: jarvis.speechDone() });
+      if (rest.startsWith("skyvern/")) {
+        const mgr = skyvernMgr();
+        const page = mgr.aiPage;
+        const prompt = str(body.prompt || body.message).trim();
+        const schema = (body.schema && typeof body.schema === "object" ? body.schema : {}) as ExtractSchema;
+        if (rest === "skyvern/classify") return json(res, 200, { kind: classifyTask(prompt, { selector: str(body.selector) || undefined, reusable: body.reusable === true }) });
+        if (rest === "skyvern/act") {
+          if (!prompt) return json(res, 400, { error: "prompt is required, e.g. { \"prompt\": \"click Apply now\" }" });
+          const r = await page.act(prompt, { selector: str(body.selector) || undefined, confirmId: str(body.confirmId) || undefined });
+          svc().logExecutor("skyvern-act", `${r.via}: ${r.detail}`);
+          return json(res, r.ok ? 200 : 409, r);
+        }
+        if (rest === "skyvern/extract") return json(res, 200, await page.extract(prompt, schema));
+        if (rest === "skyvern/validate") return json(res, 200, await page.validate(prompt));
+        if (rest === "skyvern/prompt") return json(res, 200, await page.prompt(prompt, schema));
+        if (rest === "skyvern/form") {
+          const data = record(body.data);
+          const fields = Object.fromEntries(Object.entries(data).map(([k, v]) => [k, String(v)]));
+          if (Object.keys(fields).length === 0) return json(res, 400, { error: "data { field: value } is required" });
+          return json(res, 200, await page.fillForm(fields, { submit: body.submit === true, confirmId: str(body.confirmId) || undefined }));
+        }
+        if (rest === "skyvern/download") {
+          if (!str(body.url)) return json(res, 400, { error: "url is required" });
+          const run = await mgr.runWorkflow([{ type: "download", url: str(body.url) }], "download");
+          return json(res, run.status === "done" ? 200 : 409, run);
+        }
+        if (rest === "skyvern/workflows") {
+          const blocks = Array.isArray(body.blocks) ? body.blocks as WorkflowBlock[] : [];
+          if (!blocks.length) return json(res, 400, { error: "blocks[] is required" });
+          return json(res, 201, { workflow: mgr.createWorkflow(str(body.name) || "workflow", blocks) });
+        }
+        if (rest === "skyvern/workflow/run") {
+          const blocks = Array.isArray(body.blocks) ? body.blocks as WorkflowBlock[] : null;
+          if (!str(body.id) && !blocks) return json(res, 400, { error: "id or blocks[] is required" });
+          const run = await mgr.runWorkflow(str(body.id) || blocks!, str(body.name) || "adhoc");
+          svc().logExecutor("skyvern-workflow", `${run.workflowId}: ${run.status}`);
+          return json(res, run.status === "done" ? 200 : 409, run);
+        }
+        return json(res, 404, { error: "no such skyvern route" });
+      }
       if (rest === "kill") { svc().kill(str(body.reason) || "stopped by user"); return json(res, 200, { killed: true }); }
       if (rest === "resume") { svc().resume(); return json(res, 200, { killed: false }); }
       return json(res, 404, { error: "no such next-agent route" });

@@ -15,15 +15,15 @@ import type { ConfirmGate, ScreenStream } from "./skydive.ts";
 
 export type BrowserAction =
   | { type: "navigate"; url: string }
-  | { type: "click"; role?: string; name?: string; text?: string; confirmId?: string }
-  | { type: "type"; role?: string; name?: string; label?: string; placeholder?: string; text: string; confirmId?: string }
+  | { type: "click"; role?: string; name?: string; text?: string; selector?: string; confirmId?: string }
+  | { type: "type"; role?: string; name?: string; label?: string; placeholder?: string; selector?: string; text: string; confirmId?: string }
   | { type: "scroll"; direction: "up" | "down"; amountPx?: number }
   | { type: "key"; keys: string }
   | { type: "snapshot" }
   | { type: "screenshot" };
 
 export interface DomElement {
-  tag: string; role: string; name: string; type: string;
+  tag: string; role: string; name: string; type: string; href?: string;
   x: number; y: number; w: number; h: number; visible: boolean;
 }
 export interface PageSnapshot {
@@ -174,7 +174,7 @@ export class BrowserDomExecutor {
     const page = this.page;
     const elements = await page.evaluate((): DomElement[] => {
       interface El {
-        tagName: string; innerText?: string; placeholder?: string; value?: string;
+        tagName: string; innerText?: string; placeholder?: string; value?: string; href?: string;
         getAttribute(name: string): string | null;
         getBoundingClientRect(): { x: number; y: number; width: number; height: number };
       }
@@ -186,7 +186,7 @@ export class BrowserDomExecutor {
           .trim().slice(0, 120);
         out.push({
           tag: el.tagName.toLowerCase(), role: el.getAttribute("role") || "",
-          name, type: el.getAttribute("type") || "",
+          name, type: el.getAttribute("type") || "", href: el.href || el.getAttribute("href") || undefined,
           x: Math.round(r.x), y: Math.round(r.y), w: Math.round(r.width), h: Math.round(r.height),
           visible: r.width > 0 && r.height > 0,
         });
@@ -226,6 +226,7 @@ export class BrowserDomExecutor {
 
   private locate(action: Extract<BrowserAction, { type: "click" | "type" }>): PwLocator {
     const page = this.page!;
+    if (action.selector) return page.locator(action.selector);
     if (action.type === "type" && action.label) return page.getByLabel(action.label, { exact: false });
     if (action.type === "type" && action.placeholder) return page.getByPlaceholder(action.placeholder, { exact: false });
     if (action.role && action.name) return page.getByRole(action.role, { name: action.name, exact: false });
