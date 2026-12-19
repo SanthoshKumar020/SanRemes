@@ -34,3 +34,12 @@ Modules:
 - `audit.ts` — hash-chained audit log + kill switch every executor checks.
 
 Tests: `pnpm vitest run server/next-agent/next-agent.test.ts`
+- `openreel.ts` — multi-track edit project model: transitions, effects,
+  keyframes, text animations, karaoke ASS, beat markers, audio ducking,
+  colour/LUT and export presets, undo/redo + autosave, project
+  import/export (including legacy timelines), MCP-style edit actions, and
+  flattening to the render timeline. Routes: `GET /edit/project|export`,
+  `POST /edit/actions|mcp|undo|redo|import|render` under `/api/next-agent`.
+  Feature concepts inspired by OpenReel Video by Augani
+  (https://github.com/Augani/openreel-video), MIT License; original
+  SanRemes implementation, no OpenReel source copied.

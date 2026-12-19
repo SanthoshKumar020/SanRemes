@@ -17,6 +17,7 @@ import { SkillLibrary, type Skill } from "./skills.ts";
 import { capabilityGaps, proposeInstall, type InstallProposal } from "./tool-acquisition.ts";
 import { reflexionLoop } from "./verifier.ts";
 import { ffmpegArgs, qaIssues, validateTimeline, type QaReport, type Timeline } from "./video-pipeline.ts";
+import { applyMcpEditAction, createProject, EditHistory, exportProject, importProject, MCP_EDIT_TOOLS, projectToTimeline, type EditAction, type EditProject } from "./openreel.ts";
 
 const execFileAsync = promisify(execFile);
 export type Platform = "win32" | "darwin" | "linux" | "android";
@@ -42,6 +43,14 @@ export interface NextAgentService {
   searchSkills(query: string): Skill[];
   recordSkillRun(name: string, passed: boolean, failure?: string): Skill;
   render(planId: string | null, timeline: Timeline, output?: string): Promise<RenderResult>;
+  getEditProject(): { project: EditProject; canUndo: boolean; canRedo: boolean; tools: typeof MCP_EDIT_TOOLS };
+  applyEdit(action: EditAction): { project: EditProject; canUndo: boolean; canRedo: boolean };
+  applyMcpEdit(toolName: string, action: EditAction): { project: EditProject; canUndo: boolean; canRedo: boolean };
+  undoEdit(): { project: EditProject; canUndo: boolean; canRedo: boolean };
+  redoEdit(): { project: EditProject; canUndo: boolean; canRedo: boolean };
+  importEditProject(input: unknown): { project: EditProject; canUndo: boolean; canRedo: boolean };
+  exportEditProject(): string;
+  renderEditProject(planId: string | null, output?: string): Promise<RenderResult>;
   kill(reason: string): void;
   resume(): void;
   audit(): AuditEntry[];
@@ -110,6 +119,12 @@ export function createNextAgentService(options: { dataDir?: string } = {}): Next
   const skills = SkillLibrary.fromJSON(JSON.stringify(readJson<Skill[]>(skillsFile, [])));
   const audit = AuditLog.fromEntries(readJson<AuditEntry[]>(auditFile, []));
   if (readJson<{ killed?: boolean }>(stateFile, {}).killed) audit.killSwitch("restored from previous session");
+  const editFile = join(dir, "edit-project.autosave.json");
+  let editHistory: EditHistory;
+  try { editHistory = existsSync(editFile) ? EditHistory.fromAutosave(readFileSync(editFile, "utf8")) : new EditHistory(createProject()); }
+  catch { editHistory = new EditHistory(createProject()); }
+  const saveEdit = () => writeFileSync(editFile, editHistory.autosave());
+  const editState = () => ({ project: editHistory.current, canUndo: editHistory.canUndo, canRedo: editHistory.canRedo });
 
   const savePlans = () => writeFileSync(plansFile, JSON.stringify([...plans.values()].map(serializeCheckpoint)));
   const saveSkills = () => writeFileSync(skillsFile, skills.toJSON());
@@ -170,6 +185,12 @@ export function createNextAgentService(options: { dataDir?: string } = {}): Next
     },
     async render(planId, timeline, output) {
       audit.assertAlive();
+      if (timeline.captionsAss && !timeline.captionsFile) {
+        const captionsFile = join(dir, "renders", `captions-${Date.now().toString(36)}.ass`);
+        mkdirSync(dirname(captionsFile), { recursive: true });
+        writeFileSync(captionsFile, timeline.captionsAss);
+        timeline = { ...timeline, captionsFile };
+      }
       const errors = validateTimeline(timeline);
       if (errors.length) throw new Error(errors.join("; "));
       for (const clip of timeline.clips) if (!existsSync(clip.source)) throw new Error(`clip source not found: ${clip.source}`);
@@ -211,6 +232,33 @@ export function createNextAgentService(options: { dataDir?: string } = {}): Next
         log("render-failed", `${out}: ${error instanceof Error ? error.message : String(error)}`);
         throw error;
       }
+    },
+    getEditProject: () => ({ ...editState(), tools: MCP_EDIT_TOOLS }),
+    applyEdit(action) {
+      audit.assertAlive();
+      editHistory.apply(action); saveEdit();
+      log("edit-action", action.type);
+      return editState();
+    },
+    applyMcpEdit(toolName, action) {
+      audit.assertAlive();
+      applyMcpEditAction(editHistory, toolName, { action }); saveEdit();
+      log("edit-mcp-action", `${toolName}: ${action.type}`);
+      return editState();
+    },
+    undoEdit() { audit.assertAlive(); editHistory.undo(); saveEdit(); log("edit-undo", editHistory.current.id); return editState(); },
+    redoEdit() { audit.assertAlive(); editHistory.redo(); saveEdit(); log("edit-redo", editHistory.current.id); return editState(); },
+    importEditProject(input) {
+      audit.assertAlive();
+      editHistory = new EditHistory(importProject(input)); saveEdit();
+      log("edit-import", editHistory.current.name);
+      return editState();
+    },
+    exportEditProject: () => exportProject(editHistory.current),
+    async renderEditProject(planId, output) {
+      const timeline = projectToTimeline(editHistory.current);
+      const ext = editHistory.current.exportPreset.container;
+      return this.render(planId, timeline, output ?? join(dir, "renders", `${editHistory.current.id}-${Date.now().toString(36)}.${ext}`));
     },
     kill(reason) { audit.killSwitch(reason); saveState(); writeFileSync(auditFile, JSON.stringify(audit.list())); },
     resume() { audit.resetKillSwitch(); saveState(); writeFileSync(auditFile, JSON.stringify(audit.list())); },

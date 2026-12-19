@@ -13,10 +13,12 @@
 //   POST /api/next-agent/render { planId?, timeline, output? }
 //   POST /api/next-agent/kill { reason? }          POST /api/next-agent/resume
 //   GET  /api/next-agent/audit
+//   GET  /api/next-agent/edit/project|export   POST /api/next-agent/edit/actions|mcp|undo|redo|import|render
 import { createNextAgentService, type NextAgentService, type Platform } from "../next-agent/service.ts";
 import { hudStatus, instantLocalPath, redactSecrets, routeModel, validateUiaAction } from "../next-agent/openultron.ts";
 import type { StepStatus } from "../next-agent/planner.ts";
 import type { Timeline } from "../next-agent/video-pipeline.ts";
+import { importProject, projectToTimeline, type EditAction } from "../next-agent/openreel.ts";
 import { PASS, type RouteHandler } from "./table.ts";
 
 const PLATFORMS: Platform[] = ["win32", "darwin", "linux", "android"];
@@ -48,6 +50,8 @@ export function createNextAgentRoutes(deps: { service?: NextAgentService } = {})
         return json(res, 200, hudStatus({ state: s.killed ? "stopped" : "ready", killed: s.killed, plans: s.plans, skills: s.skills, lastAction: "status check" }));
       }
       if (rest === "audit" && method === "GET") return json(res, 200, { entries: svc().audit() });
+      if (rest === "edit/project" && method === "GET") return json(res, 200, svc().getEditProject());
+      if (rest === "edit/export" && method === "GET") return json(res, 200, { projectJson: svc().exportEditProject() });
       if (rest === "plans" && method === "GET") return json(res, 200, { plans: svc().listPlans() });
       if (rest === "skills" && method === "GET") return json(res, 200, { skills: svc().searchSkills(url.searchParams.get("q") ?? "") });
       const planMatch = rest.match(/^plans\/([\w-]+)$/);
@@ -98,9 +102,23 @@ export function createNextAgentRoutes(deps: { service?: NextAgentService } = {})
       if (runMatch) {
         return json(res, 200, { skill: svc().recordSkillRun(runMatch[1]!, body.passed === true, str(body.failure) || undefined) });
       }
+      if (rest === "edit/actions") {
+        const action = body.action as EditAction | undefined;
+        if (!action?.type) return json(res, 400, { error: "action { type, ... } is required" });
+        return json(res, 200, svc().applyEdit(action));
+      }
+      if (rest === "edit/mcp") {
+        const action = body.action as EditAction | undefined;
+        if (!str(body.tool) || !action?.type) return json(res, 400, { error: "tool and action { type, ... } are required" });
+        return json(res, 200, svc().applyMcpEdit(str(body.tool), action));
+      }
+      if (rest === "edit/undo") return json(res, 200, svc().undoEdit());
+      if (rest === "edit/redo") return json(res, 200, svc().redoEdit());
+      if (rest === "edit/import") return json(res, 200, svc().importEditProject(body.project ?? body.projectJson ?? body));
+      if (rest === "edit/render") return json(res, 200, await svc().renderEditProject(str(body.planId) || null, str(body.output) || undefined));
       if (rest === "render") {
-        const timeline = body.timeline as Timeline | undefined;
-        if (!timeline || !Array.isArray(timeline.clips)) return json(res, 400, { error: "timeline { clips: [{source,startSec,endSec}], width, height, loudnessLufs } is required" });
+        const timeline = body.project ? projectToTimeline(importProject(body.project)) : body.timeline as Timeline | undefined;
+        if (!timeline || !Array.isArray(timeline.clips)) return json(res, 400, { error: "timeline { clips: [{source,startSec,endSec}], width, height, loudnessLufs } or project is required" });
         return json(res, 200, await svc().render(str(body.planId) || null, timeline, str(body.output) || undefined));
       }
       if (rest === "kill") { svc().kill(str(body.reason) || "stopped by user"); return json(res, 200, { killed: true }); }
