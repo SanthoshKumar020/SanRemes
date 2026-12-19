@@ -14,6 +14,7 @@
 //   POST /api/next-agent/kill { reason? }          POST /api/next-agent/resume
 //   GET  /api/next-agent/audit
 import { createNextAgentService, type NextAgentService, type Platform } from "../next-agent/service.ts";
+import { hudStatus, instantLocalPath, redactSecrets, routeModel, validateUiaAction } from "../next-agent/openultron.ts";
 import type { StepStatus } from "../next-agent/planner.ts";
 import type { Timeline } from "../next-agent/video-pipeline.ts";
 import { PASS, type RouteHandler } from "./table.ts";
@@ -42,6 +43,10 @@ export function createNextAgentRoutes(deps: { service?: NextAgentService } = {})
     const rest = path.slice("/api/next-agent/".length);
     try {
       if (rest === "status" && method === "GET") return json(res, 200, await svc().status());
+      if (rest === "hud" && method === "GET") {
+        const s = await svc().status();
+        return json(res, 200, hudStatus({ state: s.killed ? "stopped" : "ready", killed: s.killed, plans: s.plans, skills: s.skills, lastAction: "status check" }));
+      }
       if (rest === "audit" && method === "GET") return json(res, 200, { entries: svc().audit() });
       if (rest === "plans" && method === "GET") return json(res, 200, { plans: svc().listPlans() });
       if (rest === "skills" && method === "GET") return json(res, 200, { skills: svc().searchSkills(url.searchParams.get("q") ?? "") });
@@ -52,6 +57,18 @@ export function createNextAgentRoutes(deps: { service?: NextAgentService } = {})
       }
       if (method !== "POST") return json(res, 405, { error: "method not allowed" });
       const body = record(await readBody(req, 2_000_000));
+      if (rest === "chat") {
+        const message = str(body.message).trim();
+        if (!message) return json(res, 400, { error: "message is required" });
+        const instant = instantLocalPath(message);
+        if (instant.intent === "edit-video" && instant.goal) {
+          return json(res, 201, { ...instant, route: routeModel([], true), ...svc().createGoalPlan(instant.goal) });
+        }
+        if (instant.handled) return json(res, 200, { ...instant, route: routeModel([], true) });
+        return json(res, 200, { handled: false, route: routeModel(strList(body.providers), false),
+          reply: "Local-la mudiyala machi, model route paarunga.", echo: redactSecrets(message) });
+      }
+      if (rest === "uia/validate") return json(res, 200, validateUiaAction(body.action));
       if (rest === "plans") {
         const goal = str(body.goal).trim();
         if (!goal) return json(res, 400, { error: "goal is required, e.g. { \"goal\": \"edit this video into a reel\" }" });
