@@ -1,0 +1,97 @@
+// Next-level agent core, wired: checkpointed plans, permission-gated install
+// proposals (never executed here), skill learning from transcripts, FFmpeg
+// timeline render with measured QA and a bounded fix loop, audit + kill
+// switch. Admin scope by default (request-auth requiredScope), so only the
+// owner reaches these. Not AGI: a deterministic loop with human gates.
+//   GET  /api/next-agent/status
+//   POST /api/next-agent/plans { goal }            GET /api/next-agent/plans[/:id]
+//   POST /api/next-agent/plans/:id/steps/:step { status, note? }
+//   POST /api/next-agent/proposals { needed, installed?, platform? }
+//   POST /api/next-agent/proposals/approve { capability, platform? }
+//   POST /api/next-agent/skills/learn { name, goal, transcript, sourceUrl }
+//   GET  /api/next-agent/skills?q=                 POST /api/next-agent/skills/:name/run { passed, failure? }
+//   POST /api/next-agent/render { planId?, timeline, output? }
+//   POST /api/next-agent/kill { reason? }          POST /api/next-agent/resume
+//   GET  /api/next-agent/audit
+import { createNextAgentService, type NextAgentService, type Platform } from "../next-agent/service.ts";
+import type { StepStatus } from "../next-agent/planner.ts";
+import type { Timeline } from "../next-agent/video-pipeline.ts";
+import { PASS, type RouteHandler } from "./table.ts";
+
+const PLATFORMS: Platform[] = ["win32", "darwin", "linux", "android"];
+const STEP_STATUSES: StepStatus[] = ["pending", "running", "done", "failed", "blocked", "skipped"];
+
+function record(body: unknown): Record<string, unknown> {
+  return body && typeof body === "object" && !Array.isArray(body) ? (body as Record<string, unknown>) : {};
+}
+function str(value: unknown): string { return typeof value === "string" ? value : ""; }
+function strList(value: unknown): string[] {
+  return Array.isArray(value) ? value.filter((v): v is string => typeof v === "string") : [];
+}
+function platformOf(value: unknown): Platform {
+  return PLATFORMS.includes(value as Platform) ? (value as Platform)
+    : process.platform === "win32" || process.platform === "darwin" ? process.platform : "linux";
+}
+
+export function createNextAgentRoutes(deps: { service?: NextAgentService } = {}): RouteHandler {
+  let service = deps.service;
+  const svc = () => (service ??= createNextAgentService());
+  return async ({ req, res, url, path, method, json, readBody }) => {
+    if (!path.startsWith("/api/next-agent/")) return PASS;
+    res.setHeader("cache-control", "no-store");
+    const rest = path.slice("/api/next-agent/".length);
+    try {
+      if (rest === "status" && method === "GET") return json(res, 200, await svc().status());
+      if (rest === "audit" && method === "GET") return json(res, 200, { entries: svc().audit() });
+      if (rest === "plans" && method === "GET") return json(res, 200, { plans: svc().listPlans() });
+      if (rest === "skills" && method === "GET") return json(res, 200, { skills: svc().searchSkills(url.searchParams.get("q") ?? "") });
+      const planMatch = rest.match(/^plans\/([\w-]+)$/);
+      if (planMatch && method === "GET") {
+        const plan = svc().getPlan(planMatch[1]!);
+        return plan ? json(res, 200, { plan }) : json(res, 404, { error: "no such plan" });
+      }
+      if (method !== "POST") return json(res, 405, { error: "method not allowed" });
+      const body = record(await readBody(req, 2_000_000));
+      if (rest === "plans") {
+        const goal = str(body.goal).trim();
+        if (!goal) return json(res, 400, { error: "goal is required, e.g. { \"goal\": \"edit this video into a reel\" }" });
+        return json(res, 201, svc().createGoalPlan(goal));
+      }
+      const stepMatch = rest.match(/^plans\/([\w-]+)\/steps\/([\w-]+)$/);
+      if (stepMatch) {
+        const status = str(body.status) as StepStatus;
+        if (!STEP_STATUSES.includes(status)) return json(res, 400, { error: `status must be one of ${STEP_STATUSES.join(", ")}` });
+        return json(res, 200, { plan: svc().markPlanStep(stepMatch[1]!, stepMatch[2]!, status, str(body.note) || undefined) });
+      }
+      if (rest === "proposals") {
+        return json(res, 200, { proposals: svc().proposals(strList(body.needed), strList(body.installed), platformOf(body.platform)) });
+      }
+      if (rest === "proposals/approve") {
+        const capability = str(body.capability);
+        if (!capability) return json(res, 400, { error: "capability is required" });
+        const approved = svc().approveProposal(capability, platformOf(body.platform));
+        return approved ? json(res, 200, approved) : json(res, 404, { error: `no install candidate known for ${capability}` });
+      }
+      if (rest === "skills/learn") {
+        const [name, goal, transcript, sourceUrl] = [str(body.name), str(body.goal), str(body.transcript), str(body.sourceUrl)];
+        if (!name || !goal || !transcript || !sourceUrl) return json(res, 400, { error: "name, goal, transcript and sourceUrl are required" });
+        return json(res, 201, { skill: svc().learnSkill(name, goal, transcript, sourceUrl), trusted: false, note: "Draft skill: run it on a sample and POST /skills/:name/run before trusting it." });
+      }
+      const runMatch = rest.match(/^skills\/([\w-]+)\/run$/);
+      if (runMatch) {
+        return json(res, 200, { skill: svc().recordSkillRun(runMatch[1]!, body.passed === true, str(body.failure) || undefined) });
+      }
+      if (rest === "render") {
+        const timeline = body.timeline as Timeline | undefined;
+        if (!timeline || !Array.isArray(timeline.clips)) return json(res, 400, { error: "timeline { clips: [{source,startSec,endSec}], width, height, loudnessLufs } is required" });
+        return json(res, 200, await svc().render(str(body.planId) || null, timeline, str(body.output) || undefined));
+      }
+      if (rest === "kill") { svc().kill(str(body.reason) || "stopped by user"); return json(res, 200, { killed: true }); }
+      if (rest === "resume") { svc().resume(); return json(res, 200, { killed: false }); }
+      return json(res, 404, { error: "no such next-agent route" });
+    } catch (error) {
+      const message = error instanceof Error ? error.message : String(error);
+      return json(res, /kill switch/.test(message) ? 409 : 400, { error: message });
+    }
+  };
+}

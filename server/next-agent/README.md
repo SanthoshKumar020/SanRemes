@@ -7,8 +7,14 @@ with checkpoints, permission tiers, a skill library and a verifier.
 This is not AGI and does not claim Skydive/GPT-level intelligence; it is the
 reliable loop those systems use, with the model kept outside the safety gate.
 
-Modules (standalone, not yet wired into `server/index.ts` — that file is at
-its line cap; wiring is a separate step):
+Wired in without growing `server/index.ts` (at its line cap): the route
+module `server/routes/next-agent.ts` is listed in `server/routes/table.ts`
+(admin scope by default), backed by `service.ts` here (persistent plan
+checkpoints, skill library and audit log under `<dataDir>/next-agent`,
+real FFmpeg render + measured QA + bounded fix loop). CLI: `pnpm next-agent
+status|plan "<goal>"|proposals <cap...>|render timeline.json|skills|audit|kill|resume`.
+
+Modules:
 
 - `planner.ts` — Plan-and-Execute DAG, dependency order, bounded retries,
   checkpoint serialize/resume (crash requeues a running step), video-edit plan.

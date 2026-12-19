@@ -14,6 +14,7 @@ export class SkillLibrary {
     return stored;
   }
   get(name: string): Skill | undefined { return this.skills.get(name); }
+  list(): Skill[] { return [...this.skills.values()]; }
   recordRun(name: string, passed: boolean, failure?: string): Skill {
     const s = this.skills.get(name); if (!s) throw new Error(`unknown skill ${name}`);
     s.runs += 1; if (passed) s.passes += 1; else s.lastFailure = failure;

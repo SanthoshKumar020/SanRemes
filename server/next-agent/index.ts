@@ -6,3 +6,4 @@ export * from "./learn-youtube.ts";
 export * from "./video-pipeline.ts";
 export * from "./verifier.ts";
 export * from "./audit.ts";
+export * from "./service.ts";

@@ -22,6 +22,11 @@ export class AuditLog {
     return true;
   }
   list(): AuditEntry[] { return [...this.entries]; }
+  static fromEntries(entries: AuditEntry[]): AuditLog {
+    const log = new AuditLog();
+    log.entries = [...entries];
+    return log;
+  }
   killSwitch(reason: string): void { this.killed = true; this.append("kill-switch", reason); }
   resetKillSwitch(): void { this.killed = false; this.append("kill-switch-reset", "user resumed"); }
   /** Security invariant: every executor must check this before acting. */

@@ -1,0 +1,221 @@
+// Next-agent service: the executor wiring around the deterministic core.
+// Persists plan checkpoints, the skill library and the hash-chained audit log
+// under <dataDir>/next-agent, renders timelines with FFmpeg (argv, never a
+// shell string), measures QA from the real output and runs a bounded fix
+// loop. Installs are only ever proposals: nothing here installs anything,
+// and payment/OTP/password/CAPTCHA stay human-only via permissions.gate.
+import { execFile } from "node:child_process";
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { dirname, join } from "node:path";
+import { promisify } from "node:util";
+import { defaultDataDir } from "../data-dir.ts";
+import { AuditLog, type AuditEntry } from "./audit.ts";
+import { skillFromTranscript } from "./learn-youtube.ts";
+import { gate, type GateDecision } from "./permissions.ts";
+import { createPlan, markStep, planProgress, resumeCheckpoint, serializeCheckpoint, videoEditPlan, type Plan, type StepStatus } from "./planner.ts";
+import { SkillLibrary, type Skill } from "./skills.ts";
+import { capabilityGaps, proposeInstall, type InstallProposal } from "./tool-acquisition.ts";
+import { reflexionLoop } from "./verifier.ts";
+import { ffmpegArgs, qaIssues, validateTimeline, type QaReport, type Timeline } from "./video-pipeline.ts";
+
+const execFileAsync = promisify(execFile);
+export type Platform = "win32" | "darwin" | "linux" | "android";
+
+export interface RenderResult {
+  output: string;
+  qa: QaReport;
+  issues: string[];
+  iterations: number;
+  passed: boolean;
+  history: Array<{ iteration: number; issues: string[] }>;
+}
+
+export interface NextAgentService {
+  status(): Promise<{ killed: boolean; tools: Record<string, boolean>; plans: number; skills: number; auditEntries: number; auditChainValid: boolean }>;
+  createGoalPlan(goal: string): { plan: Plan; skillMatches: Skill[]; proposals: InstallProposal[] };
+  listPlans(): Plan[];
+  getPlan(id: string): Plan | null;
+  markPlanStep(id: string, stepId: string, status: StepStatus, note?: string): Plan;
+  proposals(needed: string[], installed: string[], platform: Platform): InstallProposal[];
+  approveProposal(capability: string, platform: Platform): { proposal: InstallProposal; gate: GateDecision; instruction: string; executed: false } | null;
+  learnSkill(name: string, goal: string, transcript: string, sourceUrl: string): Skill;
+  searchSkills(query: string): Skill[];
+  recordSkillRun(name: string, passed: boolean, failure?: string): Skill;
+  render(planId: string | null, timeline: Timeline, output?: string): Promise<RenderResult>;
+  kill(reason: string): void;
+  resume(): void;
+  audit(): AuditEntry[];
+}
+
+function genericPlan(goal: string): Plan {
+  return createPlan(goal, [
+    { id: "intake", title: "Understand goal, snapshot inputs", tool: "planner", verify: "inputs listed, originals untouched" },
+    { id: "gaps", title: "Check tools/assets, propose installs", tool: "tool-acquisition", dependsOn: ["intake"], verify: "every capability present or approved proposal" },
+    { id: "learn", title: "Find or learn a skill for this", tool: "skills", dependsOn: ["intake"], verify: "skill found or draft tested on a sample" },
+    { id: "execute", title: "Execute with permission gates", tool: "executor", dependsOn: ["gaps", "learn"], verify: "each action gated and audit-logged" },
+    { id: "verify", title: "Verify against external checks", tool: "verifier", dependsOn: ["execute"], verify: "checks pass, not self-opinion" },
+    { id: "deliver", title: "Human review and deliver", tool: "human-gate", dependsOn: ["verify"], verify: "user approved final" },
+  ]);
+}
+
+async function toolPresent(cmd: string): Promise<boolean> {
+  try { await execFileAsync(cmd, ["-version"], { timeout: 10_000 }); return true; } catch { return false; }
+}
+
+async function run(cmd: string, args: string[]): Promise<{ stdout: string; stderr: string }> {
+  const { stdout, stderr } = await execFileAsync(cmd, args, { timeout: 600_000, maxBuffer: 32 * 1024 * 1024 });
+  return { stdout: String(stdout), stderr: String(stderr) };
+}
+
+/** Measure QA from the rendered file itself: probe duration, loudnorm
+ * analysis, blackdetect and silencedetect. Captions are burned in at render
+ * time, so presence means the burn-in filter ran with an existing file —
+ * this does not OCR frames and does not claim to. */
+export async function measureQa(file: string, captionsBurnedIn: boolean): Promise<QaReport> {
+  const probe = await run("ffprobe", ["-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", file]);
+  const durationSec = Number.parseFloat(probe.stdout.trim()) || 0;
+  let loudnessLufs = -70;
+  try {
+    const loud = await run("ffmpeg", ["-i", file, "-vn", "-af", "loudnorm=print_format=json", "-f", "null", "-"]).catch((e: { stderr?: string }) => ({ stdout: "", stderr: e.stderr ?? "" }));
+    const m = loud.stderr.match(/"input_i"\s*:\s*"(-?[\d.]+)"/);
+    if (m) loudnessLufs = Number.parseFloat(m[1]!);
+  } catch { /* silent/no-audio output keeps the -70 floor, QA will flag it */ }
+  const ratio = async (args: string[], re: RegExp): Promise<number> => {
+    if (!durationSec) return 0;
+    const out = await run("ffmpeg", ["-i", file, ...args, "-f", "null", "-"]).catch((e: { stderr?: string }) => ({ stdout: "", stderr: e.stderr ?? "" }));
+    let total = 0;
+    for (const m of out.stderr.matchAll(re)) total += Number.parseFloat(m[1]!);
+    return Math.min(1, total / durationSec);
+  };
+  const blackFrameRatio = await ratio(["-vf", "blackdetect=d=0.1:pix_th=0.10", "-an"], /black_duration:([\d.]+)/g);
+  const silenceRatio = await ratio(["-vn", "-af", "silencedetect=noise=-50dB:d=0.5"], /silence_duration: ([\d.]+)/g);
+  return { durationSec, loudnessLufs, blackFrameRatio, silenceRatio, captionsPresent: captionsBurnedIn };
+}
+
+export function createNextAgentService(options: { dataDir?: string } = {}): NextAgentService {
+  const dir = join(options.dataDir ?? defaultDataDir(), "next-agent");
+  mkdirSync(dir, { recursive: true });
+  const plansFile = join(dir, "plans.json");
+  const skillsFile = join(dir, "skills.json");
+  const auditFile = join(dir, "audit.json");
+  const stateFile = join(dir, "state.json");
+  const readJson = <T,>(file: string, fallback: T): T => {
+    try { return existsSync(file) ? (JSON.parse(readFileSync(file, "utf8")) as T) : fallback; } catch { return fallback; }
+  };
+
+  const plans = new Map<string, Plan>();
+  for (const raw of readJson<string[]>(plansFile, [])) {
+    try { const plan = resumeCheckpoint(raw); plans.set(plan.id, plan); } catch { /* skip a corrupt checkpoint, keep the rest */ }
+  }
+  const skills = SkillLibrary.fromJSON(JSON.stringify(readJson<Skill[]>(skillsFile, [])));
+  const audit = AuditLog.fromEntries(readJson<AuditEntry[]>(auditFile, []));
+  if (readJson<{ killed?: boolean }>(stateFile, {}).killed) audit.killSwitch("restored from previous session");
+
+  const savePlans = () => writeFileSync(plansFile, JSON.stringify([...plans.values()].map(serializeCheckpoint)));
+  const saveSkills = () => writeFileSync(skillsFile, skills.toJSON());
+  const log = (event: string, detail: string) => { audit.append(event, detail); writeFileSync(auditFile, JSON.stringify(audit.list())); };
+  const saveState = () => writeFileSync(stateFile, JSON.stringify({ killed: audit.isKilled }));
+
+  return {
+    async status() {
+      const [ffmpeg, ffprobe] = await Promise.all([toolPresent("ffmpeg"), toolPresent("ffprobe")]);
+      return { killed: audit.isKilled, tools: { ffmpeg, ffprobe }, plans: plans.size, skills: skills.list().length, auditEntries: audit.list().length, auditChainValid: audit.verifyChain() };
+    },
+    createGoalPlan(goal) {
+      audit.assertAlive();
+      const plan = /\b(video|reel|edit|clip|short)\b/i.test(goal) ? videoEditPlan(goal) : genericPlan(goal);
+      plans.set(plan.id, plan); savePlans();
+      log("plan-created", `${plan.id}: ${plan.goal} (${plan.steps.length} steps)`);
+      return { plan, skillMatches: skills.search(goal), proposals: [] };
+    },
+    listPlans: () => [...plans.values()],
+    getPlan: (id) => plans.get(id) ?? null,
+    markPlanStep(id, stepId, status, note) {
+      audit.assertAlive();
+      const plan = plans.get(id);
+      if (!plan) throw new Error(`unknown plan ${id}`);
+      markStep(plan, stepId, status, note); savePlans();
+      log("step-marked", `${id}/${stepId} -> ${plan.steps.find((s) => s.id === stepId)?.status}${note ? `: ${note}` : ""}`);
+      return plan;
+    },
+    proposals(needed, installed, plat) {
+      const gaps = capabilityGaps(needed, installed, plat);
+      log("proposals", gaps.map((g) => `${g.candidate.capability} via ${g.candidate.channel} (tier ${g.gate.tier}, ${g.gate.decision})`).join("; ") || "no gaps");
+      return gaps;
+    },
+    approveProposal(capability, plat) {
+      const proposal = proposeInstall(capability, plat, []);
+      if (!proposal) return null;
+      const decision = gate({ kind: proposal.candidate.channel === "play-store" ? "play-store-install" : "install-pinned-oss", detail: `Install ${proposal.candidate.tool}` }, true);
+      // Approval is recorded, never executed here: the user runs the command
+      // or taps Install in the Play Store listing themselves.
+      log("proposal-approved", `${capability} via ${proposal.candidate.channel}; not executed by agent`);
+      const instruction = proposal.candidate.channel === "play-store"
+        ? `Open https://play.google.com/store/apps/details?id=${proposal.candidate.packageId} and tap Install yourself.`
+        : `Run this yourself, then re-check: ${proposal.command}`;
+      return { proposal, gate: decision, instruction, executed: false };
+    },
+    learnSkill(name, goal, transcript, sourceUrl) {
+      audit.assertAlive();
+      const draft = skillFromTranscript(name, goal, transcript, sourceUrl);
+      const stored = skills.add(draft); saveSkills();
+      log("skill-learned", `${name} v${stored.version} from ${sourceUrl} (draft: needs a passing sample run before trust)`);
+      return stored;
+    },
+    searchSkills: (query) => skills.search(query),
+    recordSkillRun(name, passed, failure) {
+      const skill = skills.recordRun(name, passed, failure); saveSkills();
+      log("skill-run", `${name}: ${passed ? "passed" : `failed (${failure ?? "no detail"})`} (${skill.passes}/${skill.runs})`);
+      return skill;
+    },
+    async render(planId, timeline, output) {
+      audit.assertAlive();
+      const errors = validateTimeline(timeline);
+      if (errors.length) throw new Error(errors.join("; "));
+      for (const clip of timeline.clips) if (!existsSync(clip.source)) throw new Error(`clip source not found: ${clip.source}`);
+      const out = output ?? join(dir, "renders", `${planId ?? "render"}-${Date.now().toString(36)}.mp4`);
+      if (!/\.(mp4|mov|webm|mkv)$/i.test(out)) throw new Error("output must end .mp4/.mov/.webm/.mkv");
+      mkdirSync(dirname(out), { recursive: true });
+      const plan = planId ? plans.get(planId) : undefined;
+      if (planId && !plan) throw new Error(`unknown plan ${planId}`);
+      const mark = (step: string, status: StepStatus, note?: string) => {
+        if (plan?.steps.some((s) => s.id === step)) { markStep(plan, step, status, note); savePlans(); }
+      };
+      mark("render", "running");
+      let loudnessTarget = timeline.loudnessLufs;
+      let lastQa: QaReport | null = null;
+      try {
+        const outcome = await reflexionLoop(
+          async (issues) => {
+            audit.assertAlive();
+            // Bounded deterministic fix: if loudness measured off target,
+            // shift the loudnorm target by the measured error and re-render.
+            if (issues.some((i) => i.startsWith("loudness")) && lastQa) {
+              loudnessTarget = Math.max(-24, Math.min(-9, loudnessTarget + (timeline.loudnessLufs - lastQa.loudnessLufs)));
+            }
+            await run("ffmpeg", ffmpegArgs({ ...timeline, loudnessLufs: loudnessTarget }, out));
+            lastQa = await measureQa(out, Boolean(timeline.captionsFile && existsSync(timeline.captionsFile)));
+            return lastQa;
+          },
+          (qa) => qaIssues(qa, timeline).map((issue) => ({ name: issue.split(" ")[0]!, passed: false, detail: issue })),
+          3,
+        );
+        const issues = qaIssues(outcome.value, timeline);
+        mark("render", "done", out);
+        mark("qa", "running");
+        mark("qa", outcome.passed ? "done" : "failed", issues.join("; ") || "QA passed");
+        log("render", `${out}: ${outcome.iterations} iteration(s), QA ${outcome.passed ? "passed" : `issues: ${issues.join("; ")}`}`);
+        return { output: out, qa: outcome.value, issues, iterations: outcome.iterations, passed: outcome.passed, history: outcome.history };
+      } catch (error) {
+        mark("render", "failed", error instanceof Error ? error.message : String(error));
+        log("render-failed", `${out}: ${error instanceof Error ? error.message : String(error)}`);
+        throw error;
+      }
+    },
+    kill(reason) { audit.killSwitch(reason); saveState(); writeFileSync(auditFile, JSON.stringify(audit.list())); },
+    resume() { audit.resetKillSwitch(); saveState(); writeFileSync(auditFile, JSON.stringify(audit.list())); },
+    audit: () => audit.list(),
+  };
+}
+
+export { planProgress };
