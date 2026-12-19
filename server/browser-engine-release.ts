@@ -42,17 +42,16 @@ const RELEASES = new Map<string, AgentBrowserReleaseAsset>([
   [
     "win32-x64",
     {
-      // Vendor build 0.36.0-omb.2: PR1781 plus CREATE_NO_WINDOW for the Chrome
-      // children and the stale-daemon taskkill, so no console flashes on a
-      // Chrome (re)launch. Cross-compiled on Linux and hash-verified there;
-      // the native Windows cold-start/close-reopen check is owed on a real
-      // Windows machine. The asset lives on the v0.1.1 release, as 0.36.0-omb.1
-      // did: packaging downloads this URL, so it must point at a release
-      // that already exists, never the release being built.
-      target: "win32-x64", version: "0.36.0-omb.2",
-      asset: "agent-browser-win32-x64-0.36.0-omb.2.exe",
-      url: "https://github.com/SanthoshKumar020/SanRemes/releases/download/v0.1.1/agent-browser-win32-x64-0.36.0-omb.2.exe",
-      sha256: "9632988626be876f97376dc45f37ab82082e6ba2a2d4284e874fef0cd9b56e22", bytes: 13806080,
+      // SanRemes vendor build from official Vercel 0.37.0 plus the upstream
+      // PR1781 backport and CREATE_NO_WINDOW for Chrome children and the
+      // stale-daemon taskkill, so no console flashes on a Chrome (re)launch.
+      // Packaging downloads this URL, so it must point at a release that
+      // already exists, never the release being built. Native Windows
+      // cold-start/close-reopen check is owed on a real Windows machine.
+      target: "win32-x64", version: "0.37.0-sr.1",
+      asset: "agent-browser-win32-x64-0.37.0-sr.1.exe",
+      url: "https://github.com/SanthoshKumar020/SanRemes/releases/download/v1.0.0/agent-browser-win32-x64-0.37.0-sr.1.exe",
+      sha256: "89297d1ce8f9e01a00324ec6bd34c4f9247046dbcf746947c19ffec4541b21d1", bytes: 13898752,
     },
   ],
 ]);
