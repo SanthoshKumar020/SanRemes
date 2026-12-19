@@ -154,3 +154,20 @@ so rendering works only where FFmpeg is installed; chat warns when it
 is missing. Playwright is a devDependency (`@playwright/test`) and is
 not in the packaged build, so the browser executor reports unavailable
 there instead of faking success.
+
+## Speed layer (`speed.ts`)
+
+Latency lives in model round trips, executor steps, process spawns and
+sequential I/O — not parsing. The speed layer attacks round trips: expanded
+instant local path (open/search/scroll/back/time/play answered with no
+model call; dangerous verbs still only return a gate), partial-transcript
+stabilizer + speculative prep for reversible intents only, parallel/DAG
+batch tool execution, hedged free-model calls, TTL cache + singleflight,
+fastest-measured-free routing (`recordModelLatency` feeds EWMA), coalesced
+persistence writes, cached tool-presence status, and parallel FFmpeg QA
+passes. `GET /api/next-agent/speed` shows measured latency + routing.
+Bench: `pnpm bench:next-agent-speed` (same machine, before/after).
+Measured 19 Dec 2026 on the dev VM (p50): status 62.6ms -> 0.002ms,
+plan creation 0.225ms -> 0.008ms, frame push (200 labels) 0.077ms ->
+0.034ms, QA on a 3s clip 335ms -> ~296ms (CPU-bound here). Model latency
+itself is the provider's; this layer only avoids or overlaps calls.

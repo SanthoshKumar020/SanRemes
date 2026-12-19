@@ -4,6 +4,7 @@
 // fallback, HUD status, secret redaction, approval gates via permissions.
 import { createHash } from "node:crypto";
 import { gate, type GateDecision } from "./permissions.ts";
+import { FastestFreeRouter } from "./speed.ts";
 
 // --- Secret redaction: never let keys/OTP/passwords reach logs or HUD ---
 const SECRET_PATTERNS: Array<[RegExp, string]> = [
@@ -13,7 +14,11 @@ const SECRET_PATTERNS: Array<[RegExp, string]> = [
   [/\b\d{13,19}\b/g, "[redacted-number]"],
   [/Bearer\s+[A-Za-z0-9._-]+/g, "Bearer [redacted]"],
 ];
+const SECRET_HINT = /\d{4,}|otp|password|passwd|pwd|bearer|sk[-_]|gsk|aiza|ghp|xox/i;
 export function redactSecrets(text: string): string {
+  // Fast path: most screen labels contain nothing secret-shaped; one cheap
+  // scan beats five regex passes per label on every streamed frame.
+  if (!SECRET_HINT.test(text)) return text;
   let out = text;
   for (const [re, rep] of SECRET_PATTERNS) out = out.replace(re, rep);
   return out;
@@ -72,19 +77,63 @@ export function validateUiaAction(a: unknown): { ok: boolean; action?: UiaAction
 }
 
 // --- Instant local path: deterministic commands answered without any LLM ---
-export interface InstantResult { handled: boolean; intent?: string; reply?: string; goal?: string; gate?: GateDecision; }
-export function instantLocalPath(message: string): InstantResult {
-  const m = message.trim().toLowerCase();
-  if (/^(hi|hello|hey machi|vanakkam)\b/.test(m)) return { handled: true, intent: "greet", reply: "Sollu machi, ena pannanum?" };
+// Every intent handled here is one model round trip that never happens.
+// Reversible actions carry a validated UiaAction the executor can run now;
+// dangerous verbs only ever return a gate, never an action.
+export interface InstantResult {
+  handled: boolean; intent?: string; reply?: string; goal?: string;
+  gate?: GateDecision; action?: UiaAction; query?: string;
+}
+const APP_ALIASES: Record<string, string> = {
+  youtube: "YouTube", whatsapp: "WhatsApp", chrome: "Chrome", instagram: "Instagram",
+  spotify: "Spotify", telegram: "Telegram", gmail: "Gmail", notes: "Notes",
+  zomato: "Zomato", zepto: "Zepto", chatgpt: "ChatGPT", calculator: "Calculator",
+  settings: "Settings", camera: "Camera", gallery: "Gallery", maps: "Maps",
+};
+export function instantLocalPath(message: string, now = new Date()): InstantResult {
+  const raw = message.trim();
+  const m = raw.toLowerCase().replace(/^hey machi[ ,]*/, "");
+  if (/^(hi|hello|vanakkam)\b/.test(m)) return { handled: true, intent: "greet", reply: "Sollu machi, ena pannanum?" };
+  if (/\b(stop|vendam|cancel|niruthu|podhum)\b/.test(m)) return { handled: true, intent: "stop", reply: "Stop panniten machi." };
+  if (/\b(time|mani|neram)\b.*\b(ena|enna|what|evlo)\b|\bwhat time\b/.test(m))
+    return { handled: true, intent: "time", reply: `Ippo ${now.toLocaleTimeString("en-IN", { hour: "numeric", minute: "2-digit" })} machi.` };
+  if (/\b(date|innaiku|today)\b/.test(m) && /\b(ena|enna|what)\b/.test(m))
+    return { handled: true, intent: "date", reply: `Innaiku ${now.toLocaleDateString("en-IN", { weekday: "long", day: "numeric", month: "long", year: "numeric" })} machi.` };
   if (/\b(edit|cut|trim)\b.*\b(video|reel|clip)\b|\bvideo\b.*\bedit\b/.test(m))
-    return { handled: true, intent: "edit-video", goal: message.trim(), reply: "Video edit plan create pandren machi." };
-  if (/\b(stop|vendam|cancel)\b/.test(m)) return { handled: true, intent: "stop", reply: "Stop panniten machi." };
+    return { handled: true, intent: "edit-video", goal: raw, reply: "Video edit plan create pandren machi." };
   if (/\b(status|ena aachu|enna aachu)\b/.test(m)) return { handled: true, intent: "status", reply: "HUD status paarunga machi." };
-  if (/\b(send|message anup|order|pay|delete)\b/.test(m)) {
-    const kind = m.includes("pay") ? "payment" : m.includes("delete") ? "delete" : m.includes("order") ? "order" : "send-message";
-    return { handled: true, intent: kind, gate: gate({ kind, detail: redactSecrets(message.trim()) }),
+  if (/\b(send|anupu|anuppu|message|order|pay|delete|publish|upload|call)\b/.test(m)) {
+    const kind = m.includes("pay") ? "payment" : m.includes("delete") ? "delete"
+      : m.includes("order") ? "order" : m.includes("call") ? "call" : "send-message";
+    return { handled: true, intent: kind, gate: gate({ kind, detail: redactSecrets(raw) }),
       reply: "Idhuku unga confirmation venum machi." };
   }
+  // "chrome open panni new tamil movies list search pannu" -> query only,
+  // command scaffolding stripped so it never lands in the search box.
+  const search = m.match(/^(?:(\w+)\s+)?(?:open\s+(?:panni|pannu|pannunga)\s+)?(.+?)\s+(?:nu\s+)?(?:search|thedu|find)(?:\s+(?:pannu|panni|pannunga))?$/);
+  if (search && search[2] && !/^(pannu|panni)$/.test(search[2])) {
+    const app = search[1] && APP_ALIASES[search[1]] ? APP_ALIASES[search[1]] : undefined;
+    const query = search[2].replace(/\blists\b/g, "list").trim();
+    return { handled: true, intent: "search", query,
+      action: app ? { type: "open-app", app } : undefined,
+      reply: `${app ? `${app} la ` : ""}"${query}" search pandren machi.` };
+  }
+  const open = m.match(/^(?:open|thora|launch)\s+(.+?)(?:\s+(?:pannu|panni|pannunga))?$/) ??
+    m.match(/^(.+?)\s+(?:open|thora)(?:\s+(?:pannu|panni|pannunga))?$/);
+  if (open) {
+    const name = open[1]!.trim();
+    const app = APP_ALIASES[name] ?? name.replace(/\b\w/g, (c) => c.toUpperCase());
+    return { handled: true, intent: "open-app", action: { type: "open-app", app }, reply: `${app} open pandren machi.` };
+  }
+  if (/^scroll\b|\bscroll\s+(pannu|panni)\b/.test(m)) {
+    const direction = /\b(up|mela|mel)\b/.test(m) ? "up" : "down";
+    return { handled: true, intent: "scroll", action: { type: "scroll", direction }, reply: "Scroll pandren machi." };
+  }
+  if (/^(back|pinnaadi|pinnala)\b/.test(m))
+    return { handled: true, intent: "back", action: { type: "back" }, reply: "Back poren machi." };
+  if (/\b(play|paattu|song|music)\b/.test(m))
+    return { handled: true, intent: "play-music", goal: raw, reply: "Paattu play pandren machi." };
+  if (/\b(thanks|nandri|super|semma)\b/.test(m)) return { handled: true, intent: "thanks", reply: "Anytime machi." };
   return { handled: false };
 }
 
@@ -97,9 +146,14 @@ export const FREE_ROUTES: ModelRoute[] = [
   { provider: "gemini", model: "gemini-flash", cost: "free" },
   { provider: "openrouter", model: "free-router", cost: "free" },
 ];
+export const modelRouter = new FastestFreeRouter(FREE_ROUTES);
+/** Feed measured provider latency back so routing follows reality. */
+export function recordModelLatency(provider: string, ms: number, ok = true): void {
+  modelRouter.record(provider, ms, ok);
+}
 export function routeModel(available: string[], instantHandled: boolean): ModelRoute | null {
   if (instantHandled) return FREE_ROUTES[0]!;
-  return FREE_ROUTES.slice(1).find((r) => available.includes(r.provider)) ?? null;
+  return modelRouter.pick(available);
 }
 
 // --- HUD status: one glanceable, redacted status object for overlay/UI ---

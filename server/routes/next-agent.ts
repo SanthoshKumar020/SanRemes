@@ -16,7 +16,8 @@
 //   GET  /api/next-agent/edit/project|export   POST /api/next-agent/edit/actions|mcp|undo|redo|import|render
 import { sharedNextAgentService } from "../next-agent/chat-intercept.ts";
 import type { NextAgentService, Platform } from "../next-agent/service.ts";
-import { hudStatus, instantLocalPath, redactSecrets, routeModel, validateUiaAction } from "../next-agent/openultron.ts";
+import { hudStatus, instantLocalPath, modelRouter, redactSecrets, routeModel, validateUiaAction } from "../next-agent/openultron.ts";
+import { profiler } from "../next-agent/speed.ts";
 import type { StepStatus } from "../next-agent/planner.ts";
 import type { Timeline } from "../next-agent/video-pipeline.ts";
 import { importProject, projectToTimeline, type EditAction } from "../next-agent/openreel.ts";
@@ -67,6 +68,10 @@ export function createNextAgentRoutes(deps: { service?: NextAgentService } = {})
         return json(res, 200, hudStatus({ state: s.killed ? "stopped" : "ready", killed: s.killed, plans: s.plans, skills: s.skills, lastAction: "status check" }));
       }
       if (rest === "audit" && method === "GET") return json(res, 200, { entries: svc().audit() });
+      if (rest === "speed" && method === "GET") {
+        return json(res, 200, { latency: profiler.all(), modelRouting: modelRouter.stats(),
+          note: "Measured on this machine only; no vendor speed claims." });
+      }
       if (rest === "skydive/session" && method === "GET") {
         return json(res, 200, { session: sky.session?.status() ?? null, pendingConfirms: sky.confirms.pending(), flows: Object.keys(FLOWS) });
       }

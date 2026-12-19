@@ -19,6 +19,7 @@ import { reflexionLoop } from "./verifier.ts";
 import { ffmpegArgs, qaIssues, validateTimeline, type QaReport, type Timeline } from "./video-pipeline.ts";
 import { applyMcpEditAction, createProject, EditHistory, exportProject, importProject, MCP_EDIT_TOOLS, projectToTimeline, type EditAction, type EditProject } from "./openreel.ts";
 import { executeEditVideo, type EditVideoOptions, type EditVideoResult } from "./edit-video.ts";
+import { profiler, TtlCache } from "./speed.ts";
 
 const execFileAsync = promisify(execFile);
 export type Platform = "win32" | "darwin" | "linux" | "android";
@@ -54,6 +55,8 @@ export interface NextAgentService {
   renderEditProject(planId: string | null, output?: string): Promise<RenderResult>;
   kill(reason: string): void;
   resume(): void;
+  /** Persist coalesced writes now (kill/resume already flush). */
+  flush(): void;
   audit(): AuditEntry[];
   /** Executor wiring: kill-switch check + audit line for real executors. */
   assertAlive(): void;
@@ -88,12 +91,6 @@ async function run(cmd: string, args: string[]): Promise<{ stdout: string; stder
 export async function measureQa(file: string, captionsBurnedIn: boolean): Promise<QaReport> {
   const probe = await run("ffprobe", ["-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", file]);
   const durationSec = Number.parseFloat(probe.stdout.trim()) || 0;
-  let loudnessLufs = -70;
-  try {
-    const loud = await run("ffmpeg", ["-i", file, "-vn", "-af", "loudnorm=print_format=json", "-f", "null", "-"]).catch((e: { stderr?: string }) => ({ stdout: "", stderr: e.stderr ?? "" }));
-    const m = loud.stderr.match(/"input_i"\s*:\s*"(-?[\d.]+)"/);
-    if (m) loudnessLufs = Number.parseFloat(m[1]!);
-  } catch { /* silent/no-audio output keeps the -70 floor, QA will flag it */ }
   const ratio = async (args: string[], re: RegExp): Promise<number> => {
     if (!durationSec) return 0;
     const out = await run("ffmpeg", ["-i", file, ...args, "-f", "null", "-"]).catch((e: { stderr?: string }) => ({ stdout: "", stderr: e.stderr ?? "" }));
@@ -101,8 +98,18 @@ export async function measureQa(file: string, captionsBurnedIn: boolean): Promis
     for (const m of out.stderr.matchAll(re)) total += Number.parseFloat(m[1]!);
     return Math.min(1, total / durationSec);
   };
-  const blackFrameRatio = await ratio(["-vf", "blackdetect=d=0.1:pix_th=0.10", "-an"], /black_duration:([\d.]+)/g);
-  const silenceRatio = await ratio(["-vn", "-af", "silencedetect=noise=-50dB:d=0.5"], /silence_duration: ([\d.]+)/g);
+  // The three analysis passes read the same file independently; running
+  // them sequentially tripled QA latency for no reason.
+  const [loudnessLufs, blackFrameRatio, silenceRatio] = await Promise.all([
+    run("ffmpeg", ["-i", file, "-vn", "-af", "loudnorm=print_format=json", "-f", "null", "-"])
+      .then((loud) => {
+        const m = loud.stderr.match(/"input_i"\s*:\s*"(-?[\d.]+)"/);
+        return m ? Number.parseFloat(m[1]!) : -70;
+      })
+      .catch(() => -70), // silent/no-audio output keeps the -70 floor, QA will flag it
+    ratio(["-vf", "blackdetect=d=0.1:pix_th=0.10", "-an"], /black_duration:([\d.]+)/g),
+    ratio(["-vn", "-af", "silencedetect=noise=-50dB:d=0.5"], /silence_duration: ([\d.]+)/g),
+  ]);
   return { durationSec, loudnessLufs, blackFrameRatio, silenceRatio, captionsPresent: captionsBurnedIn };
 }
 
@@ -128,18 +135,57 @@ export function createNextAgentService(options: { dataDir?: string } = {}): Next
   let editHistory: EditHistory;
   try { editHistory = existsSync(editFile) ? EditHistory.fromAutosave(readFileSync(editFile, "utf8")) : new EditHistory(createProject()); }
   catch { editHistory = new EditHistory(createProject()); }
-  const saveEdit = () => writeFileSync(editFile, editHistory.autosave());
+  const saveEdit = () => scheduleSave("edit");
   const editState = () => ({ project: editHistory.current, canUndo: editHistory.canUndo, canRedo: editHistory.canRedo });
 
-  const savePlans = () => writeFileSync(plansFile, JSON.stringify([...plans.values()].map(serializeCheckpoint)));
-  const saveSkills = () => writeFileSync(skillsFile, skills.toJSON());
-  const log = (event: string, detail: string) => { audit.append(event, detail); writeFileSync(auditFile, JSON.stringify(audit.list())); };
+  // Writes are coalesced: rewriting the whole audit/plans file on every
+  // append is O(n^2) over a session. A 100ms debounce collapses bursts
+  // (plan creation, step marks, executor logs) into one write per file;
+  // kill/resume/flush persist synchronously. Trade-off: a hard crash can
+  // lose the last <100ms of audit lines — never a gate decision, which is
+  // checked in memory before acting.
+  const dirty = new Set<string>();
+  let flushTimer: ReturnType<typeof setTimeout> | undefined;
+  const writers: Record<string, () => void> = {
+    plans: () => writeFileSync(plansFile, JSON.stringify([...plans.values()].map(serializeCheckpoint))),
+    skills: () => writeFileSync(skillsFile, skills.toJSON()),
+    audit: () => writeFileSync(auditFile, JSON.stringify(audit.list())),
+    edit: () => writeFileSync(editFile, editHistory.autosave()),
+  };
+  const flush = () => {
+    clearTimeout(flushTimer); flushTimer = undefined;
+    for (const key of dirty) writers[key]?.();
+    dirty.clear();
+  };
+  const scheduleSave = (key: string) => {
+    dirty.add(key);
+    flushTimer ??= setTimeout(flush, 100);
+    flushTimer.unref?.();
+  };
+  const savePlans = () => scheduleSave("plans");
+  const saveSkills = () => scheduleSave("skills");
+  const log = (event: string, detail: string) => { audit.append(event, detail); scheduleSave("audit"); };
   const saveState = () => writeFileSync(stateFile, JSON.stringify({ killed: audit.isKilled }));
+  const toolCache = new TtlCache<boolean>(60_000);
+  let chainCache = { length: -1, valid: true };
 
   return {
     async status() {
-      const [ffmpeg, ffprobe] = await Promise.all([toolPresent("ffmpeg"), toolPresent("ffprobe")]);
-      return { killed: audit.isKilled, tools: { ffmpeg, ffprobe }, plans: plans.size, skills: skills.list().length, auditEntries: audit.list().length, auditChainValid: audit.verifyChain() };
+      return profiler.span("service.status", async () => {
+        // Tool presence barely changes; spawning ffmpeg/ffprobe on every
+        // status/HUD poll cost ~60ms measured. Cache 60s, singleflight.
+        const [ffmpeg, ffprobe] = await Promise.all([
+          toolCache.through("ffmpeg", () => toolPresent("ffmpeg")),
+          toolCache.through("ffprobe", () => toolPresent("ffprobe")),
+        ]);
+        // Chain validity only changes when entries append; cache by length.
+        const entries = audit.list();
+        if (chainCache.length !== entries.length) {
+          chainCache = { length: entries.length, valid: audit.verifyChain() };
+        }
+        return { killed: audit.isKilled, tools: { ffmpeg, ffprobe }, plans: plans.size,
+          skills: skills.list().length, auditEntries: entries.length, auditChainValid: chainCache.valid };
+      });
     },
     createGoalPlan(goal) {
       audit.assertAlive();
@@ -265,8 +311,9 @@ export function createNextAgentService(options: { dataDir?: string } = {}): Next
       const ext = editHistory.current.exportPreset.container;
       return this.render(planId, timeline, output ?? join(dir, "renders", `${editHistory.current.id}-${Date.now().toString(36)}.${ext}`));
     },
-    kill(reason) { audit.killSwitch(reason); saveState(); writeFileSync(auditFile, JSON.stringify(audit.list())); },
-    resume() { audit.resetKillSwitch(); saveState(); writeFileSync(auditFile, JSON.stringify(audit.list())); },
+    kill(reason) { audit.killSwitch(reason); saveState(); scheduleSave("audit"); flush(); },
+    resume() { audit.resetKillSwitch(); saveState(); scheduleSave("audit"); flush(); },
+    flush,
     audit: () => audit.list(),
     assertAlive() { audit.assertAlive(); },
     logExecutor(event, detail) { log(event, detail); },

@@ -16,6 +16,7 @@
 import { createHash } from "node:crypto";
 import { gate, type GateDecision } from "./permissions.ts";
 import { redactSecrets, validateUiaAction, type UiaAction } from "./openultron.ts";
+import { PartialStabilizer, profiler, SpeculativePrefetch } from "./speed.ts";
 
 // ---------------------------------------------------------------------------
 // 1. Live screen stream abstraction
@@ -80,7 +81,10 @@ export class ScreenStream {
   isSettled(nowMs: number, stableMs = 250): boolean {
     const last = this.latest();
     if (!last) return false;
-    const same = [...this.frames].reverse().find((f) => f.fingerprint !== last.fingerprint);
+    let same: ScreenFrame | undefined;
+    for (let i = this.frames.length - 1; i >= 0; i--) {
+      if (this.frames[i]!.fingerprint !== last.fingerprint) { same = this.frames[i]; break; }
+    }
     const since = same ? last.atMs - same.atMs : last.atMs - this.frames[0]!.atMs;
     return since >= stableMs || nowMs - last.atMs >= stableMs;
   }
@@ -202,7 +206,9 @@ export function intakeCommand(transcript: string, opts: { final: boolean; source
   const text = transcript.trim();
   const intent = classifyIntent(text);
   const held = HELD_KINDS.filter(([re]) => re.test(text)).map(([, kind]) => kind);
-  const worst = held.sort((a, b) => gate({ kind: b, detail: "" }).tier - gate({ kind: a, detail: "" }).tier)[0];
+  const worst = held
+    .map((kind) => ({ kind, tier: gate({ kind, detail: "" }).tier }))
+    .sort((a, b) => b.tier - a.tier)[0]?.kind;
   return {
     phase: opts.final ? "final" : "partial",
     transcript: redactSecrets(text),
@@ -470,18 +476,38 @@ export function flowForIntent(intent: string): Flow | null {
 export class SkydiveManager {
   session: SkydiveSession | null = null;
   readonly confirms = new ConfirmGate();
+  private stabilizer = new PartialStabilizer();
+  readonly speculation = new SpeculativePrefetch();
+  /** Last reversible intent speculatively prepared from a partial. */
+  speculativeIntent: string | null = null;
   startSession(goal: string, source: StreamSource, nowMs: number): SkydiveSession {
     this.session = new SkydiveSession(source);
     this.session.start(goal, nowMs);
     return this.session;
   }
   /** Voice/text intake wired to the session: stop interrupts, steer redirects. */
-  command(transcript: string, opts: { final: boolean; source: CommandSource; nowMs: number }): IntakeResult & { flow: Flow | null } {
+  command(transcript: string, opts: { final: boolean; source: CommandSource; nowMs: number }): IntakeResult & { flow: Flow | null; speculative: string | null } {
+    const t0 = performance.now();
     const result = intakeCommand(transcript, opts);
+    profiler.record("skydive.intake", performance.now() - t0);
+    if (!opts.final) {
+      // Early start, safely: once the intent is stable across partials,
+      // record the reversible prep so the final transcript skips straight
+      // to acting. Dangerous transcripts never reach here (stabilizer).
+      const stable = this.stabilizer.feed(transcript, result.intent);
+      if (stable) {
+        this.speculativeIntent = stable;
+        this.speculation.speculate(stable, async () => prepareSteps(stable));
+      }
+    } else {
+      this.stabilizer.reset();
+      if (this.speculativeIntent !== result.intent) this.speculation.cancelAll();
+      this.speculativeIntent = null;
+    }
     if (result.stop && this.session) this.session.interrupt("voice stop", opts.nowMs);
     else if (opts.final && this.session && (this.session.state === "acting" || this.session.state === "planning")) {
       this.session.steer(transcript.trim(), opts.nowMs);
     }
-    return { ...result, flow: flowForIntent(result.intent) };
+    return { ...result, flow: flowForIntent(result.intent), speculative: this.speculativeIntent };
   }
 }
