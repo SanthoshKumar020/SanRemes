@@ -78,6 +78,32 @@ describe("next-agent routes", () => {
     expect(revived.createGoalPlan("edit this video again").plan.steps.length).toBeGreaterThan(0);
   });
 
+  it("skydive session: partial early-start, confirm pause, takeover, mirror", async () => {
+    const { call } = harness();
+    const started = await call("POST", "/api/next-agent/skydive/session", { goal: "whatsapp hi send", source: "phone-mirror" });
+    expect(started.status).toBe(201);
+    const partial = await call("POST", "/api/next-agent/skydive/command",
+      { transcript: "whatsapp la SanRemes ku hi send", final: false, source: "voice" });
+    expect(partial.payload.heldBack).toContain("send-message");
+    expect(partial.payload.flow.id).toBe("whatsapp-mirror");
+    const frame = await call("POST", "/api/next-agent/skydive/frame",
+      { app: "com.whatsapp", title: "SanRemes", labels: ["Message", "Send"] });
+    expect(frame.payload.frame.app).toBe("com.whatsapp");
+    const confirm = await call("POST", "/api/next-agent/skydive/confirm",
+      { kind: "send-message", summary: "Send 'hi' to SanRemes", payload: "hi|SanRemes" });
+    expect(confirm.payload.checkpoint.status).toBe("pending");
+    const decided = await call("POST", "/api/next-agent/skydive/confirm",
+      { decide: true, id: confirm.payload.checkpoint.id, approve: true });
+    expect(decided.payload.checkpoint.status).toBe("approved");
+    const takeover = await call("POST", "/api/next-agent/skydive/control", { action: "takeover" });
+    expect(takeover.payload.session.state).toBe("takeover");
+    const mirror = await call("POST", "/api/next-agent/skydive/mirror", { deviceLabel: "Oppo K13", platform: "android" });
+    expect(mirror.payload.mirror.state).toBe("pairing-pending");
+    const pilot = await call("POST", "/api/next-agent/skydive/pilot/validate",
+      { surface: "windows-uia", grounding: "tree", action: { type: "click", target: "Export" } });
+    expect(pilot.payload.ok).toBe(true);
+  });
+
   it.skipIf(!hasFfmpeg)("renders a timeline with FFmpeg and measures QA", async () => {
     const { call, dataDir } = harness();
     const source = join(dataDir, "source.mp4");

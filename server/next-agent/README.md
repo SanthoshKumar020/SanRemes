@@ -43,3 +43,23 @@ Tests: `pnpm vitest run server/next-agent/next-agent.test.ts`
   Feature concepts inspired by OpenReel Video by Augani
   (https://github.com/Augani/openreel-video), MIT License; original
   SanRemes implementation, no OpenReel source copied.
+- `skydive.ts` — Skydive-style computer-use supervisor (original code, no
+  model claimed): live screen-stream abstraction (frame ring buffer,
+  fingerprint/settle/change detection, redaction zones, fps throttle),
+  voice/text intake with partial-transcript early start (reversible prep
+  only; send/delete/order/pay/call held for final + confirmation),
+  overlay annotation model + SVG (circle/box/arrow/label/cursor, target
+  highlight), session state machine (barge-in interrupt, mid-task steer,
+  mouse/touch takeover, loop detection, step budget, latency stats),
+  pause-before-send/delete confirm checkpoints (one-time, payload-bound,
+  expiring; payment human-only), Pilot adapters across Windows UIA /
+  browser DOM / Android accessibility / phone mirror (tree/DOM grounding
+  first, vision Set-of-Mark second, coordinates last), phone-mirroring
+  session model (user-approved pairing), and gated worked flows:
+  DaVinci/OpenReel/FFmpeg video edit, WhatsApp + Zepto via mirror, music,
+  snake game, Paint. Routes under `/api/next-agent/skydive/`:
+  `session|command|frame|control|confirm|pilot/validate|mirror|overlay`.
+  Honest limits: frame pixel transport, native overlay window, UIA/DOM/
+  accessibility executors and the model itself plug in behind these
+  contracts — this layer validates, gates and verifies; it does not see
+  or click by itself, and claims no Skydive/GPT-level intelligence.

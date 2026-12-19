@@ -19,6 +19,7 @@ import { hudStatus, instantLocalPath, redactSecrets, routeModel, validateUiaActi
 import type { StepStatus } from "../next-agent/planner.ts";
 import type { Timeline } from "../next-agent/video-pipeline.ts";
 import { importProject, projectToTimeline, type EditAction } from "../next-agent/openreel.ts";
+import { createMirrorSession, FLOWS, SkydiveManager, validatePilotAction, type StreamSource } from "../next-agent/skydive.ts";
 import { PASS, type RouteHandler } from "./table.ts";
 
 const PLATFORMS: Platform[] = ["win32", "darwin", "linux", "android"];
@@ -39,6 +40,7 @@ function platformOf(value: unknown): Platform {
 export function createNextAgentRoutes(deps: { service?: NextAgentService } = {}): RouteHandler {
   let service = deps.service;
   const svc = () => (service ??= createNextAgentService());
+  const sky = new SkydiveManager();
   return async ({ req, res, url, path, method, json, readBody }) => {
     if (!path.startsWith("/api/next-agent/")) return PASS;
     res.setHeader("cache-control", "no-store");
@@ -50,6 +52,14 @@ export function createNextAgentRoutes(deps: { service?: NextAgentService } = {})
         return json(res, 200, hudStatus({ state: s.killed ? "stopped" : "ready", killed: s.killed, plans: s.plans, skills: s.skills, lastAction: "status check" }));
       }
       if (rest === "audit" && method === "GET") return json(res, 200, { entries: svc().audit() });
+      if (rest === "skydive/session" && method === "GET") {
+        return json(res, 200, { session: sky.session?.status() ?? null, pendingConfirms: sky.confirms.pending(), flows: Object.keys(FLOWS) });
+      }
+      if (rest === "skydive/overlay" && method === "GET") {
+        const now = Date.now();
+        return json(res, 200, { annotations: sky.session?.overlay.active(now) ?? [],
+          svg: sky.session?.overlay.toSvg(1920, 1080, now) ?? "" });
+      }
       if (rest === "edit/project" && method === "GET") return json(res, 200, svc().getEditProject());
       if (rest === "edit/export" && method === "GET") return json(res, 200, { projectJson: svc().exportEditProject() });
       if (rest === "plans" && method === "GET") return json(res, 200, { plans: svc().listPlans() });
@@ -73,6 +83,54 @@ export function createNextAgentRoutes(deps: { service?: NextAgentService } = {})
           reply: "Local-la mudiyala machi, model route paarunga.", echo: redactSecrets(message) });
       }
       if (rest === "uia/validate") return json(res, 200, validateUiaAction(body.action));
+      if (rest === "skydive/session") {
+        const goal = str(body.goal).trim();
+        if (!goal) return json(res, 400, { error: "goal is required" });
+        const sources: StreamSource[] = ["desktop-capture", "android-mediaprojection", "browser-screencast", "phone-mirror", "synthetic-test"];
+        const source = sources.includes(body.source as StreamSource) ? body.source as StreamSource : "desktop-capture";
+        return json(res, 201, { session: sky.startSession(goal, source, Date.now()).status() });
+      }
+      if (rest === "skydive/command") {
+        const transcript = str(body.transcript || body.message).trim();
+        if (!transcript) return json(res, 400, { error: "transcript is required" });
+        return json(res, 200, sky.command(transcript, {
+          final: body.final !== false, source: body.source === "voice" ? "voice" : "text", nowMs: Date.now(),
+        }));
+      }
+      if (rest === "skydive/frame") {
+        if (!sky.session) return json(res, 409, { error: "no live session; POST skydive/session first" });
+        const frame = sky.session.stream.push({ atMs: Date.now(), width: Number(body.width) || 1920,
+          height: Number(body.height) || 1080, app: str(body.app), title: str(body.title), labels: strList(body.labels) });
+        return json(res, 200, { frame, settled: sky.session.stream.isSettled(Date.now()) });
+      }
+      if (rest === "skydive/control") {
+        if (!sky.session) return json(res, 409, { error: "no live session" });
+        const now = Date.now(); const action = str(body.action);
+        if (action === "interrupt") sky.session.interrupt(str(body.reason) || "user stop", now);
+        else if (action === "takeover") sky.session.takeover(now);
+        else if (action === "resume") sky.session.resume(now);
+        else if (action === "steer") sky.session.steer(str(body.goal), now);
+        else if (action === "begin") sky.session.beginActing(now);
+        else if (action === "step") return json(res, 200, { ...sky.session.stepVerdict(now), session: sky.session.status() });
+        else return json(res, 400, { error: "action must be interrupt|takeover|resume|steer|begin|step" });
+        return json(res, 200, { session: sky.session.status() });
+      }
+      if (rest === "skydive/confirm") {
+        const now = Date.now();
+        if (body.decide) {
+          const cp = sky.confirms.decide(str(body.id), body.approve === true, now);
+          if (cp?.status === "approved") sky.session?.resume(now);
+          return cp ? json(res, 200, { checkpoint: cp }) : json(res, 404, { error: "no such checkpoint" });
+        }
+        if (!str(body.kind) || !str(body.summary)) return json(res, 400, { error: "kind and summary are required" });
+        const cp = sky.confirms.request(str(body.kind), str(body.summary), str(body.payload), now);
+        if (cp.status === "pending") sky.session?.pauseForConfirm(now);
+        return json(res, 201, { checkpoint: cp });
+      }
+      if (rest === "skydive/pilot/validate") return json(res, 200, validatePilotAction(body));
+      if (rest === "skydive/mirror") {
+        return json(res, 201, { mirror: createMirrorSession(str(body.deviceLabel) || "phone", body.platform === "ios" ? "ios" : "android") });
+      }
       if (rest === "plans") {
         const goal = str(body.goal).trim();
         if (!goal) return json(res, 400, { error: "goal is required, e.g. { \"goal\": \"edit this video into a reel\" }" });
