@@ -61,8 +61,8 @@ export class ScreenStream {
   private capacity: number;
 
   /** Push a frame; returns null when throttled (faster than maxFps). */
-  push(input: { atMs: number; width: number; height: number; app?: string; title?: string; labels?: string[] }): ScreenFrame | null {
-    if (input.atMs - this.lastAcceptedMs < 1000 / this.maxFps) return null;
+  push(input: { atMs: number; width: number; height: number; app?: string; title?: string; labels?: string[] }, force = false): ScreenFrame | null {
+    if (!force && input.atMs - this.lastAcceptedMs < 1000 / this.maxFps) return null;
     this.lastAcceptedMs = input.atMs;
     const labels = (input.labels ?? []).map((l) => redactSecrets(l)).slice(0, 200);
     const frame: ScreenFrame = {

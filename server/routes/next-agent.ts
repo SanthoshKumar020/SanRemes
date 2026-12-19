@@ -19,7 +19,12 @@ import { hudStatus, instantLocalPath, redactSecrets, routeModel, validateUiaActi
 import type { StepStatus } from "../next-agent/planner.ts";
 import type { Timeline } from "../next-agent/video-pipeline.ts";
 import { importProject, projectToTimeline, type EditAction } from "../next-agent/openreel.ts";
-import { createMirrorSession, FLOWS, SkydiveManager, validatePilotAction, type StreamSource } from "../next-agent/skydive.ts";
+import { createMirrorSession, FLOWS, Overlay, SkydiveManager, validatePilotAction, type Annotation, type StreamSource } from "../next-agent/skydive.ts";
+import { BrowserDomExecutor, type BrowserAction } from "../next-agent/browser-executor.ts";
+import { RemoteExecutor, remoteConfigFromEnv } from "../next-agent/remote-executor.ts";
+import { renderOverlayOnFrame } from "../next-agent/overlay-render.ts";
+import { join } from "node:path";
+import { tmpdir } from "node:os";
 import { PASS, type RouteHandler } from "./table.ts";
 
 const PLATFORMS: Platform[] = ["win32", "darwin", "linux", "android"];
@@ -41,6 +46,15 @@ export function createNextAgentRoutes(deps: { service?: NextAgentService } = {})
   let service = deps.service;
   const svc = () => (service ??= createNextAgentService());
   const sky = new SkydiveManager();
+  let browser: BrowserDomExecutor | null = null;
+  const browserExec = () => {
+    browser ??= new BrowserDomExecutor({ confirms: sky.confirms, assertAlive: () => svc().assertAlive() });
+    browser.setStream(sky.session?.stream);
+    return browser;
+  };
+  const remoteExec = () => new RemoteExecutor(remoteConfigFromEnv(), {
+    confirms: sky.confirms, assertAlive: () => svc().assertAlive(),
+  });
   return async ({ req, res, url, path, method, json, readBody }) => {
     if (!path.startsWith("/api/next-agent/")) return PASS;
     res.setHeader("cache-control", "no-store");
@@ -178,6 +192,51 @@ export function createNextAgentRoutes(deps: { service?: NextAgentService } = {})
         const timeline = body.project ? projectToTimeline(importProject(body.project)) : body.timeline as Timeline | undefined;
         if (!timeline || !Array.isArray(timeline.clips)) return json(res, 400, { error: "timeline { clips: [{source,startSec,endSec}], width, height, loudnessLufs } or project is required" });
         return json(res, 200, await svc().render(str(body.planId) || null, timeline, str(body.output) || undefined));
+      }
+      if (rest === "executor/browser") {
+        const action = body.action as BrowserAction | undefined;
+        if (!action?.type) return json(res, 400, { error: "action { type: navigate|click|type|scroll|key|snapshot|screenshot, ... } is required" });
+        const result = await browserExec().act(action);
+        svc().logExecutor("browser-executor", `${action.type}: ${result.status} — ${result.verifyDetail}`);
+        return json(res, result.ok ? 200 : 409, result);
+      }
+      if (rest === "executor/browser/close") {
+        await browser?.close(); browser = null;
+        return json(res, 200, { closed: true });
+      }
+      if (rest === "executor/edit-video") {
+        const input = str(body.input).trim();
+        const instruction = str(body.instruction).trim();
+        if (!input || !instruction) return json(res, 400, { error: "input (clip path) and instruction are required" });
+        const result = await svc().editVideo(input, instruction, str(body.output) || undefined,
+          { musicFile: str(body.musicFile) || undefined, name: str(body.name) || undefined });
+        return json(res, 200, result);
+      }
+      if (rest === "executor/remote/health") {
+        const surface = body.surface === "android-accessibility" ? "android-accessibility" : "windows-uia";
+        return json(res, 200, await remoteExec().health(surface));
+      }
+      if (rest === "executor/remote/dispatch") {
+        const result = await remoteExec().dispatch(body.action ?? body, str(body.confirmId) || undefined);
+        svc().logExecutor("remote-executor", `${result.surface}: ${result.state} — ${result.detail}`);
+        return json(res, result.ok ? 200 : 409, result);
+      }
+      if (rest === "executor/remote/screen") return json(res, 200, await remoteExec().windowsScreen());
+      if (rest === "executor/remote/task") {
+        if (!str(body.taskId)) return json(res, 400, { error: "taskId is required" });
+        return json(res, 200, await remoteExec().androidTask(str(body.taskId)));
+      }
+      if (rest === "executor/overlay") {
+        const exec = browserExec();
+        if (!exec.lastFramePng) return json(res, 409, { error: "no browser frame yet; POST executor/browser navigate/screenshot first" });
+        const overlay = sky.session?.overlay ?? new Overlay();
+        const now = Date.now();
+        const annotations = Array.isArray(body.annotations) ? body.annotations as Annotation[] : [];
+        for (const a of annotations) overlay.show(a, now, 60_000);
+        const output = str(body.output) || join(tmpdir(), `sanremes-overlay-${now.toString(36)}.png`);
+        const result = await renderOverlayOnFrame(exec.lastFramePng, overlay, 1280, 800, output, now);
+        svc().logExecutor("overlay-render", result.detail);
+        return json(res, 200, result);
       }
       if (rest === "kill") { svc().kill(str(body.reason) || "stopped by user"); return json(res, 200, { killed: true }); }
       if (rest === "resume") { svc().resume(); return json(res, 200, { killed: false }); }

@@ -10,3 +10,7 @@ export * from "./service.ts";
 export * from "./openreel.ts";
 export * from "./openultron.ts";
 export * from "./skydive.ts";
+export * from "./browser-executor.ts";
+export * from "./edit-video.ts";
+export * from "./remote-executor.ts";
+export * from "./overlay-render.ts";

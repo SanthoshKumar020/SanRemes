@@ -1,5 +1,7 @@
 export interface Clip {
   source: string; startSec: number; endSec: number;
+  /** false = source has no audio stream; compiler generates silence. */
+  hasAudio?: boolean;
   speed?: number; volumeDb?: number; pan?: number;
   fadeInSec?: number; fadeOutSec?: number;
   transitionIn?: { type: string; durationSec: number };
@@ -81,10 +83,11 @@ export function ffmpegArgs(t: Timeline, output: string): string[] {
   if (errors.length) throw new Error(errors.join("; "));
   const args: string[] = ["-y"];
   for (const c of t.clips) args.push("-ss", String(c.startSec), "-to", String(c.endSec), "-i", c.source);
-  if (t.musicFile) args.push("-i", t.musicFile);
+  if (t.musicFile) args.push("-stream_loop", "-1", "-i", t.musicFile);
   const n = t.clips.length;
-  const parts = t.clips.map((c, i) =>
-    `[${i}:v]${videoFilters(t, c)}[v${i}];[${i}:a]${audioFilters(c)}[a${i}]`);
+  const parts = t.clips.map((c, i) => c.hasAudio === false
+    ? `[${i}:v]${videoFilters(t, c)}[v${i}];anullsrc=channel_layout=stereo:sample_rate=48000,atrim=0:${clipDuration(c).toFixed(3)}[a${i}]`
+    : `[${i}:v]${videoFilters(t, c)}[v${i}];[${i}:a]${audioFilters(c)}[a${i}]`);
   const hasTransitions = t.clips.some((c, i) => i > 0 && c.transitionIn && c.transitionIn.type !== "cut" && c.transitionIn.durationSec > 0);
   if (!hasTransitions) {
     parts.push(`${t.clips.map((_, i) => `[v${i}][a${i}]`).join("")}concat=n=${n}:v=1:a=1[vcat][acat]`);

@@ -18,6 +18,7 @@ import { capabilityGaps, proposeInstall, type InstallProposal } from "./tool-acq
 import { reflexionLoop } from "./verifier.ts";
 import { ffmpegArgs, qaIssues, validateTimeline, type QaReport, type Timeline } from "./video-pipeline.ts";
 import { applyMcpEditAction, createProject, EditHistory, exportProject, importProject, MCP_EDIT_TOOLS, projectToTimeline, type EditAction, type EditProject } from "./openreel.ts";
+import { executeEditVideo, type EditVideoOptions, type EditVideoResult } from "./edit-video.ts";
 
 const execFileAsync = promisify(execFile);
 export type Platform = "win32" | "darwin" | "linux" | "android";
@@ -54,6 +55,10 @@ export interface NextAgentService {
   kill(reason: string): void;
   resume(): void;
   audit(): AuditEntry[];
+  /** Executor wiring: kill-switch check + audit line for real executors. */
+  assertAlive(): void;
+  logExecutor(event: string, detail: string): void;
+  editVideo(input: string, instruction: string, output?: string, opts?: EditVideoOptions): Promise<EditVideoResult>;
 }
 
 function genericPlan(goal: string): Plan {
@@ -263,6 +268,15 @@ export function createNextAgentService(options: { dataDir?: string } = {}): Next
     kill(reason) { audit.killSwitch(reason); saveState(); writeFileSync(auditFile, JSON.stringify(audit.list())); },
     resume() { audit.resetKillSwitch(); saveState(); writeFileSync(auditFile, JSON.stringify(audit.list())); },
     audit: () => audit.list(),
+    assertAlive() { audit.assertAlive(); },
+    logExecutor(event, detail) { log(event, detail); },
+    async editVideo(input, instruction, output, opts) {
+      audit.assertAlive();
+      const result = await executeEditVideo(
+        (timeline, out) => this.render(null, timeline, out), input, instruction, output, opts);
+      log("edit-video", `${input} -> ${result.render.output}: ${result.note}; QA ${result.render.passed ? "passed" : result.render.issues.join("; ")}`);
+      return result;
+    },
   };
 }
 
