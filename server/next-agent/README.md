@@ -107,3 +107,50 @@ window, desktop pixel capture/streaming from the user's PC screen (the
 Windows agent returns the UIA tree, not video), phone screen mirroring
 pixels, and any logged-in-site automation. WhatsApp/Zepto still run
 through the paired phone agent + confirm gate, payment stays human.
+
+## Using it from normal chat (installed app)
+
+No separate screen: type a trigger phrase in any ordinary SanRemes chat
+(`server/next-agent/chat-intercept.ts`, claimed in
+`server/routes/bot-messages.ts` before a model turn starts). The reply
+appears in that chat as a bot message; a render's result follows as
+another message when it finishes. Admin scope only — the same scope
+`/api/next-agent/*` requires — and only while that thread is idle; a
+busy thread, a room, a reply, a widget press or a non-admin sender all
+pass through to normal chat unchanged, as does every non-trigger line.
+
+Exact triggers (case-insensitive, start of the message):
+
+- `edit this video …`, `edit the clip …`, `cut my reel …`, bare
+  `edit video` — creates a checkpointed video-edit plan. Add a clip
+  path (`edit this video C:\clips\reel.mp4 vertical captions "hi"`)
+  and it actually renders in the background and posts the output path
+  + QA result in chat. No path = plan only, reply asks for the path.
+- `machi edit|cut|trim|send|order|delete|pay|install …`, and
+  `machi <…video/reel/clip… edit/cut/trim…>` (e.g. `machi indha video
+  edit pannu`). Casual lines like `machi ena pandra?` or `machi, how
+  do I edit this video?` are NOT triggers.
+- `machi executor status|stop|resume` — HUD-style status, kill switch
+  on/off for the executor layer (normal chat unaffected).
+- `/machi <anything>`, `next-agent: <anything>`, `skydive: <anything>`
+  — explicit command; anything not matching a gated/edit/status intent
+  becomes a generic gated plan.
+
+Gates from chat are the executor gates, never weaker: `pay …`, or any
+line naming OTP/password/CAPTCHA/biometric, is human-only — held,
+nothing executed, nothing stored with the secret. `send/order/delete/
+publish/upload/install/call …` is held for your confirmation and
+nothing executes; installs are only ever proposals, never run. There
+is no in-chat confirm button yet, so a held action is done by you in
+the app it belongs to (or via the `/api/next-agent/skydive/confirm`
+API), not approved from chat.
+
+Honest limits of the chat path: the plan/render/status layer is real,
+but a chat line does not drive the browser/phone/desktop executors by
+itself — those still need their routes/paired agents. FFmpeg is not
+bundled in the packaged app (no ffmpeg in `electron-builder.yml`
+extraResources; `edit-video.ts` calls `ffmpeg`/`ffprobe` from PATH),
+so rendering works only where FFmpeg is installed; chat warns when it
+is missing. Playwright is a devDependency (`@playwright/test`) and is
+not in the packaged build, so the browser executor reports unavailable
+there instead of faking success.

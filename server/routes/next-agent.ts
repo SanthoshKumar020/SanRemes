@@ -14,7 +14,8 @@
 //   POST /api/next-agent/kill { reason? }          POST /api/next-agent/resume
 //   GET  /api/next-agent/audit
 //   GET  /api/next-agent/edit/project|export   POST /api/next-agent/edit/actions|mcp|undo|redo|import|render
-import { createNextAgentService, type NextAgentService, type Platform } from "../next-agent/service.ts";
+import { sharedNextAgentService } from "../next-agent/chat-intercept.ts";
+import type { NextAgentService, Platform } from "../next-agent/service.ts";
 import { hudStatus, instantLocalPath, redactSecrets, routeModel, validateUiaAction } from "../next-agent/openultron.ts";
 import type { StepStatus } from "../next-agent/planner.ts";
 import type { Timeline } from "../next-agent/video-pipeline.ts";
@@ -44,7 +45,7 @@ function platformOf(value: unknown): Platform {
 
 export function createNextAgentRoutes(deps: { service?: NextAgentService } = {}): RouteHandler {
   let service = deps.service;
-  const svc = () => (service ??= createNextAgentService());
+  const svc = () => (service ??= sharedNextAgentService());
   const sky = new SkydiveManager();
   let browser: BrowserDomExecutor | null = null;
   const browserExec = () => {

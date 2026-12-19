@@ -38,6 +38,7 @@ import { ownWindowSendStarting } from "../own-window-sends.ts";
 import { noteTypedSend } from "../typed-sends.ts";
 import { engineSessionOutdated, startFresh } from "../fresh-start.ts";
 import { parseMentionPicks } from "../../shared/room-mentions.ts";
+import { matchNextAgentCommand, runNextAgentChatCommand, sharedNextAgentService, type NextAgentChatService } from "../next-agent/chat-intercept.ts";
 import { pinnedClientThreadGuard } from "./pinned-client-thread.ts";
 import { refusalBody, refusalText, userError } from "../user-errors.ts";
 import { PASS, type RouteHandler } from "./table.ts";
@@ -141,6 +142,8 @@ export interface BotMessageRouteDeps {
   relayRefusal?(bot: BotRecord, email: string | undefined): string | null;
   /** The answer to someone's ask to chat with a team bot; null for any other card. */
   resolveAccessRequest?(threadId: string, requestId: string, behavior: string, message: unknown): { status: number; body: unknown } | null;
+  /** Executor layer behind narrow chat trigger phrases; defaults to the shared next-agent service. */
+  nextAgentService?: NextAgentChatService;
 }
 
 /** External interfaces (the Slack worker) opt in. `onBehalfOf`, advertised by /api/health as
@@ -176,6 +179,8 @@ export function createBotMessageRoutes(deps: BotMessageRouteDeps): RouteHandler 
     cancelGroupTurnOperations, closeOpenApprovals, harnessCardOutcome, pressRecords, serverPress, relayedReaction, answeredIn, goals,
   } = deps; const owners = routeRunOwners(deps.runOwners, deps.runActor);
   const pinnedClientThread = pinnedClientThreadGuard(store);
+  let nextAgentService = deps.nextAgentService;
+  const nextAgent = () => (nextAgentService ??= sharedNextAgentService());
   /** Security: a bot's own shell must never approve its own card, so a local request counts only from the desktop app, or
    * from a browser while every bot is idle. */
   const ownerReview = (auth: RequestAuth, req: IncomingMessage) => auth.kind === "loopback"
@@ -280,6 +285,30 @@ export function createBotMessageRoutes(deps: BotMessageRouteDeps): RouteHandler 
       const typedAnswer = passedBack || guarded || press || appSent || pointed || queuedAgain ? null : await deps.typedCardAnswer?.(auth, threadId, text, target, { sendId, sender: messageSender(auth) });
       const answeredBack = passedBack ?? typedAnswer;
       if (answeredBack) return json(res, answeredBack.status, answeredBack.message ? { ok: true, threadId, message: answeredBack.message } : refusalText(answeredBack.error ?? ""));
+      // Narrow next-agent trigger phrases run the executor layer instead of a model turn, admin scope
+      // only (the same scope /api/next-agent requires); anything else is ordinary chat, unchanged.
+      const nextAgentCommand = !guarded && !press && !appSent && !pointed && !pageOpen && !followUp
+        && !mentions?.length && !target && !queuedAgain && body.dataContext === undefined
+        && auth.scopes.includes("admin") && !store.groupByThread(threadId) && !threadBusy(bot.id, threadId)
+        ? matchNextAgentCommand(text) : null;
+      if (nextAgentCommand !== null) {
+        if (sendId) {
+          const accepted = acceptedSendMatch(store.messagesFor(threadId), sendId, text, undefined);
+          if (accepted.kind === "conflict") return json(res, 409, { error: "sendId already belongs to another message" });
+          if (accepted.kind === "match") return json(res, 202, { ok: true, threadId, message: accepted.message });
+        }
+        if ((auth.kind === "session" || DESKTOP_MANAGED) && sendId) noteTypedSend(threadId, sendId, text);
+        const message = store.appendMessage(threadId, { role: "user", kind: "text", text, sendId, sender: messageSender(auth) });
+        store.setTaskAskedAt(bot.id, threadId, message.at);
+        const result = await runNextAgentChatCommand(nextAgent(), nextAgentCommand);
+        store.appendMessage(threadId, { role: "bot", kind: "text", text: result.reply });
+        if (result.pending) {
+          void result.pending.then((followUpText) => {
+            try { store.appendMessage(threadId, { role: "bot", kind: "text", text: followUpText }); } catch { /* thread gone */ }
+          });
+        }
+        return json(res, 202, { ok: true, threadId, message, nextAgent: { intent: result.intent, ...(result.planId ? { planId: result.planId } : {}) } });
+      }
       // Only a real press or reaction, or an app's own words, marks the reply; a typed reply to the same row never does, whatever its words.
       const records = press && target ? pressRecords(bot, press.action) : null;
       const replyTo: ReplyTarget | undefined = press && target ? { ...target, widgetPress: { label: press.label, action: press.action, ...(records ? { records } : {}) } }

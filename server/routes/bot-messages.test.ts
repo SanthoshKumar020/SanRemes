@@ -1,6 +1,8 @@
 // accept and replyTarget stand in for acceptDirectSend and resolveReplyTarget, which live in server/index.ts (a route
 // module never imports it); accept keeps only the receipt contract and starts no turn.
-import { rmSync } from "node:fs";
+import { mkdtempSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { createServer, type Server } from "node:http";
 import type { AddressInfo } from "node:net";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -22,6 +24,7 @@ import { sendingSession } from "../sending-sessions.ts";
 import { ownWindowLine } from "../own-window-sends.ts";
 import { typedWords } from "../typed-sends.ts";
 import { USER_ERROR } from "../user-errors.ts";
+import { createNextAgentService } from "../next-agent/service.ts";
 import { createBotMessageRoutes, type BotMessageRouteDeps } from "./bot-messages.ts";
 import { dispatchRoutes } from "./table.ts";
 
@@ -137,7 +140,7 @@ async function fixture(over: Partial<Record<keyof BotMessageRouteDeps, unknown>>
     const url = new URL(req.url ?? "/", "http://localhost");
     try {
       const session = req.headers["x-test-session"];
-      const auth = (typeof session === "string" ? { kind: "session", session: { id: session }, scopes: ["admin"] } : { kind: "loopback", scopes: ["admin"] }) as RequestAuth;
+      const auth = (typeof session === "string" ? { kind: "session", session: { id: session }, scopes: session === "client-session" ? ["client"] : ["admin"] } : { kind: "loopback", scopes: ["admin"] }) as RequestAuth;
       const handled = await dispatchRoutes(routes, { req, res, url, path: url.pathname, method: req.method ?? "GET", auth, json, readBody });
       if (!handled) json(res, 404, { from: "inline routes" });
     } catch (error) {
@@ -804,5 +807,56 @@ describe("POST /api/bots/:id/messages from the desktop app's own window", () => 
     const plain = await post({ threadId, sendId: SEND, text: words });
     expect(plain.status, JSON.stringify(plain.body)).toBe(202);
     expect(ownWindowLine(threadId, plain.body.message)).toBe(false);
+  });
+});
+
+describe("next-agent chat triggers", () => {
+  const nextAgent = () => createNextAgentService({ dataDir: mkdtempSync(join(tmpdir(), "next-agent-route-")) });
+
+  it("runs the executor layer for a trigger phrase and shows both lines in chat, no model turn", async () => {
+    const service = nextAgent();
+    const { store, threadId, state, post } = await fixture({ nextAgentService: service });
+    const sent = await post({ threadId, sendId: SEND, text: "edit this video into a reel" });
+    expect(sent.status).toBe(202);
+    expect(sent.body.nextAgent.intent).toBe("edit-video");
+    expect(sent.body.message.text).toBe("edit this video into a reel");
+    const lines = store.messagesFor(threadId);
+    expect(lines.at(-2)).toMatchObject({ role: "user", text: "edit this video into a reel", sendId: SEND });
+    expect(lines.at(-1)).toMatchObject({ role: "bot" });
+    expect(lines.at(-1)!.text).toContain(sent.body.nextAgent.planId);
+    expect(service.getPlan(sent.body.nextAgent.planId)).toBeTruthy();
+    expect(state.accepted).toEqual([]);
+    expect(state.started).toEqual([]);
+    // A retry with the same sendId replays the receipt, never a second plan.
+    const retry = await post({ threadId, sendId: SEND, text: "edit this video into a reel" });
+    expect(retry.status).toBe(202);
+    expect(retry.body.message.id).toBe(sent.body.message.id);
+    expect(service.listPlans()).toHaveLength(1);
+  });
+
+  it("passes ordinary chat, non-admin senders and busy threads through unchanged", async () => {
+    const service = nextAgent();
+    const { state, threadId, post } = await fixture({ nextAgentService: service });
+    expect((await post({ threadId, sendId: SEND, text: "machi ena pandra?" })).status).toBe(202);
+    expect((await post({ threadId, sendId: OTHER_SEND, text: "edit this video" }, "", { "x-test-session": "client-session" })).status).toBe(202);
+    expect(state.accepted.map((input) => input.text)).toEqual(["machi ena pandra?", "edit this video"]);
+    expect(service.listPlans()).toHaveLength(0);
+
+    const busyService = nextAgent();
+    const busy = await fixture({ nextAgentService: busyService, threadBusy: () => true });
+    expect((await busy.post({ threadId: busy.threadId, sendId: SEND, text: "edit this video" })).status).toBe(202);
+    expect(busy.state.accepted.map((input) => input.text)).toEqual(["edit this video"]);
+    expect(busyService.listPlans()).toHaveLength(0);
+  });
+
+  it("holds a dangerous trigger in chat instead of executing it", async () => {
+    const service = nextAgent();
+    const { store, threadId, state, post } = await fixture({ nextAgentService: service });
+    const sent = await post({ threadId, sendId: SEND, text: "machi send hi to amma" });
+    expect(sent.status).toBe(202);
+    expect(sent.body.nextAgent.intent).toBe("send-message");
+    expect(store.messagesFor(threadId).at(-1)!.text).toContain("Nothing was executed");
+    expect(state.accepted).toEqual([]);
+    expect(service.listPlans()).toHaveLength(0);
   });
 });
