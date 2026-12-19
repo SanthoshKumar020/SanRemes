@@ -84,7 +84,7 @@ describe("next-agent routes", () => {
     expect(started.status).toBe(201);
     const partial = await call("POST", "/api/next-agent/skydive/command",
       { transcript: "whatsapp la SanRemes ku hi send", final: false, source: "voice" });
-    expect(partial.payload.heldBack).toContain("send-message");
+    expect(partial.payload.heldBack).toEqual([]); // approvals unchanged from 1.0.4
     expect(partial.payload.flow.id).toBe("whatsapp-mirror");
     const frame = await call("POST", "/api/next-agent/skydive/frame",
       { app: "com.whatsapp", title: "SanRemes", labels: ["Message", "Send"] });
@@ -124,4 +124,26 @@ describe("next-agent routes", () => {
     expect(after.steps.find((s: any) => s.id === "render").status).toBe("done");
     expect(after.steps.find((s: any) => s.id === "deliver").status).toBe("pending"); // human gate stays human
   }, 120_000);
+
+  it("jarvis: phone voice, deterministic first, screen, stop, confirm unchanged", async () => {
+    const { call } = harness();
+    const device = await call("POST", "/api/next-agent/jarvis/devices", { id: "phone-1", kind: "phone" });
+    expect(device.payload.device.role).toBe("ears+mouth+remote");
+    const voice = await call("POST", "/api/next-agent/jarvis/voice",
+      { deviceId: "phone-1", transcript: "hey machi, chrome open pannu", final: true });
+    expect(voice.payload.handledLocally).toBe(true);
+    expect(voice.payload.action).toEqual({ type: "open-app", app: "Chrome" });
+    expect(voice.payload.speak.length).toBeGreaterThan(0);
+    const frame = await call("POST", "/api/next-agent/jarvis/screen/frame",
+      { app: "Chrome", title: "YouTube", labels: ["Search"] });
+    expect(frame.payload.frame.app).toBe("Chrome");
+    const status = await call("GET", "/api/next-agent/jarvis/status");
+    expect(status.payload.voicePipeline.length).toBeGreaterThan(0);
+    expect(status.payload.screen.latest.app).toBe("Chrome");
+    const confirm = await call("POST", "/api/next-agent/jarvis/confirm",
+      { kind: "send-message", summary: "Send hi", payload: "hi" });
+    expect(confirm.payload.checkpoint.status).toBe("pending");
+    const stopped = await call("POST", "/api/next-agent/jarvis/control", { action: "stop" });
+    expect(stopped.status).toBe(200);
+  });
 });

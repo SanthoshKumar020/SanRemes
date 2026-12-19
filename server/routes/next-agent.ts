@@ -25,6 +25,7 @@ import { createMirrorSession, FLOWS, Overlay, SkydiveManager, validatePilotActio
 import { BrowserDomExecutor, type BrowserAction } from "../next-agent/browser-executor.ts";
 import { RemoteExecutor, remoteConfigFromEnv } from "../next-agent/remote-executor.ts";
 import { renderOverlayOnFrame } from "../next-agent/overlay-render.ts";
+import { JarvisManager } from "../next-agent/jarvis.ts";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
 import { PASS, type RouteHandler } from "./table.ts";
@@ -48,6 +49,7 @@ export function createNextAgentRoutes(deps: { service?: NextAgentService } = {})
   let service = deps.service;
   const svc = () => (service ??= sharedNextAgentService());
   const sky = new SkydiveManager();
+  const jarvis = new JarvisManager(sky); // shares session + confirm gate with skydive routes
   let browser: BrowserDomExecutor | null = null;
   const browserExec = () => {
     browser ??= new BrowserDomExecutor({ confirms: sky.confirms, assertAlive: () => svc().assertAlive() });
@@ -80,6 +82,8 @@ export function createNextAgentRoutes(deps: { service?: NextAgentService } = {})
         return json(res, 200, { annotations: sky.session?.overlay.active(now) ?? [],
           svg: sky.session?.overlay.toSvg(1920, 1080, now) ?? "" });
       }
+      if (rest === "jarvis/status" && method === "GET") return json(res, 200, jarvis.status(Date.now()));
+      if (rest === "jarvis/screen" && method === "GET") return json(res, 200, jarvis.screen(Date.now()));
       if (rest === "edit/project" && method === "GET") return json(res, 200, svc().getEditProject());
       if (rest === "edit/export" && method === "GET") return json(res, 200, { projectJson: svc().exportEditProject() });
       if (rest === "plans" && method === "GET") return json(res, 200, { plans: svc().listPlans() });
@@ -244,6 +248,39 @@ export function createNextAgentRoutes(deps: { service?: NextAgentService } = {})
         svc().logExecutor("overlay-render", result.detail);
         return json(res, 200, result);
       }
+      if (rest === "jarvis/devices") {
+        const kind = body.kind === "laptop" ? "laptop" : "phone";
+        return json(res, 201, { device: jarvis.registerDevice({ id: str(body.id) || undefined, kind,
+          label: str(body.label) || undefined, capabilities: strList(body.capabilities).length ? strList(body.capabilities) : undefined }, Date.now()) });
+      }
+      if (rest === "jarvis/voice") {
+        const transcript = str(body.transcript || body.message).trim();
+        if (!transcript) return json(res, 400, { error: "transcript is required" });
+        return json(res, 200, jarvis.voice({ deviceId: str(body.deviceId) || "phone-1", transcript,
+          final: body.final !== false, source: body.source === "text" ? "text" : "voice",
+          providers: strList(body.providers) }, Date.now()));
+      }
+      if (rest === "jarvis/control") {
+        return json(res, 200, jarvis.control({ action: str(body.action), reason: str(body.reason) || undefined,
+          goal: str(body.goal) || undefined, confirmId: str(body.confirmId) || undefined,
+          approve: body.approve === true }, Date.now()));
+      }
+      if (rest === "jarvis/confirm") {
+        if (!str(body.kind) || !str(body.summary)) return json(res, 400, { error: "kind and summary are required" });
+        return json(res, 201, { checkpoint: jarvis.requestConfirm(str(body.kind), str(body.summary), str(body.payload), Date.now()) });
+      }
+      if (rest === "jarvis/screen/frame") {
+        return json(res, 200, jarvis.screenFrame({ width: Number(body.width) || undefined,
+          height: Number(body.height) || undefined, app: str(body.app), title: str(body.title),
+          labels: strList(body.labels) }, Date.now()));
+      }
+      if (rest === "jarvis/overlay") {
+        const annotation = body.annotation as Annotation | undefined;
+        if (!annotation?.kind) return json(res, 400, { error: "annotation { kind, ... } is required" });
+        jarvis.annotate(annotation, Date.now(), Number(body.ttlMs) || 4000);
+        return json(res, 200, jarvis.screen(Date.now()));
+      }
+      if (rest === "jarvis/speech-done") return json(res, 200, { spoken: jarvis.speechDone() });
       if (rest === "kill") { svc().kill(str(body.reason) || "stopped by user"); return json(res, 200, { killed: true }); }
       if (rest === "resume") { svc().resume(); return json(res, 200, { killed: false }); }
       return json(res, 404, { error: "no such next-agent route" });

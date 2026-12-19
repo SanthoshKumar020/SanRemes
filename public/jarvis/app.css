@@ -1,0 +1,12 @@
+body{margin:0;font-family:system-ui,sans-serif;background:#0b0b0f;color:#f5f5f5;display:flex;flex-direction:column;min-height:100dvh}
+header{padding:16px}h1{margin:0;font-size:28px}#state{color:#f59e0b;margin:4px 0 0}
+#screen{margin:0 16px;padding:12px;border:1px solid #333;border-radius:12px;background:#15151c}
+#overlay svg{max-width:100%;height:auto}
+#confirms{margin:8px 16px}.confirm{border:1px solid #f59e0b;border-radius:12px;padding:12px;margin:8px 0}
+#log{flex:1;overflow:auto;padding:16px}.me{text-align:right}.me,.jarvis{margin:8px 0}
+.me span,.jarvis span{display:inline-block;padding:10px 14px;border-radius:16px;background:#1f2937}
+.jarvis span{background:#292524}
+footer{padding:16px;display:grid;gap:10px}button{padding:16px;border:0;border-radius:14px;font-size:17px;background:#f59e0b;color:#111}
+#stop{background:#dc2626;color:#fff}#talk.listening{background:#22c55e}
+form{display:flex;gap:8px}input{flex:1;padding:14px;border-radius:12px;border:1px solid #444;background:#15151c;color:#fff}
+form button{padding:14px}

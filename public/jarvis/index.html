@@ -1,0 +1,27 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0b0b0f">
+<title>SanRemes Jarvis</title>
+<link rel="manifest" href="/jarvis/manifest.webmanifest">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<link rel="stylesheet" href="/jarvis/app.css">
+</head>
+<body>
+<header><h1>Jarvis</h1><p id="state">Connecting…</p></header>
+<section id="screen" aria-label="Laptop screen">
+  <div id="screen-meta">Laptop screen: waiting for frames</div>
+  <div id="overlay"></div>
+</section>
+<section id="confirms" aria-label="Confirmations"></section>
+<main id="log" aria-live="polite"></main>
+<footer>
+  <button id="talk" type="button">🎙 Hold / tap to talk</button>
+  <button id="stop" type="button">Stop</button>
+  <form id="text-form"><input id="text" placeholder="…or type: hey machi, chrome open pannu" autocomplete="off"><button>Send</button></form>
+</footer>
+<script src="/jarvis/app.js"></script>
+</body>
+</html>

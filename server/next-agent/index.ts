@@ -14,3 +14,4 @@ export * from "./browser-executor.ts";
 export * from "./edit-video.ts";
 export * from "./remote-executor.ts";
 export * from "./overlay-render.ts";
+export * from "./jarvis.ts";

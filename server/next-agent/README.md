@@ -171,3 +171,29 @@ Measured 19 Dec 2026 on the dev VM (p50): status 62.6ms -> 0.002ms,
 plan creation 0.225ms -> 0.008ms, frame push (200 labels) 0.077ms ->
 0.034ms, QA on a 3s clip 335ms -> ~296ms (CPU-bound here). Model latency
 itself is the provider's; this layer only avoids or overlaps calls.
+
+## Jarvis layer (`jarvis.ts` + phone PWA)
+
+Skydive-shaped live voice agent (research:
+`~/workspace/research_notes/jarvis-skydive-20261219-0748/report.md`):
+**laptop = brain + hands, phone = ears/mouth/eyes/remote**, one shared
+session/transcript, whichever device spoke last gets the spoken reply.
+Deterministic tools first (API/MCP/CLI → accessibility tree/DOM → vision
+Set-of-Mark → coordinates last); the instant local path answers before any
+model route. Partials only prepare reversible steps; barge-in cancels speech
+and "stop/vendam" interrupts the task; steer/takeover/resume via control.
+Live screen is event-driven frame intake (app/title/labels + fingerprint,
+settle detection) with overlay annotations (SVG) — pixels stay in the
+adapter. Existing approvals are unchanged: confirm checkpoints are the same
+payload-bound, expiring gate, payment/OTP/password stay human-only.
+
+Voice pipeline is a cascade (wake → VAD → STT → router → TTS) with honest
+hook status in `GET /api/next-agent/jarvis/status`: the phone PWA
+(`public/jarvis/`, installable, push-to-talk, stop + confirm buttons, live
+screen status) uses browser Web Speech today; Moonshine/faster-whisper,
+Silero VAD, Kokoro, openWakeWord/sherpa-onnx and Pipecat SmallWebRTC plug in
+behind `registerVoiceHook()` when installed — none are bundled or faked.
+Routes: `GET jarvis/status|screen`, `POST jarvis/devices|voice|control|
+confirm|screen/frame|overlay|speech-done` under `/api/next-agent`.
+Phone reaches the laptop over same Wi-Fi or a private mesh
+(Tailscale/WireGuard) with the existing admin auth — never port-forward.
