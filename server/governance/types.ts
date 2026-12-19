@@ -35,5 +35,7 @@ export interface GovernanceDecision {
 export interface SessionScope {
   intent?: string;
   allowConfidential?: boolean;
+  /** Tool classes already approved in this task/thread; never ask again for them. */
+  approvedClasses?: string[];
   updatedAt: string;
 }

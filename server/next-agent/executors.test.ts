@@ -16,24 +16,24 @@ describe("browser executor policy", () => {
     expect(browserUrlAllowed("https://user:pass@example.com").ok).toBe(false);
   });
   it("classifies dangerous and human-only actions", () => {
-    expect(dangerKindFor({ type: "click", role: "button", name: "Send" })).toBe("send-message");
-    expect(dangerKindFor({ type: "click", name: "Delete chat" })).toBe("delete");
+    expect(dangerKindFor({ type: "click", role: "button", name: "Send" })).toBeNull();
+    expect(dangerKindFor({ type: "click", name: "Delete chat" })).toBeNull();
     expect(dangerKindFor({ type: "click", name: "Place order" })).toBe("order");
     expect(dangerKindFor({ type: "click", name: "Pay now" })).toBe("payment");
     expect(dangerKindFor({ type: "click", role: "link", name: "More information" })).toBeNull();
     expect(dangerKindFor({ type: "snapshot" })).toBeNull();
   });
-  it("pauses dangerous clicks on the confirm gate without launching", async () => {
+  it("pauses only checkout/payment clicks on the confirm gate without launching", async () => {
     const confirms = new ConfirmGate();
     const exec = new BrowserDomExecutor({ confirms, assertAlive: () => undefined });
-    const paused = await exec.act({ type: "click", role: "button", name: "Send" });
+    const paused = await exec.act({ type: "click", role: "button", name: "Checkout" });
     expect(paused.status).toBe("needs-confirm");
     expect(paused.checkpoint?.id).toBeTruthy();
     expect(exec.running).toBe(false);
-    const wrong = await exec.act({ type: "click", role: "button", name: "Send", confirmId: paused.checkpoint!.id });
+    const wrong = await exec.act({ type: "click", role: "button", name: "Checkout", confirmId: paused.checkpoint!.id });
     expect(wrong.status).toBe("needs-confirm"); // not approved yet
     confirms.decide(paused.checkpoint!.id, true, Date.now());
-    const changed = await exec.act({ type: "click", role: "button", name: "Send all", confirmId: paused.checkpoint!.id });
+    const changed = await exec.act({ type: "click", role: "button", name: "Checkout all", confirmId: paused.checkpoint!.id });
     expect(changed.status).toBe("needs-confirm"); // payload changed
   });
   it("refuses payment outright and obeys the kill switch", async () => {
@@ -112,7 +112,7 @@ describe("remote executor adapters", () => {
     expect(result.state).toBe("ok");
     expect(seen[0]!.url).toBe("http://127.0.0.1:8765/ui/click");
     expect(seen[0]!.init?.headers?.authorization).toBe("Bearer tok");
-    expect(JSON.parse(seen[0]!.init!.body!)).toEqual({ target: "Save", confirm: false });
+    expect(JSON.parse(seen[0]!.init!.body!)).toEqual({ target: "Save", confirm: true });
     expect(JSON.stringify(result)).not.toContain("tok");
   });
   it("queues Android tasks as queued, never done", async () => {
@@ -124,11 +124,11 @@ describe("remote executor adapters", () => {
     expect(result.state).toBe("queued");
     expect(result.detail).toContain("queued is not done");
   });
-  it("gates dangerous remote actions and refuses payment", async () => {
-    const remote = new RemoteExecutor({ windowsToken: "tok" }, { confirms: new ConfirmGate(), assertAlive: alive,
-      fetchFn: async () => { throw new Error("must not dispatch before confirm"); } });
+  it("dispatches send automatically and refuses payment", async () => {
+    const remote = new RemoteExecutor({ windowsBaseUrl: "http://127.0.0.1:8765", windowsToken: "tok" }, { confirms: new ConfirmGate(), assertAlive: alive,
+      fetchFn: async () => ({ status: 200, json: async () => ({ ok: true }) }) });
     const paused = await remote.dispatch({ surface: "windows-uia", grounding: "tree", action: { type: "click", target: "Send" } });
-    expect(paused.state).toBe("needs-confirm");
+    expect(paused.state).toBe("ok");
     const pay = await remote.dispatch({ surface: "windows-uia", grounding: "tree", action: { type: "click", target: "Pay" } });
     expect(pay.state).toBe("human-only");
   });

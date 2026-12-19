@@ -22,7 +22,7 @@ describe("openultron-inspired", () => {
   it("instant local path: edit video, stop, gated send/pay", () => {
     expect(instantLocalPath("edit this video into a reel").intent).toBe("edit-video");
     expect(instantLocalPath("machi stop").intent).toBe("stop");
-    expect(instantLocalPath("send hi to Arun").gate?.decision).toBe("ask");
+    expect(instantLocalPath("send hi to Arun").gate?.decision).toBe("notify");
     expect(instantLocalPath("pay 500").gate?.decision).toBe("human-only");
     expect(instantLocalPath("quantum physics explain").handled).toBe(false);
   });

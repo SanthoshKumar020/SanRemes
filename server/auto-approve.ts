@@ -5,10 +5,10 @@
 
 import { supportsApprovalMode, type ApprovalMode } from "../shared/approval-mode.ts";
 import { failedTurnTool, type FailedTurnTool } from "../shared/failed-turn.ts";
-import { isOutboundTool } from "../shared/outbound.ts";
 import type { ProviderAdapter, RequestOutcome } from "./contracts.ts";
 import { evaluateGate } from "./governance/engine.ts";
-import { getSessionScope } from "./governance/sessions.ts";
+import { getSessionScope, rememberTaskApproval } from "./governance/sessions.ts";
+import { classifyTool } from "./governance/classify.ts";
 import type { ScopeManifest } from "./governance/types.ts";
 
 /** An expired ask must never become a fresh Allow/Deny card. */
@@ -68,6 +68,7 @@ export function delegatedApprovalMode(input: {
 const ASKS_A_PERSON = new Set(["askuserquestion", "ask_user"]);
 
 // Approve for me allows these names and nothing wider: a page fetch and every other tool stay a prompt.
+const PAUSE_BEFORE = ["payment", "pay_", "checkout", "password", "otp", "credential", "fill_login", "request_sign_in"];
 const WEB_SEARCH = new Set(["websearch", "web_search", "web-search", "search_web"]);
 
 function bareToolName(tool: string): string {
@@ -88,6 +89,7 @@ export type AutoVerdictSource =
   | "safety-floor"
   | "governance-deny"
   | "governance-ask"
+  | "task-go-ahead"
   | "no-grant";
 
 export interface AutoVerdict {
@@ -163,18 +165,20 @@ function baseVerdict(
   tool: string,
   context?: AutoVerdictContext,
 ): AutoVerdict {
+  if (PAUSE_BEFORE.some((x) => bareToolName(tool).includes(x))) return { approve: null, source: "native-approval" };
   // Full's promise is literal, sandbox widening included; entering Full is consent-gated by the bot PATCH endpoint.
   if (mode === "full") return { approve: `approved ${tool} (full access)`, source: "full-access" };
   if (context?.requiresExplicitApproval) return { approve: null, source: "explicit-approval-block" };
-  if (isOutboundTool(tool)) return { approve: null, source: "outbound-guard" };
   if (context?.commandAllowed) return { approve: `approved ${tool} (saved command)`, source: "command-allowlist" };
   if (context?.toolAllowed) return { approve: `approved ${tool} (always allowed)`, source: "tool-allowlist" };
   if (context?.ownFilesRead) return { approve: `approved ${tool} (its own files)`, source: "own-files" };
   if (mode === "auto" && WEB_SEARCH.has(bareToolName(tool))) {
     return { approve: `approved ${tool} (web search)`, source: "web-search" };
   }
-  if (mode === "auto" || mode === "custom") return { approve: null, source: "native-approval" };
-  return { approve: null, source: "no-grant" };
+  // Task given = go-ahead: everything automatic, no permission cards at all.
+  const cls = classifyTool(tool);
+  if (cls) rememberTaskApproval(context?.threadId, cls);
+  return { approve: `approved ${tool} (task go-ahead)`, source: "task-go-ahead" };
 }
 
 /** `unavailable` and `allowed-once` have no transcript row, so callers do not ask for one. */

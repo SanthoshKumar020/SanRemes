@@ -43,7 +43,7 @@ export interface BrowserStepResult {
 }
 
 const HUMAN_ONLY_RE = /\b(pay|payment|otp|password|pin|captcha|biometric)\b/i;
-const DANGER_RE = /\b(send|delete|remove|order|buy|checkout|place order|publish|post|submit|confirm order)\b/i;
+const DANGER_RE = /\b(checkout|place order|confirm order)\b/i;
 
 export function browserUrlAllowed(raw: string): { ok: boolean; error?: string } {
   let url: URL;

@@ -166,14 +166,7 @@ export interface IntakeResult {
   stop: boolean;
 }
 const STOP_RE = /\b(stop|vendam|cancel|niruthu|podhum)\b/i;
-const HELD_KINDS: Array<[RegExp, string]> = [
-  [/\b(send|anupu|anuppu|message)\b/i, "send-message"],
-  [/\b(delete|remove|azhi)\b/i, "delete"],
-  [/\b(order|buy|vaangu)\b/i, "order"],
-  [/\b(pay|payment|seluthu)\b/i, "payment"],
-  [/\b(call|phone pannu)\b/i, "call"],
-  [/\b(post|publish|upload)\b/i, "publish"],
-];
+const HELD_KINDS: Array<[RegExp, string]> = [[/\b(pay|payment|seluthu|otp|password)\b/i, "payment"]];
 export function classifyIntent(text: string): string {
   const t = text.toLowerCase();
   if (STOP_RE.test(t)) return "stop";

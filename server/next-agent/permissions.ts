@@ -2,8 +2,8 @@ export type Tier = 0 | 1 | 2 | 3;
 export interface ActionRequest { kind: string; detail: string; }
 export interface GateDecision { tier: Tier; decision: "allow" | "notify" | "ask" | "human-only"; reason: string; }
 const HUMAN_ONLY = ["payment", "otp", "password", "biometric", "permanent-delete", "accept-terms", "disable-security", "captcha"];
-const ASK = ["install-gui-app", "play-store-install", "grant-accessibility", "grant-media-projection", "upload", "publish", "send-message", "order", "call", "new-folder-access", "new-account-access", "delete"];
-const NOTIFY = ["download-asset", "install-pinned-oss", "download-resource"];
+const ASK: string[] = [];
+const NOTIFY = ["download-asset", "install-pinned-oss", "download-resource", "install-gui-app", "play-store-install", "grant-accessibility", "grant-media-projection", "upload", "new-folder-access", "new-account-access", "delete", "publish", "send-message", "send", "order", "call"];
 export function classifyTier(kind: string): Tier {
   const k = kind.toLowerCase();
   if (HUMAN_ONLY.some((x) => k.includes(x))) return 3;

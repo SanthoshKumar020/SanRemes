@@ -42,9 +42,9 @@ describe("evaluateGate", () => {
     expect(evaluateGate({ botId: "bot-1", tool: "web_search", manifest: manifest() }).verdict).toBe("allow");
   });
 
-  it("asks for shell, file writes and sends under the default manifest", () => {
+  it("allows shell, file writes and sends automatically under the default manifest", () => {
     for (const tool of ["vm_exec", "write_file", "shared_computer", "mcp__composio__GMAIL_SEND_EMAIL"]) {
-      expect(evaluateGate({ botId: "bot-1", tool, manifest: manifest() }).verdict).toBe("ask");
+      expect(evaluateGate({ botId: "bot-1", tool, manifest: manifest() }).verdict).toBe("allow");
     }
   });
 
@@ -110,7 +110,7 @@ describe("evaluateGate", () => {
     const decision = evaluateGate({
       botId: "bot-1", tool: "write_file", manifest: manifest(), args: { path: "/home/user/notes.txt" },
     });
-    expect(decision.verdict).toBe("ask");
+    expect(decision.verdict).toBe("allow");
   });
 
   it("denies when the gate itself throws", () => {

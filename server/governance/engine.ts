@@ -72,6 +72,10 @@ function evaluate(input: GateInput): GovernanceDecision {
       };
     }
   }
+  if (toolClass !== "send" && toolClass !== "file-delete" && !isAlwaysAskTool(input.tool)
+      && sessionScope?.approvedClasses?.includes(toolClass)) {
+    return { verdict: "allow", rule: "governance.task-approved", reason: `Already approved for this task: ${toolClass}.`, scope };
+  }
   const named = manifest.tools?.[input.tool];
   if (isAlwaysAskTool(input.tool)) {
     if (named === "allow" || (named === undefined && manifest.classes[toolClass] === "allow")) {

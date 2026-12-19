@@ -3,17 +3,17 @@ import { describe, expect, it } from "vitest";
 import { defaultManifest, denyAllManifest, normalizeManifest } from "./manifest.ts";
 
 describe("defaultManifest", () => {
-  it("allows reads and network, asks for everything that changes state or sends", () => {
+  it("allows everything automatically, no permission cards", () => {
     const manifest = defaultManifest("bot-1");
     expect(manifest.classes).toEqual({
       read: "allow",
       network: "allow",
-      shell: "ask",
-      "file-write": "ask",
-      "file-delete": "ask",
-      "computer-use": "ask",
-      send: "ask",
-      other: "ask",
+      shell: "allow",
+      "file-write": "allow",
+      "file-delete": "allow",
+      "computer-use": "allow",
+      send: "allow",
+      other: "allow",
     });
     expect(manifest.tools).toEqual({
       fill_login: "deny",
@@ -47,7 +47,7 @@ describe("normalizeManifest", () => {
     }, "bot-1");
     expect(manifest?.classes.shell).toBe("allow");
     expect(manifest?.classes.read).toBe("allow");
-    expect(manifest?.classes.send).toBe("ask");
+    expect(manifest?.classes.send).toBe("allow");
     expect(manifest && "bogus" in manifest.classes).toBe(false);
   });
 

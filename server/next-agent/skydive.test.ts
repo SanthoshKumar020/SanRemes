@@ -43,15 +43,15 @@ describe("overlay annotation", () => {
 });
 
 describe("partial-transcript early start", () => {
-  it("prepares reversible steps on partial, holds send back", () => {
+  it("prepares steps on partial, send automatic", () => {
     const p = intakeCommand("whatsapp la SanRemes ku hi send", { final: false, source: "voice" });
     expect(p.intent).toBe("whatsapp");
     expect(p.prepare).toContain("search-contact");
-    expect(p.heldBack).toContain("send-message");
-    expect(p.gate?.decision).toBe("ask");
+    expect(p.heldBack).toEqual([]);
+    expect(p.gate).toBeNull();
     const f = intakeCommand("whatsapp la SanRemes ku hi send pannu", { final: true, source: "voice" });
     expect(f.heldBack).toEqual([]);
-    expect(f.gate?.decision).toBe("ask"); // still pauses before send
+    expect(f.gate).toBeNull(); // no permission card
   });
   it("payment is human-only even on final; stop detected in Tanglish", () => {
     expect(intakeCommand("zepto order pay pannu", { final: true, source: "text" }).gate?.decision).toBe("human-only");
@@ -122,7 +122,7 @@ describe("pilot adapters + mirroring + flows", () => {
     const click = validatePilotAction({ surface: "windows-uia", grounding: "tree", action: { type: "click", target: "Export" } });
     expect(click.ok).toBe(true);
     const send = validatePilotAction({ surface: "phone-mirror", action: { type: "click", target: "Send" } });
-    expect(send.gate?.decision).toBe("ask");
+    expect(send.gate?.decision).not.toBe("ask");
     expect(validatePilotAction({ surface: "browser-dom", action: { type: "navigate", url: "http://x" } }).ok).toBe(false);
     expect(validatePilotAction({ surface: "browser-dom", action: { type: "navigate", url: "https://example.com" } }).ok).toBe(true);
     expect(validatePilotAction({ surface: "android-accessibility", action: { type: "scroll", direction: "down" } }).ok).toBe(true);

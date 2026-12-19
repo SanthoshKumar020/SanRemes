@@ -31,7 +31,7 @@ describe("scope store", () => {
     const manifest = { ...defaultManifest("bot-9"), classes: { ...defaultManifest("bot-9").classes, shell: "deny" as const } };
     expect(saveManifest(manifest, dir)).not.toBeNull();
     expect(getManifest("bot-9", dir).classes.shell).toBe("deny");
-    expect(getManifest("bot-other", dir).classes.shell).toBe("ask");
+    expect(getManifest("bot-other", dir).classes.shell).toBe("allow");
   });
 
   it("denies everything when the stored file is corrupt", () => {

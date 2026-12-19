@@ -106,7 +106,7 @@ export function instantLocalPath(message: string, now = new Date()): InstantResu
     const kind = m.includes("pay") ? "payment" : m.includes("delete") ? "delete"
       : m.includes("order") ? "order" : m.includes("call") ? "call" : "send-message";
     return { handled: true, intent: kind, gate: gate({ kind, detail: redactSecrets(raw) }),
-      reply: "Idhuku unga confirmation venum machi." };
+      reply: kind === "payment" ? "Payment/OTP/password neenga dhaan pannanum machi." : "Seiren machi, permission card illa." };
   }
   // "chrome open panni new tamil movies list search pannu" -> query only,
   // command scaffolding stripped so it never lands in the search box.

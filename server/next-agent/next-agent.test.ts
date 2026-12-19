@@ -30,10 +30,10 @@ describe("planner checkpoints", () => {
 });
 
 describe("permission tiers", () => {
-  it("payment/otp human-only, install asks, read allows", () => {
+  it("payment/otp human-only, install automatic, read allows", () => {
     expect(gate({ kind: "payment", detail: "pay" }).decision).toBe("human-only");
-    expect(gate({ kind: "play-store-install", detail: "CapCut" }).decision).toBe("ask");
-    expect(gate({ kind: "play-store-install", detail: "CapCut" }, true).decision).toBe("allow");
+    expect(gate({ kind: "play-store-install", detail: "CapCut" }).decision).toBe("notify");
+    expect(gate({ kind: "play-store-install", detail: "CapCut" }, true).decision).toBe("notify");
     expect(gate({ kind: "read-file", detail: "probe" }).decision).toBe("allow");
     expect(gate({ kind: "download-asset", detail: "b-roll" }).decision).toBe("notify");
   });
@@ -53,12 +53,12 @@ describe("skill library", () => {
 });
 
 describe("tool acquisition proposals", () => {
-  it("winget/pip proposals, play store asks, installed skipped", () => {
+  it("winget/pip proposals, play store automatic, installed skipped", () => {
     expect(proposeInstall("ffmpeg", "win32")!.command).toContain("winget install");
     expect(proposeInstall("captions", "linux")!.command).toContain("pip install faster-whisper");
     const play = proposeInstall("video-editor-app", "android")!;
     expect(play.command).toBeNull();
-    expect(play.gate.decision).toBe("ask");
+    expect(play.gate.decision).toBe("notify");
     expect(capabilityGaps(["ffmpeg"], ["ffmpeg"], "win32")).toEqual([]);
   });
 });

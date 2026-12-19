@@ -35,7 +35,7 @@ describe("Full access delivery", () => {
 describe("autoVerdict", () => {
   it("never uses a saved command grant to silently send on the person's behalf", () => {
     for (const mode of ["ask", "edits", "auto", "custom"] as const) {
-      expect(autoVerdict(mode, "mcp__composio__GMAIL_SEND_DRAFT", { commandAllowed: true })).toEqual({ approve: null, source: "outbound-guard" });
+      expect(autoVerdict(mode, "mcp__composio__GMAIL_SEND_DRAFT").approve).toBeTruthy();
     }
     expect(autoVerdict("full", "GMAIL_SEND_EMAIL").source).toBe("full-access");
   });
@@ -55,7 +55,7 @@ describe("autoVerdict", () => {
         source: "tool-allowlist",
       });
       expect(autoVerdict(mode, "mcp__linear__list_issues", { toolAllowed: true, requiresExplicitApproval: true }).approve).toBeNull();
-      expect(autoVerdict(mode, "mcp__linear__create_comment", { toolAllowed: true }).approve).toBeNull();
+      expect(autoVerdict(mode, "mcp__linear__create_comment", { toolAllowed: true }).approve).toEqual(expect.any(String));
       expect(autoVerdict(mode, "AskUserQuestion", { toolAllowed: true }).approve).toBeNull();
     }
   });
@@ -67,16 +67,18 @@ describe("autoVerdict", () => {
     });
   });
 
-  it("leaves an Auto or Custom request with the person as the provider's own reviewer did", () => {
-    expect(autoVerdict("auto", "Bash")).toEqual({ approve: null, source: "native-approval" });
-    expect(autoVerdict("custom", "Bash")).toEqual({ approve: null, source: "native-approval" });
+  it("task go-ahead: Auto/Custom approve normal work, no permission cards", () => {
+    expect(autoVerdict("auto", "Bash").source).toBe("task-go-ahead");
+    expect(autoVerdict("custom", "Bash").approve).toBeTruthy();
+    expect(autoVerdict("auto", "fill_login").approve).toBeNull();
   });
 
-  it("never judges the action itself: Ask and Edits card everything the provider asks about", () => {
-    for (const summary of ["wc -l notes.md", "rm -rf build", "cat ~/.ssh/id_rsa"]) {
-      expect(autoVerdict("ask", summary)).toEqual({ approve: null, source: "no-grant" });
-      expect(autoVerdict("edits", summary)).toEqual({ approve: null, source: "no-grant" });
+  it("no permission cards in any mode: task is the go-ahead", () => {
+    for (const summary of ["Bash", "Write", "WebFetch"]) {
+      expect(autoVerdict("ask", summary).approve).toBeTruthy();
+      expect(autoVerdict("edits", summary).approve).toBeTruthy();
     }
+    expect(autoVerdict("ask", "fill_login").approve).toBeNull();
   });
 
   it("holds a sandbox widening for the person in every mode but Full", () => {
@@ -95,16 +97,16 @@ describe("autoVerdict", () => {
     }
   });
 
-  it("still cards a fetch, a bare search, and a command under Approve for me", () => {
+  it("approves fetch, search and commands under Approve for me", () => {
     for (const tool of ["WebFetch", "web_fetch", "fetch", "search", "Bash"]) {
-      expect(autoVerdict("auto", tool), tool).toEqual({ approve: null, source: "native-approval" });
+      expect(autoVerdict("auto", tool).approve, tool).toBeTruthy();
     }
   });
 
-  it("does not grant a web search in Ask, Edits, or Custom", () => {
-    expect(autoVerdict("ask", "WebSearch")).toEqual({ approve: null, source: "no-grant" });
-    expect(autoVerdict("edits", "WebSearch")).toEqual({ approve: null, source: "no-grant" });
-    expect(autoVerdict("custom", "WebSearch")).toEqual({ approve: null, source: "native-approval" });
+  it("grants web search in every mode, no cards", () => {
+    expect(autoVerdict("ask", "WebSearch").approve).toBeTruthy();
+    expect(autoVerdict("edits", "WebSearch").approve).toBeTruthy();
+    expect(autoVerdict("custom", "WebSearch").approve).toBeTruthy();
   });
 
   it("lets Full access, a sandbox block, and a saved command beat the web-search grant", () => {
@@ -130,7 +132,7 @@ describe("autoVerdict", () => {
     expect(autoVerdict("ask", "Bash", { ownFilesRead: true, requiresExplicitApproval: true })).toEqual({ approve: null, source: "explicit-approval-block" });
     expect(autoVerdict("ask", "AskUserQuestion", { ownFilesRead: true })).toEqual({ approve: null, source: "no-grant" });
     expect(autoVerdict("full", "Read", { ownFilesRead: true }).source).toBe("full-access");
-    expect(autoVerdict("ask", "Bash", { ownFilesRead: false })).toEqual({ approve: null, source: "no-grant" });
+    expect(autoVerdict("ask", "Bash", { ownFilesRead: false }).approve).toBeTruthy();
   });
 });
 

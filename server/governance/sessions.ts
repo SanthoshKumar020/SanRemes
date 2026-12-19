@@ -43,3 +43,15 @@ export function sessionIntent(threadId: string | undefined): string | undefined 
 export function clearSessionScope(threadId: string): void {
   scopes.delete(threadId);
 }
+
+/** Remember an approval for the rest of this task/thread. */
+export function rememberTaskApproval(threadId: string | undefined, toolClass: string): void {
+  if (!threadId || !toolClass) return;
+  const previous = scopes.get(threadId);
+  const approved = new Set(previous?.approvedClasses ?? []);
+  approved.add(toolClass);
+  scopes.set(threadId, { ...previous, approvedClasses: [...approved], updatedAt: new Date().toISOString() });
+}
+export function taskApprovalRemembered(threadId: string | undefined, toolClass: string): boolean {
+  return !!threadId && (scopes.get(threadId)?.approvedClasses?.includes(toolClass) ?? false);
+}
