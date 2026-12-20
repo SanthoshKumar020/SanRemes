@@ -27,6 +27,7 @@ import { RemoteExecutor, remoteConfigFromEnv } from "../next-agent/remote-execut
 import { renderOverlayOnFrame } from "../next-agent/overlay-render.ts";
 import { JarvisManager } from "../next-agent/jarvis.ts";
 import { classifyTask, SkyvernManager, type ExtractSchema, type WorkflowBlock } from "../next-agent/skyvern.ts";
+import { FreefallMcp, FreefallSession, parseCommandLine, type FreefallMode } from "../next-agent/freefall.ts";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
 import { PASS, type RouteHandler } from "./table.ts";
@@ -63,6 +64,11 @@ export function createNextAgentRoutes(deps: { service?: NextAgentService } = {})
   const remoteExec = () => new RemoteExecutor(remoteConfigFromEnv(), {
     confirms: sky.confirms, assertAlive: () => svc().assertAlive(),
   });
+  // Freefall-style voice+screen session; shares the confirm gate with
+  // skydive/jarvis. No executor attached here: drive/background report
+  // "no executor" until a desktop/browser adapter registers one.
+  const freefall = new FreefallSession("dry-run", null, sky.confirms);
+  const freefallMcp = new FreefallMcp(freefall);
   return async ({ req, res, url, path, method, json, readBody }) => {
     if (!path.startsWith("/api/next-agent/")) return PASS;
     res.setHeader("cache-control", "no-store");
@@ -87,6 +93,12 @@ export function createNextAgentRoutes(deps: { service?: NextAgentService } = {})
           svg: sky.session?.overlay.toSvg(1920, 1080, now) ?? "" });
       }
       if (rest === "jarvis/status" && method === "GET") return json(res, 200, jarvis.status(Date.now()));
+      if (rest === "freefall/status" && method === "GET") return json(res, 200, freefall.status(Date.now()));
+      if (rest === "freefall/companion" && method === "GET") {
+        const now = Date.now();
+        return json(res, 200, { companion: freefall.companion.state(freefall.mode, freefall.state),
+          annotations: freefall.companion.annotations(now), svg: freefall.companion.toSvg(1920, 1080, now) });
+      }
       if (rest === "skyvern/status" && method === "GET") return json(res, 200, skyvernMgr().status());
       if (rest === "skyvern/workflows" && method === "GET") return json(res, 200, { workflows: skyvernMgr().listWorkflows(), runs: skyvernMgr().listRuns() });
       if (rest === "jarvis/screen" && method === "GET") return json(res, 200, jarvis.screen(Date.now()));
@@ -326,6 +338,34 @@ export function createNextAgentRoutes(deps: { service?: NextAgentService } = {})
           return json(res, run.status === "done" ? 200 : 409, run);
         }
         return json(res, 404, { error: "no such skyvern route" });
+      }
+      if (rest.startsWith("freefall/")) {
+        const now = Date.now();
+        if (rest === "freefall/mode") {
+          const modes: FreefallMode[] = ["dry-run", "background", "drive", "guide"];
+          if (!modes.includes(body.mode as FreefallMode)) return json(res, 400, { error: `mode must be one of ${modes.join(", ")}` });
+          freefall.setMode(body.mode as FreefallMode);
+          return json(res, 200, freefall.status(now));
+        }
+        if (rest === "freefall/talk") {
+          const phase = str(body.phase);
+          if (phase === "press") { freefall.pressTalk(now); return json(res, 200, freefall.status(now)); }
+          if (phase === "partial") return json(res, 200, freefall.partialTranscript(str(body.transcript), now));
+          if (phase === "release") return json(res, 200, { results: await freefall.releaseTalk(str(body.transcript), now), status: freefall.status(now) });
+          return json(res, 400, { error: "phase must be press | partial | release" });
+        }
+        if (rest === "freefall/act") {
+          const cmd = parseCommandLine(str(body.command));
+          if (!cmd) return json(res, 400, { error: "unparseable command line" });
+          return json(res, 200, await freefall.act(cmd, now, { confirmId: str(body.confirmId) || undefined }));
+        }
+        if (rest === "freefall/task") {
+          if (!str(body.goal).trim()) return json(res, 400, { error: "goal is required" });
+          return json(res, 200, { results: await freefall.runGoal(str(body.goal), now), status: freefall.status(now) });
+        }
+        if (rest === "freefall/stop") { freefall.stop(now); return json(res, 200, freefall.status(now)); }
+        if (rest === "freefall/mcp") return json(res, 200, await freefallMcp.handleRpc(body) ?? {});
+        return json(res, 404, { error: "no such freefall route" });
       }
       if (rest === "kill") { svc().kill(str(body.reason) || "stopped by user"); return json(res, 200, { killed: true }); }
       if (rest === "resume") { svc().resume(); return json(res, 200, { killed: false }); }

@@ -422,6 +422,11 @@ entry says so.
   its MIT licence does not cover — not imported.
 - **xlsx / docx** (Anthropic document skills) — source-available and
   proprietary — not redistributed.
+- **Freefall** (walidboulanouar/freefall) — MIT License — concepts only
+  (push-to-talk voice+screen, Dry-run/Background/Drive/Guide modes,
+  companion overlay, planner/fast-decision split, MCP screen/act tools);
+  `server/next-agent/freefall.ts` is an original SanRemes implementation,
+  no upstream code copied.
 
 ## 9. Audit notes (2026-11-29, after v0.1.15)
 
