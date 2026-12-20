@@ -28,6 +28,7 @@ import { renderOverlayOnFrame } from "../next-agent/overlay-render.ts";
 import { JarvisManager } from "../next-agent/jarvis.ts";
 import { classifyTask, SkyvernManager, type ExtractSchema, type WorkflowBlock } from "../next-agent/skyvern.ts";
 import { FreefallMcp, FreefallSession, parseCommandLine, type FreefallMode } from "../next-agent/freefall.ts";
+import { CompositeFreefallExecutor } from "../next-agent/freefall-executor.ts";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
 import { PASS, type RouteHandler } from "./table.ts";
@@ -65,9 +66,10 @@ export function createNextAgentRoutes(deps: { service?: NextAgentService } = {})
     confirms: sky.confirms, assertAlive: () => svc().assertAlive(),
   });
   // Freefall-style voice+screen session; shares the confirm gate with
-  // skydive/jarvis. No executor attached here: drive/background report
-  // "no executor" until a desktop/browser adapter registers one.
-  const freefall = new FreefallSession("dry-run", null, sky.confirms);
+  // skydive/jarvis. Drive/background execute through the composite hands:
+  // browser DOM for web, Windows UIA agent for desktop apps.
+  const freefall = new FreefallSession("dry-run",
+    new CompositeFreefallExecutor({ browser: browserExec, windows: remoteExec }), sky.confirms);
   const freefallMcp = new FreefallMcp(freefall);
   return async ({ req, res, url, path, method, json, readBody }) => {
     if (!path.startsWith("/api/next-agent/")) return PASS;
