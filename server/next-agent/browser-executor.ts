@@ -15,7 +15,9 @@ import type { ConfirmGate, ScreenStream } from "./skydive.ts";
 
 export type BrowserAction =
   | { type: "navigate"; url: string }
-  | { type: "click"; role?: string; name?: string; text?: string; selector?: string; confirmId?: string }
+  | { type: "click"; role?: string; name?: string; text?: string; selector?: string; confirmId?: string;
+      /** Click the first match instead of refusing an ambiguous locator. */
+      first?: boolean }
   | { type: "type"; role?: string; name?: string; label?: string; placeholder?: string; selector?: string; text: string; confirmId?: string }
   | { type: "scroll"; direction: "up" | "down"; amountPx?: number }
   | { type: "key"; keys: string }
@@ -99,6 +101,7 @@ interface PwLocator {
 }
 interface PwPage {
   goto(url: string, opts?: object): Promise<unknown>;
+  bringToFront?(): Promise<void>;
   title(): Promise<string>;
   url(): string;
   getByRole(role: string, opts?: object): PwLocator;
@@ -273,6 +276,8 @@ export class BrowserDomExecutor {
       switch (action.type) {
         case "navigate": {
           await page.goto(action.url, { waitUntil: "domcontentloaded", timeout: 30_000 });
+          // Headed runs are the user's visible foreground window.
+          if (this.opts.headless === false) await page.bringToFront?.().catch(() => undefined);
           const snap = await this.snapshot();
           verified = snap.url !== "about:blank";
           verifyDetail = `landed on ${snap.url} ("${snap.title}"), ${snap.labels.length} labelled elements`;
@@ -287,7 +292,9 @@ export class BrowserDomExecutor {
             const snap = await this.snapshot();
             return { ...fail("not-found", `no element matches; visible labels: ${snap.labels.slice(0, 20).join(", ") || "(none)"}`), snapshot: snap };
           }
-          if (count > 1) return fail("ambiguous", `${count} elements match; refusing to guess — give a more specific role+name`);
+          if (count > 1 && !(action.type === "click" && action.first)) {
+            return fail("ambiguous", `${count} elements match; refusing to guess — give a more specific role+name`);
+          }
           const target = locator.first();
           if (action.type === "type") {
             const fieldType = (await target.getAttribute("type")) ?? "";
@@ -297,6 +304,7 @@ export class BrowserDomExecutor {
             verified = value === action.text;
             verifyDetail = verified ? `field value matches (${value.length} chars)` : "field value differs after typing";
           } else {
+            if (this.opts.headless === false) await page.bringToFront?.().catch(() => undefined);
             await target.click({ timeout: 10_000 });
             await page.waitForTimeout(300);
             const snap = await this.snapshot();

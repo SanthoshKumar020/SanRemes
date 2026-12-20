@@ -83,6 +83,8 @@ export function validateUiaAction(a: unknown): { ok: boolean; action?: UiaAction
 export interface InstantResult {
   handled: boolean; intent?: string; reply?: string; goal?: string;
   gate?: GateDecision; action?: UiaAction; query?: string;
+  /** Multi-step instant plan as planner command lines (one per line grammar). */
+  commands?: string[];
 }
 const APP_ALIASES: Record<string, string> = {
   youtube: "YouTube", whatsapp: "WhatsApp", chrome: "Chrome", instagram: "Instagram",
@@ -107,6 +109,19 @@ export function instantLocalPath(message: string, now = new Date()): InstantResu
       : m.includes("order") ? "order" : m.includes("call") ? "call" : "send-message";
     return { handled: true, intent: kind, gate: gate({ kind, detail: redactSecrets(raw) }),
       reply: kind === "payment" ? "Payment/OTP/password neenga dhaan pannanum machi." : "Seiren machi, permission card illa." };
+  }
+  // "YouTube open panni play pannu" -> navigate + play the first video.
+  // Only when every word is scaffolding; a named video/query falls through
+  // to search/planner instead of playing whatever is first.
+  if (/\byoutube\b/.test(m) && /\b(play|podu|podhu)\b/.test(m)) {
+    const scaffolding = new Set(["youtube", "open", "thora", "panni", "pannu", "pannunga",
+      "play", "podu", "podhu", "first", "video", "la", "and", "please", "machi"]);
+    const words = m.replace(/[^a-z\s]/g, " ").split(/\s+/).filter(Boolean);
+    if (words.every((w) => scaffolding.has(w))) {
+      return { handled: true, intent: "youtube-play",
+        commands: ["navigate https://www.youtube.com", "wait 2000", 'click "first video"'],
+        reply: "YouTube open panni first video play pandren machi." };
+    }
   }
   // "chrome open panni new tamil movies list search pannu" -> query only,
   // command scaffolding stripped so it never lands in the search box.

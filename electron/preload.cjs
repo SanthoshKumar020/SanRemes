@@ -793,6 +793,20 @@ const bridge = {
   },
 };
 
+/** Freefall's desktop layer (electron/freefall-main.mjs): local UI only, like the full bridge; main re-checks. */
+if (isLocalPage) {
+  contextBridge.exposeInMainWorld("freefall", {
+    overlay: (state) => ipcRenderer.invoke("freefall:overlay", state),
+    capture: (options) => ipcRenderer.invoke("freefall:capture", options),
+    hotkey: (input) => ipcRenderer.invoke("freefall:hotkey", input),
+    onPushToTalk: (cb) => {
+      const handler = (_event, state) => cb(state);
+      ipcRenderer.on("freefall:push-to-talk", handler);
+      return () => ipcRenderer.removeListener("freefall:push-to-talk", handler);
+    },
+  });
+}
+
 contextBridge.exposeInMainWorld(
   "ogb",
   isLocalPage ? bridge : Object.fromEntries(Object.entries(bridge).filter(([key]) => remoteKeys.has(key))),

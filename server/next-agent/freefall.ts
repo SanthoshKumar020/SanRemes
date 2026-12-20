@@ -156,8 +156,9 @@ export type DecisionQuestion = "for-me" | "done" | "risky" | "stale";
 export interface Decision { question: DecisionQuestion; answer: boolean; via: string; reason: string }
 export interface PlannerProvider {
   name: string;
-  /** Stream planner output; yields text chunks, commands parsed per line. */
-  plan(goal: string, screen: ScreenFrame | null): AsyncIterable<string>;
+  /** Stream planner output; yields text chunks, commands parsed per line.
+   *  `feedback` carries the previous attempt's verified outcome on replan. */
+  plan(goal: string, screen: ScreenFrame | null, feedback?: string): AsyncIterable<string>;
 }
 export interface DeciderProvider {
   name: string;
@@ -180,10 +181,33 @@ export const heuristicDecider: DeciderProvider = {
     }
   },
 };
-/** Scripted planner for demo/tests: instant grammar first, else observe. */
+/** Instant grammar as command lines, or null when the goal needs a model.
+ *  Dangerous-verb and search intents return null: a model plans the steps
+ *  and the safety gate still pauses the risky command itself. */
+export function instantCommandLines(goal: string): string[] | null {
+  const instant = instantLocalPath(goal);
+  if (instant.commands?.length) return instant.commands;
+  if (instant.action && ["open-app", "scroll", "back"].includes(instant.intent ?? "")) {
+    const a = instant.action;
+    return [a.type === "scroll" ? `scroll ${a.direction}`
+      : a.type === "open-app" ? `open "${a.app}"` : "back"];
+  }
+  if (instant.handled && instant.reply
+    && ["greet", "time", "date", "status", "thanks", "stop"].includes(instant.intent ?? "")) {
+    return [`say "${instant.reply.replace(/"/g, "'")}"`];
+  }
+  return null;
+}
+/** Scripted planner for demo/tests and no-key fallback: instant grammar
+ *  first (YouTube open+play included), else observe. */
 export const demoPlanner: PlannerProvider = {
   name: "demo-scripted",
   async *plan(goal) {
+    const lines = instantCommandLines(goal);
+    if (lines) {
+      for (const line of lines) yield `${line}\n`;
+      return;
+    }
     const instant = instantLocalPath(goal);
     if (instant.action) {
       const a = instant.action;
@@ -258,6 +282,8 @@ export function describeCommand(cmd: FreefallCommand): string {
 // talk button (or one MCP task). Partials prepare reversible steps only;
 // execution happens on final transcript / explicit command, through mode.
 // ---------------------------------------------------------------------------
+export const FREEFALL_MAX_ATTEMPTS = 3;
+export const FREEFALL_MAX_COMMANDS_PER_ATTEMPT = 32;
 export type FreefallState = "idle" | "listening" | "planning" | "acting" | "paused-confirm" | "guide" | "done" | "stopped";
 export interface FreefallActResult {
   executed: boolean; mode: FreefallMode; command: FreefallCommand;
@@ -269,6 +295,8 @@ export class FreefallSession {
   readonly companion = new Companion();
   readonly differ = new FrameDiffer();
   private partial = "";
+  private lastRunAttempts = 0;
+  private lastRunVerified: boolean | null = null;
   private lastFrame: ScreenFrame | null = null;
   private log: Array<{ atMs: number; type: string; detail: string }> = [];
 
@@ -309,24 +337,58 @@ export class FreefallSession {
     if (!forMe.answer) { this.state = "idle"; this.note("not-for-me", text, nowMs); return []; }
     return this.runGoal(text, nowMs);
   }
+  /** Plan -> act -> verify, replanning on verified failure, max 3 attempts.
+   *  A confirm pause, human-only step, missing executor or non-acting mode
+   *  ends the loop at once: replanning cannot fix those, and re-running a
+   *  succeeded step to chase a "done" marker would repeat side effects. */
   async runGoal(goal: string, nowMs: number): Promise<FreefallActResult[]> {
     this.state = this.mode === "guide" ? "guide" : "planning";
     this.note("goal", goal, nowMs);
     const results: FreefallActResult[] = [];
-    let buffer = "";
-    for await (const chunk of this.planner.plan(goal, this.lastFrame)) {
-      buffer += chunk;
-      const lines = buffer.split(/\r?\n/);
-      buffer = lines.pop() ?? "";
-      for (const line of lines) {
+    let feedback: string | undefined;
+    for (let attempt = 1; attempt <= FREEFALL_MAX_ATTEMPTS; attempt++) {
+      this.lastRunAttempts = attempt;
+      const attemptResults: FreefallActResult[] = [];
+      let buffer = "";
+      let commands = 0;
+      const runLine = async (line: string): Promise<void> => {
         const cmd = parseCommandLine(line);
-        if (cmd) results.push(await this.act(cmd, nowMs));
-        if (this.halted()) return results;
+        if (!cmd || commands >= FREEFALL_MAX_COMMANDS_PER_ATTEMPT) return;
+        commands++;
+        attemptResults.push(await this.act(cmd, nowMs));
+      };
+      for await (const chunk of this.planner.plan(goal, this.lastFrame, feedback)) {
+        buffer += chunk;
+        const lines = buffer.split(/\r?\n/);
+        buffer = lines.pop() ?? "";
+        for (const line of lines) {
+          await runLine(line);
+          if (this.halted()) break;
+        }
+        if (this.halted() || commands >= FREEFALL_MAX_COMMANDS_PER_ATTEMPT) break;
       }
-    }
-    const tail = parseCommandLine(buffer);
-    if (tail && !this.halted()) {
-      results.push(await this.act(tail, nowMs));
+      if (!this.halted()) await runLine(buffer);
+      results.push(...attemptResults);
+      if (this.halted()) return results;
+      if (!modeActs(this.mode)) break;
+      const failures = attemptResults.filter((r) =>
+        r.command.type !== "say" && r.command.type !== "point" && !r.executed
+        && r.gate?.decision !== "human-only"
+        && !/no executor attached|background mode needs/.test(r.reason));
+      const empty = attemptResults.length === 0;
+      this.lastRunVerified = !empty && failures.length === 0;
+      if (!empty && failures.length === 0) break;
+      const failureText = empty
+        ? "previous plan produced no commands"
+        : failures.map((r) => `${describeCommand(r.command)} failed: ${r.reason}`).join("; ");
+      const stale = await this.decider.decide("stale", failureText);
+      this.note("verify-failed", `attempt ${attempt}: ${failureText} (stale=${stale.answer} via ${stale.via})`, nowMs);
+      if (attempt === FREEFALL_MAX_ATTEMPTS) break;
+      const succeeded = attemptResults.filter((r) => r.executed)
+        .map((r) => describeCommand(r.command)).join("; ");
+      feedback = `${failureText}.${succeeded ? ` Already succeeded, do not repeat: ${succeeded}.` : ""}`;
+      this.state = "planning";
+      this.note("replan", `attempt ${attempt + 1} of ${FREEFALL_MAX_ATTEMPTS}`, nowMs);
     }
     if (!this.halted()) this.state = "done";
     return results;
@@ -387,6 +449,7 @@ export class FreefallSession {
       pendingConfirms: this.confirms.pending(),
       executor: this.executor ? { name: this.executor.name, backgroundCapable: this.executor.backgroundCapable } : null,
       planner: this.planner.name, decider: this.decider.name,
+      lastRun: { attempts: this.lastRunAttempts, maxAttempts: FREEFALL_MAX_ATTEMPTS, verified: this.lastRunVerified },
       lastFrame: this.lastFrame ? { app: this.lastFrame.app, title: this.lastFrame.title,
         fingerprint: this.lastFrame.fingerprint, atMs: this.lastFrame.atMs } : null,
       log: this.log.slice(-20) };

@@ -16,6 +16,10 @@ writeFileSync(join(dir, "freefall", "index.html"), "freefall");
 writeFileSync(join(dir, "freefall", "app.js"), "freefall-js");
 mkdirSync(join(dir, "jarvis"));
 writeFileSync(join(dir, "jarvis", "index.html"), "jarvis");
+mkdirSync(join(dir, "remote"));
+writeFileSync(join(dir, "remote", "index.html"), "remote");
+writeFileSync(join(dir, "remote", "app.js"), "remote-js");
+writeFileSync(join(dir, "remote", "manifest.webmanifest"), "{}");
 mkdirSync(join(dir, "assets"));
 writeFileSync(join(dir, "assets", "rail-1a2b.js"), "js");
 afterAll(() => rmSync(dir, { recursive: true, force: true }));
@@ -51,6 +55,16 @@ describe("serveStatic", () => {
     expect(js.headers["content-type"]).toBe("text/javascript");
     expect(get("/jarvis").body).toBe("jarvis");
     expect(get("/jarvis/").body).toBe("jarvis");
+  });
+
+  it("answers the phone remote PWA at its own address, with its script and manifest", () => {
+    expect(get("/remote").body).toBe("remote");
+    expect(get("/remote/").body).toBe("remote");
+    expect(get("/remote/index.html").body).toBe("remote");
+    const js = get("/remote/app.js");
+    expect(js.body).toBe("remote-js");
+    expect(js.headers["content-type"]).toBe("text/javascript");
+    expect(get("/remote/manifest.webmanifest").headers["content-type"]).toBe("application/manifest+json");
   });
 
   it("answers the app's paths with the app, and keeps hashed assets for good", () => {

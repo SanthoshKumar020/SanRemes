@@ -21,7 +21,7 @@ const MIME: Record<string, string> = {
 const PAGE_HEADERS = { "content-security-policy": "frame-ancestors 'none'", "x-frame-options": "DENY", "referrer-policy": "no-referrer" } as const;
 
 /** Pages with an entry of their own: the app, the desktop window's rail of places, and the phone companion. */
-const PAGES: Record<string, string> = { "/": "/index.html", "/rail": "/rail.html", "/companion": "/companion/index.html", "/companion/": "/companion/index.html", "/freefall": "/freefall/index.html", "/freefall/": "/freefall/index.html", "/jarvis": "/jarvis/index.html", "/jarvis/": "/jarvis/index.html" };
+const PAGES: Record<string, string> = { "/": "/index.html", "/rail": "/rail.html", "/companion": "/companion/index.html", "/companion/": "/companion/index.html", "/freefall": "/freefall/index.html", "/freefall/": "/freefall/index.html", "/jarvis": "/jarvis/index.html", "/jarvis/": "/jarvis/index.html", "/remote": "/remote/index.html", "/remote/": "/remote/index.html" };
 
 /** Public by design: the same bundle anyone can download, with no secrets, and /pair must load before a session exists. */
 export function serveStatic(res: ServerResponse, path: string, staticDir: string | null): boolean {

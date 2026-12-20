@@ -1,0 +1,97 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0b0b0f">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<title>SanRemes Remote</title>
+<link rel="manifest" href="/remote/manifest.webmanifest">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<style>
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  body{margin:0;font-family:system-ui,-apple-system,sans-serif;background:#0b0b0f;color:#f5f5f4;
+       padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
+  header{display:flex;gap:10px;align-items:center;padding:14px 16px 6px;flex-wrap:wrap}
+  h1{font-size:26px;margin:0}
+  #mode-badge{background:#f59e0b;color:#111;border-radius:999px;padding:4px 14px;font-weight:800;font-size:16px}
+  #state{color:#d6d3d1;font-size:17px}
+  #planned{margin:6px 16px;padding:14px 16px;font-size:19px;line-height:1.4;background:#15151c;
+           border:1px solid #333;border-radius:14px;min-height:58px}
+  section{padding:8px 16px}
+  h2{font-size:15px;color:#a8a29e;margin:10px 0 8px;text-transform:uppercase;letter-spacing:.06em}
+  button{background:#26262f;color:#f5f5f4;border:1px solid #444;border-radius:14px;
+         padding:16px 18px;font-size:18px;min-height:60px;cursor:pointer}
+  button:active{transform:scale(.98)}
+  button[aria-pressed="true"]{background:#f59e0b;color:#111;font-weight:800;border-color:#f59e0b}
+  #modes{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+  #hints{display:flex;flex-direction:column;gap:10px}
+  #hints button{text-align:left;font-size:19px;padding:18px}
+  #mic{width:100%;padding:26px;font-size:24px;font-weight:800;border-radius:20px}
+  #mic.listening{background:#dc2626;color:#fff;border-color:#dc2626}
+  #stop{width:100%;padding:22px;font-size:23px;font-weight:800;background:#7f1d1d;color:#fff;border-color:#991b1b;border-radius:20px}
+  #chat-form{display:flex;gap:10px}
+  #chat{flex:1;font-size:19px;padding:16px;border-radius:14px;border:1px solid #444;background:#15151c;color:#f5f5f4;min-height:60px}
+  #pair-form{display:flex;gap:10px}
+  #pair{flex:1;font-size:19px;padding:16px;border-radius:14px;border:1px solid #444;background:#15151c;color:#f5f5f4;min-height:60px;letter-spacing:.15em}
+  #pair-note{color:#a8a29e;font-size:15px;margin:8px 0 0}
+  #log{padding:8px 16px 28px;display:flex;flex-direction:column;gap:8px}
+  #log div{padding:12px 14px;border-radius:14px;font-size:17px;line-height:1.4;white-space:pre-wrap;word-break:break-word}
+  #log .me{background:#1e3a5f;align-self:flex-end;max-width:92%}
+  #log .agent{background:#1c1c24;align-self:flex-start;max-width:92%}
+  .big-row{display:grid;grid-template-columns:1fr;gap:12px;padding:8px 16px}
+</style>
+</head>
+<body>
+<header><h1>SanRemes Remote</h1><span id="mode-badge">drive</span><span id="state">connecting…</span></header>
+<p id="planned" aria-live="polite">Mic on panni pesu machi, illa keela type pannu. Drive mode default.</p>
+
+<section aria-label="Mode">
+  <h2>Mode</h2>
+  <nav id="modes">
+    <button type="button" data-mode="drive" aria-pressed="true">🚗 Drive</button>
+    <button type="button" data-mode="background" aria-pressed="false">Background</button>
+    <button type="button" data-mode="dry-run" aria-pressed="false">Dry-run</button>
+    <button type="button" data-mode="guide" aria-pressed="false">Guide</button>
+  </nav>
+</section>
+
+<div class="big-row">
+  <button id="mic" type="button" aria-pressed="false">🎙 Mic on pannu</button>
+  <button id="stop" type="button">🛑 STOP — niruthu</button>
+</div>
+
+<section aria-label="Try saying">
+  <h2>Ippadi sollu / tap pannu</h2>
+  <div id="hints">
+    <button type="button" class="hint">YouTube open panni play pannu</button>
+    <button type="button" class="hint">VS Code la SanRemes project la indha coding pannu</button>
+    <button type="button" class="hint">Chrome open pannu</button>
+    <button type="button" class="hint">niruthu</button>
+  </div>
+</section>
+
+<section aria-label="Chat">
+  <h2>Chat / type pannu</h2>
+  <form id="chat-form">
+    <input id="chat" placeholder="Type pannu machi…" autocomplete="off" enterkeyhint="send">
+    <button type="submit">Send</button>
+  </form>
+</section>
+
+<section aria-label="Pairing">
+  <h2>Pairing code</h2>
+  <form id="pair-form">
+    <input id="pair" placeholder="Pairing code" autocomplete="off" autocapitalize="characters" enterkeyhint="done">
+    <button type="submit">Save</button>
+    <button type="button" id="pair-clear">Clear</button>
+  </form>
+  <p id="pair-note">Code indha phone la mattum save aagum. Same Wi-Fi / mesh la laptop SanRemes open la irukkanum.</p>
+</section>
+
+<main id="log" aria-live="polite" aria-label="Conversation"></main>
+<script src="/remote/app.js"></script>
+</body>
+</html>

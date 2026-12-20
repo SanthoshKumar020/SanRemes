@@ -27,7 +27,8 @@ import { RemoteExecutor, remoteConfigFromEnv } from "../next-agent/remote-execut
 import { renderOverlayOnFrame } from "../next-agent/overlay-render.ts";
 import { JarvisManager } from "../next-agent/jarvis.ts";
 import { classifyTask, SkyvernManager, type ExtractSchema, type WorkflowBlock } from "../next-agent/skyvern.ts";
-import { FreefallMcp, FreefallSession, parseCommandLine, type FreefallMode } from "../next-agent/freefall.ts";
+import { demoPlanner, FreefallMcp, FreefallSession, parseCommandLine, type FreefallMode } from "../next-agent/freefall.ts";
+import { createFreefallDecider, createFreefallPlanner } from "../next-agent/freefall-planner.ts";
 import { CompositeFreefallExecutor } from "../next-agent/freefall-executor.ts";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
@@ -55,7 +56,12 @@ export function createNextAgentRoutes(deps: { service?: NextAgentService } = {})
   const jarvis = new JarvisManager(sky); // shares session + confirm gate with skydive routes
   let browser: BrowserDomExecutor | null = null;
   const browserExec = () => {
-    browser ??= new BrowserDomExecutor({ confirms: sky.confirms, assertAlive: () => svc().assertAlive() });
+    // Visible foreground window on a desktop (drive mode must be seen);
+    // headless where there is no display, or when explicitly requested.
+    const headless = process.env.SANREMES_BROWSER_HEADLESS === "1"
+      || (process.platform !== "win32" && process.platform !== "darwin"
+        && !process.env.DISPLAY && !process.env.WAYLAND_DISPLAY);
+    browser ??= new BrowserDomExecutor({ confirms: sky.confirms, assertAlive: () => svc().assertAlive(), headless });
     browser.setStream(sky.session?.stream);
     return browser;
   };
@@ -67,9 +73,12 @@ export function createNextAgentRoutes(deps: { service?: NextAgentService } = {})
   });
   // Freefall-style voice+screen session; shares the confirm gate with
   // skydive/jarvis. Drive/background execute through the composite hands:
-  // browser DOM for web, Windows UIA agent for desktop apps.
+  // browser DOM for web, Windows UIA agent for desktop apps. Planner is
+  // model-backed when a provider key is configured in the environment
+  // (free-first Groq > Gemini > OpenAI > Claude), else the scripted demo.
   const freefall = new FreefallSession("dry-run",
-    new CompositeFreefallExecutor({ browser: browserExec, windows: remoteExec }), sky.confirms);
+    new CompositeFreefallExecutor({ browser: browserExec, windows: remoteExec }), sky.confirms,
+    createFreefallPlanner() ?? demoPlanner, createFreefallDecider());
   const freefallMcp = new FreefallMcp(freefall);
   return async ({ req, res, url, path, method, json, readBody }) => {
     if (!path.startsWith("/api/next-agent/")) return PASS;

@@ -17,10 +17,17 @@ export interface WindowsHands {
   dispatch(input: unknown, confirmId?: string): Promise<RemoteResult>;
 }
 
+export const FIRST_VIDEO_TARGET = "first video";
+const FIRST_VIDEO_SELECTOR =
+  "ytd-rich-item-renderer a#thumbnail, ytd-video-renderer a#thumbnail, a#video-title-link";
+
 export function toBrowserAction(cmd: FreefallCommand): BrowserAction | null {
   switch (cmd.type) {
     case "navigate": return { type: "navigate", url: cmd.url };
-    case "click": return { type: "click", text: cmd.target };
+    case "click":
+      return cmd.target.trim().toLowerCase() === FIRST_VIDEO_TARGET
+        ? { type: "click", selector: FIRST_VIDEO_SELECTOR, first: true }
+        : { type: "click", text: cmd.target };
     case "type": return { type: "type", name: cmd.target, text: cmd.text };
     case "scroll": return { type: "scroll", direction: cmd.direction };
     case "key": return { type: "key", keys: cmd.keys };
@@ -64,6 +71,17 @@ export class CompositeFreefallExecutor implements FreefallExecutor {
     const action = toBrowserAction(cmd);
     if (!action) return { ok: false, detail: `browser DOM cannot run ${cmd.type}` };
     const r = await this.browser().act(action);
+    // "First video" only counts as played on a watch page; anything else
+    // is a verified failure, which the session replans (bounded retries).
+    if (r.ok && cmd.type === "click"
+      && cmd.target.trim().toLowerCase() === FIRST_VIDEO_TARGET) {
+      const url = r.snapshot?.url ?? "";
+      if (!/youtube\.com\/watch|youtu\.be\//.test(url)) {
+        return { ok: false,
+          detail: `browser-dom: click executed but verify failed: not on a YouTube watch page (${url || "no snapshot"})` };
+      }
+      return { ok: true, detail: `browser-dom: first video playing, verified watch page ${url}` };
+    }
     return { ok: r.ok, detail: `browser-dom: ${r.detail} (${r.verifyDetail})` };
   }
 
@@ -89,7 +107,7 @@ export class CompositeFreefallExecutor implements FreefallExecutor {
     const browserFirst = cmd.type === "navigate" || this.browser().running;
     const first = browserFirst ? await this.viaBrowser(cmd) : await this.viaWindows(cmd);
     if (first.ok) return first;
-    const unavailable = /not paired|unreachable|not installed|unavailable/i.test(first.detail);
+    const unavailable = /not paired|unreachable|not installed|unavailable|xserver|headed browser/i.test(first.detail);
     if (!unavailable) return first;
     const second = browserFirst ? await this.viaWindows(cmd) : await this.viaBrowser(cmd);
     return second.ok ? second : { ok: false, detail: `${first.detail} | fallback: ${second.detail}` };
