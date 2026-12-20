@@ -312,6 +312,11 @@ entry says so.
   in `third_party/playwright-injected/LICENSE` (attribution in
   `third_party/playwright-injected/README.md`, upstream commit in
   `third_party/playwright-injected/UPSTREAM_COMMIT`).
+- **playwright-core** — Apache License, Version 2.0 — Microsoft — version
+  1.65.2, staged at packaging from npm by
+  `scripts/prepare-playwright.mjs` into the `playwright-core` resource;
+  its LICENSE/NOTICE travel inside the staged tree. It drives the user's
+  installed Chrome/Edge; no browser binary is bundled or downloaded.
 - **DuckDB** — MIT License — DuckDB (duckdb.org) — staged at packaging
   from npm (`@duckdb/node`) into `dist-native/duckdb/<platform>/node_modules`
   by `scripts/prepare-duckdb.mjs`; its licence file travels inside the

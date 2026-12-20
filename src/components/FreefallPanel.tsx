@@ -86,6 +86,7 @@ export function FreefallPanel() {
   const [active, setActive] = useState(false);
   const [holding, setHolding] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [speechError, setSpeechError] = useState<string | null>(null);
   const [speechSupported] = useState(() => speechRecognizerCtor() !== null);
 
   const recognizerRef = useRef<SpeechRecognizer | null>(null);
@@ -97,6 +98,9 @@ export function FreefallPanel() {
   const restartTimerRef = useRef<number | undefined>(undefined);
   const silenceTimerRef = useRef<number | undefined>(undefined);
   const speechErrorLoggedRef = useRef(false);
+  // A hard speech failure (network etc.) stops the restart loop until the
+  // user presses Retry — restarting every 300ms just spams the same error.
+  const speechFailedRef = useRef(false);
   const seenConfirmsRef = useRef(new Set<string>());
   const offlineRef = useRef(false);
   const typedRef = useRef<HTMLInputElement>(null);
@@ -215,6 +219,7 @@ export function FreefallPanel() {
     recognizer.continuous = true;
     recognizer.onresult = (event) => {
       if (!activeRef.current || recognizerRef.current !== recognizer) return;
+      if (speechFailedRef.current) { speechFailedRef.current = false; setSpeechError(null); }
       let interim = "";
       let gotFinal = false;
       for (let i = event.resultIndex; i < event.results.length; i += 1) {
@@ -244,17 +249,28 @@ export function FreefallPanel() {
     recognizer.onerror = (event) => {
       if (!activeRef.current || recognizerRef.current !== recognizer) return;
       if (event.error === "not-allowed" || event.error === "service-not-allowed") {
+        setSpeechError("Microphone blocked — allow mic access, retry speech, or type the task below.");
         addLog("Microphone blocked — allow mic access, or type the task below.");
         void stopAll("microphone blocked");
         return;
       }
-      if (event.error !== "no-speech" && event.error !== "aborted" && !speechErrorLoggedRef.current) {
+      if (event.error === "no-speech" || event.error === "aborted") return;
+      // Network and other hard failures: surface typed input + retry, and
+      // stop the auto-restart loop instead of spamming the same error.
+      speechFailedRef.current = true;
+      const message = event.error === "network"
+        ? "Speech recognition network error — voice is unavailable right now. Type the task below, or retry speech."
+        : `Speech error: ${event.error ?? "unknown"} — type the task below, or retry speech.`;
+      setSpeechError(message);
+      if (!speechErrorLoggedRef.current) {
         speechErrorLoggedRef.current = true;
-        addLog(`Speech error: ${event.error ?? "unknown"} — still listening, or type the task below.`);
+        addLog(message);
       }
+      window.setTimeout(() => typedRef.current?.focus(), 50);
     };
     recognizer.onend = () => {
       if (!activeRef.current || recognizerRef.current !== recognizer || submittingRef.current) return;
+      if (speechFailedRef.current) return;
       // A pending final is about to submit and re-arm itself; anything else
       // (silence timeout, browser ending the session) restarts in place.
       if (!holdingRef.current && finalRef.current.trim()) return;
@@ -319,6 +335,8 @@ export function FreefallPanel() {
     activeRef.current = true;
     holdingRef.current = true;
     speechErrorLoggedRef.current = false;
+    speechFailedRef.current = false;
+    setSpeechError(null);
     setActive(true);
     setHolding(true);
     finalRef.current = "";
@@ -349,6 +367,32 @@ export function FreefallPanel() {
       addLog("🎙 Listening — speak a command, or say “niruthu” to turn off.");
       startRecognizer();
     }
+  };
+
+  const retrySpeech = async () => {
+    speechFailedRef.current = false;
+    speechErrorLoggedRef.current = false;
+    setSpeechError(null);
+    if (!speechRecognizerCtor()) {
+      setSpeechError("No speech recognition here — type the task below instead.");
+      typedRef.current?.focus();
+      return;
+    }
+    setOpen(true);
+    if (!activeRef.current) {
+      activeRef.current = true;
+      setActive(true);
+      try {
+        applyStatus(await api<FreefallStatus>("talk", { phase: "press" }));
+      } catch (error) {
+        activeRef.current = false;
+        setActive(false);
+        addLog(`Talk failed: ${error instanceof Error ? error.message : String(error)}`);
+        return;
+      }
+    }
+    addLog("🎙 Retrying speech — speak a command, or say “niruthu” to turn off.");
+    if (activeRef.current) startRecognizer();
   };
 
   const sendTyped = async () => {
@@ -463,6 +507,29 @@ export function FreefallPanel() {
             </button>
           </div>
 
+          {speechError && (
+            <div role="alert" className="flex flex-col gap-2 rounded-xl border border-danger/40 bg-danger/10 px-3 py-2.5 text-[13px] text-ink">
+              <p>{speechError}</p>
+              <div className="flex gap-2">
+                <button
+                  type="button"
+                  onClick={() => void retrySpeech()}
+                  className="flex items-center gap-1.5 rounded-lg bg-accent px-3 py-1.5 text-[13px] font-medium text-accent-ink hover:brightness-110 focus-visible:outline focus-visible:outline-2 focus-visible:outline-focus"
+                >
+                  <Mic size={14} aria-hidden="true" />
+                  Retry speech
+                </button>
+                <button
+                  type="button"
+                  onClick={() => typedRef.current?.focus()}
+                  className="rounded-lg border border-hairline bg-raised px-3 py-1.5 text-[13px] font-medium text-ink hover:bg-raised-hover focus-visible:outline focus-visible:outline-2 focus-visible:outline-focus"
+                >
+                  Type instead
+                </button>
+              </div>
+            </div>
+          )}
+
           <form
             className="flex gap-2"
             onSubmit={(event) => { event.preventDefault(); void sendTyped(); }}
@@ -471,15 +538,27 @@ export function FreefallPanel() {
               ref={typedRef}
               value={typed}
               onChange={(event) => setTyped(event.target.value)}
-              placeholder={speechSupported ? "Or type a task…" : "Type a task…"}
+              placeholder={speechError
+                ? "Type your task here — speech is unavailable…"
+                : speechSupported ? "Or type a task…" : "Type a task…"}
               aria-label="Type a Freefall task"
-              className="min-w-0 flex-1 rounded-xl border border-hairline bg-inset px-3 py-2 text-[13px] text-ink placeholder:text-ink-tertiary focus-visible:outline focus-visible:outline-2 focus-visible:outline-focus"
+              className={cn(
+                "min-w-0 flex-1 rounded-xl bg-inset px-3 text-ink placeholder:text-ink-tertiary focus-visible:outline focus-visible:outline-2 focus-visible:outline-focus",
+                speechError
+                  ? "border-2 border-accent py-3 text-[14px]"
+                  : "border border-hairline py-2.5 text-[13px]",
+              )}
             />
             <button
               type="submit"
               disabled={busy || !typed.trim()}
               aria-label="Send task"
-              className="flex items-center gap-1.5 rounded-xl bg-raised px-3 py-2 text-[13px] font-medium text-ink hover:bg-raised-hover focus-visible:outline focus-visible:outline-2 focus-visible:outline-focus disabled:opacity-40"
+              className={cn(
+                "flex items-center gap-1.5 rounded-xl px-3 font-medium focus-visible:outline focus-visible:outline-2 focus-visible:outline-focus disabled:opacity-40",
+                speechError
+                  ? "bg-accent py-3 text-[14px] text-accent-ink hover:brightness-110"
+                  : "bg-raised py-2.5 text-[13px] text-ink hover:bg-raised-hover",
+              )}
             >
               <Send size={14} aria-hidden="true" />
               Send

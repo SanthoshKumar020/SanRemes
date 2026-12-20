@@ -1,14 +1,19 @@
-// Real browser DOM executor behind the Skydive supervisor: Playwright
-// Chromium, fresh context (no saved logins), tree/DOM grounding by
-// role/label/text, screenshot frames into the screen stream, verify after
-// every action. Security invariants: payment/OTP/password/CAPTCHA are
-// human-only and never executed; send/delete/order/checkout pause on the
-// payload-bound ConfirmGate; the kill switch is checked before launch and
-// before every action; page text is untrusted and never becomes a command.
+// Real browser DOM executor behind the Skydive supervisor: playwright-core
+// (a runtime dependency, staged outside ASAR by scripts/prepare-playwright.mjs)
+// driving the user's installed Chrome/Edge, headed and visible. Fresh
+// context by default (no saved logins); a persistent profile is opt-in via
+// SANREMES_FREEFALL_PROFILE_DIR. Tree/DOM grounding by role/label/text,
+// screenshot frames into the screen stream, verify after every action.
+// Security invariants: payment/OTP/password/CAPTCHA are human-only and
+// never executed; send/delete/order/checkout pause on the payload-bound
+// ConfirmGate; the kill switch is checked before launch and before every
+// action; page text is untrusted and never becomes a command.
+import { spawn } from "node:child_process";
 import { createHash } from "node:crypto";
 import { existsSync, readdirSync } from "node:fs";
 import { homedir } from "node:os";
-import { join } from "node:path";
+import { dirname, join, win32 as winPath } from "node:path";
+import { fileURLToPath, pathToFileURL } from "node:url";
 import { redactSecrets } from "./openultron.ts";
 import { gate } from "./permissions.ts";
 import type { ConfirmGate, ScreenStream } from "./skydive.ts";
@@ -68,6 +73,92 @@ export function dangerKindFor(action: BrowserAction): string | null {
   return null;
 }
 
+export interface SystemBrowser {
+  executablePath: string;
+  /** Playwright channel for the same browser, tried if the path launch fails. */
+  channel?: "chrome" | "msedge";
+  label: string;
+}
+
+/** Installed Chrome/Edge locations, Chrome first. No download is ever needed:
+ *  playwright-core drives the browser the user already has. */
+export function systemBrowserCandidates(
+  env: NodeJS.ProcessEnv = process.env,
+  platform: NodeJS.Platform = process.platform,
+): SystemBrowser[] {
+  const out: SystemBrowser[] = [];
+  const override = env.SANREMES_CHROMIUM_PATH || env.SANREMES_BROWSER_PATH;
+  if (override) out.push({ executablePath: override, label: "configured browser" });
+  if (platform === "win32") {
+    const bases = [env.ProgramFiles, env["ProgramFiles(x86)"], env.LOCALAPPDATA]
+      .filter((b): b is string => Boolean(b));
+    const roots = bases.length ? bases : ["C:\\Program Files", "C:\\Program Files (x86)"];
+    for (const base of roots) {
+      out.push({ executablePath: winPath.join(base, "Google", "Chrome", "Application", "chrome.exe"),
+        channel: "chrome", label: "Google Chrome" });
+    }
+    for (const base of roots) {
+      out.push({ executablePath: winPath.join(base, "Microsoft", "Edge", "Application", "msedge.exe"),
+        channel: "msedge", label: "Microsoft Edge" });
+    }
+  } else if (platform === "darwin") {
+    out.push(
+      { executablePath: "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome", channel: "chrome", label: "Google Chrome" },
+      { executablePath: "/Applications/Microsoft Edge.app/Contents/MacOS/Microsoft Edge", channel: "msedge", label: "Microsoft Edge" },
+      { executablePath: "/Applications/Chromium.app/Contents/MacOS/Chromium", label: "Chromium" },
+    );
+  } else {
+    out.push(
+      { executablePath: "/usr/bin/google-chrome", channel: "chrome", label: "Google Chrome" },
+      { executablePath: "/usr/bin/google-chrome-stable", channel: "chrome", label: "Google Chrome" },
+      { executablePath: "/usr/bin/chromium", label: "Chromium" },
+      { executablePath: "/usr/bin/chromium-browser", label: "Chromium" },
+      { executablePath: "/usr/bin/microsoft-edge", channel: "msedge", label: "Microsoft Edge" },
+      { executablePath: "/usr/bin/microsoft-edge-stable", channel: "msedge", label: "Microsoft Edge" },
+      { executablePath: "/snap/bin/chromium", label: "Chromium" },
+    );
+  }
+  return out;
+}
+
+export function findSystemBrowser(
+  env: NodeJS.ProcessEnv = process.env,
+  platform: NodeJS.Platform = process.platform,
+  exists: (path: string) => boolean = existsSync,
+): SystemBrowser | null {
+  return systemBrowserCandidates(env, platform).find((c) => exists(c.executablePath)) ?? null;
+}
+
+/** Where the staged playwright-core package can sit, packaged first:
+ *  Resources/playwright-core beside Resources/server (the bundled server),
+ *  then a dev checkout's node_modules. */
+export function playwrightCoreDirs(
+  env: NodeJS.ProcessEnv = process.env,
+  here: string = dirname(fileURLToPath(import.meta.url)),
+): string[] {
+  const dirs: string[] = [];
+  if (env.SANREMES_PLAYWRIGHT_CORE_PATH) dirs.push(env.SANREMES_PLAYWRIGHT_CORE_PATH);
+  if (env.SANREMES_RESOURCES_PATH) dirs.push(join(env.SANREMES_RESOURCES_PATH, "playwright-core"));
+  dirs.push(
+    join(here, "..", "playwright-core"),
+    join(here, "playwright-core"),
+    join(here, "..", "..", "playwright-core"),
+    join(here, "..", "..", "node_modules", "playwright-core"),
+    join(process.cwd(), "node_modules", "playwright-core"),
+  );
+  return [...new Set(dirs)];
+}
+
+/** OS command that opens a URL in the default browser (last-resort fallback
+ *  when no controlled browser can launch; the page is then uncontrolled). */
+export function externalOpenCommand(
+  platform: NodeJS.Platform, url: string,
+): { command: string; args: string[] } {
+  if (platform === "win32") return { command: "cmd.exe", args: ["/c", "start", "", url] };
+  if (platform === "darwin") return { command: "open", args: [url] };
+  return { command: "xdg-open", args: [url] };
+}
+
 /** Find an installed Chromium: env override, then Playwright's cache. */
 export function findChromium(env: NodeJS.ProcessEnv = process.env): string | null {
   const candidates: string[] = [];
@@ -86,9 +177,9 @@ export function findChromium(env: NodeJS.ProcessEnv = process.env): string | nul
   return candidates.find((c) => existsSync(c)) ?? null;
 }
 
-// Minimal structural types so the server typechecks without Playwright as a
-// runtime dependency; the module is loaded dynamically and absence is an
-// honest "unavailable", never a fake success.
+// Minimal structural types: playwright-core is loaded dynamically from the
+// staged package (it cannot be bundled), and absence is an honest
+// "unavailable", never a fake success.
 interface PwLocator {
   count(): Promise<number>;
   first(): PwLocator;
@@ -116,12 +207,31 @@ interface PwPage {
   waitForTimeout(ms: number): Promise<void>;
   viewportSize(): { width: number; height: number } | null;
 }
-interface PwBrowser { newContext(opts?: object): Promise<{ newPage(): Promise<PwPage>; close(): Promise<void> }>; close(): Promise<void> }
+interface PwContext { newPage(): Promise<PwPage>; close(): Promise<void>; pages?(): PwPage[] }
+interface PwBrowser { newContext(opts?: object): Promise<PwContext>; close(): Promise<void> }
+export interface PwChromium {
+  launch(opts?: object): Promise<PwBrowser>;
+  launchPersistentContext(userDataDir: string, opts?: object): Promise<PwContext>;
+}
+export type PlaywrightLoader = () => Promise<{ chromium: PwChromium } | null>;
 
-async function loadPlaywright(): Promise<{ chromium: { launch(opts?: object): Promise<PwBrowser> } } | null> {
-  for (const spec of ["playwright", "@playwright/test"]) {
+export async function loadPlaywrightCore(
+  env: NodeJS.ProcessEnv = process.env,
+  exists: (path: string) => boolean = existsSync,
+): Promise<{ chromium: PwChromium } | null> {
+  // Staged package on disk first (packaged app has no node_modules), then
+  // bare specifiers for a dev checkout.
+  for (const dir of playwrightCoreDirs(env)) {
+    const entry = join(dir, "index.mjs");
+    if (!exists(entry)) continue;
     try {
-      const mod = await import(spec) as { chromium?: { launch(opts?: object): Promise<PwBrowser> } };
+      const mod = await import(pathToFileURL(entry).href) as { chromium?: PwChromium };
+      if (mod.chromium) return { chromium: mod.chromium };
+    } catch { /* try the next location */ }
+  }
+  for (const spec of ["playwright-core", "playwright", "@playwright/test"]) {
+    try {
+      const mod = await import(spec) as { chromium?: PwChromium };
       if (mod.chromium) return { chromium: mod.chromium };
     } catch { /* try the next specifier */ }
   }
@@ -132,16 +242,35 @@ export interface BrowserExecutorOptions {
   confirms: ConfirmGate;
   assertAlive: () => void;
   stream?: ScreenStream;
+  /** Default: headed/visible, except headless where there is no display. */
   headless?: boolean;
   viewport?: { width: number; height: number };
   now?: () => number;
+  env?: NodeJS.ProcessEnv;
+  platform?: NodeJS.Platform;
+  existsSync?: (path: string) => boolean;
+  /** Injectable for tests; defaults to loadPlaywrightCore. */
+  loadPlaywright?: PlaywrightLoader;
+  /** Override system-browser detection; null forces the cache/default path. */
+  systemBrowser?: SystemBrowser | null;
+  /** Opt-in persistent profile directory (keeps logins between runs). */
+  persistentProfileDir?: string;
+  /** Electron shell.openExternal bridge when the host provides one. */
+  openExternal?: (url: string) => Promise<void>;
+  /** Injectable OS opener for tests; defaults to a detached spawn. */
+  spawnExternal?: (command: string, args: string[]) => Promise<void>;
 }
 
 export class BrowserDomExecutor {
   private browser: PwBrowser | null = null;
-  private context: { newPage(): Promise<PwPage>; close(): Promise<void> } | null = null;
+  private context: PwContext | null = null;
   private page: PwPage | null = null;
   private readonly opts: BrowserExecutorOptions;
+  /** Cached launch failure: an unavailable executor fails once, instantly,
+   *  instead of respawning/retrying on every following command. */
+  private launchError: string | null = null;
+  /** Last URL handed to the OS browser when no controlled browser launched. */
+  externalUrl: string | null = null;
   /** Latest screenshot pixels, capped: the real frame transport in-process. */
   lastFramePng: Buffer | null = null;
   lastSnapshot: PageSnapshot | null = null;
@@ -149,26 +278,118 @@ export class BrowserDomExecutor {
   constructor(opts: BrowserExecutorOptions) { this.opts = opts; }
   setStream(stream: ScreenStream | undefined): void { this.opts.stream = stream; }
   private now(): number { return this.opts.now?.() ?? Date.now(); }
+  private env(): NodeJS.ProcessEnv { return this.opts.env ?? process.env; }
+  private platform(): NodeJS.Platform { return this.opts.platform ?? process.platform; }
+  private headless(): boolean {
+    if (this.opts.headless !== undefined) return this.opts.headless;
+    const env = this.env();
+    return this.platform() !== "win32" && this.platform() !== "darwin"
+      && !env.DISPLAY && !env.WAYLAND_DISPLAY;
+  }
 
   async launch(): Promise<{ ok: boolean; detail: string }> {
     this.opts.assertAlive();
     if (this.page) return { ok: true, detail: "browser already running" };
-    const pw = await loadPlaywright();
-    if (!pw) return { ok: false, detail: "Playwright is not installed in this SanRemes build (dev dependency only); browser executor unavailable, nothing was faked" };
-    const executablePath = findChromium() ?? undefined;
-    this.browser = await pw.chromium.launch({ headless: this.opts.headless ?? true, executablePath, args: ["--no-first-run"] });
-    this.context = await this.browser.newContext({
-      viewport: this.opts.viewport ?? { width: 1280, height: 800 },
-      acceptDownloads: false, serviceWorkers: "block",
-    });
-    this.page = await this.context.newPage();
-    return { ok: true, detail: `Chromium launched (${executablePath ?? "playwright default"}), fresh context, no saved logins` };
+    if (this.launchError) return { ok: false, detail: this.launchError };
+    const env = this.env();
+    const exists = this.opts.existsSync ?? existsSync;
+    try {
+      const pw = this.opts.loadPlaywright
+        ? await this.opts.loadPlaywright()
+        : await loadPlaywrightCore(env, exists);
+      if (!pw) {
+        this.launchError = "playwright-core is unavailable in this SanRemes build; browser executor unavailable, nothing was faked";
+        return { ok: false, detail: this.launchError };
+      }
+      const system = this.opts.systemBrowser !== undefined
+        ? this.opts.systemBrowser
+        : findSystemBrowser(env, this.platform(), exists);
+      const cached = findChromium(env);
+      const variants: Array<{ label: string; launch: Record<string, unknown> }> = [];
+      if (system) {
+        variants.push({ label: `${system.label} (${system.executablePath})`,
+          launch: { executablePath: system.executablePath } });
+        if (system.channel) {
+          variants.push({ label: `${system.label} (channel ${system.channel})`,
+            launch: { channel: system.channel } });
+        }
+      }
+      if (cached && cached !== system?.executablePath) {
+        variants.push({ label: `Chromium (${cached})`, launch: { executablePath: cached } });
+      }
+      variants.push({ label: "Playwright default Chromium", launch: {} });
+      const headless = this.headless();
+      const profileDir = this.opts.persistentProfileDir ?? env.SANREMES_FREEFALL_PROFILE_DIR;
+      const contextOpts = {
+        viewport: this.opts.viewport ?? { width: 1280, height: 800 },
+        acceptDownloads: false, serviceWorkers: "block",
+      };
+      const errors: string[] = [];
+      for (const variant of variants) {
+        try {
+          const launchOpts = { headless, ...variant.launch,
+            args: ["--no-first-run", "--no-default-browser-check"],
+            ignoreDefaultArgs: ["--enable-automation"] };
+          if (profileDir) {
+            this.context = await pw.chromium.launchPersistentContext(profileDir,
+              { ...launchOpts, ...contextOpts });
+            this.page = this.context.pages?.()[0] ?? await this.context.newPage();
+          } else {
+            this.browser = await pw.chromium.launch(launchOpts);
+            this.context = await this.browser.newContext(contextOpts);
+            this.page = await this.context.newPage();
+          }
+          return { ok: true, detail: `${variant.label} launched ${headless ? "headless" : "headed (visible)"}, ` +
+            (profileDir ? "persistent profile" : "fresh context, no saved logins") };
+        } catch (error) {
+          errors.push(`${variant.label}: ${error instanceof Error ? error.message : String(error)}`);
+          await this.context?.close().catch(() => undefined);
+          await this.browser?.close().catch(() => undefined);
+          this.page = null; this.context = null; this.browser = null;
+        }
+      }
+      this.launchError = redactSecrets(
+        `browser executor unavailable: no Chrome/Edge/Chromium could launch (${errors.join(" | ")})`).slice(0, 500);
+      return { ok: false, detail: this.launchError };
+    } catch (error) {
+      this.launchError = redactSecrets(
+        `browser executor unavailable: ${error instanceof Error ? error.message : String(error)}`).slice(0, 500);
+      return { ok: false, detail: this.launchError };
+    }
+  }
+
+  /** Last-resort navigate: Electron bridge when the host provides one,
+   *  else the OS opener (start/open/xdg-open). Uncontrolled, said plainly. */
+  async openExternal(url: string): Promise<{ ok: boolean; detail: string }> {
+    const allowed = browserUrlAllowed(url);
+    if (!allowed.ok) return { ok: false, detail: allowed.error! };
+    try {
+      const bridge = this.opts.openExternal
+        ?? (globalThis as { __sanremesOpenExternal?: (u: string) => Promise<void> }).__sanremesOpenExternal;
+      if (bridge) {
+        await bridge(url);
+        this.externalUrl = url;
+        return { ok: true, detail: `opened ${url} via the Electron shell.openExternal bridge (uncontrolled window)` };
+      }
+      const { command, args } = externalOpenCommand(this.platform(), url);
+      if (this.opts.spawnExternal) await this.opts.spawnExternal(command, args);
+      else await new Promise<void>((resolve, reject) => {
+        const child = spawn(command, args, { detached: true, stdio: "ignore" });
+        child.once("error", reject);
+        child.once("spawn", () => { child.unref(); resolve(); });
+      });
+      this.externalUrl = url;
+      return { ok: true, detail: `opened ${url} in the system browser via ${command} (uncontrolled window)` };
+    } catch (error) {
+      return { ok: false, detail: `external open unavailable: ${error instanceof Error ? error.message : String(error)}` };
+    }
   }
 
   async close(): Promise<void> {
     await this.context?.close().catch(() => undefined);
     await this.browser?.close().catch(() => undefined);
     this.page = null; this.context = null; this.browser = null;
+    this.launchError = null; this.externalUrl = null;
   }
   get running(): boolean { return this.page !== null; }
 
@@ -266,7 +487,19 @@ export class BrowserDomExecutor {
     }
     if (!this.page) {
       const launched = await this.launch();
-      if (!launched.ok) return fail("error", launched.detail);
+      if (!launched.ok) {
+        if (action.type === "navigate") {
+          const external = await this.openExternal(action.url);
+          if (external.ok) {
+            return { ok: true, status: "done", action: action.type,
+              detail: `${external.detail}; ${launched.detail}`,
+              verified: false,
+              verifyDetail: "external open only, page not controlled or verified" };
+          }
+          return fail("error", `${launched.detail} | ${external.detail}`);
+        }
+        return fail("error", launched.detail);
+      }
     }
     const page = this.page!;
     const before = this.lastSnapshot?.fingerprint ?? "";
@@ -277,7 +510,7 @@ export class BrowserDomExecutor {
         case "navigate": {
           await page.goto(action.url, { waitUntil: "domcontentloaded", timeout: 30_000 });
           // Headed runs are the user's visible foreground window.
-          if (this.opts.headless === false) await page.bringToFront?.().catch(() => undefined);
+          if (!this.headless()) await page.bringToFront?.().catch(() => undefined);
           const snap = await this.snapshot();
           verified = snap.url !== "about:blank";
           verifyDetail = `landed on ${snap.url} ("${snap.title}"), ${snap.labels.length} labelled elements`;
@@ -287,7 +520,12 @@ export class BrowserDomExecutor {
         }
         case "click": case "type": {
           const locator = this.locate(action);
-          const count = await locator.count();
+          let count = await locator.count();
+          if (count === 0) {
+            // Pages like YouTube render their grid after domcontentloaded.
+            await page.waitForTimeout(1500);
+            count = await locator.count();
+          }
           if (count === 0) {
             const snap = await this.snapshot();
             return { ...fail("not-found", `no element matches; visible labels: ${snap.labels.slice(0, 20).join(", ") || "(none)"}`), snapshot: snap };
@@ -304,7 +542,7 @@ export class BrowserDomExecutor {
             verified = value === action.text;
             verifyDetail = verified ? `field value matches (${value.length} chars)` : "field value differs after typing";
           } else {
-            if (this.opts.headless === false) await page.bringToFront?.().catch(() => undefined);
+            if (!this.headless()) await page.bringToFront?.().catch(() => undefined);
             await target.click({ timeout: 10_000 });
             await page.waitForTimeout(300);
             const snap = await this.snapshot();

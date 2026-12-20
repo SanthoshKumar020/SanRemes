@@ -283,6 +283,8 @@ export function describeCommand(cmd: FreefallCommand): string {
 // execution happens on final transcript / explicit command, through mode.
 // ---------------------------------------------------------------------------
 export const FREEFALL_MAX_ATTEMPTS = 3;
+/** Initial attempt + one replan when the executor itself is unavailable. */
+export const FREEFALL_UNAVAILABLE_MAX_ATTEMPTS = 2;
 export const FREEFALL_MAX_COMMANDS_PER_ATTEMPT = 32;
 export type FreefallState = "idle" | "listening" | "planning" | "acting" | "paused-confirm" | "guide" | "done" | "stopped";
 export interface FreefallActResult {
@@ -340,7 +342,9 @@ export class FreefallSession {
   /** Plan -> act -> verify, replanning on verified failure, max 3 attempts.
    *  A confirm pause, human-only step, missing executor or non-acting mode
    *  ends the loop at once: replanning cannot fix those, and re-running a
-   *  succeeded step to chase a "done" marker would repeat side effects. */
+   *  succeeded step to chase a "done" marker would repeat side effects.
+   *  An unavailable executor (not paired / not installed / no local hand)
+   *  gets at most one replan: repeating the same dead hand is spam. */
   async runGoal(goal: string, nowMs: number): Promise<FreefallActResult[]> {
     this.state = this.mode === "guide" ? "guide" : "planning";
     this.note("goal", goal, nowMs);
@@ -384,6 +388,12 @@ export class FreefallSession {
       const stale = await this.decider.decide("stale", failureText);
       this.note("verify-failed", `attempt ${attempt}: ${failureText} (stale=${stale.answer} via ${stale.via})`, nowMs);
       if (attempt === FREEFALL_MAX_ATTEMPTS) break;
+      const unavailable = failures.length > 0 && failures.every((r) =>
+        /not paired|unreachable|not installed|unavailable|local desktop|playwright|powershell/i.test(r.reason));
+      if (unavailable && attempt >= FREEFALL_UNAVAILABLE_MAX_ATTEMPTS) {
+        this.note("verify-failed", "executor unavailable after one replan; stopping instead of retrying the same dead hand", nowMs);
+        break;
+      }
       const succeeded = attemptResults.filter((r) => r.executed)
         .map((r) => describeCommand(r.command)).join("; ");
       feedback = `${failureText}.${succeeded ? ` Already succeeded, do not repeat: ${succeeded}.` : ""}`;

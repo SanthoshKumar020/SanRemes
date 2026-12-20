@@ -111,6 +111,14 @@ jobs:
             "$res/server/edit-rs.exe" --help | grep -Fq "usage: edit-rs --input INPUT --output OUTPUT --ops OPS" || {
               echo "::error::packaged edit-rs.exe does not answer --help"; fail=1; }
           fi
+          # missing → Freefall browser executor unavailable out of the box
+          [ -f "$res/playwright-core/package.json" ] || { echo "::error::missing $res/playwright-core/package.json"; fail=1; }
+          [ -f "$res/playwright-core/index.mjs" ] || { echo "::error::missing $res/playwright-core/index.mjs"; fail=1; }
+          [ -f "$res/playwright-core/lib/coreBundle.js" ] || { echo "::error::missing $res/playwright-core/lib/coreBundle.js"; fail=1; }
+          if [ -f "$res/playwright-core/package.json" ]; then
+            grep -Eq '"version": "1\.65\.2"' "$res/playwright-core/package.json" || {
+              echo "::error::packaged playwright-core is not 1.65.2"; fail=1; }
+          fi
           [ -f "$res/cua-sdk/cua-sdk.mjs" ] || { echo "::error::missing $res/cua-sdk/cua-sdk.mjs"; fail=1; }
           [ -f "$res/cua-sdk/native/cua_driver_sdk.dll" ] || { echo "::error::missing $res/cua-sdk/native/cua_driver_sdk.dll"; fail=1; }
           if [ -f "$res/app-update.yml" ]; then

@@ -1,10 +1,12 @@
 // Real executor for Freefall drive/background modes, composed from the
-// existing hands: browser DOM (Playwright Chromium) for web actions and
-// the Windows UIA agent (MACHI, paired over LAN) for desktop apps.
-// Security invariant: this adapter only runs commands FreefallSession has
-// already gated (mode + ConfirmGate + human-only payment/OTP/password);
-// the underlying executors re-check their own gates, so a risky command
-// can pause twice but never slips through ungated.
+// hands that work out of the box on the user's own PC: browser DOM
+// (playwright-core driving installed Chrome/Edge) for web actions and the
+// local desktop executor (PowerShell UIAutomation, no pairing) for desktop
+// apps. The paired MACHI remote agent is only a fallback when the local
+// hand is unavailable. Security invariant: this adapter only runs commands
+// FreefallSession has already gated (mode + ConfirmGate + human-only
+// payment/OTP/password); the underlying executors re-check their own
+// gates, so a risky command can pause twice but never slips through.
 import type { BrowserAction, BrowserStepResult } from "./browser-executor.ts";
 import type { FreefallCommand, FreefallExecutor, FreefallMode } from "./freefall.ts";
 import type { RemoteResult } from "./remote-executor.ts";
@@ -20,6 +22,14 @@ export interface WindowsHands {
 export const FIRST_VIDEO_TARGET = "first video";
 const FIRST_VIDEO_SELECTOR =
   "ytd-rich-item-renderer a#thumbnail, ytd-video-renderer a#thumbnail, a#video-title-link";
+
+/** An executor that cannot run at all (not a real not-found/ambiguous):
+ *  the other hands get one try each, and the session replans at most once. */
+export const UNAVAILABLE_RE =
+  /not paired|unreachable|not installed|unavailable|local desktop|playwright|powershell|xserver|headed browser|no executor/i;
+export function isUnavailable(detail: string): boolean {
+  return UNAVAILABLE_RE.test(detail);
+}
 
 export function toBrowserAction(cmd: FreefallCommand): BrowserAction | null {
   switch (cmd.type) {
@@ -43,6 +53,7 @@ export function toWindowsPilot(cmd: FreefallCommand): Record<string, unknown> | 
     case "scroll": return { surface: "windows-uia", action: { type: "scroll", direction: cmd.direction } };
     case "open-app": return { surface: "windows-uia", action: { type: "open-app", app: cmd.app } };
     case "navigate": return { surface: "windows-uia", action: { type: "navigate", url: cmd.url } };
+    case "key": return { surface: "windows-uia", action: { type: "key", keys: cmd.keys } };
     case "back": return { surface: "windows-uia", action: { type: "back" } };
     case "wait": return { surface: "windows-uia", action: { type: "wait", ms: cmd.ms } };
     default: return null;
@@ -50,21 +61,30 @@ export function toWindowsPilot(cmd: FreefallCommand): Record<string, unknown> | 
 }
 
 /**
- * Routing: open-app always goes to Windows UIA. Web commands go to the
- * browser when it is running or the command is navigate; otherwise they
- * go to Windows UIA (the desktop the user is looking at). If the chosen
- * hand reports not-paired/unavailable for a click/type/scroll, the other
- * hand gets one try — an honest failure from both is reported as such.
+ * Routing: open-app goes to the local desktop first. Web commands go to
+ * the browser when it is running or the command is navigate; otherwise to
+ * the local desktop (the screen the user is looking at). A hand that
+ * reports unavailable hands over to the next hand exactly once — browser,
+ * local desktop, then the paired MACHI remote — never a retry loop. A
+ * real failure (not-found, ambiguous, needs-confirm) is reported as-is.
  */
 export class CompositeFreefallExecutor implements FreefallExecutor {
-  readonly name = "browser-dom+windows-uia";
+  readonly name = "browser-dom+local-desktop";
   readonly backgroundCapable = true;
   private readonly browser: () => BrowserHands;
   private readonly windows: () => WindowsHands;
+  private readonly remote?: () => WindowsHands;
 
-  constructor(deps: { browser: () => BrowserHands; windows: () => WindowsHands }) {
+  constructor(deps: {
+    browser: () => BrowserHands;
+    /** Local desktop hand (no pairing). */
+    windows: () => WindowsHands;
+    /** Paired MACHI remote hand, fallback only. */
+    remote?: () => WindowsHands;
+  }) {
     this.browser = deps.browser;
     this.windows = deps.windows;
+    this.remote = deps.remote;
   }
 
   private async viaBrowser(cmd: FreefallCommand): Promise<{ ok: boolean; detail: string }> {
@@ -85,11 +105,17 @@ export class CompositeFreefallExecutor implements FreefallExecutor {
     return { ok: r.ok, detail: `browser-dom: ${r.detail} (${r.verifyDetail})` };
   }
 
-  private async viaWindows(cmd: FreefallCommand): Promise<{ ok: boolean; detail: string }> {
+  private async viaWindows(cmd: FreefallCommand, hand: () => WindowsHands, label: string)
+    : Promise<{ ok: boolean; detail: string }> {
     const pilot = toWindowsPilot(cmd);
-    if (!pilot) return { ok: false, detail: `windows-uia cannot run ${cmd.type} (raw key chords are not dispatched)` };
-    const r = await this.windows().dispatch(pilot);
-    return { ok: r.ok, detail: `windows-uia: ${r.detail}` };
+    if (!pilot) return { ok: false, detail: `${label} cannot run ${cmd.type}` };
+    // Raw key chords are a local-desktop capability; the paired remote
+    // agent refuses them, so do not dispatch keys there.
+    if (cmd.type === "key" && label !== "local-desktop") {
+      return { ok: false, detail: `${label} unavailable for raw key chords` };
+    }
+    const r = await hand().dispatch(pilot);
+    return { ok: r.ok, detail: `${label}: ${r.detail}` };
   }
 
   async execute(cmd: FreefallCommand, _mode: FreefallMode): Promise<{ ok: boolean; detail: string }> {
@@ -97,19 +123,33 @@ export class CompositeFreefallExecutor implements FreefallExecutor {
       await new Promise((resolve) => setTimeout(resolve, Math.min(cmd.ms, 10_000)));
       return { ok: true, detail: `waited ${cmd.ms}ms` };
     }
-    if (cmd.type === "open-app") return this.viaWindows(cmd);
-    if (cmd.type === "key") {
-      if (!this.browser().running) {
-        return { ok: false, detail: "key chords need the browser running (navigate first); Windows agent refuses raw keys" };
-      }
-      return this.viaBrowser(cmd);
+    const hands: Array<() => Promise<{ ok: boolean; detail: string }>> = [];
+    const browserHand = () => this.viaBrowser(cmd);
+    const localHand = () => this.viaWindows(cmd, this.windows, "local-desktop");
+    const remoteHand = this.remote
+      ? () => this.viaWindows(cmd, this.remote!, "windows-uia (paired MACHI)")
+      : null;
+    if (cmd.type === "open-app") {
+      hands.push(localHand);
+      if (remoteHand) hands.push(remoteHand);
+    } else if (cmd.type === "key") {
+      if (this.browser().running) hands.push(browserHand, localHand);
+      else hands.push(localHand, browserHand);
+      if (remoteHand) hands.push(remoteHand);
+    } else if (cmd.type === "navigate" || this.browser().running) {
+      hands.push(browserHand, localHand);
+      if (remoteHand) hands.push(remoteHand);
+    } else {
+      hands.push(localHand, browserHand);
+      if (remoteHand) hands.push(remoteHand);
     }
-    const browserFirst = cmd.type === "navigate" || this.browser().running;
-    const first = browserFirst ? await this.viaBrowser(cmd) : await this.viaWindows(cmd);
-    if (first.ok) return first;
-    const unavailable = /not paired|unreachable|not installed|unavailable|xserver|headed browser/i.test(first.detail);
-    if (!unavailable) return first;
-    const second = browserFirst ? await this.viaWindows(cmd) : await this.viaBrowser(cmd);
-    return second.ok ? second : { ok: false, detail: `${first.detail} | fallback: ${second.detail}` };
+    const failures: string[] = [];
+    for (const hand of hands) {
+      const result = await hand();
+      if (result.ok) return result;
+      failures.push(result.detail);
+      if (!isUnavailable(result.detail)) return result;
+    }
+    return { ok: false, detail: failures.join(" | fallback: ") };
   }
 }

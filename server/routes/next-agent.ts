@@ -30,6 +30,7 @@ import { classifyTask, SkyvernManager, type ExtractSchema, type WorkflowBlock } 
 import { demoPlanner, FreefallMcp, FreefallSession, parseCommandLine, type FreefallMode } from "../next-agent/freefall.ts";
 import { createFreefallDecider, createFreefallPlanner } from "../next-agent/freefall-planner.ts";
 import { CompositeFreefallExecutor } from "../next-agent/freefall-executor.ts";
+import { LocalDesktopExecutor } from "../next-agent/local-desktop-executor.ts";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
 import { PASS, type RouteHandler } from "./table.ts";
@@ -71,13 +72,19 @@ export function createNextAgentRoutes(deps: { service?: NextAgentService } = {})
   const remoteExec = () => new RemoteExecutor(remoteConfigFromEnv(), {
     confirms: sky.confirms, assertAlive: () => svc().assertAlive(),
   });
+  // The server runs on the user's own PC: desktop actions run locally via
+  // PowerShell UIAutomation with no pairing. The paired MACHI remote agent
+  // is only a fallback when the local hand is unavailable.
+  const localExec = () => new LocalDesktopExecutor({
+    confirms: sky.confirms, assertAlive: () => svc().assertAlive(),
+  });
   // Freefall-style voice+screen session; shares the confirm gate with
   // skydive/jarvis. Drive/background execute through the composite hands:
-  // browser DOM for web, Windows UIA agent for desktop apps. Planner is
-  // model-backed when a provider key is configured in the environment
-  // (free-first Groq > Gemini > OpenAI > Claude), else the scripted demo.
+  // browser DOM for web, local desktop for apps. Planner is model-backed
+  // when a provider key is configured in the environment (free-first
+  // Groq > Gemini > OpenAI > Claude), else the scripted demo.
   const freefall = new FreefallSession("dry-run",
-    new CompositeFreefallExecutor({ browser: browserExec, windows: remoteExec }), sky.confirms,
+    new CompositeFreefallExecutor({ browser: browserExec, windows: localExec, remote: remoteExec }), sky.confirms,
     createFreefallPlanner() ?? demoPlanner, createFreefallDecider());
   const freefallMcp = new FreefallMcp(freefall);
   return async ({ req, res, url, path, method, json, readBody }) => {

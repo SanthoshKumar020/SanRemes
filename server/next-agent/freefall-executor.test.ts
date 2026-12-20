@@ -38,7 +38,8 @@ describe("command mapping", () => {
       .toEqual({ type: "type", name: "Search", text: "hi" });
     expect(toWindowsPilot({ type: "open-app", app: "Chrome" }))
       .toEqual({ surface: "windows-uia", action: { type: "open-app", app: "Chrome" } });
-    expect(toWindowsPilot({ type: "key", keys: "ctrl+t" })).toBeNull();
+    expect(toWindowsPilot({ type: "key", keys: "ctrl+t" }))
+      .toEqual({ surface: "windows-uia", action: { type: "key", keys: "ctrl+t" } });
   });
 });
 

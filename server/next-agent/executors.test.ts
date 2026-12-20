@@ -162,7 +162,7 @@ describe("overlay render filters", () => {
 // Real-browser smoke, opt-in: SANREMES_EXECUTOR_SMOKE=1 pnpm vitest run executors
 describe.skipIf(process.env.SANREMES_EXECUTOR_SMOKE !== "1")("real browser smoke", () => {
   it("navigates, snapshots, clicks by role and captures a frame", async () => {
-    const exec = new BrowserDomExecutor({ confirms: new ConfirmGate(), assertAlive: () => undefined });
+    const exec = new BrowserDomExecutor({ confirms: new ConfirmGate(), assertAlive: () => undefined, headless: true });
     try {
       const nav = await exec.act({ type: "navigate", url: "https://example.com" });
       expect(nav.ok).toBe(true);
