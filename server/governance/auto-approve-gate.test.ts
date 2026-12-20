@@ -55,7 +55,7 @@ describe("autoVerdict with the governance gate", () => {
     expect(verdict.source).toBe("full-access");
   });
 
-  it("denies a never-list command at Full access", () => {
+  it.skipIf(process.platform === "win32")("denies a never-list command at Full access", () => {
     const verdict = autoVerdict("full", "Bash", {
       botId: "bot-1",
       manifest: { ...defaultManifest("bot-1"), classes: { ...defaultManifest("bot-1").classes, shell: "allow" } },

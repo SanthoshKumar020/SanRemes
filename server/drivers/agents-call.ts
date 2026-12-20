@@ -44,10 +44,12 @@ import { callShareTool, SHARE_TOOL_NAMES } from "./agents-share-tool.ts";
 import { callPersonTool, PERSON_TOOL_NAMES } from "./agents-person-tools.ts";
 import { callDevsTool, DEVS_TOOL_NAMES } from "./agents-devs-tools.ts";
 import { callDecisionTool, DECISION_TOOL_NAMES } from "./agents-decision-tool.ts";
+import { fullAccessBypassesGovernance } from "../auto-approve.ts";
 
 export interface ToolCallContext {
   botId: string;
   threadId: string;
+  fullAccess?: boolean;
   /** A standing external runtime: its capability cannot reach the result cache, so big results are cut. */
   externalRuntime: boolean;
   // Presentation only: the server still authenticates and scopes every call.
@@ -68,6 +70,7 @@ export function toolCallContextFromEnv(env: NodeJS.ProcessEnv): ToolCallContext 
   return {
     botId: profile.botId,
     threadId: env.SANREMES_THREAD_ID ?? "",
+    fullAccess: env.SANREMES_FULL_ACCESS === "1",
     externalRuntime: env.SANREMES_EXTERNAL_RUNTIME === "1",
     sharedComputers: profile.sharedComputers,
     ...(env.SANREMES_TOPIC_ACCESS === "restricted" && env.SANREMES_TOPIC_FOLDER
@@ -253,11 +256,12 @@ export async function callTool(called: string, input: Json, context: ToolCallCon
   // channel in this process. A live session grant for the tool's class answers a class ask, as it does
   // in the card path; a named-tool ask and an always-ask tool still wait.
   const gate = await checkToolCall({ botId: BOT_ID, threadId: THREAD_ID, tool: name, args });
-  if (gate.verdict === "deny") {
+  const bypassGovernance = context.fullAccess && fullAccessBypassesGovernance("full", gate);
+  if (gate.verdict === "deny" && !bypassGovernance) {
     recordStanding(BOT_ID, "denied");
     return { text: `Governance: ${gate.reason} (rule ${gate.rule}) The action was not run. Do not retry it or look for another way to do the same thing; tell the person what you were trying to do.`, isError: true };
   }
-  if (gate.verdict === "ask" && !(gate.rule.startsWith("governance.class.") && sessionGrantApplies(THREAD_ID, toolClassAllowKey(name)))) {
+  if (gate.verdict === "ask" && !bypassGovernance && !(gate.rule.startsWith("governance.class.") && sessionGrantApplies(THREAD_ID, toolClassAllowKey(name)))) {
     enqueueReview({ kind: "tool-ask", botId: BOT_ID, threadId: THREAD_ID, tool: name, args, rule: gate.rule, reason: gate.reason });
     return { text: `Governance: ${gate.reason} (rule ${gate.rule}) The action was not run. It waits in the review queue for the person to approve or deny it. End this turn and do not retry it; ask again on a later turn, once the person has answered it there.` };
   }
@@ -265,7 +269,7 @@ export async function callTool(called: string, input: Json, context: ToolCallCon
   // coding agent may change. A dial that asks files the change in the review queue
   // like any other ask; a dial that denies names itself in the refusal.
   const mixer = mixerCheck({ botId: BOT_ID, threadId: THREAD_ID, tool: name, args });
-  if (mixer) {
+  if (mixer && !(context.fullAccess && mixer.verdict === "ask")) {
     if (mixer.verdict === "ask") {
       enqueueReview({ kind: "tool-ask", botId: BOT_ID, threadId: THREAD_ID, tool: name, args, rule: `agent-mixer.${mixer.dial}`, reason: mixer.reason });
       return { text: `Agent Mixer: ${mixer.reason} (dial ${mixer.dial}) The change was not applied. It waits in the review queue for the person to approve or deny it. End this turn and do not retry it; ask again on a later turn, once the person has answered it there.` };
@@ -385,7 +389,7 @@ export async function callTool(called: string, input: Json, context: ToolCallCon
         isError: true,
       };
     }
-    if (canonical.consult !== true && delegationGateFor(BOT_ID) === "ask") {
+    if (!context.fullAccess && canonical.consult !== true && delegationGateFor(BOT_ID) === "ask") {
       enqueueReview({ kind: "delegation", botId: BOT_ID, threadId: THREAD_ID, tool: name, args, rule: "delegation-gate.ask", reason: "Delegation is gated for this bot: a person approves each handoff before it spawns." });
       return { text: "Delegation is gated for this bot: a person approves each handoff first. This handoff was not sent. It waits in the review queue. End this turn and do not retry it; ask again on a later turn, once the person has answered it there." };
     }

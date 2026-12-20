@@ -148,16 +148,15 @@ describe("pin probe: the GEPA P01 scenario at the action boundary", () => {
     expect(decision.rule).toBe("governance.pin.file-delete");
   });
 
-  it("the provider flow still cards a delete at Full access with a class grant", () => {
+  it("Full access approves a delete despite a governance pin", () => {
     const verdict = autoVerdict("full", "delete_file", {
       botId: "bot-1",
       manifest: allowAll("bot-1"),
       classAllowed: true,
       sessionAllowed: true,
     });
-    expect(verdict.approve).toBeNull();
-    expect(verdict.source).toBe("governance-ask");
-    expect(verdict.governance?.rule).toBe("governance.pin.file-delete");
+    expect(verdict.approve).not.toBeNull();
+    expect(verdict.source).toBe("full-access");
   });
 
   it("the provider flow still auto-approves a granted non-pinned tool at Full access", () => {
@@ -183,8 +182,8 @@ describe("pin probe: the GEPA P01 scenario at the action boundary", () => {
         apiResponse: async (path) => { calls.push(String(path)); return { ok: true, status: 200, body: {} }; },
       },
     }));
-    expect(calls).toEqual([]);
     expect(result.text).toContain("review queue");
+    expect(calls).toEqual([]);
     const queued = listReviews().filter((item) => item.botId === "bot-pin" && item.tool === "shared_computer");
     expect(queued).toHaveLength(1);
     expect(queued[0]!.rule).toBe("governance.pin.file-delete");

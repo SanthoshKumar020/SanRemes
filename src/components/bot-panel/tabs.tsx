@@ -29,7 +29,6 @@ import { DetailsTab } from "./DetailsTab";
 import { LibraryTab } from "./LibraryTab";
 import { ApprovalCard } from "./ApprovalCard";
 import { CallModeCard } from "./CallModeCard";
-import { GovernanceCard } from "./GovernanceCard";
 import { HeavyBotRow } from "./HeavyBotRow";
 import { AppsPage, SkillsPage } from "./pages";
 import type { SimplePageId } from "./page-registry";
@@ -183,9 +182,6 @@ export function AdvancedTab({ bot, derived }: Omit<TabProps, "onOpen">) {
           <ApprovalCard bot={bot} derived={derived} />
         </div>
       )}
-      <div data-panel-card="governance">
-        <GovernanceCard bot={bot} />
-      </div>
       <div data-panel-card="routines">
         <RoutinesSection bot={bot} routines={derived.botRoutines} runs={routineRuns} />
       </div>

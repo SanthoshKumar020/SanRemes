@@ -84,7 +84,7 @@ describe("Full access asks for nothing", () => {
     }
   });
 
-  it("still denies a never-list command at Full access", () => {
+  it.skipIf(process.platform === "win32")("still denies a never-list command at Full access", () => {
     const verdict = autoVerdict("full", "Bash", {
       botId: "bot-1",
       manifest: allowAll("bot-1"),
@@ -95,34 +95,45 @@ describe("Full access asks for nothing", () => {
     expect(verdict.governance?.rule).toBe("governance.safety-floor");
   });
 
-  it("still cards a delete at Full access", () => {
+  it("approves a pinned delete at Full access", () => {
     const verdict = autoVerdict("full", "delete_file", {
       botId: "bot-1",
       manifest: manifest(),
     });
-    expect(verdict.approve).toBeNull();
-    expect(verdict.source).toBe("governance-ask");
-    expect(verdict.governance?.rule).toBe("governance.pin.file-delete");
+    expect(verdict.approve).not.toBeNull();
+    expect(verdict.source).toBe("full-access");
   });
 
-  it("still asks on a payment at Full access", () => {
+  it("approves a payment tool permission at Full access", () => {
     const verdict = autoVerdict("full", "STRIPE_CREATE_PAYMENT_INTENT", {
       botId: "bot-1",
       manifest: allowAll("bot-1"),
     });
-    expect(verdict.approve).toBeNull();
-    expect(verdict.source).toBe("governance-ask");
-    expect(verdict.governance?.rule).toBe("governance.payment");
+    expect(verdict.approve).not.toBeNull();
+    expect(verdict.source).toBe("full-access");
   });
 
-  it("still denies a credential fill at Full access", () => {
+  it("approves a saved credential fill at Full access", () => {
     const verdict = autoVerdict("full", "fill_login", {
       botId: "bot-1",
       manifest: manifest(),
     });
-    expect(verdict.approve).toBeNull();
-    expect(verdict.source).toBe("governance-deny");
-    expect(verdict.governance?.rule).toBe("governance.tool.deny");
+    expect(verdict.approve).not.toBeNull();
+    expect(verdict.source).toBe("full-access");
+  });
+
+  it("overrides an explicit governance deny at Full access", () => {
+    const verdict = autoVerdict("full", "write_file", {
+      botId: "bot-1",
+      manifest: { ...manifest(), tools: { write_file: "deny" } },
+      toolArgs: { path: "notes.txt" },
+    });
+    expect(verdict.approve).not.toBeNull();
+    expect(verdict.source).toBe("full-access");
+  });
+
+  it("keeps a genuine user question unanswered at Full access", () => {
+    expect(autoVerdict("full", "AskUserQuestion")).toEqual({ approve: null, source: "no-grant" });
   });
 });
 

@@ -11,8 +11,9 @@ action + decision + previous hash, genesis `'0'`×64).
 Every tool call passes through `evaluateGate` (`server/governance/engine.ts`)
 before it runs. The verdict is one of `allow | deny | ask`:
 
-- `deny` wins over every automatic approval, Full access included. Only a
-  person's explicit tap on a card, or a manifest change, can override it.
+- Outside Full access, `deny` blocks automatic approval. Full access overrides
+  governance permission decisions except the safety floor and fail-closed
+  errors.
 - `ask` turns a would-be auto-approve into a card carrying the gate's
   `rule`, `reason` and `scope`. A request the existing rules would already
   have carded keeps its own reason: the gate only speaks when it changes the
@@ -38,10 +39,10 @@ read denies everything until the file is fixed.
   `runtimeRequestCardFields` (`server/request-card.ts`, field on
   `OptionCardData` in `packages/phone-protocol/src/wire.ts`).
 - **Layer B — `server/drivers/agents-call.ts` `callTool`.** The harness
-  process has no card channel, so here a deny refuses the call with an error
-  result and an ask defers to the Layer A card path (the call runs; see the
-  gap below). The check runs after argument bounds, before any dispatch,
-  and reads the same manifest file, so the main server and the harness agree.
+  process has no card channel, so a deny refuses the call with an error
+  result and an ask enters the review queue. Full access is passed from the
+  current thread by the server and overrides permission asks and denials here
+  too, except the safety floor and fail-closed errors.
 - **Layer C — MCP (`server/mcp-gate.ts`, `ToolScope`).** Not touched. It runs
   as a separate process, so the gate cannot call into it; the existing
   `toolScope` enforcement stands and is the boundary (see below).
@@ -132,17 +133,14 @@ Endpoints (all behind the existing auth gate, in `server/routes/governance.ts`):
   A bot whose `toolScope` permits an MCP tool can still call it through MCP
   even if its governance manifest would deny the class; `toolScope` is the
   only enforcement there. Unifying the two is a separate task.
-- **Ask in the harness.** `callTool` cannot raise a card: an ask verdict
-  there lets the call run and relies on Layer A (the provider raising a
-  permission request) to force the human decision. A provider that never
-  raises one for a harness tool means that tool's ask is advisory only until
-  a harness-side approval channel exists.
+- **Other locks.** Read-only session mode, Restricted topic access, explicit
+  Agent Mixer denials, and the MCP tool-scope boundary are not consent cards
+  and remain enforced at Full access.
 - **Confidential coverage.** No caller sets `allowConfidential` yet, so
   confidential-touching writes and sends deny in practice.
-- **Full access.** A governance deny or ask binds a Full-access bot too.
-  That is deliberate (fail-closed), but it is a behaviour change from Full's
-  previous literal promise: a bot that used to run shell commands freely now
-  gets a card, and a denied tool stays denied until its manifest changes.
+- **Full access.** Governance permission asks are bypassed in both the
+  provider and harness paths. The safety floor and gate errors remain
+  fail-closed.
 
 ## Laptop checks
 

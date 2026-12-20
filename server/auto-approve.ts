@@ -121,23 +121,16 @@ export interface AutoVerdictContext {
   manifest?: ScopeManifest;
 }
 
-/**
- * Full access is the person's grant to act without asking: the gate's ordinary verdicts do not override it — an
- * uncatalogued tool, or a class or named tool the manifest asks about. The hard rules still hold at every level:
- * the safety floor, payments, saved-login fills, pinned deletes, confidential data and an explicit manifest deny.
- */
-function fullAccessBypasses(mode: ApprovalMode, decision: GovernanceDecision): boolean {
+/** Full access answers governance permission requests except for fail-closed gate errors and the safety floor. */
+export function fullAccessBypassesGovernance(mode: ApprovalMode, decision: GovernanceDecision): boolean {
   if (mode !== "full") return false;
-  if (decision.verdict === "deny") return decision.rule === "governance.unknown-tool";
-  return decision.rule === "governance.tool.ask"
-    || (decision.rule.startsWith("governance.class.") && decision.rule.endsWith(".ask"));
+  return decision.rule !== "governance.error" && decision.rule !== "governance.safety-floor";
 }
 
 /**
- * The gate wraps the existing grants: a deny is never auto-approved, and an
- * ask turns a would-be auto-approve into a card. A request the existing rules
- * would already have carded keeps its own reason: the gate only speaks when
- * it changes the outcome.
+ * Outside Full access, the gate can deny a request or turn an auto-approval
+ * into a card. Full access overrides its permission decisions, but not the
+ * safety floor or a fail-closed gate error.
  */
 export function autoVerdict(
   mode: ApprovalMode,
@@ -157,7 +150,7 @@ export function autoVerdict(
       ...(context.manifest ? { manifest: context.manifest } : {}),
       sessionScope: getSessionScope(context.threadId),
     });
-    if (decision.verdict === "deny" && !fullAccessBypasses(mode, decision)) {
+    if (decision.verdict === "deny" && !fullAccessBypassesGovernance(mode, decision)) {
       return {
         approve: null,
         source: "governance-deny",
@@ -169,7 +162,7 @@ export function autoVerdict(
       // A deny, a named-tool ask, and the always-ask rule still card: a grant never speaks for those.
       const answersClassAsk = (context?.classAllowed === true || context?.sessionAllowed === true)
         && !isAlwaysAskTool(tool) && decision.rule.startsWith("governance.class.");
-      if (!answersClassAsk && !fullAccessBypasses(mode, decision)) gateAsk = { rule: decision.rule, reason: decision.reason, scope: decision.scope };
+      if (!answersClassAsk && !fullAccessBypassesGovernance(mode, decision)) gateAsk = { rule: decision.rule, reason: decision.reason, scope: decision.scope };
     }
   }
   const base = baseVerdict(mode, tool, context);

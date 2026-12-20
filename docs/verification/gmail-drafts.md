@@ -1,11 +1,10 @@
 # Gmail draft creation, send approval and revision
 
-In the bot's Permissions settings, choose **Ask every time** under
-**Sending on your behalf**. Connected-app sends require consent at every
-access level, including Full access, regardless of the prompt's language.
-An Allow applies to the pending call, not later sends. **Send without asking**
-instead authorizes automatic sends with no daily limit, as does Full access
-with no setting. Reading and drafting are not sends. Opaque app code
+Below Full access, the bot's **Sending on your behalf** setting controls
+connected-app consent. **Ask every time** requires approval for each send;
+**Send without asking** authorizes automatic sends with no daily limit.
+Full access bypasses either saved setting and sends without a consent card.
+Reading and drafting are not sends. Below Full access, opaque app code
 execution needs consent because its effects cannot be read.
 
 Run the isolated server and bridge regressions:
@@ -18,10 +17,10 @@ The trust-controls fixture launches disposable verification servers and points
 Composio at a loopback stand-in. It verifies:
 
 - Ask every time holds Gmail sends, replies, forwards, Slack sends, opaque
-  execution and mixed create/send batches at Full access. Denial leaves the
+  execution and mixed create/send batches below Full access. Denial leaves the
   provider untouched; approval releases only that call.
-- Spanish, Hindi, French, Japanese and English requests need consent before
-  the first send, with no draft write or request-wording classification.
+- At Full access, sends with a saved Ask every time rule run without consent
+  cards, regardless of prompt language.
 - Send without asking permits sends at Full access with no card, and a
   Full-access bot with no setting sends 35 in a row without a refusal or a
   card. Explicit draft-and-send requests follow the same policy. Sending a

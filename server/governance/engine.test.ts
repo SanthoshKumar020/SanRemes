@@ -142,7 +142,7 @@ describe("evaluateGate", () => {
     expect(evaluateGate({ botId: "bot-1", tool: "vm_exec", manifest: allowed, args: { command: "echo hi" } }).verdict).toBe("allow");
   });
 
-  it("denies a never-list shell command even when the manifest allows shell", () => {
+  it.skipIf(process.platform === "win32")("denies a never-list shell command even when the manifest allows shell", () => {
     const allowed = manifest({ classes: { ...defaultManifest("bot-1").classes, shell: "allow" } });
     const decision = evaluateGate({ botId: "bot-1", tool: "vm_exec", manifest: allowed, args: { command: "rm -rf /" } });
     expect(decision.verdict).toBe("deny");

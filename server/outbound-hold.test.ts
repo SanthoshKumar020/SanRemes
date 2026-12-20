@@ -171,28 +171,30 @@ describe("Full access with no sending rule of its own", () => {
     expect(rules).toEqual(Array(40).fill("full-access"));
   });
 
-  it("keeps a stored rule exactly as set: ask still asks, allow sends without asking", async () => {
+  it("Full access overrides a stored ask rule; below Full, ask still asks and allow sends freely", async () => {
     const asking = setup(bot({ policy: "ask" }));
-    for (let round = 0; round < 3; round++) {
-      const pending = send(asking, { fullAccess: true });
-      expect(asking.appended).toHaveLength(round + 1);
-      asking.outboundRequests.resolve({ threadId: "t1", requestId: asking.appended[round].message.card!.requestId as string, behavior: "allow" });
-      await expect(pending).resolves.toEqual({ ok: true, approved: true });
-    }
+    await expect(send(asking, { fullAccess: true })).resolves.toEqual({ ok: true, approved: false });
+    expect(asking.appended).toEqual([]);
 
     const allowing = setup(bot({ policy: "allow" }));
     for (let sent = 0; sent < 40; sent++) await expect(send(allowing, { fullAccess: true })).resolves.toEqual({ ok: true, approved: false });
     expect(allowing.appended).toEqual([]);
+
+    const askBelowFull = setup(bot({ policy: "ask" }));
+    const pending = send(askBelowFull, { fullAccess: false });
+    expect(askBelowFull.appended).toHaveLength(1);
+    askBelowFull.outboundRequests.resolve({ threadId: "t1", requestId: askBelowFull.appended[0].message.card!.requestId as string, behavior: "allow" });
+    await expect(pending).resolves.toEqual({ ok: true, approved: true });
   });
 
-  it("at Full access sends a call it cannot inspect without a card, with no rule or Send without asking", async () => {
+  it("at Full access sends an opaque call without a card, even with an Ask rule", async () => {
     const held = setup(bot(undefined));
     for (let sent = 0; sent < 30; sent++) await expect(send(held, { fullAccess: true, opaque: true })).resolves.toEqual({ ok: true, approved: false });
     expect(held.appended).toEqual([]);
 
-    const allowingFull = setup(bot({ policy: "allow" }));
-    await expect(send(allowingFull, { fullAccess: true, opaque: true })).resolves.toEqual({ ok: true, approved: false });
-    expect(allowingFull.appended).toEqual([]);
+    const askingFull = setup(bot({ policy: "ask" }));
+    await expect(send(askingFull, { fullAccess: true, opaque: true })).resolves.toEqual({ ok: true, approved: false });
+    expect(askingFull.appended).toEqual([]);
   });
 
   it("below Full access, Send without asking still asks before a call it cannot inspect", async () => {

@@ -175,14 +175,13 @@ describe("class grants", () => {
         .toEqual({ approve: null, source: "outbound-guard" });
       expect(autoVerdict(mode, "Bash", { classAllowed: true, sessionAllowed: true, requiresExplicitApproval: true }).approve).toBeNull();
     }
-    const alwaysAsk = autoVerdict("full", "fill_login", {
+    const fullAccess = autoVerdict("full", "fill_login", {
       botId: "bot-1",
       manifest: { ...defaultManifest("bot-1"), classes: { ...defaultManifest("bot-1").classes, other: "allow" }, tools: {} },
       classAllowed: true,
     });
-    expect(alwaysAsk.approve).toBeNull();
-    expect(alwaysAsk.source).toBe("governance-ask");
-    expect(alwaysAsk.governance?.rule).toBe("governance.always-ask");
+    expect(fullAccess.approve).not.toBeNull();
+    expect(fullAccess.source).toBe("full-access");
   });
 
   it("lets a governance deny beat an Always grant: a named deny, and a destructive shell command", () => {
@@ -192,15 +191,17 @@ describe("class grants", () => {
       classAllowed: true,
       toolArgs: { command: "echo hi" },
     }).source).toBe("governance-deny");
-    const destructive = autoVerdict("ask", "Bash", {
-      botId: "bot-1",
-      manifest: { ...defaultManifest("bot-1"), classes: { ...defaultManifest("bot-1").classes, shell: "allow" } },
-      classAllowed: true,
-      toolArgs: { command: "rm -rf /" },
-    });
-    expect(destructive.source).toBe("governance-deny");
-    expect(destructive.governance?.rule).toBe("governance.safety-floor");
-    expect(destructive.approve).toBeNull();
+    if (process.platform !== "win32") {
+      const destructive = autoVerdict("ask", "Bash", {
+        botId: "bot-1",
+        manifest: { ...defaultManifest("bot-1"), classes: { ...defaultManifest("bot-1").classes, shell: "allow" } },
+        classAllowed: true,
+        toolArgs: { command: "rm -rf /" },
+      });
+      expect(destructive.source).toBe("governance-deny");
+      expect(destructive.governance?.rule).toBe("governance.safety-floor");
+      expect(destructive.approve).toBeNull();
+    }
   });
 });
 

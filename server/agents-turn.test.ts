@@ -66,6 +66,12 @@ describe("one conversation's agents tools", () => {
     expect(botDrivenConversation(undefined)).toBe(false);
   });
 
+  it("passes the trusted thread Full Access state to the harness", () => {
+    const env = agentsServerEnv({ ...CHAT, fullAccess: true }, CHAT_TURNS["the person's own message, which may pick its computer"]!, bearer, "http://127.0.0.1:9");
+    expect(env.SANREMES_FULL_ACCESS).toBe("1");
+    expect(agentsServerEnv(CHAT, CHAT_TURNS["the person's own message, which may pick its computer"]!, bearer, "http://127.0.0.1:9").SANREMES_FULL_ACCESS).toBe("0");
+  });
+
   it("lists a direct chat select_computer and the wait tools and a room none, and both the skill tools while authoring is on", async () => {
     const names = async (conversation: AgentsConversation) =>
       (JSON.parse((await everyTurn(conversation))[0]!.wire) as { tools: Array<{ name: string }> }).tools.map((tool) => tool.name);

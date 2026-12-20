@@ -16,6 +16,7 @@ function context(overrides: Partial<ToolCallContext> = {}): ToolCallContext {
   return {
     botId: "bot-voice",
     threadId: "thread-voice",
+    fullAccess: false,
     externalRuntime: false,
     sharedComputers: false,
     client: {
@@ -845,6 +846,32 @@ describe("governance ask verdict", () => {
     expect(listReviews().filter((item) => item.tool === "vm_exec" && item.threadId === "thread-grant")).toEqual([]);
   });
 
+  it("Full access runs a governance ask without queuing a review", async () => {
+    const calls: string[] = [];
+    const result = await callTool("vm_exec", { command: "echo hi" }, context({
+      botId: "bot-ask",
+      threadId: "thread-full",
+      fullAccess: true,
+      client: {
+        api: async () => ({}),
+        apiResponse: async (path) => { calls.push(path); return { ok: true, status: 200, body: { exitCode: 0, stdout: "hi\n", stderr: "" } }; },
+      },
+    }));
+    expect(result.text).toContain("exit code 0");
+    expect(calls).toEqual(["/api/internal/vm-exec"]);
+    expect(listReviews().filter((item) => item.threadId === "thread-full")).toEqual([]);
+  });
+
+  it.skipIf(process.platform === "win32")("Full access still cannot bypass a safety-floor denial", async () => {
+    const result = await callTool("vm_exec", { command: "rm -rf /" }, context({
+      botId: "bot-ask",
+      threadId: "thread-full-floor",
+      fullAccess: true,
+    }));
+    expect(result.isError).toBe(true);
+    expect(result.text).toContain("safety floor");
+  });
+
   it("still waits on a named-tool ask even with a session grant", async () => {
     const named: ScopeManifest = {
       ...defaultManifest("bot-named"),
@@ -889,6 +916,25 @@ describe("delegation gate", () => {
     const queued = listReviews().filter((item) => item.kind === "delegation" && item.botId === "bot-gated");
     expect(queued).toHaveLength(1);
     expect(queued[0]!.rule).toBe("delegation-gate.ask");
+  });
+
+  it("Full access overrides a saved delegation ask", async () => {
+    const { setDelegationGate } = await import("../delegation-gate.ts");
+    allowBot("bot-gated-full");
+    expect(setDelegationGate("bot-gated-full", "ask")).toBe(true);
+    const calls: string[] = [];
+    const result = await callTool("coordinate_bots", { bot_ids: ["bot-scout"], message: "Review the draft." }, context({
+      botId: "bot-gated-full",
+      threadId: "thread-gated-full",
+      fullAccess: true,
+      client: {
+        api: async () => ({}),
+        apiResponse: async (path) => { calls.push(path); return { ok: true, status: 200, body: { sent: true } }; },
+      },
+    }));
+    expect(result.isError).toBeFalsy();
+    expect(calls).toEqual(["/api/internal/coordinate-bots"]);
+    expect(listReviews().filter((item) => item.threadId === "thread-gated-full")).toEqual([]);
   });
 
   it("still sends advice when only consult is asked for", async () => {
@@ -973,6 +1019,29 @@ describe("agent mixer", () => {
     const queued = listReviews().filter((item) => item.botId === "bot-mixer" && item.tool === "vm_exec");
     expect(queued).toHaveLength(1);
     expect(queued[0]!.rule).toBe("agent-mixer.new-dependencies");
+  });
+
+  it("Full access bypasses an asked dependency install but not an explicit mixer denial", async () => {
+    const { setMixer } = await import("../agent-mixer.ts");
+    allowBot("bot-mixer-full");
+    expect(setMixer("bot-mixer-full", { editsAllowed: true, newDependencies: "ask" })).toBe(true);
+    const calls: string[] = [];
+    const client = {
+      api: async () => ({}),
+      apiResponse: async (path: string) => { calls.push(path); return { ok: true, status: 200, body: { exitCode: 0, stdout: "", stderr: "" } }; },
+    };
+    const result = await callTool("vm_exec", { command: "npm install lodash" }, context({
+      botId: "bot-mixer-full", threadId: "thread-mixer-full", fullAccess: true, client,
+    }));
+    expect(result.text).toContain("exit code 0");
+    expect(calls).toEqual(["/api/internal/vm-exec"]);
+    expect(listReviews().filter((item) => item.threadId === "thread-mixer-full")).toEqual([]);
+    expect(setMixer("bot-mixer-full", { editsAllowed: false })).toBe(true);
+    const blocked = await callTool("write_file", { path: "a.txt", content: "x" }, context({
+      botId: "bot-mixer-full", threadId: "thread-mixer-full", fullAccess: true, client,
+    }));
+    expect(blocked.isError).toBe(true);
+    expect(blocked.text).toContain("dial edits");
   });
 });
 
