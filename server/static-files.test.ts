@@ -11,6 +11,11 @@ writeFileSync(join(dir, "index.html"), "app");
 writeFileSync(join(dir, "rail.html"), "rail");
 mkdirSync(join(dir, "companion"));
 writeFileSync(join(dir, "companion", "index.html"), "companion");
+mkdirSync(join(dir, "freefall"));
+writeFileSync(join(dir, "freefall", "index.html"), "freefall");
+writeFileSync(join(dir, "freefall", "app.js"), "freefall-js");
+mkdirSync(join(dir, "jarvis"));
+writeFileSync(join(dir, "jarvis", "index.html"), "jarvis");
 mkdirSync(join(dir, "assets"));
 writeFileSync(join(dir, "assets", "rail-1a2b.js"), "js");
 afterAll(() => rmSync(dir, { recursive: true, force: true }));
@@ -35,6 +40,17 @@ describe("serveStatic", () => {
     expect(get("/companion").body).toBe("companion");
     expect(get("/companion/").body).toBe("companion");
     expect(get("/companion/index.html").body).toBe("companion");
+  });
+
+  it("answers the freefall and jarvis pages at their own addresses, never the app", () => {
+    expect(get("/freefall").body).toBe("freefall");
+    expect(get("/freefall/").body).toBe("freefall");
+    expect(get("/freefall/index.html").body).toBe("freefall");
+    const js = get("/freefall/app.js");
+    expect(js.body).toBe("freefall-js");
+    expect(js.headers["content-type"]).toBe("text/javascript");
+    expect(get("/jarvis").body).toBe("jarvis");
+    expect(get("/jarvis/").body).toBe("jarvis");
   });
 
   it("answers the app's paths with the app, and keeps hashed assets for good", () => {
