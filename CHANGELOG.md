@@ -5,6 +5,35 @@ All notable changes to SanRemes are recorded here. Versions follow the desktop a
 version, written from the commit history — not a promise that every feature works on every
 platform; see [docs/known-limitations.md](docs/known-limitations.md) for current limits.
 
+## 1.1.2 — 2026-12-23
+
+Fix round: first-run reliability, connector honesty, progressive disclosure.
+
+### Changed
+
+- **Missing required tools strip** on Company Overview after a limited start, with one-click
+  reconnect/grant and Skip for now; late grants after activation are now possible.
+- **No silent connect hangs:** wizard, overview, Apps panel and connector cards time out into
+  a recoverable Needs attention state with Retry/Skip on OAuth cancel or network drop.
+- **"Connected just now" toast** when a tool flips to Connected; own-Composio-key setup buried
+  behind an Advanced toggle, default UI is free/direct paths.
+- **Progressive disclosure:** first-run Home shows Company + New chat, the rest behind More;
+  Freefall entry appears with Power mode; Settings grouped Basics / Company / Advanced.
+- **Team Meeting polish:** current task on role tiles, voice on/off for read-aloud; pending
+  workspace changes card on Overview linking to safe-apply diff review; live role presence in
+  the team folder section.
+
+### Documented
+
+- **Connector status matrix** ([docs/connector-matrix.md](docs/connector-matrix.md)):
+  Working / Limited / Experimental / Broken per company-pack tool from actual code paths,
+  explicitly not live-tested. Figma is Broken, several required tools are Experimental or
+  key-gated — the matrix says which.
+- SmartScreen "More info → Run anyway" guide for the unsigned Windows build; macOS/Linux
+  honestly run-from-source, no published installers claimed.
+
+Not live-verified on a clean machine yet; external first-run testing is still owed.
+
 ## 1.1.1 — 2026-12-23
 
 Fix round: company primary path, connector states, docs honesty. Also merges the local master
