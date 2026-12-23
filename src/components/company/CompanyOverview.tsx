@@ -5,6 +5,7 @@ import {
   activeGrants,
   companyNextAction,
   companyPack,
+  companyToolStanding,
   coordinatorEntry,
   defaultWorkspaceDisplay,
   grantForApp,
@@ -17,7 +18,7 @@ import {
 import { openTeamMeeting } from "@/lib/company-meeting";
 import { connectAppUrl, grantCompanyConnection, revokeCompanyConnection, updateCompany } from "@/lib/company-client";
 import { preloadConnectedApps } from "@/lib/connected-apps";
-import { CONNECT_POLL_MS, connectPollVerdict, connectorStanding, connectorStandingLabel, newlyConnectedSlugs } from "@/lib/connector-status";
+import { CONNECT_POLL_MS, connectPollVerdict, connectorStanding, connectorStandingLabel, justConnectedMessage, mergeInventoryRead, type InventoryReadState } from "@/lib/connector-status";
 import { listWorkspaceProposals } from "@/lib/company-client";
 import { memberLiveStatus } from "@/lib/team-meeting";
 import { relativeTime } from "@/lib/memory";
@@ -48,13 +49,14 @@ export function CompanyOverview({ company, onChanged }: { company: CompanyRecord
   const [binding, setBinding] = useState(false);
   const [folderError, setFolderError] = useState("");
   const [inventoryConnected, setInventoryConnected] = useState<Record<string, boolean>>({});
-  const [connectingTool, setConnectingTool] = useState<string | null>(null);
-  const [awaitingTool, setAwaitingTool] = useState<CompanyTool | null>(null);
+  const [connectingTools, setConnectingTools] = useState<ReadonlySet<string>>(new Set());
+  const [awaitingTools, setAwaitingTools] = useState<ReadonlySet<string>>(new Set());
   const [toolFailures, setToolFailures] = useState<Record<string, string>>({});
   const [skippedTools, setSkippedTools] = useState<ReadonlySet<string>>(new Set());
   const [justConnected, setJustConnected] = useState("");
-  const inventoryRef = useRef(inventoryConnected);
-  inventoryRef.current = inventoryConnected;
+  const inventoryRef = useRef<InventoryReadState>({ seq: 0, connected: {} });
+  const readSeqRef = useRef(0);
+  const grantingRef = useRef(new Set<string>());
   const [pendingChanges, setPendingChanges] = useState(0);
   useEffect(() => {
     if (!company.workspaceRoot) { setPendingChanges(0); return; }
@@ -136,18 +138,22 @@ export function CompanyOverview({ company, onChanged }: { company: CompanyRecord
     ? missingRequiredTools(company).filter((entry) => !skippedTools.has(entry.slug))
     : [];
 
-  const readInventory = async (): Promise<Record<string, boolean> | null> => {
+  const readInventory = async (): Promise<{ connected: Record<string, boolean>; flipped: string[] } | null> => {
+    const seq = ++readSeqRef.current;
     const inventory = await preloadConnectedApps(true);
     if (!inventory.authoritative) return null;
     const next: Record<string, boolean> = {};
     for (const entry of company.proposal.tools) next[entry.slug] = inventory.services[entry.slug]?.connected === true;
-    const flipped = newlyConnectedSlugs(inventoryRef.current, next);
-    if (flipped.length > 0) {
-      const label = company.proposal.tools.find((entry) => entry.slug === flipped[0])?.label ?? flipped[0]!;
-      setJustConnected(t("company.connectedJustNow", { app: label }));
+    const merged = mergeInventoryRead(inventoryRef.current, seq, next);
+    inventoryRef.current = merged.state;
+    if (!merged.applied) return { connected: merged.state.connected, flipped: [] };
+    if (merged.flipped.length > 0) {
+      setJustConnected(justConnectedMessage(merged.flipped.map(
+        (slug) => company.proposal.tools.find((entry) => entry.slug === slug)?.label ?? slug,
+      )));
     }
-    setInventoryConnected(next);
-    return next;
+    setInventoryConnected(merged.state.connected);
+    return { connected: merged.state.connected, flipped: merged.flipped };
   };
 
   useEffect(() => {
@@ -171,26 +177,32 @@ export function CompanyOverview({ company, onChanged }: { company: CompanyRecord
     return () => clearTimeout(timer);
   }, [justConnected]);
 
-  const grantTool = async (entry: CompanyTool) => {
-    const next = await grantCompanyConnection(company.id, {
-      app: entry.slug,
-      appLabel: entry.label,
-      allowedRoles: toolRoles(companyPack(company.packId), entry.slug),
-    });
-    setToolFailures((current) => {
-      if (!(entry.slug in current)) return current;
-      const copy = { ...current };
-      delete copy[entry.slug];
-      return copy;
-    });
-    setJustConnected(t("company.connectedJustNow", { app: entry.label }));
-    onChanged(next);
+  const grantTool = async (entry: CompanyTool, announce = true) => {
+    if (grantingRef.current.has(entry.slug)) return;
+    grantingRef.current.add(entry.slug);
+    try {
+      const next = await grantCompanyConnection(company.id, {
+        app: entry.slug,
+        appLabel: entry.label,
+        allowedRoles: toolRoles(companyPack(company.packId), entry.slug),
+      });
+      setToolFailures((current) => {
+        if (!(entry.slug in current)) return current;
+        const copy = { ...current };
+        delete copy[entry.slug];
+        return copy;
+      });
+      if (announce) setJustConnected(justConnectedMessage([entry.label]));
+      onChanged(next);
+    } finally {
+      grantingRef.current.delete(entry.slug);
+    }
   };
 
   /** One click per missing tool: already connected in Apps grants at once;
    * otherwise the app's own sign-in opens and the inventory is watched. */
   const connectTool = async (entry: CompanyTool) => {
-    setConnectingTool(entry.slug);
+    setConnectingTools((current) => new Set(current).add(entry.slug));
     setSkippedTools((current) => {
       if (!current.has(entry.slug)) return current;
       const next = new Set(current);
@@ -204,47 +216,88 @@ export function CompanyOverview({ company, onChanged }: { company: CompanyRecord
       }
       const url = await connectAppUrl(entry.slug);
       window.open(url, "_blank", "noopener");
-      setAwaitingTool(entry);
+      setAwaitingTools((current) => new Set(current).add(entry.slug));
     } catch (cause) {
       const reason = cause instanceof Error ? cause.message : String(cause);
       setToolFailures((current) => ({ ...current, [entry.slug]: t("company.toolConnectFailed", { app: entry.label, reason }) }));
     } finally {
-      setConnectingTool(null);
+      setConnectingTools((current) => {
+        const next = new Set(current);
+        next.delete(entry.slug);
+        return next;
+      });
     }
   };
 
+  const pollRef = useRef(new Map<string, { tries: number; failures: number }>());
+  const awaitingRef = useRef(awaitingTools);
+  awaitingRef.current = awaitingTools;
+  const hasAwaiting = awaitingTools.size > 0;
   useEffect(() => {
-    if (!awaitingTool) return;
-    let tries = 0;
-    let failures = 0;
+    if (!hasAwaiting) return;
     let stopped = false;
+    let checking = false;
     const check = () => {
-      tries += 1;
+      if (checking) return;
+      checking = true;
+      const watched = [...awaitingRef.current];
       void readInventory()
-        .then(async (next) => {
+        .then(async (read) => {
           if (stopped) return;
-          if (next === null) failures += 1;
-          else failures = 0;
-          const verdict = connectPollVerdict({ connected: next?.[awaitingTool.slug] === true, tries, failures });
-          if (verdict === "connected") {
-            setAwaitingTool(null);
-            await grantTool(awaitingTool);
-          } else if (verdict !== "waiting") {
-            setAwaitingTool(null);
-            setToolFailures((current) => ({
-              ...current,
-              [awaitingTool.slug]: t(verdict === "unreachable" ? "company.connectUnreachable" : "company.connectTimedOut", { app: awaitingTool.label }),
-            }));
+          const settled: string[] = [];
+          for (const slug of watched) {
+            const entry = company.proposal.tools.find((tool) => tool.slug === slug);
+            if (!entry) continue;
+            const poll = pollRef.current.get(slug) ?? { tries: 0, failures: 0 };
+            poll.tries += 1;
+            poll.failures = read === null ? poll.failures + 1 : 0;
+            pollRef.current.set(slug, poll);
+            const verdict = connectPollVerdict({ connected: read?.connected[slug] === true, tries: poll.tries, failures: poll.failures });
+            if (verdict === "waiting") continue;
+            settled.push(slug);
+            pollRef.current.delete(slug);
+            if (verdict === "connected") {
+              await grantTool(entry, !(read?.flipped.includes(slug) ?? false));
+            } else {
+              setToolFailures((current) => ({
+                ...current,
+                [slug]: t(verdict === "unreachable" ? "company.connectUnreachable" : "company.connectTimedOut", { app: entry.label }),
+              }));
+            }
+          }
+          if (settled.length > 0) {
+            setAwaitingTools((current) => {
+              const remaining = new Set(current);
+              for (const slug of settled) remaining.delete(slug);
+              return remaining;
+            });
           }
         })
         .catch(() => {
           if (stopped) return;
-          failures += 1;
-          if (connectPollVerdict({ connected: false, tries, failures }) === "unreachable") {
-            setAwaitingTool(null);
-            setToolFailures((current) => ({ ...current, [awaitingTool.slug]: t("company.connectUnreachable", { app: awaitingTool.label }) }));
+          const settled: string[] = [];
+          for (const slug of watched) {
+            const entry = company.proposal.tools.find((tool) => tool.slug === slug);
+            if (!entry) continue;
+            const poll = pollRef.current.get(slug) ?? { tries: 0, failures: 0 };
+            poll.tries += 1;
+            poll.failures += 1;
+            pollRef.current.set(slug, poll);
+            if (connectPollVerdict({ connected: false, tries: poll.tries, failures: poll.failures }) === "unreachable") {
+              settled.push(slug);
+              pollRef.current.delete(slug);
+              setToolFailures((current) => ({ ...current, [slug]: t("company.connectUnreachable", { app: entry.label }) }));
+            }
           }
-        });
+          if (settled.length > 0) {
+            setAwaitingTools((current) => {
+              const remaining = new Set(current);
+              for (const slug of settled) remaining.delete(slug);
+              return remaining;
+            });
+          }
+        })
+        .finally(() => { checking = false; });
     };
     const timer = setInterval(check, CONNECT_POLL_MS);
     const onReturn = () => {
@@ -259,7 +312,7 @@ export function CompanyOverview({ company, onChanged }: { company: CompanyRecord
       document.removeEventListener("visibilitychange", onReturn);
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [awaitingTool]);
+  }, [hasAwaiting]);
 
   return (
     <div data-company-overview={company.id} className="flex flex-col gap-4">
@@ -282,24 +335,30 @@ export function CompanyOverview({ company, onChanged }: { company: CompanyRecord
               const failure = toolFailures[entry.slug];
               const standing = failure
                 ? { state: "needs-attention" as const, reason: failure }
-                : connectorStanding({ busy: connectingTool === entry.slug || awaitingTool?.slug === entry.slug, status: { connected: inventoryConnected[entry.slug] === true } });
+                : connectorStanding({ busy: connectingTools.has(entry.slug) || awaitingTools.has(entry.slug), status: { connected: inventoryConnected[entry.slug] === true } });
+              const toolStanding = companyToolStanding(entry.slug);
               return (
                 <li key={entry.slug} className="flex flex-col gap-1 rounded-lg border border-hairline bg-card px-3 py-2">
                   <div className="flex items-center gap-2">
                     <span className="min-w-0 flex-1 text-[13px] font-medium leading-[18px] text-ink">
                       {entry.label}
                       <span className="block text-[12px] font-normal leading-4 text-ink-secondary">{t("company.toolRequired")}</span>
+                      {toolStanding && (
+                        <span data-tool-standing={toolStanding} className="block text-[12px] font-medium leading-4 text-warning">
+                          {t(toolStanding === "broken" ? "company.toolBroken" : "company.toolExperimental")}
+                        </span>
+                      )}
                     </span>
                     <span data-connector-state={standing.state} title={standing.reason}
                       className={`shrink-0 text-[12px] font-medium leading-4 ${standing.state === "needs-attention" ? "text-warning" : "text-ink-secondary"}`}>
                       {connectorStandingLabel(standing.state)}
                     </span>
                     <button type="button" className="ui-button ui-button-sm shrink-0 touch:min-h-10"
-                      disabled={connectingTool === entry.slug}
+                      disabled={connectingTools.has(entry.slug)}
                       onClick={() => void connectTool(entry)}>
-                      {connectingTool === entry.slug
+                      {connectingTools.has(entry.slug)
                         ? t("company.connecting")
-                        : awaitingTool?.slug === entry.slug
+                        : awaitingTools.has(entry.slug)
                           ? t("connectors.card.openAgain")
                           : failure
                             ? t("connectors.action.retry")
@@ -462,10 +521,16 @@ export function CompanyOverview({ company, onChanged }: { company: CompanyRecord
         <ul className="mt-2 flex flex-col gap-1.5">
           {company.proposal.tools.map((entry) => {
             const grant = grantForApp(company, entry.slug);
+            const toolStanding = grant ? null : companyToolStanding(entry.slug);
             return (
               <li key={entry.slug} className="flex items-center gap-2 text-[12px] leading-4">
                 <span className="min-w-0 flex-1 truncate text-ink-secondary">
                   {entry.label} · {t(entry.required ? "company.toolRequired" : "company.toolOptional")}
+                  {toolStanding && (
+                    <span data-tool-standing={toolStanding} className="text-warning">
+                      {" · "}{t(toolStanding === "broken" ? "company.toolBroken" : "company.toolExperimental")}
+                    </span>
+                  )}
                   {grant ? ` · ${t("company.grantRoles", { roles: grant.allowedRoles.join(", ") })}` : ""}
                 </span>
                 {grant ? (
@@ -480,8 +545,8 @@ export function CompanyOverview({ company, onChanged }: { company: CompanyRecord
                   <>
                     <span className="shrink-0 text-ink-tertiary">{t("company.notConnected")}</span>
                     <button type="button" className="shrink-0 font-medium text-accent-text hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-focus disabled:opacity-50"
-                      disabled={connectingTool === entry.slug} onClick={() => void connectTool(entry)}>
-                      {connectingTool === entry.slug ? t("company.connecting") : awaitingTool?.slug === entry.slug ? t("connectors.card.openAgain") : toolFailures[entry.slug] ? t("connectors.action.retry") : t("connectors.action.connect")}
+                      disabled={connectingTools.has(entry.slug)} onClick={() => void connectTool(entry)}>
+                      {connectingTools.has(entry.slug) ? t("company.connecting") : awaitingTools.has(entry.slug) ? t("connectors.card.openAgain") : toolFailures[entry.slug] ? t("connectors.action.retry") : t("connectors.action.connect")}
                     </button>
                   </>
                 )}

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { connectPollVerdict, connectorStanding, connectorStandingLabel, newlyConnectedSlugs } from "./connector-status";
+import { connectPollVerdict, connectorStanding, connectorStandingLabel, justConnectedMessage, mergeInventoryRead, newlyConnectedSlugs } from "./connector-status";
 
 describe("connectorStanding", () => {
   it("is ready when configured, checked and not yet connected", () => {
@@ -69,5 +69,50 @@ describe("newlyConnectedSlugs", () => {
     expect(newlyConnectedSlugs({ github: false, slack: true }, { github: true, slack: true, notion: true })).toEqual(["github"]);
     expect(newlyConnectedSlugs({}, { github: true })).toEqual([]);
     expect(newlyConnectedSlugs({ github: true }, { github: false })).toEqual([]);
+  });
+});
+
+describe("mergeInventoryRead", () => {
+  it("announces every tool that flipped in one read, not just the first", () => {
+    const first = mergeInventoryRead({ seq: 0, connected: {} }, 1, { github: false, vercel: false, slack: false });
+    expect(first.flipped).toEqual([]);
+    const second = mergeInventoryRead(first.state, 2, { github: true, vercel: true, slack: false });
+    expect(second.applied).toBe(true);
+    expect(second.flipped).toEqual(["github", "vercel"]);
+    expect(second.state.connected).toEqual({ github: true, vercel: true, slack: false });
+  });
+
+  it("ignores a stale read that finishes late, so it cannot flip a row back or re-announce", () => {
+    const fresh = mergeInventoryRead({ seq: 0, connected: { github: false } }, 2, { github: true });
+    expect(fresh.flipped).toEqual(["github"]);
+    const stale = mergeInventoryRead(fresh.state, 1, { github: false });
+    expect(stale.applied).toBe(false);
+    expect(stale.flipped).toEqual([]);
+    expect(stale.state.connected).toEqual({ github: true });
+    const duplicate = mergeInventoryRead(fresh.state, 2, { github: true });
+    expect(duplicate.applied).toBe(false);
+    expect(duplicate.flipped).toEqual([]);
+  });
+
+  it("flips each tool once across sequential reads as tools connect one by one", () => {
+    let state = mergeInventoryRead({ seq: 0, connected: {} }, 1, { github: false, slack: false }).state;
+    const flips: string[][] = [];
+    for (const [seq, next] of [
+      [2, { github: true, slack: false }],
+      [3, { github: true, slack: false }],
+      [4, { github: true, slack: true }],
+    ] as const) {
+      const merged = mergeInventoryRead(state, seq, next);
+      state = merged.state;
+      flips.push(merged.flipped);
+    }
+    expect(flips).toEqual([["github"], [], ["slack"]]);
+  });
+});
+
+describe("justConnectedMessage", () => {
+  it("names one tool, or every tool that connected together", () => {
+    expect(justConnectedMessage(["GitHub"])).toBe("GitHub connected just now.");
+    expect(justConnectedMessage(["GitHub", "Vercel"])).toBe("GitHub, Vercel connected just now.");
   });
 });

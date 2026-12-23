@@ -47,13 +47,15 @@ is in [connector-matrix.md](connector-matrix.md):
   through an auth config holding your own OAuth app. See [composio.md](composio.md).
 - **Connector Hub is advanced and self-hosted.** You install and run it on your own computer;
   SanRemes never embeds, installs, starts or updates it. See [connector-hub.md](connector-hub.md).
-- **Some required pack tools are gated or experimental today.** The data pack requires
-  BigQuery and the marketing pack requires Google Analytics, and both rest on unverified
-  Composio slugs with no free MCP path; the small-business pack requires Stripe, which needs
-  your own Composio key. Starting those teams with limited tools and connecting the required
-  tool later, another way, is the expected route. Figma does not connect through its free MCP
-  server at all (above), and Vercel and Slack need extra setup — see
-  [connector-matrix.md](connector-matrix.md) for each tool's real path.
+- **No pack requires an experimental or broken tool.** BigQuery, Google Analytics, Vercel
+  and the other experimental tools rest on unverified Composio slugs with no free MCP path,
+  so they are optional and labelled Experimental in the wizard; Figma does not connect
+  through its free MCP server at all (above) and is out of the software pack entirely.
+  Some required tools are still gated: the Google tools need your own Google Cloud project
+  and the small-business pack's Stripe needs your own Composio key. Starting those teams
+  with limited tools and connecting the required tool later, another way, is the expected
+  route. Slack needs extra setup too — see [connector-matrix.md](connector-matrix.md) for
+  each tool's real path.
 - **Grants are per bot / per role.** Connecting an app does not hand it to everyone: you choose
   which bots may use it, and a company grants each tool only to the roles that use it. That is a
   safety property, but it means a bot can be blocked on a tool you connected for someone else —

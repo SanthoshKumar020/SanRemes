@@ -2,11 +2,11 @@ import { useCallback, useEffect, useRef, useState, type MouseEvent as ReactMouse
 import { createPortal } from "react-dom";
 import { Building2, Check, ChevronRight, ExternalLink, Users, X } from "lucide-react";
 import type { CompanyPackId, CompanyProposal, CompanyRecord, CompanyTool } from "../../../shared/company";
-import { COMPANY_PACKS, buildProposal, companyDefaultName, companyPack, defaultWorkspaceDisplay, matchPack, splitCompanyTools, toolRoles, workspaceFolderNeeded } from "@/lib/company";
+import { COMPANY_PACKS, buildProposal, companyDefaultName, companyPack, companyToolStanding, defaultWorkspaceDisplay, matchPack, splitCompanyTools, toolRoles, workspaceFolderNeeded } from "@/lib/company";
 import { openTeamMeeting } from "@/lib/company-meeting";
 import { acceptCompany, activateCompany, connectAppUrl, createCompany, updateCompany } from "@/lib/company-client";
 import { preloadConnectedApps } from "@/lib/connected-apps";
-import { CONNECT_POLL_MS, connectPollVerdict, connectorStanding, connectorStandingLabel, newlyConnectedSlugs } from "@/lib/connector-status";
+import { CONNECT_POLL_MS, connectPollVerdict, connectorStanding, connectorStandingLabel, justConnectedMessage, mergeInventoryRead, type InventoryReadState } from "@/lib/connector-status";
 import { t } from "@/lib/i18n";
 import { openThread, useStore, api } from "@/state/store";
 import { useShowThreads } from "@/lib/thread-preferences";
@@ -32,8 +32,8 @@ export function CompanyWizard({ onClose, onStarted, onViewOverview }: {
   const [proposal, setProposal] = useState<CompanyProposal | null>(null);
   const [company, setCompany] = useState<CompanyRecord | null>(null);
   const [connected, setConnected] = useState<Record<string, boolean>>({});
-  const [connecting, setConnecting] = useState<string | null>(null);
-  const [awaiting, setAwaiting] = useState<string | null>(null);
+  const [connecting, setConnecting] = useState<ReadonlySet<string>>(new Set());
+  const [awaiting, setAwaiting] = useState<ReadonlySet<string>>(new Set());
   const [skipped, setSkipped] = useState<ReadonlySet<string>>(new Set());
   const [failedTools, setFailedTools] = useState<Record<string, string>>({});
   const [anotherWay, setAnotherWay] = useState<string | null>(null);
@@ -44,24 +44,6 @@ export function CompanyWizard({ onClose, onStarted, onViewOverview }: {
   const [doneGroupId, setDoneGroupId] = useState<string | null>(null);
   const [doneThreadId, setDoneThreadId] = useState<string | null>(null);
   const [justConnected, setJustConnected] = useState("");
-
-  useEffect(() => {
-    if (step !== "connect" || !proposal) return;
-    let cancelled = false;
-    void preloadConnectedApps(true).then((inventory) => {
-      if (cancelled) return;
-      if (!inventory.authoritative) {
-        setError(t("connectors.empty.errorDesc"));
-        return;
-      }
-      const next: Record<string, boolean> = {};
-      for (const entry of proposal.tools) next[entry.slug] = inventory.services[entry.slug]?.connected === true;
-      setConnected(next);
-    }).catch(() => {
-      if (!cancelled) setError(t("connectors.empty.errorDesc"));
-    });
-    return () => { cancelled = true; };
-  }, [step, proposal]);
 
   const pack = packId ? companyPack(packId) : null;
   const steps: Step[] = packId && workspaceFolderNeeded(packId)
@@ -122,7 +104,7 @@ export function CompanyWizard({ onClose, onStarted, onViewOverview }: {
   };
 
   const connect = async (slug: string) => {
-    setConnecting(slug);
+    setConnecting((current) => new Set(current).add(slug));
     setError("");
     setSkipped((current) => {
       if (!current.has(slug)) return current;
@@ -139,42 +121,59 @@ export function CompanyWizard({ onClose, onStarted, onViewOverview }: {
     try {
       const url = await connectAppUrl(slug);
       window.open(url, "_blank", "noopener");
-      setAwaiting(slug);
+      setAwaiting((current) => new Set(current).add(slug));
     } catch (cause) {
       const reason = cause instanceof Error ? cause.message : String(cause);
       const label = proposal?.tools.find((entry) => entry.slug === slug)?.label ?? slug;
       setFailedTools((current) => ({ ...current, [slug]: t("company.toolConnectFailed", { app: label, reason }) }));
     } finally {
-      setConnecting(null);
+      setConnecting((current) => {
+        const next = new Set(current);
+        next.delete(slug);
+        return next;
+      });
     }
   };
 
-  const connectedRef = useRef(connected);
-  connectedRef.current = connected;
+  const inventoryRef = useRef<InventoryReadState>({ seq: 0, connected: {} });
+  const readSeqRef = useRef(0);
   const refreshConnections = useCallback(async (): Promise<Record<string, boolean> | null> => {
     if (!proposal) return null;
+    const seq = ++readSeqRef.current;
     try {
       const inventory = await preloadConnectedApps(true);
       if (!inventory.authoritative) return null;
       const next: Record<string, boolean> = {};
       for (const entry of proposal.tools) next[entry.slug] = inventory.services[entry.slug]?.connected === true;
-      const flipped = newlyConnectedSlugs(connectedRef.current, next);
-      if (flipped.length > 0) {
-        const label = proposal.tools.find((entry) => entry.slug === flipped[0])?.label ?? flipped[0]!;
-        setJustConnected(t("company.connectedJustNow", { app: label }));
+      const merged = mergeInventoryRead(inventoryRef.current, seq, next);
+      inventoryRef.current = merged.state;
+      if (!merged.applied) return merged.state.connected;
+      if (merged.flipped.length > 0) {
+        setJustConnected(justConnectedMessage(merged.flipped.map(
+          (slug) => proposal.tools.find((entry) => entry.slug === slug)?.label ?? slug,
+        )));
         setFailedTools((current) => {
-          if (!flipped.some((slug) => slug in current)) return current;
+          if (!merged.flipped.some((slug) => slug in current)) return current;
           const copy = { ...current };
-          for (const slug of flipped) delete copy[slug];
+          for (const slug of merged.flipped) delete copy[slug];
           return copy;
         });
       }
-      setConnected(next);
-      return next;
+      setConnected(merged.state.connected);
+      return merged.state.connected;
     } catch {
       return null;
     }
   }, [proposal]);
+
+  useEffect(() => {
+    if (step !== "connect" || !proposal) return;
+    let cancelled = false;
+    void refreshConnections().then((next) => {
+      if (!cancelled && next === null) setError(t("connectors.empty.errorDesc"));
+    });
+    return () => { cancelled = true; };
+  }, [step, proposal, refreshConnections]);
 
   useEffect(() => {
     if (!justConnected) return;
@@ -182,34 +181,49 @@ export function CompanyWizard({ onClose, onStarted, onViewOverview }: {
     return () => clearTimeout(timer);
   }, [justConnected]);
 
-  // After a sign-in page opens, keep re-checking the inventory so the row flips
-  // to Connected on its own; returning to this tab checks at once. A timeout or
+  const pollRef = useRef(new Map<string, { tries: number; failures: number }>());
+  const awaitingRef = useRef(awaiting);
+  awaitingRef.current = awaiting;
+  const hasAwaiting = awaiting.size > 0;
+  // After sign-in pages open, keep re-checking the inventory so each row flips
+  // to Connected on its own; returning to this tab checks at once. Every tool
+  // still signing in is watched in the same read, each with its own timeout,
+  // so starting a second tool never stops the first one's watch. A timeout or
   // repeated failed reads end in needs-attention with retry/skip, not a wait.
   useEffect(() => {
-    if (!awaiting || step !== "connect") return;
-    if (connectedRef.current[awaiting]) {
-      setAwaiting(null);
-      return;
-    }
-    let tries = 0;
-    let failures = 0;
+    if (!hasAwaiting || step !== "connect") return;
+    let checking = false;
     const check = () => {
-      tries += 1;
+      if (checking) return;
+      checking = true;
+      const watched = [...awaitingRef.current];
       void refreshConnections().then((next) => {
-        if (next === null) failures += 1;
-        else failures = 0;
-        const verdict = connectPollVerdict({ connected: next?.[awaiting] === true, tries, failures });
-        if (verdict === "connected") {
-          setAwaiting(null);
-        } else if (verdict !== "waiting") {
-          const label = proposal?.tools.find((entry) => entry.slug === awaiting)?.label ?? awaiting;
-          setFailedTools((current) => ({
-            ...current,
-            [awaiting]: t(verdict === "unreachable" ? "company.connectUnreachable" : "company.connectTimedOut", { app: label }),
-          }));
-          setAwaiting(null);
+        const settled: string[] = [];
+        for (const slug of watched) {
+          const poll = pollRef.current.get(slug) ?? { tries: 0, failures: 0 };
+          poll.tries += 1;
+          poll.failures = next === null ? poll.failures + 1 : 0;
+          pollRef.current.set(slug, poll);
+          const verdict = connectPollVerdict({ connected: next?.[slug] === true, tries: poll.tries, failures: poll.failures });
+          if (verdict === "waiting") continue;
+          settled.push(slug);
+          pollRef.current.delete(slug);
+          if (verdict !== "connected") {
+            const label = proposal?.tools.find((entry) => entry.slug === slug)?.label ?? slug;
+            setFailedTools((current) => ({
+              ...current,
+              [slug]: t(verdict === "unreachable" ? "company.connectUnreachable" : "company.connectTimedOut", { app: label }),
+            }));
+          }
         }
-      });
+        if (settled.length > 0) {
+          setAwaiting((current) => {
+            const remaining = new Set(current);
+            for (const slug of settled) remaining.delete(slug);
+            return remaining;
+          });
+        }
+      }).finally(() => { checking = false; });
     };
     const timer = setInterval(check, CONNECT_POLL_MS);
     const onReturn = () => {
@@ -222,7 +236,7 @@ export function CompanyWizard({ onClose, onStarted, onViewOverview }: {
       window.removeEventListener("focus", onReturn);
       document.removeEventListener("visibilitychange", onReturn);
     };
-  }, [awaiting, proposal, refreshConnections, step]);
+  }, [hasAwaiting, proposal, refreshConnections, step]);
 
   /** Create the role bots and the room, then activate the company with the
    * connections already made as grants for the roles that use each tool. */
@@ -293,10 +307,11 @@ export function CompanyWizard({ onClose, onStarted, onViewOverview }: {
                 const standing = failure && !isConnected
                   ? { state: "needs-attention" as const, reason: failure }
                   : connectorStanding({
-                    busy: connecting === entry.slug || awaiting === entry.slug,
+                    busy: connecting.has(entry.slug) || awaiting.has(entry.slug),
                     status: { connected: isConnected },
                   });
                 const roles = pack ? toolRoles(pack, entry.slug) : [];
+                const toolStanding = companyToolStanding(entry.slug);
                 return (
                   <li key={entry.slug} className="flex flex-col gap-1.5 rounded-lg border border-hairline bg-card px-3 py-2">
                     <div className="flex items-center gap-2">
@@ -306,6 +321,11 @@ export function CompanyWizard({ onClose, onStarted, onViewOverview }: {
                           {t(entry.required ? "company.toolRequired" : "company.toolOptional")}
                           {roles.length > 0 && <> · {t("company.grantRoles", { roles: roles.join(", ") })}</>}
                         </span>
+                        {toolStanding && !isConnected && (
+                          <span data-tool-standing={toolStanding} className="block text-[12px] font-medium leading-4 text-warning">
+                            {t(toolStanding === "broken" ? "company.toolBroken" : "company.toolExperimental")}
+                          </span>
+                        )}
                       </span>
                       <span data-connector-state={standing.state} title={standing.reason}
                         className={`flex shrink-0 items-center gap-1 text-[12px] font-medium leading-4 ${standing.state === "connected" ? "text-success" : standing.state === "needs-attention" ? "text-warning" : "text-ink-secondary"}`}>
@@ -313,11 +333,11 @@ export function CompanyWizard({ onClose, onStarted, onViewOverview }: {
                         {isSkipped ? t("company.toolSkipped") : connectorStandingLabel(standing.state)}
                       </span>
                       {!isConnected && (
-                        <button type="button" className="ui-button ui-button-sm shrink-0 touch:min-h-10" disabled={connecting === entry.slug}
+                        <button type="button" className="ui-button ui-button-sm shrink-0 touch:min-h-10" disabled={connecting.has(entry.slug)}
                           onClick={() => void connect(entry.slug)}>
-                          {connecting === entry.slug
+                          {connecting.has(entry.slug)
                             ? t("company.connecting")
-                            : awaiting === entry.slug
+                            : awaiting.has(entry.slug)
                               ? t("connectors.card.openAgain")
                               : failure
                                 ? t("connectors.action.retry")
@@ -477,9 +497,19 @@ export function CompanyWizard({ onClose, onStarted, onViewOverview }: {
                     {t("company.optionalTools")} · {splitCompanyTools(proposal.tools).optional.length}
                   </summary>
                   <ul className="mt-2 flex flex-col gap-1">
-                    {splitCompanyTools(proposal.tools).optional.map((entry) => (
-                      <li key={entry.slug} className="text-[13px] leading-[18px] text-ink-secondary">{entry.label}</li>
-                    ))}
+                    {splitCompanyTools(proposal.tools).optional.map((entry) => {
+                      const toolStanding = companyToolStanding(entry.slug);
+                      return (
+                        <li key={entry.slug} className="text-[13px] leading-[18px] text-ink-secondary">
+                          {entry.label}
+                          {toolStanding && (
+                            <span data-tool-standing={toolStanding} className="text-warning">
+                              {" · "}{t(toolStanding === "broken" ? "company.toolBroken" : "company.toolExperimental")}
+                            </span>
+                          )}
+                        </li>
+                      );
+                    })}
                   </ul>
                 </details>
               )}

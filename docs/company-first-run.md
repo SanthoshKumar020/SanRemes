@@ -26,16 +26,17 @@ then meet the team."
   - **Software company** — ships an app, from code to release. Roles: Coordinator, Developer, QA,
     DevOps, Designer. Required tool: GitHub.
   - **Data company** — turns raw data into answers people trust. Roles: Coordinator, Data
-    Engineer, Analyst, QA. Required tool: BigQuery.
+    Engineer, Analyst, QA. Required tool: Google Sheets.
   - **Marketing company** — gets the word out and measures what lands. Roles: Coordinator,
-    Strategist, Copywriter, Designer, Analyst. Required tool: Google Analytics.
+    Strategist, Copywriter, Designer, Analyst. Required tool: Notion.
   - **Student** — gets the study done and the application sent. Roles: Resume Reviewer, Study
     Planner, Research Assistant, Application Writer. Required tool: Google Docs.
   - **Small business** — keeps the shop running, from invoices to replies. Roles: Invoicing,
     Social Media, Bookkeeping Assistant, Customer Support Writer. Required tool: Stripe.
 
-  How well each pack's tools connect today — including the required ones that are gated or
-  experimental — is listed per tool in [connector-matrix.md](connector-matrix.md).
+  How well each pack's tools connect today is listed per tool in
+  [connector-matrix.md](connector-matrix.md). No pack requires an experimental or broken
+  tool; those are optional and labelled as such in the wizard.
 
 Choose **See the proposal**.
 
@@ -84,9 +85,11 @@ wizard's "connect another way" hint points there, and a tool connected that way 
 not connected in the wizard, because the wizard reads the Composio inventory. Composio itself
 is an optional extra you enable with your own project key ([composio.md](composio.md)), and
 the self-hosted Connector Hub is an advanced option ([connector-hub.md](connector-hub.md)).
-Some tools are limited, experimental or broken — BigQuery, Google Analytics and Stripe are
-required by their packs but gated or experimental today, so continuing with limited tools is
-the expected route there. Per tool: [connector-matrix.md](connector-matrix.md); the short
+Some tools are limited, experimental or broken. Experimental tools (for example BigQuery,
+Google Analytics and Vercel) and broken ones (Figma) are never required: they sit in the
+optional list, labelled, and skipping them is the expected route. Stripe is required by the
+small-business pack but needs your own Composio key, so continuing with limited tools is
+expected there too. Per tool: [connector-matrix.md](connector-matrix.md); the short
 version: [known-limitations.md](known-limitations.md).
 
 ## 6. Company overview

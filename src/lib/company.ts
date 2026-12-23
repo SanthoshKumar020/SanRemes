@@ -27,7 +27,6 @@ export const COMPANY_PACKS: readonly CompanyPack[] = [
       tool("github", "GitHub", true),
       tool("vercel", "Vercel", false),
       tool("sentry", "Sentry", false),
-      tool("figma", "Figma", false),
       tool("slack", "Slack", false),
     ],
     firstMilestone: "First working version in the room, reviewed by QA.",
@@ -43,11 +42,11 @@ export const COMPANY_PACKS: readonly CompanyPack[] = [
       { role: "QA", focus: "Tests each pipeline and flags bad data." },
     ],
     tools: [
-      tool("bigquery", "BigQuery", true),
+      tool("googlesheets", "Google Sheets", true),
+      tool("bigquery", "BigQuery", false),
       tool("postgres", "Postgres", false),
       tool("dbt", "dbt", false),
       tool("metabase", "Metabase", false),
-      tool("googlesheets", "Google Sheets", false),
     ],
     firstMilestone: "First pipeline run with a checked dashboard.",
   },
@@ -63,10 +62,10 @@ export const COMPANY_PACKS: readonly CompanyPack[] = [
       { role: "Analyst", focus: "Measures what worked and reports back." },
     ],
     tools: [
-      tool("googleanalytics", "Google Analytics", true),
+      tool("notion", "Notion", true),
+      tool("googleanalytics", "Google Analytics", false),
       tool("searchconsole", "Search Console", false),
       tool("linkedin", "LinkedIn", false),
-      tool("notion", "Notion", false),
       tool("canva", "Canva", false),
       tool("figma", "Figma", false),
     ],
@@ -111,6 +110,30 @@ export const COMPANY_PACKS: readonly CompanyPack[] = [
 ];
 
 export const companyPack = (id: CompanyPackId): CompanyPack => COMPANY_PACKS.find((pack) => pack.id === id)!;
+
+export type CompanyToolStanding = "experimental" | "broken";
+
+/** Tools whose connection path is not verified end to end, per
+ * docs/connector-matrix.md: experimental slugs are passed to the connect
+ * flow unverified, and a broken tool does not connect from SanRemes today.
+ * Neither kind is ever a pack's required tool; rows label them so skipping
+ * reads as the expected route, including on proposals saved earlier. */
+const TOOL_STANDING: Readonly<Record<string, CompanyToolStanding>> = {
+  vercel: "experimental",
+  bigquery: "experimental",
+  postgres: "experimental",
+  dbt: "experimental",
+  metabase: "experimental",
+  googleanalytics: "experimental",
+  searchconsole: "experimental",
+  linkedin: "experimental",
+  canva: "experimental",
+  figma: "broken",
+};
+
+export function companyToolStanding(slug: string): CompanyToolStanding | null {
+  return TOOL_STANDING[slug] ?? null;
+}
 
 const PACK_KEYWORDS: Readonly<Record<CompanyPackId, readonly string[]>> = {
   software: ["app", "software", "website", "web", "code", "saas", "api", "product", "platform", "build", "program", "tool"],

@@ -8,6 +8,7 @@ import {
   companyNextAction,
   companyPack,
   companySlug,
+  companyToolStanding,
   coordinatorEntry,
   defaultWorkspaceDisplay,
   grantForApp,
@@ -30,14 +31,16 @@ describe("company packs", () => {
     expect(companyPack("software").tools.map((entry) => entry.slug)).toContain("github");
   });
 
-  it("gives the data pack four roles and BigQuery first", () => {
+  it("gives the data pack four roles and Google Sheets first, BigQuery optional", () => {
     expect(companyPack("data").roles.map((role) => role.role)).toEqual(["Coordinator", "Data Engineer", "Analyst", "QA"]);
-    expect(companyPack("data").tools[0]).toEqual({ slug: "bigquery", label: "BigQuery", required: true });
+    expect(companyPack("data").tools[0]).toEqual({ slug: "googlesheets", label: "Google Sheets", required: true });
+    expect(companyPack("data").tools.find((entry) => entry.slug === "bigquery")?.required).toBe(false);
   });
 
-  it("gives the marketing pack five roles and Analytics first", () => {
+  it("gives the marketing pack five roles and Notion first, Analytics optional", () => {
     expect(companyPack("marketing").roles.map((role) => role.role)).toEqual(["Coordinator", "Strategist", "Copywriter", "Designer", "Analyst"]);
-    expect(companyPack("marketing").tools[0]).toEqual({ slug: "googleanalytics", label: "Google Analytics", required: true });
+    expect(companyPack("marketing").tools[0]).toEqual({ slug: "notion", label: "Notion", required: true });
+    expect(companyPack("marketing").tools.find((entry) => entry.slug === "googleanalytics")?.required).toBe(false);
   });
 
   it("gives the student pack four roles and Google Docs first", () => {
@@ -62,6 +65,25 @@ describe("company packs", () => {
 
   it("marks exactly one required tool per pack", () => {
     for (const pack of COMPANY_PACKS) expect(pack.tools.filter((entry) => entry.required)).toHaveLength(1);
+  });
+
+  it("never requires an experimental or broken tool on first run", () => {
+    for (const pack of COMPANY_PACKS) {
+      for (const entry of pack.tools) {
+        if (companyToolStanding(entry.slug)) expect(entry.required, `${pack.id}/${entry.slug}`).toBe(false);
+      }
+    }
+    expect(companyToolStanding("vercel")).toBe("experimental");
+    expect(companyToolStanding("bigquery")).toBe("experimental");
+    expect(companyToolStanding("googleanalytics")).toBe("experimental");
+    expect(companyToolStanding("figma")).toBe("broken");
+    expect(companyToolStanding("github")).toBeNull();
+    expect(companyToolStanding("notion")).toBeNull();
+  });
+
+  it("keeps Figma out of the software pack entirely, optional in marketing", () => {
+    expect(companyPack("software").tools.map((entry) => entry.slug)).not.toContain("figma");
+    expect(companyPack("marketing").tools.find((entry) => entry.slug === "figma")?.required).toBe(false);
   });
 });
 
@@ -242,7 +264,7 @@ describe("overview helpers", () => {
 
   it("never asks a marketing company for a workspace folder", () => {
     const marketing = { ...base, packId: "marketing" as const, workspaceRoot: undefined, proposal: buildProposal("launch it", "marketing"),
-      connections: [{ app: "googleanalytics", appLabel: "Google Analytics", allowedRoles: ["Analyst"], grantedAt: 1 }] };
+      connections: [{ app: "notion", appLabel: "Notion", allowedRoles: ["Analyst"], grantedAt: 1 }] };
     expect(companyNextAction(marketing)).toEqual({ kind: "meet-team" });
   });
 });

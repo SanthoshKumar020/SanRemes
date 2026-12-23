@@ -134,6 +134,39 @@ export function newlyConnectedSlugs(
   return Object.keys(next).filter((slug) => previous[slug] === false && next[slug] === true);
 }
 
+export interface InventoryReadState {
+  /** Sequence of the newest read applied so far; reads are numbered when
+   * they start, so a slow older read finishing late is recognizable. */
+  seq: number;
+  connected: Record<string, boolean>;
+}
+
+/** Fold one inventory read into the state a connect flow shows. A read that
+ * started before the newest applied read is stale: it changes nothing and
+ * announces nothing, so overlapping polls, focus checks and manual refreshes
+ * cannot flip a connected row back or announce the same connection twice.
+ * Every slug that flipped in the applied read is returned, so several tools
+ * connecting between two reads are all announced, not just the first. */
+export function mergeInventoryRead(
+  state: InventoryReadState,
+  seq: number,
+  next: Readonly<Record<string, boolean>>,
+): { state: InventoryReadState; flipped: string[]; applied: boolean } {
+  if (seq <= state.seq) return { state, flipped: [], applied: false };
+  return {
+    state: { seq, connected: { ...next } },
+    flipped: newlyConnectedSlugs(state.connected, next),
+    applied: true,
+  };
+}
+
+/** The "connected just now" line for one tool, or for several that flipped
+ * in the same inventory read. */
+export function justConnectedMessage(labels: readonly string[]): string {
+  if (labels.length === 1) return t("company.connectedJustNow", { app: labels[0]! });
+  return t("company.connectedJustNowMany", { apps: labels.join(", ") });
+}
+
 export function connectedInventoryCopy(phase: ConnectorInventoryPhase) {
   if (phase === "loading") return {
     title: t("connectors.empty.loadingTitle"),
