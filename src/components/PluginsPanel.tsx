@@ -678,12 +678,12 @@ export function PluginsPanel({ inline = false }: { inline?: boolean } = {}) {
           ) : (
             <SavedKeysReset notice />
           )}
-          {((setupNotice && filter !== "mcp") || (configured && !remoteClient && source === "curated" && mode === "self-hosted" && filter !== "mcp")) && (
+          {(setupNotice || (configured && !remoteClient && source === "curated" && mode === "self-hosted")) && (
             <details className="mb-3 rounded-xl bg-control/50 px-4 py-2.5 text-[13px] text-ink-secondary">
               <summary className="cursor-pointer font-medium text-ink-secondary focus-visible:outline focus-visible:outline-2 focus-visible:outline-focus">
                 {t("connectors.advancedOwnKey")}
               </summary>
-              {setupNotice && filter !== "mcp" && (
+              {setupNotice && (
                 <div className={cn("mt-2", setupNotice.tone === "warning" && "text-warning")}>
                   {connectedHosted.length > 0
                     ? t("hostedMcp.otherAppsSetup", { services: new Intl.ListFormat(activeLocale(), { style: "long", type: "conjunction" }).format(connectedHosted.map((app) => app.label)) })
@@ -700,7 +700,7 @@ export function PluginsPanel({ inline = false }: { inline?: boolean } = {}) {
                   </button>
                 </div>
               )}
-              {configured && !remoteClient && source === "curated" && mode === "self-hosted" && filter !== "mcp" && (
+              {configured && !remoteClient && source === "curated" && mode === "self-hosted" && (
                 <div className="mt-2 text-[12px]">
                   {t("connectors.featuredBefore")}{" "}
                   <button

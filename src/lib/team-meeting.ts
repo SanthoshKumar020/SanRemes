@@ -5,7 +5,7 @@ import { t } from "./i18n";
 export type MeetingMember = Pick<
   Bot,
   "id" | "name" | "title" | "description" | "chiefOfStaff" | "hidden" | "activity" | "busy"
-> & { tasks?: Array<{ threadId: string; activity?: Bot["activity"] }> };
+> & { tasks?: Array<{ threadId: string; title?: string; busy?: boolean; activity?: Bot["activity"] }> };
 export type MeetingGroup = Pick<Group, "defaultResponder" | "busyBotId" | "working" | "holds" | "threadId">;
 
 export type MemberLiveStatus = "working" | "waiting" | "held" | "idle" | "unavailable";
@@ -24,7 +24,7 @@ export function memberLiveStatus(member: MeetingMember, group: MeetingGroup): Me
  * then any task it is busy on. Generic thread titles say nothing, so they
  * read as no task rather than inventing one. */
 export function currentTaskText(
-  member: MeetingMember & { tasks?: Array<{ threadId: string; title?: string; busy?: boolean; activity?: Bot["activity"] }> },
+  member: MeetingMember,
   group: MeetingGroup,
 ): string | undefined {
   const tasks = member.tasks ?? [];
