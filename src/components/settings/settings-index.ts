@@ -82,7 +82,7 @@ export const SETTINGS_PAGES: readonly SettingsPage[] = [
   { id: "computers", owner: "place", labelKey: "settings.section.computers", icon: Monitor, when: notClient,
     synonyms: ["computers", "computer", "devices", "device", "my devices", "all devices", "device map", "map", "laptops", "servers", "mac mini", "vps", "cloud", "add a device", "add device", "this server", "bot desktops", "desktop", "desktops", "browser", "built-in browser", "proxy", "socks5", "private desktop", "sandbox", "docker", "podman", "container", "own server", "cloud desktops", "fleet", "installations", "workspaces", "your computers"] },
   { id: "connected-apps", owner: "place", labelKey: "settings.section.connectedApps", icon: Blocks, when: notClient,
-    synonyms: ["apps", "connected apps", "gmail", "slack", "calendar", "notion", "connect app", "integrations", "marketplace", "mcp", "mcp servers"] },
+    synonyms: ["apps", "connected apps", "gmail", "slack", "calendar", "notion", "telegram", "connect app", "integrations", "marketplace", "mcp", "mcp servers"] },
   { id: "voice-sound", owner: "app", labelKey: "settings.section.voiceSound", icon: Mic, when: () => true,
     synonyms: ["voice", "sound", "sounds", "tts", "speak", "dictation", "microphone", "mic", "talk", "calls", "call", "live call", "notification sounds"] },
   { id: "privacy-data", owner: "place", labelKey: "settings.section.privacyData", icon: LockKeyhole, when: notClient,

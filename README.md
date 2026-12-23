@@ -122,6 +122,11 @@ the per-tool list for every company-pack tool is the
 [connector matrix](docs/connector-matrix.md); see also
 [Known limitations](docs/known-limitations.md).
 
+**Telegram (experimental):** Settings → Connected apps → Telegram → Enable, scan the QR code,
+tap Start — then check status, companies and what needs you from Telegram, with pings when
+SanRemes needs you. No bot to create and no token to paste; a hosted relay holds the bot token.
+Not live-tested yet — see [docs/telegram-bridge.md](docs/telegram-bridge.md).
+
 <img src="docs/screenshots/connected-apps-own-key.png" alt="Connected apps panel: connecting apps through Composio needs your own Composio project key first" width="100%">
 
 </td>
