@@ -2,7 +2,7 @@ import { useState } from "react";
 import { Plus, Search } from "lucide-react";
 import { t } from "@/lib/i18n";
 import {
-  APP_NAME, APP_REPOSITORY, DOCS_URL, FEEDBACK_URL, HELP_CENTER_URL, LICENSE_URL, RELEASES_URL,
+  APP_NAME, APP_REPOSITORY, DOCS_URL, FEEDBACK_URL, FIRST_RUN_FEEDBACK_URL, HELP_CENTER_URL, LICENSE_URL, RELEASES_URL,
   appVersion, desktopAppVersion, openExternalLink, platformLabel, teamPeoplePage,
 } from "@/lib/app-links";
 import { aboutVersionLines } from "@/lib/about-version";
@@ -360,7 +360,8 @@ export function AboutSection() {
       <SettingsRows>
         <SettingsLinkRow title={t("sidebar.menu.help")} external onClick={() => void openExternalLink(HELP_CENTER_URL)} />
         <SettingsLinkRow title={t("sidebar.menu.shortcuts")} onClick={() => go("shortcuts")} />
-        {ctx.power && <SettingsLinkRow title={t("sidebar.menu.feedback")} external onClick={() => void openExternalLink(FEEDBACK_URL)} />}
+        <SettingsLinkRow title={t("sidebar.menu.feedback")} external onClick={() => void openExternalLink(FIRST_RUN_FEEDBACK_URL)} />
+        {ctx.power && <SettingsLinkRow title={`${t("sidebar.menu.feedback")} · Discord`} external onClick={() => void openExternalLink(FEEDBACK_URL)} />}
         {ctx.power && !ctx.client && <ReplayTourRow />}
       </SettingsRows>
     </SettingsGroup>
