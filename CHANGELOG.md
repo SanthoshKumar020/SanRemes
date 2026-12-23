@@ -5,6 +5,27 @@ All notable changes to SanRemes are recorded here. Versions follow the desktop a
 version, written from the commit history — not a promise that every feature works on every
 platform; see [docs/known-limitations.md](docs/known-limitations.md) for current limits.
 
+## 1.2.0 — 2026-12-23
+
+Telegram bridge (experimental): control SanRemes from Telegram by scanning a QR.
+
+### Added
+
+- **Scan-only Telegram linking:** Settings → Connected apps → Telegram → Enable
+  shows a QR; scan it, tap Start in the bot, and the chat is linked. No bot
+  token in the app — a hosted relay holds the bot (see
+  `relay/telegram-relay/` and `docs/telegram-bridge.md`). Commands:
+  help, status, companies, needs, ask, pause, resume, unlink. Needs-you and
+  milestone notifications can be toggled.
+- **Advanced own-bot mode:** paste your own BotFather token instead; it is
+  sealed in the Vault, write-only, and never returned by any API.
+- **Relay service** (`relay/telegram-relay/`): deployable Node service, token
+  from server environment only, hashed device secrets and pair codes,
+  3-minute one-time pairing, allowlist forwarding, rate limits.
+
+Not live-tested against a real bot/relay yet; the relay must be deployed and
+its URL configured before scan-only linking works end to end.
+
 ## 1.1.4 — 2026-12-23
 
 Still-needs-attention round: feedback path and soft-launch readiness.
