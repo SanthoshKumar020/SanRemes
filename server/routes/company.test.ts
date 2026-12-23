@@ -139,6 +139,30 @@ describe("company routes", () => {
     expect(wrongType.sent[0]?.status).toBe(400);
   });
 
+  it("grants a required tool connected late, idempotently, and refuses non-proposal tools", async () => {
+    const fx = fixture();
+    const created = await fx.call("/api/companies", "POST", { goal: "ship a booking app", packId: "software", proposal });
+    const id = created.sent[0]?.body.company.id as string;
+    await fx.call(`/api/companies/${id}/accept`, "POST", {});
+    const early = await fx.call(`/api/companies/${id}/connections`, "POST", { app: "github", appLabel: "GitHub", allowedRoles: ["Developer"] });
+    expect(early.sent[0]?.status).toBe(400);
+    await fx.call(`/api/companies/${id}/activate`, "POST", { groupId: "g1", bots: [{ role: "Developer", botId: "b1" }] });
+    const granted = await fx.call(`/api/companies/${id}/connections`, "POST", { app: "github", appLabel: "GitHub", allowedRoles: ["Developer", "Nobody"] });
+    expect(granted.sent[0]?.status).toBe(200);
+    expect(granted.sent[0]?.body.company.connections).toHaveLength(1);
+    expect(granted.sent[0]?.body.company.connections[0]?.allowedRoles).toEqual(["Developer"]);
+    const again = await fx.call(`/api/companies/${id}/connections`, "POST", { app: "github", appLabel: "GitHub", allowedRoles: ["Coordinator"] });
+    expect(again.sent[0]?.body.company.connections).toHaveLength(1);
+    expect(again.sent[0]?.body.company.connections[0]?.allowedRoles).toEqual(["Coordinator", "Developer"]);
+    expect(fx.audits.some((event) => event.action === "grant" && event.app === "github")).toBe(true);
+    const foreign = await fx.call(`/api/companies/${id}/connections`, "POST", { app: "stripe", appLabel: "Stripe", allowedRoles: ["Developer"] });
+    expect(foreign.sent[0]?.status).toBe(400);
+    const revoked = await fx.call(`/api/companies/${id}/connections/github/revoke`, "POST", {});
+    expect(revoked.sent[0]?.status).toBe(200);
+    const reconnected = await fx.call(`/api/companies/${id}/connections`, "POST", { app: "github", appLabel: "GitHub", allowedRoles: ["Developer"] });
+    expect(reconnected.sent[0]?.body.company.connections.filter((grant: { revokedAt?: number }) => grant.revokedAt === undefined)).toHaveLength(1);
+  });
+
   it("passes unknown paths through", async () => {
     const fx = fixture();
     const { out } = await fx.call("/api/companies-nope", "GET");

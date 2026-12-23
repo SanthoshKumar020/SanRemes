@@ -1,6 +1,7 @@
 import { api } from "@/state/store";
 import type {
   CompanyActivateBody,
+  CompanyConnectionGrantBody,
   CompanyCreateBody,
   CompanyRecord,
   CompanyToolRequest,
@@ -116,6 +117,12 @@ export async function raiseToolRequest(
 
 export async function resolveToolRequest(id: string, requestId: string, input: CompanyToolRequestResolveBody): Promise<CompanyRecord> {
   const body = await api<{ company: CompanyRecord }>(`/api/companies/${id}/tool-requests/${requestId}/resolve`, { method: "POST", body: JSON.stringify(input) });
+  return body.company;
+}
+
+/** Grant a tool the person just connected to the company, after setup. */
+export async function grantCompanyConnection(id: string, input: CompanyConnectionGrantBody): Promise<CompanyRecord> {
+  const body = await api<{ company: CompanyRecord }>(`/api/companies/${id}/connections`, { method: "POST", body: JSON.stringify(input) });
   return body.company;
 }
 

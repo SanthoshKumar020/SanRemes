@@ -107,6 +107,15 @@ export interface CompanyActivateBody {
   connections?: Array<{ app: string; appLabel: string; connectionId?: string; allowedRoles: string[] }>;
 }
 
+/** Grant one proposal tool to the company after setup, e.g. a required tool
+ * connected late from the overview. Roles are intersected with the roster. */
+export interface CompanyConnectionGrantBody {
+  app: string;
+  appLabel: string;
+  connectionId?: string;
+  allowedRoles: string[];
+}
+
 export interface CompanyToolRequestBody {
   botId: string;
   app: string;

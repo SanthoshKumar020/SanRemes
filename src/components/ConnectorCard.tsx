@@ -27,6 +27,7 @@ export function ConnectorCard({ botId, color, threadId, message }: { botId: stri
   const [refusal, setRefusal] = useState<string | null>(null);
   const [authorization, setAuthorization] = useState<(PendingAuthorization & { target: string }) | null>(null);
   const [label, setLabel] = useState("");
+  const [watchExpired, setWatchExpired] = useState(false);
   const polling = useRef(false);
   const opening = useRef<ReturnType<typeof reserveConnectionPage> | null>(null);
 
@@ -43,6 +44,7 @@ export function ConnectorCard({ botId, color, threadId, message }: { botId: stri
     setRefusal(null);
     setAuthorization(null);
     setLabel("");
+    setWatchExpired(false);
     return () => {
       opening.current?.cancel();
       opening.current = null;
@@ -66,8 +68,10 @@ export function ConnectorCard({ botId, color, threadId, message }: { botId: stri
         .catch(() => {});
     };
     const timer = setInterval(() => {
-      if (Date.now() - startedAt >= STATUS_WATCH_MS) clearInterval(timer);
-      else check();
+      if (Date.now() - startedAt >= STATUS_WATCH_MS) {
+        clearInterval(timer);
+        setWatchExpired(true);
+      } else check();
     }, STATUS_CHECK_MS);
     const onReturn = () => {
       if (document.visibilityState === "visible") check();
@@ -92,6 +96,7 @@ export function ConnectorCard({ botId, color, threadId, message }: { botId: stri
     setBusy(true);
     setLocalError(null);
     setRefusal(null);
+    setWatchExpired(false);
     try {
       const reusableUrl = alias ? null : reusableConnectionUrl(pendingAuthorization);
       const createdAt = reusableUrl ? pendingAuthorization!.createdAt : Date.now();
@@ -188,8 +193,10 @@ export function ConnectorCard({ botId, color, threadId, message }: { botId: stri
       footer={
         <>
           <span className="me-auto flex min-w-0 items-center gap-1.5 text-[12px] text-ink-tertiary">
-            {authorizing && <Loader2 size={12} className="shrink-0 animate-spin" />}
-            {authorizing ? t("connectors.card.waiting") : t("connectors.card.requested")}
+            {authorizing && !watchExpired && <Loader2 size={12} className="shrink-0 animate-spin" />}
+            {authorizing && watchExpired
+              ? t("connectors.card.timedOut")
+              : authorizing ? t("connectors.card.waiting") : t("connectors.card.requested")}
           </span>
           <button
             type="button"
@@ -198,11 +205,13 @@ export function ConnectorCard({ botId, color, threadId, message }: { botId: stri
             {...askPrimary(color)}
           >
             {busy ? <Loader2 size={14} className="animate-spin" /> : authorizing ? <RefreshCw size={14} /> : <PlugZap size={14} />}
-            {authorizing
-              ? t("connectors.card.openAgain")
-              : connector.status === "failed"
-                ? t("connectors.card.tryAgain")
-                : t(isMcp ? "connectors.card.signIn" : "connectors.card.connectSecurely")}
+            {authorizing && watchExpired
+              ? t("connectors.card.tryAgain")
+              : authorizing
+                ? t("connectors.card.openAgain")
+                : connector.status === "failed"
+                  ? t("connectors.card.tryAgain")
+                  : t(isMcp ? "connectors.card.signIn" : "connectors.card.connectSecurely")}
           </button>
         </>
       }

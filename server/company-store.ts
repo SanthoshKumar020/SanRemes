@@ -7,6 +7,7 @@ import { join } from "node:path";
 import type {
   CompanyActivateBody,
   CompanyAuditEntry,
+  CompanyConnectionGrantBody,
   CompanyCreateBody,
   CompanyPackId,
   CompanyRecord,
@@ -243,6 +244,40 @@ export class CompanyStore {
         app: request.app,
         detail: toolRequestText(request.appLabel, request.purpose),
       });
+    }
+    record.updatedAt = at;
+    this.write(file);
+    return structuredClone(record);
+  }
+
+  /** Grant a proposal tool after setup: a required tool connected late, or
+   * one reconnected after a revoke. Idempotent — a live grant keeps its
+   * place and gains any roles it was missing. */
+  grantConnection(id: string, body: CompanyConnectionGrantBody): CompanyRecord | { error: string } {
+    const file = this.read();
+    const record = file.companies.find((company) => company.id === id);
+    if (!record) return { error: "no such company" };
+    if (record.status !== "active") return { error: "company is not active" };
+    const tool = record.proposal.tools.find((entry) => entry.slug === body?.app);
+    if (!tool) return { error: `${body?.app} is not one of this company's tools` };
+    const roster = record.proposal.roles.map((role) => role.role);
+    const roles = Array.isArray(body.allowedRoles)
+      ? roster.filter((role) => body.allowedRoles.includes(role))
+      : [];
+    const allowedRoles = roles.length ? roles : roster;
+    const at = this.now();
+    const existing = record.connections.find((grant) => grant.app === tool.slug && grant.revokedAt === undefined);
+    if (existing) {
+      existing.allowedRoles = roster.filter((role) => existing.allowedRoles.includes(role) || allowedRoles.includes(role));
+    } else {
+      record.connections.push({
+        app: tool.slug,
+        appLabel: tool.label,
+        ...(body.connectionId ? { connectionId: body.connectionId } : {}),
+        allowedRoles,
+        grantedAt: at,
+      });
+      record.audit.push({ at, action: "grant", actor: "person", app: tool.slug, detail: `Connected ${tool.label} for ${allowedRoles.join(", ") || "the team"}.` });
     }
     record.updatedAt = at;
     this.write(file);

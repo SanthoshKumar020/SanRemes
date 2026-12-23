@@ -30,6 +30,7 @@ const COMPANY_ACTIVATE = /^\/api\/companies\/([\w-]{1,128})\/activate$/;
 const TOOL_REQUESTS = /^\/api\/companies\/([\w-]{1,128})\/tool-requests$/;
 const TOOL_REQUEST_RESOLVE = /^\/api\/companies\/([\w-]{1,128})\/tool-requests\/([\w-]{1,128})\/resolve$/;
 const CONNECTION_REVOKE = /^\/api\/companies\/([\w-]{1,128})\/connections\/([\w-]+)\/revoke$/;
+const CONNECTIONS = /^\/api\/companies\/([\w-]{1,128})\/connections$/;
 const CONNECTION_USE = /^\/api\/companies\/([\w-]{1,128})\/connection-use$/;
 const COMPANY_AUDIT = /^\/api\/companies\/([\w-]{1,128})\/audit$/;
 
@@ -115,6 +116,18 @@ export function createCompanyRoutes(deps: CompanyRouteDeps): RouteHandler {
       if ("error" in revoked) return json(res, 400, { error: revoked.error });
       deps.audit?.({ action: "revoke", app: m[2], detail: `Revoked ${m[2]}.`, companyId: revoked.id, companyName: revoked.name }, auth, req);
       return json(res, 200, { company: revoked });
+    }
+    m = path.match(CONNECTIONS);
+    if (m && method === "POST") {
+      const body = await readBody(req);
+      if (!isObject(body) || typeof body.app !== "string" || !body.app.trim()) {
+        return json(res, 400, { error: "app must be a non-empty string" });
+      }
+      const granted = store.grantConnection(m[1]!, body as never);
+      if ("error" in granted) return json(res, 400, { error: granted.error });
+      const grant = granted.connections.find((entry) => entry.app === body.app && entry.revokedAt === undefined);
+      deps.audit?.({ action: "grant", app: body.app, detail: `Connected ${grant?.appLabel ?? body.app} for ${grant?.allowedRoles.join(", ") || "the team"}.`, companyId: granted.id, companyName: granted.name }, auth, req);
+      return json(res, 200, { company: granted });
     }
     m = path.match(CONNECTION_USE);
     if (m && method === "POST") {

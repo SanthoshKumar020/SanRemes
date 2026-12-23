@@ -1,6 +1,6 @@
-import { useState, type FormEvent, type MouseEvent as ReactMouseEvent } from "react";
-import { Code, FolderOpen, Hand, Users } from "lucide-react";
-import type { CompanyRecord } from "../../../shared/company";
+import { useEffect, useRef, useState, type FormEvent, type MouseEvent as ReactMouseEvent } from "react";
+import { Check, Code, FolderOpen, Hand, PlugZap, Users } from "lucide-react";
+import type { CompanyRecord, CompanyTool } from "../../../shared/company";
 import {
   activeGrants,
   companyNextAction,
@@ -8,12 +8,16 @@ import {
   coordinatorEntry,
   defaultWorkspaceDisplay,
   grantForApp,
+  missingRequiredTools,
   openToolRequests,
   toolRequestText,
+  toolRoles,
   workspaceFolderNeeded,
 } from "@/lib/company";
 import { openTeamMeeting } from "@/lib/company-meeting";
-import { revokeCompanyConnection, updateCompany } from "@/lib/company-client";
+import { connectAppUrl, grantCompanyConnection, revokeCompanyConnection, updateCompany } from "@/lib/company-client";
+import { preloadConnectedApps } from "@/lib/connected-apps";
+import { CONNECT_POLL_MS, connectPollVerdict, connectorStanding, connectorStandingLabel, newlyConnectedSlugs } from "@/lib/connector-status";
 import { memberLiveStatus } from "@/lib/team-meeting";
 import { relativeTime } from "@/lib/memory";
 import { t } from "@/lib/i18n";
@@ -42,6 +46,14 @@ export function CompanyOverview({ company, onChanged }: { company: CompanyRecord
   const [revoking, setRevoking] = useState<string | null>(null);
   const [binding, setBinding] = useState(false);
   const [folderError, setFolderError] = useState("");
+  const [inventoryConnected, setInventoryConnected] = useState<Record<string, boolean>>({});
+  const [connectingTool, setConnectingTool] = useState<string | null>(null);
+  const [awaitingTool, setAwaitingTool] = useState<CompanyTool | null>(null);
+  const [toolFailures, setToolFailures] = useState<Record<string, string>>({});
+  const [skippedTools, setSkippedTools] = useState<ReadonlySet<string>>(new Set());
+  const [justConnected, setJustConnected] = useState("");
+  const inventoryRef = useRef(inventoryConnected);
+  inventoryRef.current = inventoryConnected;
 
   const group = company.groupId ? state.groups.find((candidate) => candidate.id === company.groupId) : undefined;
   const coordinator = coordinatorEntry(company);
@@ -110,9 +122,193 @@ export function CompanyOverview({ company, onChanged }: { company: CompanyRecord
     }
   };
 
+  const missingTools = company.status === "active"
+    ? missingRequiredTools(company).filter((entry) => !skippedTools.has(entry.slug))
+    : [];
+
+  const readInventory = async (): Promise<Record<string, boolean> | null> => {
+    const inventory = await preloadConnectedApps(true);
+    if (!inventory.authoritative) return null;
+    const next: Record<string, boolean> = {};
+    for (const entry of company.proposal.tools) next[entry.slug] = inventory.services[entry.slug]?.connected === true;
+    const flipped = newlyConnectedSlugs(inventoryRef.current, next);
+    if (flipped.length > 0) {
+      const label = company.proposal.tools.find((entry) => entry.slug === flipped[0])?.label ?? flipped[0]!;
+      setJustConnected(t("company.connectedJustNow", { app: label }));
+    }
+    setInventoryConnected(next);
+    return next;
+  };
+
+  useEffect(() => {
+    if (company.status !== "active") return;
+    void readInventory().catch(() => {});
+    const onReturn = () => {
+      if (document.visibilityState === "visible") void readInventory().catch(() => {});
+    };
+    window.addEventListener("focus", onReturn);
+    document.addEventListener("visibilitychange", onReturn);
+    return () => {
+      window.removeEventListener("focus", onReturn);
+      document.removeEventListener("visibilitychange", onReturn);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [company.id, company.status]);
+
+  useEffect(() => {
+    if (!justConnected) return;
+    const timer = setTimeout(() => setJustConnected(""), 6_000);
+    return () => clearTimeout(timer);
+  }, [justConnected]);
+
+  const grantTool = async (entry: CompanyTool) => {
+    const next = await grantCompanyConnection(company.id, {
+      app: entry.slug,
+      appLabel: entry.label,
+      allowedRoles: toolRoles(companyPack(company.packId), entry.slug),
+    });
+    setToolFailures((current) => {
+      if (!(entry.slug in current)) return current;
+      const copy = { ...current };
+      delete copy[entry.slug];
+      return copy;
+    });
+    setJustConnected(t("company.connectedJustNow", { app: entry.label }));
+    onChanged(next);
+  };
+
+  /** One click per missing tool: already connected in Apps grants at once;
+   * otherwise the app's own sign-in opens and the inventory is watched. */
+  const connectTool = async (entry: CompanyTool) => {
+    setConnectingTool(entry.slug);
+    setSkippedTools((current) => {
+      if (!current.has(entry.slug)) return current;
+      const next = new Set(current);
+      next.delete(entry.slug);
+      return next;
+    });
+    try {
+      if (inventoryConnected[entry.slug]) {
+        await grantTool(entry);
+        return;
+      }
+      const url = await connectAppUrl(entry.slug);
+      window.open(url, "_blank", "noopener");
+      setAwaitingTool(entry);
+    } catch (cause) {
+      const reason = cause instanceof Error ? cause.message : String(cause);
+      setToolFailures((current) => ({ ...current, [entry.slug]: t("company.toolConnectFailed", { app: entry.label, reason }) }));
+    } finally {
+      setConnectingTool(null);
+    }
+  };
+
+  useEffect(() => {
+    if (!awaitingTool) return;
+    let tries = 0;
+    let failures = 0;
+    let stopped = false;
+    const check = () => {
+      tries += 1;
+      void readInventory()
+        .then(async (next) => {
+          if (stopped) return;
+          if (next === null) failures += 1;
+          else failures = 0;
+          const verdict = connectPollVerdict({ connected: next?.[awaitingTool.slug] === true, tries, failures });
+          if (verdict === "connected") {
+            setAwaitingTool(null);
+            await grantTool(awaitingTool);
+          } else if (verdict !== "waiting") {
+            setAwaitingTool(null);
+            setToolFailures((current) => ({
+              ...current,
+              [awaitingTool.slug]: t(verdict === "unreachable" ? "company.connectUnreachable" : "company.connectTimedOut", { app: awaitingTool.label }),
+            }));
+          }
+        })
+        .catch(() => {
+          if (stopped) return;
+          failures += 1;
+          if (connectPollVerdict({ connected: false, tries, failures }) === "unreachable") {
+            setAwaitingTool(null);
+            setToolFailures((current) => ({ ...current, [awaitingTool.slug]: t("company.connectUnreachable", { app: awaitingTool.label }) }));
+          }
+        });
+    };
+    const timer = setInterval(check, CONNECT_POLL_MS);
+    const onReturn = () => {
+      if (document.visibilityState === "visible") check();
+    };
+    window.addEventListener("focus", onReturn);
+    document.addEventListener("visibilitychange", onReturn);
+    return () => {
+      stopped = true;
+      clearInterval(timer);
+      window.removeEventListener("focus", onReturn);
+      document.removeEventListener("visibilitychange", onReturn);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [awaitingTool]);
+
   return (
     <div data-company-overview={company.id} className="flex flex-col gap-4">
       <p role="status" className="rounded-lg bg-ink/[0.04] px-3 py-2 text-[13px] font-medium leading-[18px] text-ink">{nextText}</p>
+
+      {justConnected && (
+        <p role="status" className="flex items-center gap-1.5 rounded-lg border border-success/40 bg-success/5 px-3 py-2 text-[13px] font-medium leading-[18px] text-success">
+          <Check size={14} aria-hidden="true" />{justConnected}
+        </p>
+      )}
+
+      {missingTools.length > 0 && (
+        <section aria-label={t("company.missingToolsTitle")} data-missing-tools className="rounded-xl border border-warning/40 bg-warning/5 px-3 py-2.5">
+          <h3 className="flex items-center gap-1.5 text-[13px] font-semibold leading-[18px] text-ink">
+            <PlugZap size={14} aria-hidden="true" className="text-warning" />{t("company.missingToolsTitle")}
+          </h3>
+          <p className="mt-0.5 text-[12px] leading-4 text-ink-secondary">{t("company.missingToolsBody")}</p>
+          <ul className="mt-2 flex flex-col gap-1.5">
+            {missingTools.map((entry) => {
+              const failure = toolFailures[entry.slug];
+              const standing = failure
+                ? { state: "needs-attention" as const, reason: failure }
+                : connectorStanding({ busy: connectingTool === entry.slug || awaitingTool?.slug === entry.slug, status: { connected: inventoryConnected[entry.slug] === true } });
+              return (
+                <li key={entry.slug} className="flex flex-col gap-1 rounded-lg border border-hairline bg-card px-3 py-2">
+                  <div className="flex items-center gap-2">
+                    <span className="min-w-0 flex-1 text-[13px] font-medium leading-[18px] text-ink">
+                      {entry.label}
+                      <span className="block text-[12px] font-normal leading-4 text-ink-secondary">{t("company.toolRequired")}</span>
+                    </span>
+                    <span data-connector-state={standing.state} title={standing.reason}
+                      className={`shrink-0 text-[12px] font-medium leading-4 ${standing.state === "needs-attention" ? "text-warning" : "text-ink-secondary"}`}>
+                      {connectorStandingLabel(standing.state)}
+                    </span>
+                    <button type="button" className="ui-button ui-button-sm shrink-0 touch:min-h-10"
+                      disabled={connectingTool === entry.slug}
+                      onClick={() => void connectTool(entry)}>
+                      {connectingTool === entry.slug
+                        ? t("company.connecting")
+                        : awaitingTool?.slug === entry.slug
+                          ? t("connectors.card.openAgain")
+                          : failure
+                            ? t("connectors.action.retry")
+                            : inventoryConnected[entry.slug]
+                              ? t("company.addToolToCompany", { app: entry.label })
+                              : t("company.connectTool", { app: entry.label })}
+                    </button>
+                    <button type="button" className="ui-button ui-button-sm shrink-0 touch:min-h-10"
+                      onClick={() => setSkippedTools((current) => new Set(current).add(entry.slug))}>
+                      {t("company.toolSkip")}
+                    </button>
+                  </div>
+                  {failure && <p role="alert" className="text-[12px] leading-4 text-danger">{failure}</p>}
+                </li>
+              );
+            })}
+          </ul>
+        </section>
+      )}
 
       <div>
         <p className="text-[12px] font-medium leading-4 text-ink-tertiary">{t("company.goalTitle")}</p>
@@ -226,7 +422,13 @@ export function CompanyOverview({ company, onChanged }: { company: CompanyRecord
                     </button>
                   </>
                 ) : (
-                  <span className="shrink-0 text-ink-tertiary">{t("company.notConnected")}</span>
+                  <>
+                    <span className="shrink-0 text-ink-tertiary">{t("company.notConnected")}</span>
+                    <button type="button" className="shrink-0 font-medium text-accent-text hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-focus disabled:opacity-50"
+                      disabled={connectingTool === entry.slug} onClick={() => void connectTool(entry)}>
+                      {connectingTool === entry.slug ? t("company.connecting") : awaitingTool?.slug === entry.slug ? t("connectors.card.openAgain") : toolFailures[entry.slug] ? t("connectors.action.retry") : t("connectors.action.connect")}
+                    </button>
+                  </>
                 )}
               </li>
             );
