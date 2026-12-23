@@ -20,6 +20,20 @@ export function memberLiveStatus(member: MeetingMember, group: MeetingGroup): Me
   return "idle";
 }
 
+/** The bot's current task as its tile reads it: the room thread's task first,
+ * then any task it is busy on. Generic thread titles say nothing, so they
+ * read as no task rather than inventing one. */
+export function currentTaskText(
+  member: MeetingMember & { tasks?: Array<{ threadId: string; title?: string; busy?: boolean; activity?: Bot["activity"] }> },
+  group: MeetingGroup,
+): string | undefined {
+  const tasks = member.tasks ?? [];
+  const current = tasks.find((task) => task.threadId === group.threadId)
+    ?? tasks.find((task) => task.busy || task.activity === "working" || task.activity === "waiting-on-you");
+  const title = current?.title?.trim();
+  return title && title !== "New thread" ? title : undefined;
+}
+
 export function lastBotMessage(
   messages: readonly Message[],
   botId: string,

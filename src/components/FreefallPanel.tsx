@@ -2,6 +2,8 @@ import { useCallback, useEffect, useRef, useState, type CSSProperties } from "re
 import { Mic, Send, Square, Wind, X } from "lucide-react";
 import { cn } from "@/lib/cn";
 import { serverFetch } from "@/lib/relay-server";
+import { usePowerMode } from "@/lib/interface-mode";
+import { freefallEntryVisible } from "@/lib/progressive-disclosure";
 
 type FreefallMode = "dry-run" | "guide" | "drive" | "background";
 
@@ -74,6 +76,7 @@ function describeResult(result: ActResult): string {
 }
 
 export function FreefallPanel() {
+  const power = usePowerMode();
   const [open, setOpen] = useState(false);
   const [mode, setMode] = useState<FreefallMode>("drive");
   const [sessionState, setSessionState] = useState("idle");
@@ -416,6 +419,7 @@ export function FreefallPanel() {
 
   const sessionActive = active || busy || ACTIVE_STATES.has(sessionState);
   const modeLabel = MODES.find((m) => m.mode === mode)?.label ?? mode;
+  if (!freefallEntryVisible(power, open || sessionActive)) return null;
 
   return (
     <div className="fixed bottom-4 right-4 z-[60] flex flex-col items-end gap-2" style={NO_DRAG}>

@@ -50,14 +50,17 @@ afterEach(() => { vi.unstubAllGlobals(); setLocale("en"); });
 
 const render = (section: AppSettingsSection = fixture.section) => { fixture.section = section; return renderToStaticMarkup(createElement(SettingsModal)); };
 const navPages = (html: string) => [...html.matchAll(/data-settings-page="([a-z-]+)"/g)].map((match) => match[1]);
-const ALL = ["general", "appearance", "ai-models", "team-defaults", "computers", "connected-apps", "voice-sound", "privacy-data", "features", "shortcuts", "advanced", "about"];
-const DEFAULT_ELEVEN = ["general", "appearance", "ai-models", "computers", "connected-apps", "voice-sound", "privacy-data", "features", "shortcuts", "advanced", "about"];
+const ALL = ["general", "appearance", "voice-sound", "shortcuts", "about", "ai-models", "team-defaults", "connected-apps", "computers", "privacy-data", "features", "advanced"];
+const DEFAULT_ELEVEN = ["general", "appearance", "voice-sound", "shortcuts", "about", "ai-models", "connected-apps", "computers", "privacy-data", "features", "advanced"];
 
 describe("the Settings window", () => {
-  it("opens with the twelve sections in one flat list, headed by the place's name", () => {
+  it("opens with the twelve sections grouped Basics, Company, Advanced, headed by the place's name", () => {
     fixture.power = true;
     const html = render();
     expect(navPages(html)).toEqual(ALL);
+    expect(html).toContain('data-settings-group="basics"');
+    expect(html).toContain('data-settings-group="company"');
+    expect(html).toContain('data-settings-group="advanced"');
     expect(html).toContain("This computer");
     expect(html).not.toContain("Your account");
     expect(html).not.toContain("This app");

@@ -564,7 +564,7 @@ export function CompanyWizard({ onClose, onStarted, onViewOverview }: {
               ))}
             </ul>
             <div className="flex flex-wrap gap-2">
-              <button type="button" className="ui-button ui-button-primary touch:min-h-10"
+              <button type="button" autoFocus className="ui-button ui-button-primary touch:min-h-10"
                 onClick={() => { if (onViewOverview) onViewOverview(company); else onClose(); }}>
                 {t("company.viewOverview")}
               </button>

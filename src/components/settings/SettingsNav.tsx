@@ -19,6 +19,13 @@ import { isMacPlatform } from "@/lib/keyboard-shortcuts";
 import { keySection, type KeyEntry } from "../keys/key-catalog";
 import { hitScope, scopeLabelKey, scopeLabelParams } from "./settings-scope";
 import { HELP_CENTER_URL, desktopAppVersion } from "@/lib/app-links";
+import { groupSettingsPages, type SettingsGroup } from "@/lib/progressive-disclosure";
+
+const GROUP_LABEL: Record<SettingsGroup, Parameters<typeof t>[0]> = {
+  basics: "settings.group.basics",
+  company: "settings.group.company",
+  advanced: "settings.section.advanced",
+};
 
 export const NAV_ITEM = "relative flex h-8 w-full shrink-0 cursor-pointer items-center gap-2 rounded-lg px-[9px] py-[7px] text-left text-[13px] leading-5 text-ink transition-colors motion-reduce:transition-none focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus";
 
@@ -167,8 +174,8 @@ function moveFocus(event: ReactKeyboardEvent<HTMLElement>) {
   items[next]?.focus();
 }
 
-/** One flat list of sections under the place's name: no owner groups, no identity rows. The Power mode switch
- * lives in the Power section now, not in this nav's footer. */
+/** Sections under the place's name, grouped Basics / Company / Advanced so a
+ * new user reads the everyday pages first; grouping only, nothing hidden. */
 export function SettingsNav({ ctx, place, pages, current, query, hits, keyHits, onKey, onQuery, onOpen, onHit, onClose, narrow }: NavProps) {
   const placeLine = usePlaceSubLine(place);
   const devicesMark = useDevicesDot(place);
@@ -189,16 +196,21 @@ export function SettingsNav({ ctx, place, pages, current, query, hits, keyHits, 
         </span>
       </div>
       <div ref={listRef} onKeyDown={moveFocus} className={cn("settings-scroll flex min-h-0 flex-1 flex-col gap-0.5 overflow-y-auto", narrow ? "px-2 pb-4 pt-1" : "px-3 pb-3 pt-1")}>
-        {searching ? <SearchResults ctx={ctx} place={place} hits={hits} keyHits={keyHits} onKey={onKey} query={query} onHit={onHit} /> : pages.map((page) => narrow ? (
-          <button key={page.id} type="button" data-settings-page={page.id} data-settings-section={page.id} onClick={() => onOpen(page.id)}
-            className="flex h-11 w-full cursor-pointer items-center gap-2 rounded-lg px-2 text-left text-[14px] leading-5 text-ink hover:bg-menu-hover">
-            <span className="flex w-6 shrink-0 justify-center">{page.icon && <page.icon size={16} aria-hidden="true" className="text-ink-secondary" />}</span>
-            <span className="min-w-0 flex-1 truncate">{t(page.labelKey)}</span>
-            {dot(page.id) && <PageDot dot={dot(page.id)!} />}
-            <ChevronRight size={14} aria-hidden="true" className="text-ink-tertiary rtl:-scale-x-100" />
-          </button>
-        ) : (
-          <PageItem key={page.id} page={page} label={t(page.labelKey)} current={current === page.id} dot={dot(page.id)} onOpen={() => onOpen(page.id)} />
+        {searching ? <SearchResults ctx={ctx} place={place} hits={hits} keyHits={keyHits} onKey={onKey} query={query} onHit={onHit} /> : groupSettingsPages(pages).map(({ group, pages: grouped }) => (
+          <div key={group} data-settings-group={group} className="flex flex-col gap-0.5">
+            <h3 className="px-2 pb-1 pt-3 text-[12px] font-medium leading-4 text-ink-tertiary first:pt-1">{t(GROUP_LABEL[group])}</h3>
+            {grouped.map((page) => narrow ? (
+              <button key={page.id} type="button" data-settings-page={page.id} data-settings-section={page.id} onClick={() => onOpen(page.id)}
+                className="flex h-11 w-full cursor-pointer items-center gap-2 rounded-lg px-2 text-left text-[14px] leading-5 text-ink hover:bg-menu-hover">
+                <span className="flex w-6 shrink-0 justify-center">{page.icon && <page.icon size={16} aria-hidden="true" className="text-ink-secondary" />}</span>
+                <span className="min-w-0 flex-1 truncate">{t(page.labelKey)}</span>
+                {dot(page.id) && <PageDot dot={dot(page.id)!} />}
+                <ChevronRight size={14} aria-hidden="true" className="text-ink-tertiary rtl:-scale-x-100" />
+              </button>
+            ) : (
+              <PageItem key={page.id} page={page} label={t(page.labelKey)} current={current === page.id} dot={dot(page.id)} onOpen={() => onOpen(page.id)} />
+            ))}
+          </div>
         ))}
       </div>
     </nav>

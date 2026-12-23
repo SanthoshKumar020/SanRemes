@@ -4,6 +4,7 @@ import { flushSync } from "react-dom";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { setLocale } from "@/lib/i18n";
+import { setPowerMode } from "@/lib/interface-mode";
 import { EMPTY_ONBOARDING } from "@/lib/onboarding";
 import type { Action, AppState, Bot, InstanceInfo, Message } from "@/state/store";
 import type { TeamPeople } from "@/state/team-people";
@@ -85,6 +86,7 @@ const click = (el: Element | null) => {
 beforeEach(() => {
   setLocale("en");
   localStorage.clear();
+  setPowerMode(true);
   dispatched = [];
   openBotMock.mockClear();
   openThreadMock.mockClear();
@@ -618,5 +620,17 @@ describe("briefCompletedToday", () => {
     expect(section?.textContent).toContain("What happened");
     expect(section?.textContent).toContain("1 tasks finished");
     expect(section?.textContent).toContain("Finished the draft");
+  });
+
+  it("first run leads with Company and Chat, power sections behind More", () => {
+    setPowerMode(false);
+    render();
+    expect(host.querySelector('[data-home-section="flagship"]')).not.toBeNull();
+    expect(host.querySelector('[data-home-section="chat"]')).not.toBeNull();
+    expect(host.querySelector('[data-home-section="systems"]')).toBeNull();
+    expect(host.querySelector('[data-home-section="what-happened"]')).toBeNull();
+    click(host.querySelector("[data-home-more]"));
+    expect(host.querySelector('[data-home-section="systems"]')).not.toBeNull();
+    expect(host.querySelector("[data-home-more]")?.getAttribute("aria-expanded")).toBe("true");
   });
 });

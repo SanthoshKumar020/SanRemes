@@ -15,6 +15,8 @@ import type { LocaleKey } from "@/locales";
 import { attachThread, useSystems } from "@/lib/systems";
 import { useSharedGoals } from "@/lib/clarity-goals";
 import { requestTeamView } from "@/lib/team-view";
+import { usePowerMode } from "@/lib/interface-mode";
+import { isFirstRunHome } from "@/lib/progressive-disclosure";
 import { PrebuiltSystemsGallery } from "./PrebuiltSystemsGallery";
 import { CompanySection } from "./company/CompanySection";
 import { CompanyWizard } from "./company/CompanyWizard";
@@ -156,6 +158,8 @@ export function HomeDashboard() {
   const [companyWizardOpen, setCompanyWizardOpen] = useState(false);
   const [companiesRefreshKey, setCompaniesRefreshKey] = useState(0);
   const [focusCompanyId, setFocusCompanyId] = useState<string | null>(null);
+  const [showMore, setShowMore] = useState(false);
+  const power = usePowerMode();
   useEffect(() => onOpenTeamLibrary((botId) => { setLibraryFocusBot(botId); setLibraryOpen(true); }), []);
   const findBotRef = useRef<HTMLButtonElement | null>(null);
   const bots = useMemo(() => state.bots.filter((bot) => !bot.hidden), [state.bots]);
@@ -166,6 +170,7 @@ export function HomeDashboard() {
   const attention = needs[0] ?? null;
   const attentionRow = !attention ? (inbox?.rows.find((row) => row.tab === "needs-you") ?? null) : null;
   const hasUserMessage = state.bots.some((bot) => bot.messages.some((message) => message.role === "user"));
+  const firstRun = isFirstRunHome(power, hasUserMessage);
   const [adminEntries, setAdminEntries] = useState<ActivityEntry[]>([]);
   const [adminError, setAdminError] = useState<string | null>(null);
   const loadAdmin = useCallback(async () => {
@@ -329,6 +334,21 @@ export function HomeDashboard() {
 
         <CompanySection refreshKey={companiesRefreshKey} focusCompanyId={focusCompanyId} />
 
+        {firstRun && (
+          <section data-home-section="chat" aria-label={t("botPanel.tab.chat")}>
+            <button type="button" className="ui-button ui-button-lg w-full touch:min-h-12" onClick={newChat}>
+              <MessageSquarePlus size={16} aria-hidden="true" />
+              {t("home.newChat")}
+            </button>
+            <button type="button" data-home-more aria-expanded={showMore}
+              className="ui-button ui-button-sm ui-button-pill mt-3 touch:min-h-10"
+              onClick={() => setShowMore((current) => !current)}>
+              {t(showMore ? "home.showLess" : "home.more")}
+            </button>
+          </section>
+        )}
+
+        {(!firstRun || showMore) && (<>
         <RecommenderSection />
 
         <section data-home-section="actions" aria-label={t("home.moreActions")}>
@@ -476,6 +496,8 @@ export function HomeDashboard() {
             </>
           )}
         </section>
+
+        </>)}
 
         {state.config?.onboarding?.firstWin && !firstWinHidden ? (
           <FirstWinCard record={state.config.onboarding} onDismiss={dismissWin} />

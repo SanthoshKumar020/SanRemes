@@ -82,6 +82,20 @@ describe("TeamMeetingView", () => {
     expect($('[data-meeting-tile="qa"]')?.textContent).toContain("Voice only");
   });
 
+  it("shows each bot's current task on its tile and can mute read-aloud", () => {
+    const members = fixtureBots.map((member) => member.id === "dev"
+      ? { ...member, tasks: [{ threadId: "room-thread", title: "Ship the shop", createdAt: 1 }] }
+      : member);
+    const group = room();
+    render(group, members);
+    expect($('[data-meeting-tile="dev"]')?.textContent).toContain("Now: Ship the shop");
+    click([...$$("button")].find((button) => button.textContent?.includes("Voice on")) ?? null);
+    expect(document.body.textContent).toContain("Voice off");
+    render({ ...group, messages: [textMessage("m2", "qa", "Tester", "Muted reply.")] }, members);
+    expect(fixture.speak).not.toHaveBeenCalled();
+    expect(document.body.textContent).toContain("Muted reply.");
+  });
+
   it("routes a testing question to the QA bot through sendGroup", () => {
     render(room());
     type($("#team-meeting-ask") as HTMLInputElement, "what is the testing status?");

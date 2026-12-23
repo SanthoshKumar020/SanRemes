@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type FormEvent, type MouseEvent as ReactMouseEvent } from "react";
-import { Check, Code, FolderOpen, Hand, PlugZap, Users } from "lucide-react";
+import { Activity, Check, Code, FolderOpen, Hand, MessageSquarePlus, PlugZap, Users } from "lucide-react";
 import type { CompanyRecord, CompanyTool } from "../../../shared/company";
 import {
   activeGrants,
@@ -18,6 +18,7 @@ import { openTeamMeeting } from "@/lib/company-meeting";
 import { connectAppUrl, grantCompanyConnection, revokeCompanyConnection, updateCompany } from "@/lib/company-client";
 import { preloadConnectedApps } from "@/lib/connected-apps";
 import { CONNECT_POLL_MS, connectPollVerdict, connectorStanding, connectorStandingLabel, newlyConnectedSlugs } from "@/lib/connector-status";
+import { listWorkspaceProposals } from "@/lib/company-client";
 import { memberLiveStatus } from "@/lib/team-meeting";
 import { relativeTime } from "@/lib/memory";
 import { t } from "@/lib/i18n";
@@ -54,6 +55,15 @@ export function CompanyOverview({ company, onChanged }: { company: CompanyRecord
   const [justConnected, setJustConnected] = useState("");
   const inventoryRef = useRef(inventoryConnected);
   inventoryRef.current = inventoryConnected;
+  const [pendingChanges, setPendingChanges] = useState(0);
+  useEffect(() => {
+    if (!company.workspaceRoot) { setPendingChanges(0); return; }
+    let cancelled = false;
+    listWorkspaceProposals(company.id)
+      .then((proposals) => { if (!cancelled) setPendingChanges(proposals.filter((one) => one.status === "pending").length); })
+      .catch(() => { if (!cancelled) setPendingChanges(0); });
+    return () => { cancelled = true; };
+  }, [company.id, company.workspaceRoot, showActivity]);
 
   const group = company.groupId ? state.groups.find((candidate) => candidate.id === company.groupId) : undefined;
   const coordinator = coordinatorEntry(company);
@@ -310,6 +320,36 @@ export function CompanyOverview({ company, onChanged }: { company: CompanyRecord
         </section>
       )}
 
+      <div data-company-ctas className="flex flex-wrap gap-2">
+        <button type="button" className="ui-button ui-button-primary touch:min-h-10" disabled={!group} onClick={meetTeam}>
+          <Users size={14} aria-hidden="true" />{t("company.meetTeam")}
+        </button>
+        <button type="button" className="ui-button touch:min-h-10" disabled={!canAssign}
+          onClick={() => document.getElementById(`company-assign-${company.id}`)?.focus()}>
+          <MessageSquarePlus size={14} aria-hidden="true" />{t("company.assignWork")}
+        </button>
+        <button type="button" className="ui-button touch:min-h-10" aria-expanded={showActivity}
+          onClick={() => setShowActivity((current) => !current)}>
+          <Activity size={14} aria-hidden="true" />{t(showActivity ? "company.hideActivity" : "company.viewActivity")}
+        </button>
+        <button type="button" className="ui-button ui-button-sm touch:min-h-10" disabled={!group} onClick={openRoom}>
+          {t("company.openRoom")}
+        </button>
+      </div>
+
+      {pendingChanges > 0 && (
+        <section aria-label={t("workspace.proposals")} className="rounded-xl border border-warning/40 bg-warning/5 px-3 py-2.5">
+          <p className="text-[13px] font-medium leading-[18px] text-ink">{t("company.pendingChanges", { count: pendingChanges })}</p>
+          <button type="button" className="ui-button ui-button-sm ui-button-primary mt-2 touch:min-h-10"
+            onClick={() => {
+              setShowActivity(true);
+              requestAnimationFrame(() => document.getElementById(`company-activity-${company.id}`)?.scrollIntoView({ block: "start" }));
+            }}>
+            {t("company.reviewChanges")}
+          </button>
+        </section>
+      )}
+
       <div>
         <p className="text-[12px] font-medium leading-4 text-ink-tertiary">{t("company.goalTitle")}</p>
         <p dir="auto" className="mt-0.5 text-[13px] leading-[18px] text-ink">{company.goal}</p>
@@ -368,6 +408,21 @@ export function CompanyOverview({ company, onChanged }: { company: CompanyRecord
           {company.workspaceRoot ? (
             <>
               <p dir="auto" title={company.workspaceRoot} className="mt-1 truncate font-mono text-[12px] leading-4 text-ink-secondary">{company.workspaceRoot}</p>
+              {company.bots.length > 0 && (
+                <p data-folder-presence className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-[12px] leading-4 text-ink-secondary">
+                  <span className="font-medium text-ink-tertiary">{t("company.inFolder")}</span>
+                  {company.bots.map((entry) => {
+                    const bot = state.bots.find((candidate) => candidate.id === entry.botId);
+                    const status = bot && group ? memberLiveStatus(bot, group) : "unavailable";
+                    return (
+                      <span key={entry.botId} className="inline-flex items-center gap-1.5">
+                        <span aria-hidden="true" className={`size-2 rounded-full ${STATUS_DOT[status]}`} />
+                        {entry.role} · {t(`teamMeeting.status.${status}`)}
+                      </span>
+                    );
+                  })}
+                </p>
+              )}
               <div className="mt-2 flex flex-wrap gap-2">
                 {window.ogb?.openFolder && (
                   <button type="button" className="ui-button ui-button-sm touch:min-h-10"
@@ -436,19 +491,6 @@ export function CompanyOverview({ company, onChanged }: { company: CompanyRecord
         </ul>
       </details>
 
-      <div className="flex flex-wrap gap-2">
-        <button type="button" className="ui-button ui-button-sm touch:min-h-10" disabled={!group} onClick={meetTeam}>
-          <Users size={14} aria-hidden="true" />{t("company.meetTeam")}
-        </button>
-        <button type="button" className="ui-button ui-button-sm touch:min-h-10" disabled={!group} onClick={openRoom}>
-          {t("company.openRoom")}
-        </button>
-        <button type="button" className="ui-button ui-button-sm touch:min-h-10" aria-expanded={showActivity}
-          onClick={() => setShowActivity((current) => !current)}>
-          {t(showActivity ? "company.hideActivity" : "company.viewActivity")}
-        </button>
-      </div>
-
       <form onSubmit={assign}>
         <label htmlFor={`company-assign-${company.id}`} className="text-[13px] font-medium leading-[18px] text-ink">{t("company.assignWork")}</label>
         {canAssign ? (
@@ -468,7 +510,7 @@ export function CompanyOverview({ company, onChanged }: { company: CompanyRecord
       </form>
 
       {showActivity && (
-        <div className="border-t border-hairline pt-3">
+        <div id={`company-activity-${company.id}`} className="border-t border-hairline pt-3">
           {company.audit.length === 0 && !company.workspaceRoot ? (
             <p className="text-[13px] leading-[18px] text-ink-secondary">{t("company.activityEmpty")}</p>
           ) : (
