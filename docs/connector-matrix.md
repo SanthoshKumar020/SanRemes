@@ -58,6 +58,18 @@ its own Composio key cannot watch apps for events yet.
 
 ## Status meanings
 
+These statuses describe the connector code paths in the current stable
+release (SanRemes 1.4.0 — run the latest stable release; see
+[known-limitations.md](known-limitations.md#stable-vs-experimental-and-which-version-to-run)).
+They are not the same axis as the product's stable/experimental labels:
+the company-first core loop is the stable path, while a connector can be
+Working, Limited, Experimental or Broken inside that release. In
+particular, **Working does not mean live-tested, and no connector here is
+labelled "stable" on its own** — a dated pass in
+[p0-live-test.md](p0-live-test.md) (GitHub, Notion, one Google tool) or
+[connector-live-test.md](connector-live-test.md) (every tool, per path)
+is what earns stronger wording, for that tool and that path only.
+
 - **Working** — a complete code path exists that needs no extra
   account setup beyond signing in (free MCP with plain OAuth, or a
   curated Composio slug). Still not live-tested in this pass.
@@ -119,6 +131,9 @@ starting the team.
 
 ## Related
 
+- [P0 live test](p0-live-test.md) — minimum real-account script (GitHub,
+  Notion, one Google tool, Telegram, company first run) and failure log
+- [Connector live test](connector-live-test.md) — full per-tool procedure
 - [Known limitations](known-limitations.md)
 - [Start a company — first run](company-first-run.md)
 - [Free MCP servers](free-mcp-servers.md) · [Composio](composio.md) ·

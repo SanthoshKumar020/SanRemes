@@ -462,19 +462,43 @@ exposes only `/health` and secret `/hooks/...` endpoints; it never exposes the a
 SanRemes must remain running to accept a delivery. For public internet delivery, proxy only this
 dedicated receiver through a hosted relay or a tool such as Tailscale Funnel.
 
+## Stable vs experimental, and which version to run
+
+**Current stable release: SanRemes 1.4.0** (the Windows installer in
+[Quick start](#quick-start); macOS and Ubuntu run the same version from source). Run the latest
+stable release unless you are deliberately testing a pre-release build — experimental features
+below ship inside the stable release but are labelled experimental because they are not yet
+live-tested end to end, not because they need a different download. There is one story here, not
+two products: **start a company, approve its team and tools, meet the team, and work the first
+milestone** ([docs/company-first-run.md](docs/company-first-run.md)). Everything else — channels,
+triggers, voice, the bot directory — supports that loop.
+
+| Label | What it means | Examples today |
+| --- | --- | --- |
+| **Stable** | The core loop in the current release: install, start a company from a pack, approve the team and its tools, chat, approvals, Needs you, results. Still early and being hardened — see Known limitations — but this is the path new users should take. | Company packs and first run, Company Overview, team meeting, per-role tool grants |
+| **Experimental** | Shipped in the release and usable, but **not live-tested end to end against real accounts yet**. Expect rough edges; a dated live-test result is what removes this label, not a deploy. | Telegram bridge (scan-to-link via hosted relay), growth engine, bounded self-improvement (RSI) service, Linux packaging, connector rows marked Experimental/Broken in the [connector matrix](docs/connector-matrix.md) |
+
+Connector statuses (Working / Limited / Experimental / Broken) are per tool and come from reading
+the code paths — a "Working" connector is a complete code path, not a live-tested guarantee, until
+the [P0 live test](docs/p0-live-test.md) or the fuller
+[connector live test](docs/connector-live-test.md) records a dated pass for that tool and path.
+Operators deploying the optional hosted pieces (Telegram relay, RSI service, growth service) follow
+[docs/OPERATOR.md](docs/OPERATOR.md); normal users never deploy anything or handle a hosting token.
+
 ## Known limitations
 
 SanRemes is early, and some parts are still being hardened — first-run setup included. In short:
 connected-app coverage varies by provider (some tools are limited, gated, experimental or broken, and a few need
 extra setup such as your own OAuth app or a Composio key — the per-tool list is
 [docs/connector-matrix.md](docs/connector-matrix.md)), Windows is the only platform with a published
-installer (macOS and Ubuntu run from source), and the 322 bots in the directory are **templates** — starting
-points you add and configure, not live bots already running for you. The full, honest list is in
+installer (macOS and Ubuntu run from source), and the directory's **322 bot templates** are starting
+points you add and configure — not 322 live bots already running for you, and nothing runs or
+touches your accounts until you add a template and grant it tools. The full, honest list is in
 [docs/known-limitations.md](docs/known-limitations.md). New here? The primary path is
 [Start a company](docs/company-first-run.md): goal → pack → proposal → connect the required tools →
 meet the team → first milestone. Putting it in front of first users, or verifying a connector against
-a real account? See the [soft-launch checklist](docs/soft-launch-checklist.md) and the
-[connector live test](docs/connector-live-test.md).
+a real account? See the [soft-launch checklist](docs/soft-launch-checklist.md), the
+[P0 live test](docs/p0-live-test.md), and the [connector live test](docs/connector-live-test.md).
 
 ## Status
 

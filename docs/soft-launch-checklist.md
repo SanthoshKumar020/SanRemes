@@ -23,7 +23,7 @@ Do not recruit anyone without telling them, up front:
   [README Quick start](../README.md#quick-start)). macOS and Ubuntu
   24.04 x64 run from source; there is no published DMG, `.deb` or
   AppImage.
-- The **322 bots in the directory are templates**, not live bots already
+- The directory holds **322 bot templates**, not 322 live bots already
   running or already connected to anyone's accounts. A template is a
   starting point the user adds, configures and grants tools to.
 - **Connectors are not live-tested** against real accounts yet. The
@@ -104,8 +104,8 @@ release page; never attach the installer file itself to a message.
 >
 > Being straight about the state of it: it's early, first-run setup is
 > still being hardened, the Windows installer is unsigned (Windows
-> will warn you — the steps are in the README), the 322 bots in the
-> directory are templates you configure, not live bots, and the app
+> will warn you — the steps are in the README), the directory's 322 bot
+> templates are starting points you configure, not live bots, and the app
 > connections haven't been live-tested against real accounts yet, so
 > something may not connect. The honest list is here: [link].
 >
@@ -132,8 +132,8 @@ release page; never attach the installer file itself to a message.
 >
 > Up front, so there are no surprises: it's early, the Windows
 > installer is unsigned (SmartScreen steps are documented), macOS and
-> Linux run from source, the 322 directory bots are templates rather
-> than live bots, and connected apps are not live-tested yet — some
+> Linux run from source, the 322 directory entries are bot templates
+> rather than live bots, and connected apps are not live-tested yet — some
 > tools are limited or experimental. Details:
 > [known-limitations link].
 >
@@ -174,7 +174,7 @@ Subject: `20 minutes to break my early app? (SanRemes soft launch)`
 >   SmartScreen asks you to confirm (More info → Run anyway) — only
 >   for the file from the official GitHub releases page. macOS and
 >   Ubuntu run from source.
-> - The 322 bots in the directory are templates you add and
+> - The directory's 322 bot templates are starting points you add and
 >   configure, not live bots with access to your accounts.
 > - Connected apps are not live-tested against real accounts yet.
 >   GitHub and Notion have free official connection paths; some other
@@ -370,7 +370,7 @@ interpreting them.
 4. When you connected [GitHub/Notion], was it clear what access you
    were granting, and to which bots? Did cancelling feel like it
    really cancelled?
-5. The 322 directory bots are templates. Did anything make you think
+5. The 322 directory entries are bot templates. Did anything make you think
    they were live bots already connected to accounts?
 6. Did skipping the optional tools feel safe, or like you were leaving
    the setup half-done?
