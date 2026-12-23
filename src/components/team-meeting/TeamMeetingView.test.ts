@@ -148,7 +148,7 @@ describe("TeamMeetingView", () => {
     ]);
   });
 
-  it("leaves bots with their own computer alone, and disables the grant when nothing is left to give", () => {
+  it("leaves bots with their own computer alone, and hides the grant when nothing is left to give", () => {
     const members = [
       bot("dev", "Dev", { computer: "local" }),
       bot("qa", "Tester", { computer: "off" }),
@@ -161,8 +161,8 @@ describe("TeamMeetingView", () => {
     expect(updates).toEqual([{ type: "updateBot", botId: "chief", patch: { computer: "local" } }]);
 
     render(room(), members.map((member) => ({ ...member, computer: "local" as const })));
-    expect(document.body.textContent).toContain("3 of 3 bots can use this computer");
+    expect(document.body.textContent).not.toContain("bots can use this computer");
     const grant = [...$$("button")].find((button) => button.textContent?.includes("Give this computer to the team")) as HTMLButtonElement | undefined;
-    expect(grant?.disabled).toBe(true);
+    expect(grant).toBeUndefined();
   });
 });

@@ -68,11 +68,28 @@ describe("CompanyWorkspaceView", () => {
     expect(html).toContain("Show full text");
   });
 
-  it("renders Open in VS Code disabled with a reason when the desktop bridge is absent", () => {
+  it("hides editor buttons on the web, where the desktop bridge is absent", () => {
     fixture.bots = [ada]; fixture.groups = [room];
     const html = renderToStaticMarkup(createElement(CompanyWorkspaceView, { company }));
-    expect(html).toContain("Open in VS Code");
-    expect(html).toContain("Desktop app only");
-    expect(html).toMatch(/<button[^>]*disabled[^>]*>[\s\S]*?Open in VS Code/);
+    expect(html).not.toContain("Open in VS Code");
+    expect(html).not.toContain("Open in Cursor");
+    expect(html).not.toContain("Open folder");
+  });
+
+  it("offers folder, VS Code and Cursor one-click opens with the desktop bridge", () => {
+    fixture.bots = [ada]; fixture.groups = [room];
+    (window as unknown as { ogb?: unknown }).ogb = {
+      openFolder: vi.fn(async () => "opened"),
+      openInVsCode: vi.fn(async () => "opened"),
+      openInCursor: vi.fn(async () => "opened"),
+    };
+    try {
+      const html = renderToStaticMarkup(createElement(CompanyWorkspaceView, { company }));
+      expect(html).toContain("Open folder");
+      expect(html).toContain("Open in VS Code");
+      expect(html).toContain("Open in Cursor");
+    } finally {
+      delete (window as unknown as { ogb?: unknown }).ogb;
+    }
   });
 });

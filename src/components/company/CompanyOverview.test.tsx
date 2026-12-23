@@ -13,8 +13,10 @@ vi.mock("@/state/store", async (importOriginal) => {
 vi.mock("@/lib/company-client", () => ({
   connectAppUrl: vi.fn(),
   grantCompanyConnection: vi.fn(),
+  resolveToolRequest: vi.fn(),
   revokeCompanyConnection: vi.fn(),
   updateCompany: vi.fn(),
+  listWorkspaceProposals: vi.fn(async () => []),
 }));
 vi.mock("@/lib/connected-apps", () => ({
   preloadConnectedApps: vi.fn(async () => ({ services: {}, authoritative: true })),
@@ -52,6 +54,38 @@ describe("CompanyOverview missing tools", () => {
     expect(html).toContain("Connect GitHub");
     expect(html).toContain("Skip for now");
     expect(html).not.toContain("Connect Vercel");
+  });
+
+  it("leads with Meet, Assign, Activity and Workspace CTAs", () => {
+    const html = renderToStaticMarkup(createElement(CompanyOverview, { company, onChanged: vi.fn() }));
+    const ctas = html.slice(html.indexOf("data-company-ctas"), html.indexOf("data-company-ctas") + 4000);
+    expect(ctas).toContain("Meet the team");
+    expect(ctas).toContain("Assign work");
+    expect(ctas).toContain("View activity");
+    expect(ctas).toContain("Workspace");
+  });
+
+  it("gives a blocked bot's Needs-you item one-click connect, fallback and skip", () => {
+    const blocked: CompanyRecord = {
+      ...company,
+      toolRequests: [{ id: "req1", at: 2, app: "github", appLabel: "GitHub", botId: "b1", purpose: "open the PR", status: "open" }],
+    };
+    const html = renderToStaticMarkup(createElement(CompanyOverview, { company: blocked, onChanged: vi.fn() }));
+    expect(html).toContain('data-blocker="req1"');
+    expect(html).toContain("Connect GitHub");
+    expect(html).toContain("Do this another way");
+    expect(html).toContain(">Skip<");
+  });
+
+  it("offers one clear connect CTA when nothing is connected and no tool is required", () => {
+    const optionalOnly: CompanyRecord = {
+      ...company,
+      proposal: { ...company.proposal, tools: [{ slug: "vercel", label: "Vercel", required: false }] },
+    };
+    const html = renderToStaticMarkup(createElement(CompanyOverview, { company: optionalOnly, onChanged: vi.fn() }));
+    expect(html).toContain("data-no-connections");
+    expect(html).toContain("No connections yet.");
+    expect(html).toContain("Connect Vercel");
   });
 
   it("drops the strip once the required tool is granted", () => {

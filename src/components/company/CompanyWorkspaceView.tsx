@@ -142,20 +142,25 @@ function ProposalFileDiff({ companyId, proposalId, file }: { companyId: string; 
  * pending. Answering goes through the same card answer as Needs you. */
 function ProposalRow({ company, summary, onDecided }: { company: CompanyRecord; summary: WorkspaceProposalSummary; onDecided: () => void }) {
   const { dispatch } = useStore();
-  const [open, setOpen] = useState(false);
+  const pending = summary.status === "pending";
+  const [open, setOpen] = useState(pending);
   const [detail, setDetail] = useState<{ files: WorkspaceProposalFile[] } | null>(null);
   const [deciding, setDeciding] = useState(false);
   const [error, setError] = useState("");
+  const loadDetail = useCallback(async () => {
+    try {
+      setDetail(await getWorkspaceProposal(company.id, summary.proposalId));
+    } catch {
+      setError(t("workspace.loadError"));
+    }
+  }, [company.id, summary.proposalId]);
+  useEffect(() => {
+    if (pending) void loadDetail();
+  }, [pending, loadDetail]);
   const toggle = async () => {
     const next = !open;
     setOpen(next);
-    if (next && !detail) {
-      try {
-        setDetail(await getWorkspaceProposal(company.id, summary.proposalId));
-      } catch {
-        setError(t("workspace.loadError"));
-      }
-    }
+    if (next && !detail) await loadDetail();
   };
   const decide = (behavior: "allow" | "deny") => {
     setDeciding(true);
@@ -171,13 +176,16 @@ function ProposalRow({ company, summary, onDecided }: { company: CompanyRecord; 
     window.setTimeout(() => { onDecided(); setDeciding(false); }, 1200);
   };
   return (
-    <li className="rounded-lg border border-hairline bg-card px-3 py-2">
+    <li data-proposal={summary.proposalId} data-proposal-status={summary.status}
+      className={`rounded-lg border bg-card px-3 py-2 ${pending ? "border-warning/50" : "border-hairline"}`}>
       <div className="flex items-center gap-2">
         <button type="button" aria-expanded={open} onClick={() => void toggle()}
-          className="min-w-0 flex-1 truncate text-left text-[13px] leading-[18px] text-ink hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-focus">
+          className="min-w-0 flex-1 truncate text-left text-[13px] font-medium leading-[18px] text-ink hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-focus">
           {summary.files.map((file) => file.path).join(", ")}
         </button>
-        <span className="shrink-0 text-[12px] leading-4 text-ink-tertiary">{t(PROPOSAL_STATUS_KEY[summary.status] ?? "workspace.pending")}</span>
+        <span className={`shrink-0 rounded-full px-2 py-0.5 text-[12px] font-medium leading-4 ${pending ? "bg-warning/15 text-warning" : "text-ink-tertiary"}`}>
+          {t(PROPOSAL_STATUS_KEY[summary.status] ?? "workspace.pending")}
+        </span>
       </div>
       {open && (
         <div className="mt-2 flex flex-col gap-3">
@@ -185,12 +193,12 @@ function ProposalRow({ company, summary, onDecided }: { company: CompanyRecord; 
           {detail ? detail.files.map((file) => <ProposalFileDiff key={file.path} companyId={company.id} proposalId={summary.proposalId} file={file} />) : !error && (
             <p className="text-[12px] leading-4 text-ink-tertiary">{t("workspace.loadError")}</p>
           )}
-          {summary.status === "pending" && (
+          {pending && (
             <div className="flex gap-2">
-              <button type="button" className="ui-button ui-button-sm ui-button-primary touch:min-h-10" disabled={deciding} onClick={() => decide("allow")}>
+              <button type="button" className="ui-button ui-button-primary touch:min-h-10" disabled={deciding} onClick={() => decide("allow")}>
                 {t("workspace.approve")}
               </button>
-              <button type="button" className="ui-button ui-button-sm touch:min-h-10" disabled={deciding} onClick={() => decide("deny")}>
+              <button type="button" className="ui-button touch:min-h-10" disabled={deciding} onClick={() => decide("deny")}>
                 {t("workspace.reject")}
               </button>
             </div>
@@ -355,11 +363,13 @@ export function CompanyWorkspaceView({ company, onChanged }: { company: CompanyR
       setSavingFolder(false);
     }
   };
-  const openInVsCode = async () => {
+  const openInEditor = async (editor: "vscode" | "cursor") => {
     if (!company.workspaceRoot) return;
     setVscodeError("");
-    const result = await window.ogb?.openInVsCode?.(company.workspaceRoot);
-    if (result && result !== "opened") setVscodeError(t("workspace.vscodeFailed"));
+    const result = editor === "vscode"
+      ? await window.ogb?.openInVsCode?.(company.workspaceRoot)
+      : await window.ogb?.openInCursor?.(company.workspaceRoot);
+    if (result && result !== "opened") setVscodeError(t(editor === "vscode" ? "workspace.vscodeFailed" : "workspace.cursorFailed"));
   };
 
   const segments = rel ? rel.split("/") : [];
@@ -373,7 +383,6 @@ export function CompanyWorkspaceView({ company, onChanged }: { company: CompanyR
     ...(gitStatus.behind ? [t("workspace.gitBehind", { count: gitStatus.behind })] : []),
   ].filter(Boolean).join(" · ");
   const pendingApprovals = proposals.filter((summary) => summary.status === "pending").length;
-  const vscodeAvailable = Boolean(window.ogb?.openInVsCode);
   return (
     <div className="flex h-[600px] max-h-[calc(100vh-8rem)] flex-col overflow-hidden rounded-xl border border-hairline bg-panel">
       <div className="shrink-0 border-b border-hairline px-3 py-2">
@@ -392,10 +401,16 @@ export function CompanyWorkspaceView({ company, onChanged }: { company: CompanyR
               <FolderOpen size={14} aria-hidden="true" />{t("workspace.openFolder")}
             </button>
           )}
-          <button type="button" className="ui-button ui-button-sm touch:min-h-10" disabled={!vscodeAvailable} onClick={() => void openInVsCode()}>
-            <Code size={14} aria-hidden="true" />{t("workspace.openInVsCode")}
-          </button>
-          {!vscodeAvailable && <span className="text-[12px] leading-4 text-ink-tertiary">{t("workspace.vscodeDesktopOnly")}</span>}
+          {window.ogb?.openInVsCode && (
+            <button type="button" className="ui-button ui-button-sm touch:min-h-10" onClick={() => void openInEditor("vscode")}>
+              <Code size={14} aria-hidden="true" />{t("workspace.openInVsCode")}
+            </button>
+          )}
+          {window.ogb?.openInCursor && (
+            <button type="button" className="ui-button ui-button-sm touch:min-h-10" onClick={() => void openInEditor("cursor")}>
+              <Code size={14} aria-hidden="true" />{t("workspace.openInCursor")}
+            </button>
+          )}
           {window.ogb?.pickFolder && (
             <button type="button" className="ui-button ui-button-sm touch:min-h-10" disabled={savingFolder} onClick={() => void changeFolder()}>
               {savingFolder ? t("company.folderSaving") : t("workspace.changeFolder")}
@@ -428,7 +443,15 @@ export function CompanyWorkspaceView({ company, onChanged }: { company: CompanyR
         ) : error ? (
           <p role="alert" className="mt-2 text-[13px] leading-[18px] text-danger">{error}</p>
         ) : listing && listing.entries.length === 0 ? (
-          <p className="mt-2 text-[13px] leading-[18px] text-ink-secondary">{t("workspace.empty")}</p>
+          <div className="mt-2 flex flex-col items-start gap-2">
+            <p className="text-[13px] leading-[18px] text-ink-secondary">{t("workspace.empty")}</p>
+            {window.ogb?.openFolder && (
+              <button type="button" className="ui-button ui-button-sm touch:min-h-10"
+                onClick={() => void window.ogb?.openFolder?.(company.workspaceRoot!)}>
+                <FolderOpen size={14} aria-hidden="true" />{t("workspace.openFolder")}
+              </button>
+            )}
+          </div>
         ) : (
           <ul className="mt-2 flex flex-col gap-1">
             {listing?.entries.map((entry) => (
@@ -446,6 +469,21 @@ export function CompanyWorkspaceView({ company, onChanged }: { company: CompanyR
           </section>
         </div>
         <div className="flex min-w-0 flex-1 flex-col gap-4 overflow-y-auto px-3 py-2">
+      <section aria-label={t("workspace.proposals")}>
+        <h3 className="text-[13px] font-medium leading-[18px] text-ink">{t("workspace.proposals")}</h3>
+        {proposals.length === 0 ? (
+          <p className="mt-2 text-[13px] leading-[18px] text-ink-secondary">{t("workspace.noProposals")}</p>
+        ) : (
+          <ul className="mt-2 flex flex-col gap-2">
+            {[...proposals]
+              .sort((a, b) => Number(b.status === "pending") - Number(a.status === "pending"))
+              .map((summary) => (
+                <ProposalRow key={summary.proposalId} company={company} summary={summary} onDecided={refreshAfterDecision} />
+              ))}
+          </ul>
+        )}
+      </section>
+
           {openFile && (
         <section aria-label={openFile.rel}>
           <div className="flex items-center justify-between gap-2">
@@ -477,19 +515,6 @@ export function CompanyWorkspaceView({ company, onChanged }: { company: CompanyR
           )}
         </section>
       )}
-
-      <section aria-label={t("workspace.proposals")}>
-        <h3 className="text-[13px] font-medium leading-[18px] text-ink">{t("workspace.proposals")}</h3>
-        {proposals.length === 0 ? (
-          <p className="mt-2 text-[13px] leading-[18px] text-ink-secondary">{t("workspace.noProposals")}</p>
-        ) : (
-          <ul className="mt-2 flex flex-col gap-2">
-            {proposals.map((summary) => (
-              <ProposalRow key={summary.proposalId} company={company} summary={summary} onDecided={refreshAfterDecision} />
-            ))}
-          </ul>
-        )}
-      </section>
 
       <section aria-label={t("workspace.activity")}>
         <h3 className="text-[13px] font-medium leading-[18px] text-ink">{t("workspace.activity")}</h3>

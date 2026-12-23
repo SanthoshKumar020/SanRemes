@@ -348,20 +348,6 @@ export function TeamMeetingView({ group, members }: { group: Group; members: Bot
       )}
 
       <div className="min-h-0 flex-1 overflow-y-auto px-5 pb-4">
-        <div className="mb-3 flex items-center justify-between gap-2 rounded-xl border border-hairline bg-card px-3 py-2">
-          <p className="text-[13px] text-ink-secondary">
-            {t("teamMeeting.computerCount", { have: withComputer, total: members.length })}
-          </p>
-          <button
-            type="button"
-            onClick={grantComputer}
-            disabled={grantable.length === 0}
-            className="ui-button ui-button-sm shrink-0"
-          >
-            <Monitor size={14} aria-hidden="true" />
-            {t("teamMeeting.computerGrant")}
-          </button>
-        </div>
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3" role="list" aria-label={t("teamMeeting.title")}>
           <article data-meeting-tile="host" className="min-w-0 rounded-xl border border-hairline bg-card p-3">
             <div className="flex items-start gap-2.5">
@@ -379,6 +365,22 @@ export function TeamMeetingView({ group, members }: { group: Group; members: Bot
           ))}
         </div>
 
+        {grantable.length > 0 && (
+        <div className="mt-3 flex items-center justify-between gap-2 rounded-xl border border-hairline bg-card px-3 py-2">
+          <p className="text-[13px] text-ink-secondary">
+            {t("teamMeeting.computerCount", { have: withComputer, total: members.length })}
+          </p>
+          <button
+            type="button"
+            onClick={grantComputer}
+            disabled={grantable.length === 0}
+            className="ui-button ui-button-sm shrink-0"
+          >
+            <Monitor size={14} aria-hidden="true" />
+            {t("teamMeeting.computerGrant")}
+          </button>
+        </div>
+        )}
         <div
           role="status"
           aria-live="polite"
@@ -424,8 +426,8 @@ export function TeamMeetingView({ group, members }: { group: Group; members: Bot
         </div>
       </div>
 
-      <form onSubmit={ask} className="shrink-0 px-5 pb-4 pt-1">
-        <label htmlFor="team-meeting-ask" className="mb-1.5 block text-[13px] font-medium text-ink">
+      <form data-ask-team onSubmit={ask} className="shrink-0 border-t border-hairline bg-panel px-5 pb-4 pt-3">
+        <label htmlFor="team-meeting-ask" className="mb-1.5 block text-[15px] font-semibold leading-[22px] text-ink">
           {t("teamMeeting.askLabel")}
         </label>
         <div className="flex gap-2">
@@ -438,7 +440,7 @@ export function TeamMeetingView({ group, members }: { group: Group; members: Bot
             autoComplete="off"
             className="min-w-0 flex-1 rounded-lg border border-hairline bg-inset px-3 py-2 text-[15px] leading-[22px] text-ink placeholder:text-ink-tertiary focus:border-accent focus:outline-none"
           />
-          <button type="submit" disabled={!question.trim()} className="ui-button ui-button-primary shrink-0">
+          <button type="submit" disabled={!question.trim()} className="ui-button ui-button-lg ui-button-primary shrink-0 touch:min-h-12">
             {t("teamMeeting.ask")}
           </button>
         </div>
