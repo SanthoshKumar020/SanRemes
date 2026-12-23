@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, useCallback } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, useCallback } from "react";
 import { ChevronRight, Building2, Hand, Inbox, LayoutTemplate, MessageSquarePlus, Monitor, PenLine, Plus, Users, X } from "lucide-react";
 import { cn } from "@/lib/cn";
 import type { ActivityEntry } from "@/lib/activity";
@@ -17,6 +17,7 @@ import { useSharedGoals } from "@/lib/clarity-goals";
 import { requestTeamView } from "@/lib/team-view";
 import { usePowerMode } from "@/lib/interface-mode";
 import { isFirstRunHome } from "@/lib/progressive-disclosure";
+import { applyHomeUiConfig, useImprovementUiConfig } from "@/lib/improvement";
 import { PrebuiltSystemsGallery } from "./PrebuiltSystemsGallery";
 import { CompanySection } from "./company/CompanySection";
 import { CompanyWizard } from "./company/CompanyWizard";
@@ -160,6 +161,11 @@ export function HomeDashboard() {
   const [focusCompanyId, setFocusCompanyId] = useState<string | null>(null);
   const [showMore, setShowMore] = useState(false);
   const power = usePowerMode();
+  const uiConfig = useImprovementUiConfig();
+  const homeRef = useRef<HTMLDivElement | null>(null);
+  useLayoutEffect(() => {
+    if (homeRef.current) applyHomeUiConfig(homeRef.current, uiConfig);
+  });
   useEffect(() => onOpenTeamLibrary((botId) => { setLibraryFocusBot(botId); setLibraryOpen(true); }), []);
   const findBotRef = useRef<HTMLButtonElement | null>(null);
   const bots = useMemo(() => state.bots.filter((bot) => !bot.hidden), [state.bots]);
@@ -295,13 +301,17 @@ export function HomeDashboard() {
   const attentionTitle = attention ? needsTitle(attention) : attentionRow?.text ?? "";
   const attentionText = attention && "text" in attention ? attention.text : "";
   const goalsDone = goals.filter((entry) => entry.goal.status === "done").length;
+  const newChatLabel = uiConfig.copy["home.newChat"] ?? t("home.newChat");
+  const startCompanyLabel = uiConfig.copy["home.startCompanyCta"] ?? t("company.startCompany");
 
   return (
     <main className="min-w-0 flex-1 overflow-y-auto bg-app">
-      <div className="mx-auto flex w-full max-w-2xl flex-col gap-6 px-6 py-8">
-        <header>
-          <h1 className="text-[20px] font-semibold leading-7 tracking-[-0.01em] text-ink">{t(greetingKey(new Date().getHours()))}</h1>
-          <p className="mt-1 text-[15px] leading-[22px] text-ink-secondary">{t("clarity.home.tagline")}</p>
+      <div ref={homeRef} data-home-density={uiConfig.density}
+        className={cn("mx-auto flex w-full max-w-2xl flex-col px-6",
+          uiConfig.density === "compact" ? "gap-3 py-5" : uiConfig.density === "spacious" ? "gap-10 py-10" : "gap-6 py-8")}>
+        <header style={{ order: -1 }}>
+          <h1 className="text-[20px] font-semibold leading-7 tracking-[-0.01em] text-ink">{uiConfig.copy["home.heading"] ?? t(greetingKey(new Date().getHours()))}</h1>
+          <p className="mt-1 text-[15px] leading-[22px] text-ink-secondary">{uiConfig.copy["home.tagline"] ?? t("clarity.home.tagline")}</p>
         </header>
 
         {(attention || attentionRow) && (
@@ -328,7 +338,7 @@ export function HomeDashboard() {
           <p className="mt-1 text-[12px] leading-4 text-ink-tertiary">{t("home.flagship.steps")}</p>
           <button type="button" className="ui-button ui-button-lg ui-button-primary mt-4 w-full touch:min-h-12" onClick={() => setCompanyWizardOpen(true)}>
             <Building2 size={16} aria-hidden="true" />
-            {t("company.startCompany")}
+            {startCompanyLabel}
           </button>
         </section>
 
@@ -338,7 +348,7 @@ export function HomeDashboard() {
           <section data-home-section="chat" aria-label={t("botPanel.tab.chat")}>
             <button type="button" className="ui-button ui-button-lg w-full touch:min-h-12" onClick={newChat}>
               <MessageSquarePlus size={16} aria-hidden="true" />
-              {t("home.newChat")}
+              {newChatLabel}
             </button>
             <button type="button" data-home-more aria-expanded={showMore}
               className="ui-button ui-button-sm ui-button-pill mt-3 touch:min-h-10"
@@ -356,7 +366,7 @@ export function HomeDashboard() {
           <div className="flex flex-wrap gap-2">
             <button type="button" className="ui-button ui-button-sm ui-button-pill touch:min-h-10" onClick={newChat}>
               <MessageSquarePlus size={16} aria-hidden="true" />
-              {t("home.newChat")}
+              {newChatLabel}
             </button>
             <button type="button" ref={findBotRef} className="ui-button ui-button-sm ui-button-pill touch:min-h-10" onClick={() => setLibraryOpen(true)}>
               <LayoutTemplate size={16} aria-hidden="true" />
@@ -404,7 +414,7 @@ export function HomeDashboard() {
           {recent.length === 0 ? (
             <div className="mt-3 flex flex-col items-start gap-3">
               <p className="text-[13px] leading-[18px] text-ink-secondary">{t("home.recent.empty")}</p>
-              <button type="button" className="ui-button touch:min-h-10" onClick={newChat}>{t("home.newChat")}</button>
+              <button type="button" className="ui-button touch:min-h-10" onClick={newChat}>{newChatLabel}</button>
             </div>
           ) : (
             <ul className="mt-2 flex flex-col">
@@ -471,7 +481,7 @@ export function HomeDashboard() {
           ) : goals.length === 0 ? (
             <div className="mt-3 flex flex-col items-start gap-3">
               <p className="text-[13px] leading-[18px] text-ink-secondary">{t("clarity.goals.empty")}</p>
-              <button type="button" className="ui-button touch:min-h-10" onClick={newChat}>{t("home.newChat")}</button>
+              <button type="button" className="ui-button touch:min-h-10" onClick={newChat}>{newChatLabel}</button>
             </div>
           ) : (
             <>

@@ -88,7 +88,7 @@ export const SETTINGS_PAGES: readonly SettingsPage[] = [
   { id: "privacy-data", owner: "place", labelKey: "settings.section.privacyData", icon: LockKeyhole, when: notClient,
     synonyms: ["privacy", "data", "vault", "password", "passwords", "login", "logins", "secrets", "1password", "2fa", "storage", "attachments", "activity", "audit", "import", "export", "backup", "backups", "restore", "retention", "delete data", "disk", "disk space"] },
   { id: "features", owner: "place", labelKey: "settings.page.features", icon: ToggleRight, when: adminPage,
-    synonyms: ["features", "turn off", "turn on", "hide", "skill burger", "skill burgers", "tabs", "thread tabs", "experimental", "early", "preview", "power mode", "power", "more controls"] },
+    synonyms: ["features", "turn off", "turn on", "hide", "skill burger", "skill burgers", "tabs", "thread tabs", "experimental", "early", "preview", "power mode", "power", "more controls", "self-improvement", "self improvement", "improvement", "playbook", "proposals", "friction", "telemetry"] },
   { id: "shortcuts", owner: "app", labelKey: "settings.section.shortcuts", icon: Keyboard, when: () => true,
     synonyms: ["keyboard shortcuts", "shortcuts", "hotkeys", "cheat sheet", "keys", "rebind"] },
   { id: "advanced", owner: "app", labelKey: "settings.section.advanced", icon: Wrench, when: () => true,
