@@ -1,10 +1,14 @@
-# Connector Hub — 268 apps through one MCP server
+# Connector Hub — a self-hosted connector gateway (experimental)
 
 The Connector Hub is a self-hosted connector gateway
 (`Anil-matcha/open-agent-connector`, Apache-2.0) that lets bots reach
-268 providers — GitHub, Gmail, Slack, Notion, Google Calendar, Zoho,
-HubSpot, Linear, Stripe, Twilio and the rest — through one MCP server
-instead of one server per app. SanRemes registers it as a single
+providers such as GitHub, Gmail, Slack, Notion, Google Calendar, Zoho,
+HubSpot, Linear, Stripe and Twilio through one MCP server
+instead of one server per app. Upstream's registry lists 268
+providers; that is a registry count, not a verified list — no hub
+provider is verified against a live account until someone tests it
+(see "What it does not do" below), so do not read the count as
+"268 working apps". SanRemes registers it as a single
 remote MCP server named `connector-hub` and talks to the one the
 person installed on their own computer. It never embeds the connector,
 never installs it, never starts it and never updates it.

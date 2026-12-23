@@ -117,7 +117,9 @@ services such as GitHub, Notion and Google Workspace where the provider offers t
 ([docs/free-mcp-servers.md](docs/free-mcp-servers.md)). Composio is optional, with your own project key,
 for apps such as Gmail, Slack, GitHub, Notion and Linear ([docs/composio.md](docs/composio.md)); the
 self-hosted Connector Hub is there for advanced setups ([docs/connector-hub.md](docs/connector-hub.md)).
-You choose which bots may use each connection. Some tools are limited or experimental; see
+You choose which bots may use each connection. Some tools are limited, experimental or broken —
+the per-tool list for every company-pack tool is the
+[connector matrix](docs/connector-matrix.md); see also
 [Known limitations](docs/known-limitations.md).
 
 <img src="docs/screenshots/marketplace.png" alt="Connected apps" width="100%">
@@ -216,7 +218,6 @@ expressions · screenshots of the bot's work folded into the transcript.
 ![React](https://img.shields.io/badge/React-20232A?logo=react&logoColor=61DAFB)
 ![Vite](https://img.shields.io/badge/Vite-646CFF?logo=vite&logoColor=white)
 ![Tailwind CSS](https://img.shields.io/badge/Tailwind%20CSS-0F172A?logo=tailwindcss&logoColor=38BDF8)
-![Composio](https://img.shields.io/badge/Composio-e6493a)
 ![Cua](https://img.shields.io/badge/Cua%20Driver-1f2937)
 ![Fish Audio](https://img.shields.io/badge/Fish%20Audio-2563eb)
 ![GitHub Sponsors](https://img.shields.io/badge/GitHub%20Sponsors-ea4aaa)
@@ -299,9 +300,22 @@ See [Run SanRemes from scripts and CI](docs/headless-cli.md).
 
 | Platform | Get it |
 | --- | --- |
-| Windows x64 | [Download SanRemes 1.1.1](https://github.com/SanthoshKumar020/SanRemes/releases/download/v1.1.1/SanRemes-1.1.1-setup.exe) — one-click install, no Node or terminals needed. The build is unsigned, so Windows SmartScreen will ask you to confirm it (More info → Run anyway). |
-| macOS | Run from source with the one-click installer below, or the manual steps after it. No installer is published yet. |
-| Ubuntu 24.04 x64 | Run from source with the one-click installer below, or the manual steps after it. No installer is published yet; Linux packaging is experimental (`.github/workflows/package-linux.yml` builds an artifact but publishes no release asset). |
+| Windows x64 | [Download SanRemes 1.1.1](https://github.com/SanthoshKumar020/SanRemes/releases/download/v1.1.1/SanRemes-1.1.1-setup.exe) — one-click install, no Node or terminals needed. The build is unsigned, so Windows SmartScreen will ask you to confirm it — see the steps right below this table. |
+| macOS | Run from source with the one-click installer below, or the manual steps after it. No DMG or other installer is published yet — do not download one from anywhere else. |
+| Ubuntu 24.04 x64 | Run from source with the one-click installer below, or the manual steps after it. No `.deb`, AppImage or other installer is published yet; Linux packaging is experimental (`.github/workflows/package-linux.yml` builds an artifact but publishes no release asset). |
+
+**Windows SmartScreen, step by step.** The installer is not code-signed yet, so Windows shows
+"Windows protected your PC" / "Unknown publisher" the first time you run it. That warning is
+expected for this build — but only continue if the file is the one you just downloaded from the
+official SanRemes GitHub releases page (the link in the table above):
+
+1. Double-click the downloaded `SanRemes-…-setup.exe`.
+2. On the SmartScreen dialog, choose **More info**.
+3. Choose **Run anyway**.
+4. The per-user installer then runs as normal; no admin rights are needed.
+
+If you got the file from anywhere other than the official releases page, stop and re-download
+it from there instead of running it.
 
 **One-click install:**
 
@@ -439,8 +453,9 @@ dedicated receiver through a hosted relay or a tool such as Tailscale Funnel.
 ## Known limitations
 
 SanRemes is early, and some parts are still being hardened — first-run setup included. In short:
-connected-app coverage varies by provider (some tools are limited, gated, or experimental, and a few need
-extra setup such as your own OAuth app or a Composio key), Windows is the only platform with a published
+connected-app coverage varies by provider (some tools are limited, gated, experimental or broken, and a few need
+extra setup such as your own OAuth app or a Composio key — the per-tool list is
+[docs/connector-matrix.md](docs/connector-matrix.md)), Windows is the only platform with a published
 installer (macOS and Ubuntu run from source), and the 322 bots in the directory are **templates** — starting
 points you add and configure, not live bots already running for you. The full, honest list is in
 [docs/known-limitations.md](docs/known-limitations.md). New here? The primary path is

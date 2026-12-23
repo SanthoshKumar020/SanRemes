@@ -9,7 +9,8 @@ of Linux desktop on your own server instead of this machine, see [byo-vps.md](by
 - The native Electron window and embedded SanRemes server on GNOME Xorg and GNOME Wayland.
 - Local Claude, Codex, Grok, Gemini, and other configured agent CLIs.
 - Chat, streaming turns, approvals, bot-to-bot communication, and local data storage.
-- Composio connected apps and Boat cloud computers.
+- Connected apps (free MCP / direct OAuth first; Composio optional with your own key — see
+  [connector-matrix.md](connector-matrix.md)) and Boat cloud computers.
 - External documentation and OAuth links in the default browser.
 - An explicit, view-only local screen preview on GNOME Xorg and GNOME Wayland. The Wayland path uses the
   native portal chooser and keeps the selected PipeWire stream open until the user stops sharing.
@@ -30,15 +31,14 @@ CUA supply-chain work is tracked in [issue #113](https://github.com/milind-soni/
 
 ## Download packages
 
-Choose one Ubuntu 24.04 x86_64 package from the latest release:
-
-- [Debian package (`SanRemes-amd64.deb`)](https://github.com/SanthoshKumar020/SanRemes/releases/latest/download/SanRemes-amd64.deb) — recommended; APT installs its desktop dependencies and configures the bundled bot browser's sandbox.
-- [Portable AppImage (`SanRemes.AppImage`)](https://github.com/SanthoshKumar020/SanRemes/releases/latest/download/SanRemes.AppImage) — does not install system files.
-- [RPM package (`SanRemes-x86_64.rpm`)](https://github.com/SanthoshKumar020/SanRemes/releases/latest/download/SanRemes-x86_64.rpm) — for Fedora; see [below](#fedora-and-other-rpm-distributions).
-- [SHA-256 checksums](https://github.com/SanthoshKumar020/SanRemes/releases/latest/download/SHA256SUMS-ubuntu-x64.txt)
-
-Versioned packages and previous releases remain available on the
-[releases page](https://github.com/SanthoshKumar020/SanRemes/releases).
+There are none yet. Windows x64 has the only published installer; on Ubuntu you run SanRemes
+from source with the one-click installer or the manual steps in the
+[README Quick start](../README.md#quick-start). Linux packaging is experimental:
+`.github/workflows/package-linux.yml` builds an artifact but publishes no release asset, so
+there is no `.deb`, AppImage, `.rpm` or checksums file to download from the releases page —
+do not download one from anywhere else. The package names below (`SanRemes-amd64.deb`,
+`SanRemes.AppImage`, `SanRemes-x86_64.rpm`) are what a local `pnpm package:linux` build
+produces on your own machine.
 
 ## Build packages
 
@@ -66,10 +66,10 @@ The AppImage uses a static runtime and does not require the legacy `libfuse2` pa
 
 ## Install and run
 
-Install a downloaded Debian package with APT so its desktop dependencies are resolved:
+Install a Debian package you built above with APT so its desktop dependencies are resolved:
 
 ```sh
-sudo apt install ./SanRemes-amd64.deb
+sudo apt install ./release/SanRemes-*-amd64.deb
 ```
 
 Then open **SanRemes** from the GNOME application launcher. To remove it:
@@ -85,20 +85,14 @@ chmod +x release/SanRemes-*-x86_64.AppImage
 ./release/SanRemes-*-x86_64.AppImage
 ```
 
-For a downloaded release AppImage, use `SanRemes.AppImage` in place of the versioned path above.
-
 ### Fedora and other RPM distributions
 
-The `.rpm` is community-supported: every release builds and checks it, but it is not tested on Fedora the way the
-`.deb` is on Ubuntu. Install it with the package manager so its desktop dependencies are resolved:
+The `.rpm` is community-supported and experimental: it is not published as a release asset and is not tested on Fedora the way the
+`.deb` is on Ubuntu. If you built one above, install it with the package manager so its desktop dependencies are resolved:
 
 ```sh
-cd ~/Downloads   # or wherever you saved the file
-sudo dnf install ./SanRemes-*.rpm
+sudo dnf install ./release/SanRemes-*-x86_64.rpm
 ```
-
-The glob matches both the stable-named download (`SanRemes-x86_64.rpm`) and the versioned one from the
-releases page (`SanRemes-<version>-x86_64.rpm`), so the command works no matter which asset you saved.
 
 Remove it with `sudo dnf remove sanremes`. Updates are downloaded by the app, which then copies the `rpm` install
 command and opens a terminal for you to run it. Other RPM distributions (RHEL, openSUSE) and image-based Fedora
@@ -110,7 +104,7 @@ Cloud desktop and Private desktop still work.
 
 ### Arch Linux and EndeavourOS
 
-Arch-based distributions are not an official target. The release AppImage runs there, or you can build a native
+Arch-based distributions are not an official target. An AppImage you built above runs there, or you can build a native
 `.pacman` package yourself.
 
 #### Native pacman package
@@ -129,13 +123,12 @@ A minimal Arch install lacks the FUSE helper and some desktop libraries the AppI
 
 ```sh
 sudo pacman -S --needed fuse3 gtk3 nss alsa-lib libcups mesa
-chmod +x SanRemes.AppImage
-./SanRemes.AppImage
+chmod +x release/SanRemes-*-x86_64.AppImage
+./release/SanRemes-*-x86_64.AppImage
 ```
 
 A full desktop install (for example EndeavourOS with KDE or GNOME) usually has all of these already, and
-`--needed` skips the ones that are present. This was checked with the v0.1.138 AppImage on a current Arch
-Linux image (fuse3 3.18, gtk3 3.24, mesa 26.2): the app opens to the welcome screen.
+`--needed` skips the ones that are present.
 
 ### Updating
 

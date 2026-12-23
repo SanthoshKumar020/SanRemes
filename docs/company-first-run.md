@@ -21,7 +21,7 @@ then meet the team."
 - **What should this company do?** Write the goal in your own words, for example "build a booking
   app for vets, with payments and reminders."
 - **Company name (optional).** Leave it blank and SanRemes names the company from the goal.
-- **Kind of company (the pack).** Pick one of the three starter packs, or let SanRemes suggest the
+- **Kind of company (the pack).** Pick one of the five starter packs, or let SanRemes suggest the
   one that matches your goal:
   - **Software company** — ships an app, from code to release. Roles: Coordinator, Developer, QA,
     DevOps, Designer. Required tool: GitHub.
@@ -29,6 +29,13 @@ then meet the team."
     Engineer, Analyst, QA. Required tool: BigQuery.
   - **Marketing company** — gets the word out and measures what lands. Roles: Coordinator,
     Strategist, Copywriter, Designer, Analyst. Required tool: Google Analytics.
+  - **Student** — gets the study done and the application sent. Roles: Resume Reviewer, Study
+    Planner, Research Assistant, Application Writer. Required tool: Google Docs.
+  - **Small business** — keeps the shop running, from invoices to replies. Roles: Invoicing,
+    Social Media, Bookkeeping Assistant, Customer Support Writer. Required tool: Stripe.
+
+  How well each pack's tools connect today — including the required ones that are gated or
+  experimental — is listed per tool in [connector-matrix.md](connector-matrix.md).
 
 Choose **See the proposal**.
 
@@ -49,7 +56,8 @@ accepting does not connect any tool and does not give the team your passwords.
 ## 4. Choose a working folder (software and data packs)
 
 Software and data teams work in a folder. SanRemes shows a default folder; choose another folder,
-type a path, or **Skip for now**. Marketing teams skip this step. Bots can only change files
+type a path, or **Skip for now**. Marketing, student and small-business teams skip this step.
+Bots can only change files
 inside the chosen folder, and only after you approve each change.
 
 ## 5. Connect the required tools — skip the optional ones
@@ -67,12 +75,19 @@ the team asks if it gets stuck.
   Developer, QA and DevOps seats, not to the Designer). You can revoke a grant later from the
   company overview (step 6).
 
-How a tool connects depends on the app. The free path comes first — official MCP servers and
-direct OAuth sign-in where a provider offers them ([free-mcp-servers.md](free-mcp-servers.md)).
-Composio is an optional extra you enable with your own project key
-([composio.md](composio.md)), and the self-hosted Connector Hub is an advanced option
-([connector-hub.md](connector-hub.md)). Some tools are limited or experimental; see
-[known-limitations.md](known-limitations.md).
+How a tool connects depends on the app, and the wizard's **Connect** button is one specific
+path: it opens the Composio sign-in for that tool, which needs your own Composio project key
+(or a broker you configured — none is built in). The free path is separate and comes first
+where a provider offers it — official MCP servers and direct OAuth sign-in, added by you under
+**Plugins → MCP servers → Add server** ([free-mcp-servers.md](free-mcp-servers.md)); the
+wizard's "connect another way" hint points there, and a tool connected that way still shows as
+not connected in the wizard, because the wizard reads the Composio inventory. Composio itself
+is an optional extra you enable with your own project key ([composio.md](composio.md)), and
+the self-hosted Connector Hub is an advanced option ([connector-hub.md](connector-hub.md)).
+Some tools are limited, experimental or broken — BigQuery, Google Analytics and Stripe are
+required by their packs but gated or experimental today, so continuing with limited tools is
+the expected route there. Per tool: [connector-matrix.md](connector-matrix.md); the short
+version: [known-limitations.md](known-limitations.md).
 
 ## 6. Company overview
 
@@ -126,6 +141,8 @@ itself from **Connected apps**.
 
 ## Related
 
+- [Connector matrix](connector-matrix.md) — every pack tool: Working, Limited, Experimental
+  or Broken, by its real connection path.
 - [Known limitations](known-limitations.md) — what is limited, gated or still being hardened.
 - [Free MCP servers](free-mcp-servers.md) — the free connected-apps path.
 - [Connect apps through Composio](composio.md) — the optional own-key path.

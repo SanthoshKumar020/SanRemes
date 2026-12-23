@@ -22,7 +22,9 @@ product as it is — where a limit comes from a provider rather than SanRemes, i
 ## Connected apps — states vary by tool
 
 There is no single "all apps connected" state. Each tool connects its own way, and some are
-limited, gated or experimental:
+limited, gated or experimental. The per-tool list for every company-pack tool — Working,
+Limited, Experimental or Broken, by its real connection path, and explicitly not live-tested —
+is in [connector-matrix.md](connector-matrix.md):
 
 - **Free MCP / direct OAuth first.** Official provider MCP servers cover services such as GitHub,
   Notion and Google Workspace where the provider offers them, with direct OAuth sign-in and no
@@ -45,6 +47,13 @@ limited, gated or experimental:
   through an auth config holding your own OAuth app. See [composio.md](composio.md).
 - **Connector Hub is advanced and self-hosted.** You install and run it on your own computer;
   SanRemes never embeds, installs, starts or updates it. See [connector-hub.md](connector-hub.md).
+- **Some required pack tools are gated or experimental today.** The data pack requires
+  BigQuery and the marketing pack requires Google Analytics, and both rest on unverified
+  Composio slugs with no free MCP path; the small-business pack requires Stripe, which needs
+  your own Composio key. Starting those teams with limited tools and connecting the required
+  tool later, another way, is the expected route. Figma does not connect through its free MCP
+  server at all (above), and Vercel and Slack need extra setup — see
+  [connector-matrix.md](connector-matrix.md) for each tool's real path.
 - **Grants are per bot / per role.** Connecting an app does not hand it to everyone: you choose
   which bots may use it, and a company grants each tool only to the roles that use it. That is a
   safety property, but it means a bot can be blocked on a tool you connected for someone else —
@@ -52,10 +61,12 @@ limited, gated or experimental:
 
 ## Platforms
 
-- **Windows-first installer.** Windows x64 has the published installer; it is unsigned, so
-  Windows SmartScreen asks you to confirm it (More info → Run anyway). macOS and Ubuntu 24.04 x64
-  run from source with the one-click installer or the manual steps — no installer is published
-  for them yet, and Linux packaging is experimental.
+- **Windows-first installer.** Windows x64 has the only published installer; it is unsigned, so
+  Windows SmartScreen asks you to confirm it: check the file came from the official SanRemes
+  GitHub releases page, then choose **More info → Run anyway** (step-by-step in the
+  [README Quick start](../README.md#quick-start)). macOS and Ubuntu 24.04 x64 run from source
+  with the one-click installer or the manual steps — no DMG, `.deb`, AppImage or other installer
+  is published for them yet, and Linux packaging is experimental.
 - **Host control varies by platform.** Bot control of your own computer is supported on macOS and
   Windows, beta with explicit opt-in on Ubuntu Xorg, and disabled on Ubuntu Wayland while its
   safety gate is unresolved. Chat, preview, cloud and Local VM computers remain available.
@@ -75,6 +86,7 @@ limited, gated or experimental:
 ## Related
 
 - [Start a company — first run](company-first-run.md)
+- [Connector matrix](connector-matrix.md) — every company-pack tool, by its real path
 - [Free MCP servers](free-mcp-servers.md) · [Composio](composio.md) ·
   [Connector Hub](connector-hub.md)
 - [Changelog](../CHANGELOG.md)
