@@ -5,6 +5,23 @@ All notable changes to SanRemes are recorded here. Versions follow the desktop a
 version, written from the commit history — not a promise that every feature works on every
 platform; see [docs/known-limitations.md](docs/known-limitations.md) for current limits.
 
+## 1.1.4 — 2026-12-23
+
+Still-needs-attention round: feedback path and soft-launch readiness.
+
+### Added
+
+- **First-run feedback for everyone:** Settings → About → Help now shows
+  "Send feedback" to all users (not only Power mode), opening the new
+  GitHub first-run feedback issue template.
+- **Soft-launch checklist** (`docs/soft-launch-checklist.md`): recruiting
+  5–10 first-run testers, honest outreach templates, a 20-minute test
+  script, logging and success criteria, and code-signing options.
+- **Connector live-test procedure** (`docs/connector-live-test.md`):
+  per-tool pass/fail steps to promote matrix statuses from code-path
+  ratings to live-verified; no connector is claimed live-tested yet.
+- **Issue templates** for first-run feedback and connector bugs.
+
 ## 1.1.3 — 2026-12-23
 
 Residual polish round: honest required tools, Overview as daily home, empty states.

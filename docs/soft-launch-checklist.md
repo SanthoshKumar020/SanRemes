@@ -447,6 +447,30 @@ and state the SanRemes version and install source. If the
 yet, create them once in the repo's label settings so the templates
 apply them.
 
+## Unsigned installer — signing options (researched 23 Dec 2026, nothing purchased)
+
+The Windows installer is unsigned; SmartScreen **More info → Run anyway**
+is documented in the README and on the website download section. Routes
+to fix it, cheapest first:
+
+1. **SignPath Foundation (free for open source)** — free code signing
+   for qualifying OSI-licensed public repos, signed in CI via their
+   GitHub Action after a manual approval per release. Publisher shown
+   is "SignPath Foundation", not SanRemes. Best fit today: apply at
+   signpath.org when ready; needs a code-signing policy doc.
+2. **Microsoft Store MSIX (free)** — Microsoft re-signs Store packages,
+   no SmartScreen warning; but means packaging as MSIX and Store
+   certification, a bigger change than the current NSIS installer.
+3. **Azure Artifact Signing (~$9.99/mo)** — not available to individual
+   developers in India (individuals: US/Canada only; organisations:
+   US/Canada/EU/UK), so not an option for this project today.
+4. **OV certificate (~$129–300/yr + hardware token/cloud HSM)** — paid,
+   reputation still builds over downloads; EV no longer bypasses
+   SmartScreen since 2024, so never pay EV prices for that.
+
+Until one of these lands, keep the SmartScreen steps prominent and
+only ever point users at the official GitHub release file.
+
 ## Related
 
 - [Start a company — first run](company-first-run.md) — the path the
