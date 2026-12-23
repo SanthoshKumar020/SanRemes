@@ -1,0 +1,294 @@
+import { useState, type FormEvent, type MouseEvent as ReactMouseEvent } from "react";
+import { Code, FolderOpen, Hand, Users } from "lucide-react";
+import type { CompanyRecord } from "../../../shared/company";
+import {
+  activeGrants,
+  companyNextAction,
+  companyPack,
+  coordinatorEntry,
+  defaultWorkspaceDisplay,
+  grantForApp,
+  openToolRequests,
+  toolRequestText,
+  workspaceFolderNeeded,
+} from "@/lib/company";
+import { openTeamMeeting } from "@/lib/company-meeting";
+import { revokeCompanyConnection, updateCompany } from "@/lib/company-client";
+import { memberLiveStatus } from "@/lib/team-meeting";
+import { relativeTime } from "@/lib/memory";
+import { t } from "@/lib/i18n";
+import { openThread, useStore } from "@/state/store";
+import { useShowThreads } from "@/lib/thread-preferences";
+import { CompanyWorkspaceView } from "./CompanyWorkspaceView";
+
+const STATUS_DOT: Record<string, string> = {
+  working: "bg-success",
+  waiting: "bg-warning",
+  held: "bg-ink-tertiary",
+  idle: "bg-ink-tertiary",
+  unavailable: "bg-danger",
+};
+
+/** One company's home: mission, team status, connections, blockers, folder,
+ * and the actions that move it — meet the team, assign work, view activity.
+ * Detail stays folded until asked for; one next action leads. */
+export function CompanyOverview({ company, onChanged }: { company: CompanyRecord; onChanged: (next: CompanyRecord) => void }) {
+  const { state, dispatch } = useStore();
+  const showThreads = useShowThreads();
+  const [assignText, setAssignText] = useState("");
+  const [assignSent, setAssignSent] = useState(false);
+  const [assignError, setAssignError] = useState("");
+  const [showActivity, setShowActivity] = useState(false);
+  const [revoking, setRevoking] = useState<string | null>(null);
+  const [binding, setBinding] = useState(false);
+  const [folderError, setFolderError] = useState("");
+
+  const group = company.groupId ? state.groups.find((candidate) => candidate.id === company.groupId) : undefined;
+  const coordinator = coordinatorEntry(company);
+  const coordinatorBot = coordinator ? state.bots.find((bot) => bot.id === coordinator.botId) : undefined;
+  const blockers = openToolRequests(company);
+  const grants = activeGrants(company);
+  const next = companyNextAction(company);
+  const folderNeeded = workspaceFolderNeeded(company.packId);
+  const canAssign = company.status === "active" && Boolean(group && coordinator);
+
+  const nextText = next.kind === "needs-you" ? t("company.nextAction.needsYou")
+    : next.kind === "finish-setup" ? t("company.nextAction.finishSetup")
+    : next.kind === "bind-folder" ? t("company.nextAction.bindFolder")
+    : next.kind === "connect-required" ? t("company.nextAction.connectRequired", { app: next.tool.label })
+    : t("company.nextAction.meetTeam");
+
+  const openRoom = () => {
+    if (!group) return;
+    openThread(dispatch, { botId: coordinator?.botId ?? "", threadId: group.threadId }, state, showThreads);
+  };
+
+  const meetTeam = (event: ReactMouseEvent<HTMLElement>) => {
+    if (group) openTeamMeeting(group.id, event.currentTarget);
+  };
+
+  /** Assign work through the room's existing send path, addressed to the
+   * Coordinator, who splits it across the team. */
+  const assign = (event: FormEvent) => {
+    event.preventDefault();
+    const text = assignText.trim();
+    if (!text || !group || !coordinator) return;
+    const name = coordinatorBot?.name ?? coordinator.role;
+    setAssignError("");
+    dispatch({
+      type: "sendGroup",
+      groupId: group.id,
+      text: text.toLowerCase().startsWith(`@${name.toLowerCase()}`) ? text : `@${name} ${text}`,
+      mentions: [coordinator.botId],
+      threadId: group.threadId,
+      onError: () => { setAssignSent(false); setAssignError(t("teamMeeting.sendError")); },
+    });
+    setAssignText("");
+    setAssignSent(true);
+  };
+
+  const bindDefaultFolder = async () => {
+    setBinding(true);
+    setFolderError("");
+    try {
+      onChanged(await updateCompany(company.id, { workspaceRoot: defaultWorkspaceDisplay(company.id, company.name) }));
+    } catch (cause) {
+      setFolderError(cause instanceof Error ? cause.message : String(cause));
+    } finally {
+      setBinding(false);
+    }
+  };
+
+  const revoke = async (app: string) => {
+    setRevoking(app);
+    try {
+      onChanged(await revokeCompanyConnection(company.id, app));
+    } catch {
+      // The grant stays listed; it is still live.
+    } finally {
+      setRevoking(null);
+    }
+  };
+
+  return (
+    <div data-company-overview={company.id} className="flex flex-col gap-4">
+      <p role="status" className="rounded-lg bg-ink/[0.04] px-3 py-2 text-[13px] font-medium leading-[18px] text-ink">{nextText}</p>
+
+      <div>
+        <p className="text-[12px] font-medium leading-4 text-ink-tertiary">{t("company.goalTitle")}</p>
+        <p dir="auto" className="mt-0.5 text-[13px] leading-[18px] text-ink">{company.goal}</p>
+        <p className="mt-2 text-[12px] font-medium leading-4 text-ink-tertiary">{t("company.missionLabel")}</p>
+        <p dir="auto" className="mt-0.5 text-[13px] leading-[18px] text-ink-secondary">{company.proposal.mission}</p>
+        <p className="mt-2 text-[12px] font-medium leading-4 text-ink-tertiary">{t("company.milestoneLabel")}</p>
+        <p dir="auto" className="mt-0.5 text-[13px] leading-[18px] text-ink-secondary">{company.proposal.firstMilestone}</p>
+        <p className="mt-2 text-[12px] leading-4 text-ink-tertiary">
+          {companyPack(company.packId).label} · {t(`company.status.${company.status}`)}
+        </p>
+      </div>
+
+      {blockers.length > 0 && (
+        <section aria-label={t("company.needsYou")} className="rounded-xl border border-warning/40 bg-warning/5 px-3 py-2.5">
+          <h3 className="flex items-center gap-1.5 text-[13px] font-semibold leading-[18px] text-ink">
+            <Hand size={14} aria-hidden="true" className="text-warning" />{t("company.needsYou")}
+          </h3>
+          <ul className="mt-1.5 flex flex-col gap-1">
+            {blockers.map((request) => (
+              <li key={request.id} dir="auto" className="text-[13px] leading-[18px] text-ink-secondary">
+                {toolRequestText(request.appLabel, request.purpose)}
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+
+      <section aria-label={t("company.teamLabel")}>
+        <h3 className="text-[13px] font-medium leading-[18px] text-ink">{t("company.teamLabel")}</h3>
+        {company.bots.length === 0 ? (
+          <p className="mt-1 text-[13px] leading-[18px] text-ink-secondary">{t("company.teamEmpty")}</p>
+        ) : (
+          <ul className="mt-2 grid gap-2 sm:grid-cols-2">
+            {company.bots.map((entry) => {
+              const bot = state.bots.find((candidate) => candidate.id === entry.botId);
+              const status = bot && group ? memberLiveStatus(bot, group) : "unavailable";
+              const focus = company.proposal.roles.find((role) => role.role === entry.role)?.focus;
+              return (
+                <li key={entry.botId} className="min-w-0 rounded-xl border border-hairline bg-card px-3 py-2">
+                  <p className="flex items-center gap-1.5 text-[13px] font-medium leading-[18px] text-ink">
+                    <span aria-hidden="true" className={`size-2 shrink-0 rounded-full ${STATUS_DOT[status]}`} />
+                    <span className="truncate">{entry.role}</span>
+                    <span className="shrink-0 text-[12px] font-normal leading-4 text-ink-secondary">{t(`teamMeeting.status.${status}`)}</span>
+                  </p>
+                  {focus && <p className="mt-0.5 text-[12px] leading-4 text-ink-tertiary">{focus}</p>}
+                </li>
+              );
+            })}
+          </ul>
+        )}
+      </section>
+
+      {folderNeeded && (
+        <section aria-label={t("company.folderLabel")}>
+          <h3 className="text-[13px] font-medium leading-[18px] text-ink">{t("company.folderLabel")}</h3>
+          {company.workspaceRoot ? (
+            <>
+              <p dir="auto" title={company.workspaceRoot} className="mt-1 truncate font-mono text-[12px] leading-4 text-ink-secondary">{company.workspaceRoot}</p>
+              <div className="mt-2 flex flex-wrap gap-2">
+                {window.ogb?.openFolder && (
+                  <button type="button" className="ui-button ui-button-sm touch:min-h-10"
+                    onClick={() => void window.ogb?.openFolder?.(company.workspaceRoot!)}>
+                    <FolderOpen size={14} aria-hidden="true" />{t("company.openFolder")}
+                  </button>
+                )}
+                {window.ogb?.openInVsCode && (
+                  <button type="button" className="ui-button ui-button-sm touch:min-h-10"
+                    onClick={async () => {
+                      setFolderError("");
+                      const result = await window.ogb?.openInVsCode?.(company.workspaceRoot!);
+                      if (result && result !== "opened") setFolderError(t("workspace.vscodeFailed"));
+                    }}>
+                    <Code size={14} aria-hidden="true" />{t("company.openInVsCode")}
+                  </button>
+                )}
+              </div>
+            </>
+          ) : (
+            <>
+              <p className="mt-1 text-[13px] leading-[18px] text-ink-secondary">{t("company.workspaceUnbound")}</p>
+              <p dir="auto" className="mt-1 truncate font-mono text-[12px] leading-4 text-ink-tertiary">{defaultWorkspaceDisplay(company.id, company.name)}</p>
+              <button type="button" className="ui-button ui-button-sm mt-2 touch:min-h-10" disabled={binding} onClick={() => void bindDefaultFolder()}>
+                {binding ? t("company.bindingFolder") : t("company.folderUseDefault")}
+              </button>
+            </>
+          )}
+          {folderError && <p role="alert" className="mt-2 text-[12px] leading-4 text-danger">{folderError}</p>}
+        </section>
+      )}
+
+      <details className="rounded-xl border border-hairline bg-card px-3 py-2">
+        <summary className="cursor-pointer text-[13px] font-medium leading-[18px] text-ink focus-visible:outline focus-visible:outline-2 focus-visible:outline-focus">
+          {t("company.connections")} · {grants.length}/{company.proposal.tools.length}
+        </summary>
+        <ul className="mt-2 flex flex-col gap-1.5">
+          {company.proposal.tools.map((entry) => {
+            const grant = grantForApp(company, entry.slug);
+            return (
+              <li key={entry.slug} className="flex items-center gap-2 text-[12px] leading-4">
+                <span className="min-w-0 flex-1 truncate text-ink-secondary">
+                  {entry.label} · {t(entry.required ? "company.toolRequired" : "company.toolOptional")}
+                  {grant ? ` · ${t("company.grantRoles", { roles: grant.allowedRoles.join(", ") })}` : ""}
+                </span>
+                {grant ? (
+                  <>
+                    <span className="shrink-0 font-medium text-success">{t("company.connected")}</span>
+                    <button type="button" className="shrink-0 text-danger hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-focus disabled:opacity-50"
+                      disabled={revoking === grant.app} onClick={() => void revoke(grant.app)}>
+                      {t("company.revoke")}
+                    </button>
+                  </>
+                ) : (
+                  <span className="shrink-0 text-ink-tertiary">{t("company.notConnected")}</span>
+                )}
+              </li>
+            );
+          })}
+        </ul>
+      </details>
+
+      <div className="flex flex-wrap gap-2">
+        <button type="button" className="ui-button ui-button-sm touch:min-h-10" disabled={!group} onClick={meetTeam}>
+          <Users size={14} aria-hidden="true" />{t("company.meetTeam")}
+        </button>
+        <button type="button" className="ui-button ui-button-sm touch:min-h-10" disabled={!group} onClick={openRoom}>
+          {t("company.openRoom")}
+        </button>
+        <button type="button" className="ui-button ui-button-sm touch:min-h-10" aria-expanded={showActivity}
+          onClick={() => setShowActivity((current) => !current)}>
+          {t(showActivity ? "company.hideActivity" : "company.viewActivity")}
+        </button>
+      </div>
+
+      <form onSubmit={assign}>
+        <label htmlFor={`company-assign-${company.id}`} className="text-[13px] font-medium leading-[18px] text-ink">{t("company.assignWork")}</label>
+        {canAssign ? (
+          <>
+            <div className="mt-1 flex gap-2">
+              <input id={`company-assign-${company.id}`} dir="auto" value={assignText} autoComplete="off"
+                placeholder={t("company.assignPlaceholder")} onChange={(event) => { setAssignText(event.target.value); setAssignSent(false); }}
+                className="min-w-0 flex-1 rounded-lg border border-hairline bg-inset px-3 py-2 text-[15px] leading-[22px] text-ink placeholder:text-ink-tertiary focus-visible:outline focus-visible:outline-2 focus-visible:outline-focus" />
+              <button type="submit" disabled={!assignText.trim()} className="ui-button shrink-0 touch:min-h-10">{t("company.assignSend")}</button>
+            </div>
+            {assignSent && <p role="status" className="mt-1.5 text-[12px] leading-4 text-ink-secondary">{t("company.assignSent")}</p>}
+            {assignError && <p role="alert" className="mt-1.5 text-[12px] leading-4 text-danger">{assignError}</p>}
+          </>
+        ) : (
+          <p className="mt-1 text-[13px] leading-[18px] text-ink-secondary">{t("company.assignUnavailable")}</p>
+        )}
+      </form>
+
+      {showActivity && (
+        <div className="border-t border-hairline pt-3">
+          {company.audit.length === 0 && !company.workspaceRoot ? (
+            <p className="text-[13px] leading-[18px] text-ink-secondary">{t("company.activityEmpty")}</p>
+          ) : (
+            <>
+              {company.audit.length > 0 && (
+                <ul className="flex flex-col gap-1">
+                  {[...company.audit].slice(-8).reverse().map((entry, index) => (
+                    <li key={`${entry.at}-${index}`} dir="auto" className="text-[12px] leading-4 text-ink-secondary">
+                      {entry.detail} · {relativeTime(entry.at)}
+                    </li>
+                  ))}
+                </ul>
+              )}
+              {company.workspaceRoot && (
+                <div className="mt-3">
+                  <CompanyWorkspaceView company={company} onChanged={onChanged} />
+                </div>
+              )}
+            </>
+          )}
+        </div>
+      )}
+    </div>
+  );
+}

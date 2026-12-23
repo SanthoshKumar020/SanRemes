@@ -5,11 +5,16 @@ import {
   buildProposal,
   canRoleUseConnection,
   companyDefaultName,
+  companyNextAction,
   companyPack,
   companySlug,
+  coordinatorEntry,
   defaultWorkspaceDisplay,
   grantForApp,
   matchPack,
+  missingRequiredTools,
+  openToolRequests,
+  splitCompanyTools,
   toolRequestText,
   toolRoles,
   workspaceFolderNeeded,
@@ -133,5 +138,58 @@ describe("connection grants", () => {
     expect(activeGrants(company)).toHaveLength(1);
     expect(grantForApp(company, "github")?.app).toBe("github");
     expect(grantForApp(company, "slack")).toBeUndefined();
+  });
+});
+
+describe("overview helpers", () => {
+  const proposal = buildProposal("ship a booking app", "software");
+  const base = {
+    status: "active" as const,
+    packId: "software" as const,
+    workspaceRoot: "~/SanRemes/Companies/x/",
+    proposal,
+    connections: [{ app: "github", appLabel: "GitHub", allowedRoles: ["Developer"], grantedAt: 1 }],
+    toolRequests: [] as Array<{ id: string; at: number; app: string; appLabel: string; botId: string; purpose: string; status: "open" | "skipped" }>,
+  };
+
+  it("splits required tools from the optional ones that never block setup", () => {
+    const { required, optional } = splitCompanyTools(proposal.tools);
+    expect(required.map((entry) => entry.slug)).toEqual(["github"]);
+    expect(optional.map((entry) => entry.slug)).toContain("vercel");
+  });
+
+  it("finds the Coordinator seat, falling back to the first bot", () => {
+    expect(coordinatorEntry({ bots: [{ role: "Developer", botId: "d" }, { role: "Coordinator", botId: "c" }] })?.botId).toBe("c");
+    expect(coordinatorEntry({ bots: [{ role: "Developer", botId: "d" }] })?.botId).toBe("d");
+    expect(coordinatorEntry({ bots: [] })).toBeUndefined();
+  });
+
+  it("counts only open tool requests as blockers", () => {
+    const company = { toolRequests: [
+      { ...base.toolRequests[0], id: "1", at: 1, app: "github", appLabel: "GitHub", botId: "d", purpose: "open the PR", status: "open" as const },
+      { ...base.toolRequests[0], id: "2", at: 2, app: "slack", appLabel: "Slack", botId: "d", purpose: "post", status: "skipped" as const },
+    ] };
+    expect(openToolRequests(company).map((request) => request.id)).toEqual(["1"]);
+  });
+
+  it("names a required tool with no live grant as missing", () => {
+    expect(missingRequiredTools(base)).toEqual([]);
+    expect(missingRequiredTools({ ...base, connections: [] }).map((entry) => entry.slug)).toEqual(["github"]);
+    expect(missingRequiredTools({ ...base, connections: [{ ...base.connections[0]!, revokedAt: 2 }] })).toHaveLength(1);
+  });
+
+  it("picks one next action, blockers first and meeting the team last", () => {
+    expect(companyNextAction(base)).toEqual({ kind: "meet-team" });
+    expect(companyNextAction({ ...base, connections: [] })).toMatchObject({ kind: "connect-required" });
+    expect(companyNextAction({ ...base, workspaceRoot: undefined, connections: [] })).toEqual({ kind: "bind-folder" });
+    expect(companyNextAction({ ...base, status: "accepted", workspaceRoot: undefined })).toEqual({ kind: "finish-setup" });
+    expect(companyNextAction({ ...base, toolRequests: [{ id: "1", at: 1, app: "github", appLabel: "GitHub", botId: "d", purpose: "open the PR", status: "open" }] }))
+      .toEqual({ kind: "needs-you" });
+  });
+
+  it("never asks a marketing company for a workspace folder", () => {
+    const marketing = { ...base, packId: "marketing" as const, workspaceRoot: undefined, proposal: buildProposal("launch it", "marketing"),
+      connections: [{ app: "googleanalytics", appLabel: "Google Analytics", allowedRoles: ["Analyst"], grantedAt: 1 }] };
+    expect(companyNextAction(marketing)).toEqual({ kind: "meet-team" });
   });
 });

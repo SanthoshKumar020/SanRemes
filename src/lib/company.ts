@@ -179,3 +179,49 @@ export function activeGrants(company: Pick<CompanyRecord, "connections">): Compa
 export function grantForApp(company: Pick<CompanyRecord, "connections">, app: string): CompanyConnectionGrant | undefined {
   return company.connections.find((grant) => grant.app === app && grant.revokedAt === undefined);
 }
+
+/** Required tools are the setup checklist; optional tools stay collapsed
+ * until the person asks for them, and never block starting the team. */
+export function splitCompanyTools(tools: readonly CompanyTool[]): { required: CompanyTool[]; optional: CompanyTool[] } {
+  return {
+    required: tools.filter((entry) => entry.required),
+    optional: tools.filter((entry) => !entry.required),
+  };
+}
+
+/** Tool requests still waiting on the person: the company's blockers. */
+export function openToolRequests(company: Pick<CompanyRecord, "toolRequests">) {
+  return company.toolRequests.filter((request) => request.status === "open");
+}
+
+/** Required tools with no live grant: connected late, revoked, or skipped
+ * with limited tools during setup. */
+export function missingRequiredTools(company: Pick<CompanyRecord, "proposal" | "connections">): CompanyTool[] {
+  return company.proposal.tools.filter((entry) => entry.required && !grantForApp(company, entry.slug));
+}
+
+/** The seat work is assigned through: the Coordinator, or the first bot. */
+export function coordinatorEntry(company: Pick<CompanyRecord, "bots">): { role: string; botId: string } | undefined {
+  return company.bots.find((entry) => entry.role === "Coordinator") ?? company.bots[0];
+}
+
+export type CompanyNextAction =
+  | { kind: "needs-you" }
+  | { kind: "finish-setup" }
+  | { kind: "bind-folder" }
+  | { kind: "connect-required"; tool: CompanyTool }
+  | { kind: "meet-team" };
+
+/** The one next action an overview leads with, in the order that unblocks
+ * the team: answer blockers, finish setup, bind the folder, connect the
+ * required tool, then meet the team and assign work. */
+export function companyNextAction(
+  company: Pick<CompanyRecord, "status" | "packId" | "workspaceRoot" | "proposal" | "connections" | "toolRequests">,
+): CompanyNextAction {
+  if (openToolRequests(company).length > 0) return { kind: "needs-you" };
+  if (company.status !== "active") return { kind: "finish-setup" };
+  if (workspaceFolderNeeded(company.packId) && !company.workspaceRoot) return { kind: "bind-folder" };
+  const missing = missingRequiredTools(company)[0];
+  if (missing) return { kind: "connect-required", tool: missing };
+  return { kind: "meet-team" };
+}
