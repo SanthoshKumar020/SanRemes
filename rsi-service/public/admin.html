@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SanRemes improvement admin</title>
+<style>
+  body { font-family: system-ui, sans-serif; margin: 2rem auto; max-width: 880px; padding: 0 1rem; }
+  input, button { font: inherit; padding: .4rem .6rem; }
+  .card { border: 1px solid #ccc; border-radius: 8px; padding: 1rem; margin: 1rem 0; }
+  pre { white-space: pre-wrap; word-break: break-word; background: #f6f6f6; padding: .75rem; border-radius: 6px; }
+  .row { display: flex; gap: .5rem; align-items: center; flex-wrap: wrap; }
+</style>
+</head>
+<body>
+<h1>SanRemes improvement admin</h1>
+<p>Bounded self-improvement only: metrics, proposals, and approved config bundles.
+Approving here marks a proposal approved; shipping it still means publishing a new
+signed bundle to <code>/api/config</code>. Nothing applies automatically.</p>
+<div class="row">
+  <input id="token" type="password" placeholder="RSI_ADMIN_TOKEN" autocomplete="off" size="40">
+  <button id="load">Load proposals</button>
+  <span id="status"></span>
+</div>
+<div id="metrics"></div>
+<div id="list"></div>
+<script>
+const $ = (id) => document.getElementById(id);
+async function api(path, options = {}) {
+  const res = await fetch(path, {
+    ...options,
+    headers: { "content-type": "application/json", "x-admin-token": $("token").value, ...(options.headers || {}) },
+  });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(data.error || ("HTTP " + res.status));
+  return data;
+}
+async function load() {
+  $("status").textContent = "loading…";
+  try {
+    const data = await api("/api/proposals");
+    $("status").textContent = "";
+    $("metrics").innerHTML = "<div class='card'><strong>Metrics</strong><pre>" +
+      JSON.stringify(data.metrics, null, 2).replace(/</g, "&lt;") + "</pre></div>";
+    $("list").innerHTML = data.proposals.length ? "" : "<p>No proposals.</p>";
+    for (const p of data.proposals) {
+      const card = document.createElement("div");
+      card.className = "card";
+      const title = document.createElement("strong");
+      title.textContent = p.kind + " · " + p.status + " · " + new Date(p.createdAt).toLocaleString();
+      const pre = document.createElement("pre");
+      pre.textContent = JSON.stringify(p.bullet || p.ui || p.bundle || p.rationale || {}, null, 2);
+      card.append(title, pre);
+      if (p.status === "pending") {
+        for (const action of ["approve", "reject"]) {
+          const btn = document.createElement("button");
+          btn.textContent = action;
+          btn.onclick = async () => {
+            await api("/api/proposals?action=" + action + "&id=" + encodeURIComponent(p.id), { method: "POST", body: "{}" });
+            load();
+          };
+          card.append(btn, document.createTextNode(" "));
+        }
+      }
+      $("list").append(card);
+    }
+  } catch (err) {
+    $("status").textContent = String(err.message || err);
+  }
+}
+$("load").onclick = load;
+</script>
+</body>
+</html>
