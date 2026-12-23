@@ -137,6 +137,7 @@ export function TeamMeetingView({ group, members }: { group: Group; members: Bot
   const [sendError, setSendError] = useState<string | null>(null);
   const [round, setRoundState] = useState<RoundState | null>(null);
   const [showWorkspace, setShowWorkspace] = useState(false);
+  const [workspaceNotice, setWorkspaceNotice] = useState("");
   const [voiceOn, setVoiceOn] = useState(true);
   const voiceOnRef = useRef(true);
   const [workspaceCompany, setWorkspaceCompany] = useState<CompanyRecord | null>(null);
@@ -313,14 +314,15 @@ export function TeamMeetingView({ group, members }: { group: Group; members: Bot
           </button>
           <button type="button" className="ui-button ui-button-sm" disabled={showWorkspace}
             onClick={() => {
+              setWorkspaceNotice("");
               void listCompanies()
                 .then((companies) => {
                   const found = companies.find((company) => company.groupId === group.id && company.workspaceRoot) ?? null;
-                  if (!found) return;
+                  if (!found) { setWorkspaceNotice(t("teamMeeting.noWorkspace")); return; }
                   setWorkspaceCompany(found);
                   setShowWorkspace(true);
                 })
-                .catch(() => {});
+                .catch(() => setWorkspaceNotice(t("company.loadError")));
             }}>
             <Code size={14} aria-hidden="true" />
             {t("teamMeeting.showCode")}
@@ -331,6 +333,10 @@ export function TeamMeetingView({ group, members }: { group: Group; members: Bot
           </button>
         </div>
       </header>
+
+      {workspaceNotice && (
+        <p role="alert" className="mx-5 mb-2 rounded-lg border border-warning/40 bg-warning/5 px-3 py-2 text-[13px] leading-[18px] text-ink">{workspaceNotice}</p>
+      )}
 
       {showWorkspace && workspaceCompany && (
         <aside aria-label={t("workspace.title")} className="fixed inset-y-0 right-0 z-40 w-full max-w-[560px] overflow-y-auto border-s border-edge bg-panel p-4 shadow-2xl">
@@ -405,7 +411,12 @@ export function TeamMeetingView({ group, members }: { group: Group; members: Bot
         <h2 className="mb-2 mt-4 text-[13px] font-medium text-ink-secondary">{t("teamMeeting.transcript")}</h2>
         <div role="log" aria-label={t("teamMeeting.transcript")} className="flex flex-col gap-2">
           {transcript.length === 0 && (
-            <p className="text-[13px] text-ink-tertiary">{t("teamMeeting.captionIdle")}</p>
+            <div className="flex flex-col items-start gap-2">
+              <p className="text-[13px] text-ink-tertiary">{t("teamMeeting.captionIdle")}</p>
+              <button type="button" className="ui-button ui-button-sm" disabled={roundRunning || roomBusy} onClick={startRound}>
+                {t("teamMeeting.statusRound")}
+              </button>
+            </div>
           )}
           {transcript.map((message) => (
             <TranscriptRow key={message.id} message={message} members={members} />

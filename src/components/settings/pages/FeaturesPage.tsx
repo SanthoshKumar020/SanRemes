@@ -7,7 +7,7 @@ import { api, type ConfigStatus } from "@/state/store";
 import { useStoreDispatch, useStoreSelector } from "@/state/store-select";
 import { ExperimentalFeaturesRow } from "../../AppSettingsRows";
 import { ImprovementSettings } from "../../ImprovementSettings";
-import { SettingRow, SettingsGroup, SettingsRows, Switch } from "../../SettingsPrimitives";
+import { SettingRow, SettingsGroup, SettingsRows, SettingsTag, Switch } from "../../SettingsPrimitives";
 import { PowerSection } from "../PowerSection";
 
 const COPY: Record<Feature, { title: LocaleKey; line: LocaleKey }> = {
@@ -72,7 +72,7 @@ export function FeaturesPage() {
         <PowerModeRow />
       </SettingsRows>
     </SettingsGroup>
-    <SettingsGroup block="features">
+    <SettingsGroup block="features" label={t("settings.features.stableTitle")} actions={<SettingsTag>{t("settings.stable.tag")}</SettingsTag>}>
       <SettingsRows>
         <FeatureRow name="skillBurger" />
         <FeatureRow name="threadTabs" />
@@ -83,6 +83,6 @@ export function FeaturesPage() {
     </SettingsGroup>
     {/* Experimental switches live here, not on the bots page: this is the only place for feature flags. */}
     <PowerSection anchor="early"><div data-settings-block="early"><ExperimentalFeaturesRow /></div></PowerSection>
-    <ImprovementSettings />
+    <PowerSection anchor="improvement"><ImprovementSettings /></PowerSection>
   </>;
 }

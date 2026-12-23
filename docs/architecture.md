@@ -8,7 +8,8 @@ instead of guessed.
 
 ## 1. Harness — the local server
 
-The harness is a single Node process, `server/index.ts` (15,258 lines).
+The harness is a single Node process, `server/index.ts` (14,888 lines at
+1.4.0; split plan in §10).
 It is the whole backend: it owns the HTTP server, the bot store, agent
 turns, approvals, computers, and the event fan-out. The desktop client
 (`src/`, Electron shell in `electron/`) is a front end to it, not a
@@ -265,6 +266,63 @@ removed with the phone system: there is no companion process, no
 `:8810`/`:8811` listener, and no per-device credential relay. The
 harness's loopback-only bind stands.
 
+## 10. `server/index.ts` split plan (not yet done)
+
+`server/index.ts` is 14,888 lines at SanRemes 1.4.0 (a ratchet: additions
+must remove at least as many lines). It is the composition root — imports,
+shared hosts, route-factory wiring (`ROUTES.push(...)`), turn engine, and
+boot/shutdown — and its size is now the main merge-conflict and review
+cost in the server. This is the agreed extraction order; each step is a
+pure move with no behaviour change, landed separately, and none of it has
+happened yet. Do not describe the split as done until the line count
+actually drops.
+
+Principles for every step:
+
+- **Move, don't rewrite.** Extracted code keeps its names, order of
+  route registration (`dispatchRoutes` order is behaviour), and host
+  object shapes. A step that needs a logic change is two changes: land
+  the logic change first or after, never inside the move.
+- **One worktree, one step, one commit series.** Parallel extractions
+  from the same file race; sequence them.
+- **Verify per `docs/verification/README.md`** (isolated fixture, never
+  the live app) plus typecheck and the server test suite before and
+  after; the route table and boot log should be byte-identical in
+  behaviour.
+- **Ratchet down.** Each step lowers the allowed line count for
+  `server/index.ts` to the new actual count, so the file cannot quietly
+  regrow between steps.
+
+Extraction order (lowest coupling first):
+
+1. **Route registration table.** The long runs of
+   `ROUTES.push(createXRoutes({...}))` move to
+   `server/routes/register.ts`, taking one explicit `deps` object (store,
+   cfg, broadcast, hosts) and returning the ordered `RouteHandler[]`.
+   `index.ts` keeps constructing the hosts and passes them in. This is
+   the largest single win and touches no handler logic.
+2. **Host construction.** The shared-host factory calls (team, vault,
+   connectors, routines, triggers, …) move to `server/host/compose.ts`,
+   returning a typed `Hosts` record. Circular needs (hosts that call
+   `startTurn`/`broadcast`) stay as injected callbacks — do not invert
+   them into imports of `index.ts`.
+3. **Turn engine wiring.** Coordinator/turn-route/live-turn setup and
+   its callbacks move to `server/turns/compose.ts`; `index.ts` passes
+   store, registry, and approval gate in.
+4. **Boot and shutdown.** Listen/upgrade wiring, webhook receiver,
+   signal handling, and graceful shutdown move to
+   `server/boot.ts` (`startServer(deps)`), leaving `index.ts` as:
+   load config → compose hosts → register routes → start.
+5. **Leftovers audit.** Whatever remains in `index.ts` after steps 1–4
+   should be config loading and composition only (target: under ~1,500
+   lines). Anything else gets its own named module or is deleted as
+   dead code with evidence, not parked in a `misc.ts`.
+
+Explicit non-goals: no framework swap, no route-contract change
+(`server/routes/table.ts` stays), no renaming spree, and no splitting
+the already-extracted `server/routes/*` factories further as part of
+this plan.
+
 ## Unverified / open questions
 
 - The exact set of WebSocket upgrade routes behind
@@ -273,6 +331,8 @@ harness's loopback-only bind stands.
   the mode table in `approval-mode.ts` were not traced.
 - The "terminal-window fix" named in the roadmap could not be tied
   to a specific SanRemes commit (see §8).
-- `server/index.ts` is 15,124 lines and still growing; the route
-  list above is representative, not exhaustive (there are ~150 files
-  under `server/routes/`).
+- `server/index.ts` is 14,888 lines at 1.4.0 and held by a ratchet
+  (additions must remove at least as many lines); the extraction plan
+  is §10 above and has not been executed yet. The route list above is
+  representative, not exhaustive (there are ~300 files under
+  `server/routes/`).

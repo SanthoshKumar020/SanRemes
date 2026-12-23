@@ -1,5 +1,8 @@
 import { useState, type FormEvent } from "react";
 import { RefreshCw, TriangleAlert } from "lucide-react";
+import { t } from "@/lib/i18n";
+import { usePowerMode } from "@/lib/interface-mode";
+import { SettingsTag } from "../SettingsPrimitives";
 import {
   approveDraft,
   getGrowthUrl,
@@ -21,6 +24,8 @@ const INPUT_CLASS =
 /** Growth drafts, metrics, and leads from the growth service. Approval only
  * marks a draft ready for Buffer export — nothing is posted or sent here. */
 export function GrowthPanel() {
+  const power = usePowerMode();
+  const [setupOpen, setSetupOpen] = useState(false);
   const [url, setUrl] = useState(getGrowthUrl);
   const [token, setToken] = useState("");
   const [tokenSaved, setTokenSaved] = useState(hasGrowthToken);
@@ -90,7 +95,55 @@ export function GrowthPanel() {
     }
   };
 
+  const connectionForm = (
+    <form onSubmit={save} className="flex flex-col gap-2">
+      <label className="flex items-center gap-2 text-[12px] font-medium leading-4 text-ink-tertiary">
+        <span className="w-20 shrink-0">Service URL</span>
+        <input value={url} onChange={(event) => setUrl(event.target.value)} placeholder="https://growth.example.com"
+          autoComplete="off" inputMode="url" required className={INPUT_CLASS} />
+      </label>
+      <label className="flex items-center gap-2 text-[12px] font-medium leading-4 text-ink-tertiary">
+        <span className="w-20 shrink-0">Admin token</span>
+        <input value={token} onChange={(event) => setToken(event.target.value)} type="password"
+          placeholder={tokenSaved ? "Saved — enter to replace" : "Admin token"}
+          autoComplete="off" className={INPUT_CLASS} />
+      </label>
+      <div className="flex flex-wrap gap-2">
+        <button type="submit" className="ui-button ui-button-sm ui-button-primary touch:min-h-10" disabled={loading}>
+          {loading ? "Loading…" : "Save & load"}
+        </button>
+        {configured && (
+          <button type="button" className="ui-button ui-button-sm touch:min-h-10" disabled={loading}
+            onClick={() => void load()}>
+            <RefreshCw size={14} aria-hidden="true" />Refresh
+          </button>
+        )}
+      </div>
+    </form>
+  );
+
   const pending = drafts.filter((draft) => draft.status === "pending").length;
+
+  // Unconfigured, this experimental stack is Power-mode only, and even there
+  // it is one setup card — no drafts, metrics or leads until a URL is saved.
+  if (!configured && !power) return null;
+  if (!configured) {
+    return (
+      <section data-growth-panel data-growth-setup className="rounded-xl border border-hairline bg-card px-3 py-2.5">
+        <p className="flex items-center gap-1.5 text-[13px] font-medium leading-[18px] text-ink">
+          Growth <SettingsTag>{t("settings.experimental.tag")}</SettingsTag>
+        </p>
+        <p className="mt-0.5 text-[12px] leading-4 text-ink-secondary">
+          Optional. Connect a growth service to review its drafts, metrics, and leads here.
+        </p>
+        {setupOpen ? connectionForm : (
+          <button type="button" className="ui-button ui-button-sm mt-2 touch:min-h-10" onClick={() => setSetupOpen(true)}>
+            Set up Growth
+          </button>
+        )}
+      </section>
+    );
+  }
 
   return (
     <details
@@ -101,43 +154,18 @@ export function GrowthPanel() {
       }}
     >
       <summary className="cursor-pointer text-[13px] font-medium leading-[18px] text-ink focus-visible:outline focus-visible:outline-2 focus-visible:outline-focus">
-        Growth{loaded && pending > 0 ? ` · ${pending} waiting` : ""}
+        <span className="inline-flex items-center gap-1.5">Growth{loaded && pending > 0 ? ` · ${pending} waiting` : ""} <SettingsTag>{t("settings.experimental.tag")}</SettingsTag></span>
       </summary>
       <div className="mt-2 flex flex-col gap-3">
         <p className="text-[12px] leading-4 text-ink-secondary">
           Review growth drafts here. Approval only marks a draft ready for Buffer export — nothing is posted or sent.
         </p>
 
-        <form onSubmit={save} className="flex flex-col gap-2">
-          <label className="flex items-center gap-2 text-[12px] font-medium leading-4 text-ink-tertiary">
-            <span className="w-20 shrink-0">Service URL</span>
-            <input value={url} onChange={(event) => setUrl(event.target.value)} placeholder="https://growth.example.com"
-              autoComplete="off" inputMode="url" className={INPUT_CLASS} />
-          </label>
-          <label className="flex items-center gap-2 text-[12px] font-medium leading-4 text-ink-tertiary">
-            <span className="w-20 shrink-0">Admin token</span>
-            <input value={token} onChange={(event) => setToken(event.target.value)} type="password"
-              placeholder={tokenSaved ? "Saved — enter to replace" : "Admin token"}
-              autoComplete="off" className={INPUT_CLASS} />
-          </label>
-          <div className="flex flex-wrap gap-2">
-            <button type="submit" className="ui-button ui-button-sm ui-button-primary touch:min-h-10" disabled={loading}>
-              {loading ? "Loading…" : "Save & load"}
-            </button>
-            {configured && (
-              <button type="button" className="ui-button ui-button-sm touch:min-h-10" disabled={loading}
-                onClick={() => void load()}>
-                <RefreshCw size={14} aria-hidden="true" />Refresh
-              </button>
-            )}
-          </div>
-        </form>
+        <details>
+          <summary className="cursor-pointer text-[12px] font-medium leading-4 text-ink-secondary focus-visible:outline focus-visible:outline-2 focus-visible:outline-focus">Connection</summary>
+          <div className="mt-2">{connectionForm}</div>
+        </details>
 
-        {!configured && (
-          <p className="text-[13px] leading-[18px] text-ink-secondary">
-            Connect the growth service above to review drafts, metrics, and leads here.
-          </p>
-        )}
         {loading && <p role="status" className="text-[13px] leading-[18px] text-ink-secondary">Loading growth data…</p>}
         {notice && <p role="status" className="text-[13px] font-medium leading-[18px] text-success">{notice}</p>}
         {error && (

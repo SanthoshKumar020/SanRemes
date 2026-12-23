@@ -18,20 +18,22 @@ type Step = "goal" | "proposal" | "folder" | "connect" | "done";
 
 /** Start a company: the goal, the Coordinator's proposal, the tools, then the
  * room. Nothing starts before the person accepts the proposal. */
-export function CompanyWizard({ onClose, onStarted, onViewOverview }: {
+export function CompanyWizard({ onClose, onStarted, onViewOverview, resumeCompany }: {
   onClose: () => void;
   onStarted?: (company: CompanyRecord) => void;
   onViewOverview?: (company: CompanyRecord) => void;
+  /** A company whose setup was left unfinished; resumes where it stopped. */
+  resumeCompany?: CompanyRecord;
 }) {
   const { state, dispatch } = useStore();
   const showThreads = useShowThreads();
   const dialog = useRef<HTMLDivElement>(null);
-  const [step, setStep] = useState<Step>("goal");
-  const [goal, setGoal] = useState("");
-  const [name, setName] = useState("");
-  const [packId, setPackId] = useState<CompanyPackId | null>(null);
-  const [proposal, setProposal] = useState<CompanyProposal | null>(null);
-  const [company, setCompany] = useState<CompanyRecord | null>(null);
+  const [step, setStep] = useState<Step>(() => !resumeCompany ? "goal" : resumeCompany.status === "proposed" ? "proposal" : workspaceFolderNeeded(resumeCompany.packId) && !resumeCompany.workspaceRoot ? "folder" : "connect");
+  const [goal, setGoal] = useState(resumeCompany?.goal ?? "");
+  const [name, setName] = useState(resumeCompany?.name ?? "");
+  const [packId, setPackId] = useState<CompanyPackId | null>(resumeCompany?.packId ?? null);
+  const [proposal, setProposal] = useState<CompanyProposal | null>(resumeCompany?.proposal ?? null);
+  const [company, setCompany] = useState<CompanyRecord | null>(resumeCompany ?? null);
   const [connected, setConnected] = useState<Record<string, boolean>>({});
   const [connecting, setConnecting] = useState<ReadonlySet<string>>(new Set());
   const [awaiting, setAwaiting] = useState<ReadonlySet<string>>(new Set());
@@ -42,7 +44,7 @@ export function CompanyWizard({ onClose, onStarted, onViewOverview }: {
   const [starting, setStarting] = useState(false);
   const [progress, setProgress] = useState("");
   const [error, setError] = useState("");
-  const [folder, setFolder] = useState("");
+  const [folder, setFolder] = useState(() => resumeCompany ? resumeCompany.workspaceRoot ?? defaultWorkspaceDisplay(resumeCompany.id, resumeCompany.name) : "");
   const [doneGroupId, setDoneGroupId] = useState<string | null>(null);
   const [doneThreadId, setDoneThreadId] = useState<string | null>(null);
   const [justConnected, setJustConnected] = useState("");
@@ -74,8 +76,8 @@ export function CompanyWizard({ onClose, onStarted, onViewOverview }: {
     setStarting(true);
     setError("");
     try {
-      const created = await createCompany({ goal: goal.trim(), name: name.trim() || companyDefaultName(goal.trim(), packId), packId, proposal });
-      const accepted = await acceptCompany(created.id);
+      const created = company ?? await createCompany({ goal: goal.trim(), name: name.trim() || companyDefaultName(goal.trim(), packId), packId, proposal });
+      const accepted = created.status === "proposed" ? await acceptCompany(created.id) : created;
       setCompany(accepted);
       setFolder(defaultWorkspaceDisplay(accepted.id, accepted.name));
       setStep(workspaceFolderNeeded(packId) ? "folder" : "connect");
@@ -481,6 +483,7 @@ export function CompanyWizard({ onClose, onStarted, onViewOverview }: {
                 })}
               </div>
             </fieldset>
+            {!goal.trim() && <p className="text-[12px] leading-4 text-ink-tertiary">{t("company.goalRequired")}</p>}
             <div className="flex justify-end">
               <button type="button" className="ui-button ui-button-primary touch:min-h-10" onClick={toProposal} disabled={!goal.trim()}>
                 {t("company.seeProposal")}
@@ -567,6 +570,9 @@ export function CompanyWizard({ onClose, onStarted, onViewOverview }: {
                 onChange={(event) => setProposal({ ...proposal, firstMilestone: event.target.value })}
                 className="mt-1 w-full rounded-lg border border-hairline bg-inset px-3 py-2 text-[15px] leading-[22px] text-ink focus-visible:outline focus-visible:outline-2 focus-visible:outline-focus" />
             </div>
+            {(!proposal.mission.trim() || !proposal.firstMilestone.trim()) && (
+              <p className="text-[12px] leading-4 text-ink-tertiary">{t("company.proposalFieldsRequired")}</p>
+            )}
             <div className="flex justify-between gap-2">
               <button type="button" className="ui-button touch:min-h-10" onClick={() => setStep("goal")} disabled={starting}>{t("company.back")}</button>
               <button type="button" className="ui-button ui-button-primary touch:min-h-10" onClick={() => void accept()} disabled={starting || !proposal.mission.trim() || !proposal.firstMilestone.trim()}>
@@ -583,11 +589,13 @@ export function CompanyWizard({ onClose, onStarted, onViewOverview }: {
               <label htmlFor="company-folder" className="text-[13px] font-medium leading-[18px] text-ink">{t("company.folderTitle")}</label>
               <p className="mt-0.5 text-[12px] leading-4 text-ink-tertiary">{t("company.folderDefault")}</p>
               <p dir="auto" className="mt-1 truncate rounded-lg border border-hairline bg-inset px-3 py-2 font-mono text-[13px] text-ink" title={folder}>{folder}</p>
-              <div className="mt-2 flex flex-wrap gap-2">
-                <button type="button" className="ui-button ui-button-sm touch:min-h-10" disabled={!window.ogb?.pickFolder} onClick={() => void pickFolder()}>
-                  {t("company.folderChoose")}
-                </button>
-              </div>
+              {window.ogb?.pickFolder && (
+                <div className="mt-2 flex flex-wrap gap-2">
+                  <button type="button" className="ui-button ui-button-sm touch:min-h-10" onClick={() => void pickFolder()}>
+                    {t("company.folderChoose")}
+                  </button>
+                </div>
+              )}
               <p className="mt-2 text-[12px] leading-4 text-ink-tertiary">{t("company.folderCustom")}</p>
               <input id="company-folder" dir="auto" value={folder} onChange={(event) => setFolder(event.target.value)}
                 className="mt-1 w-full rounded-lg border border-hairline bg-inset px-3 py-2 font-mono text-[13px] leading-[18px] text-ink placeholder:text-ink-tertiary focus-visible:outline focus-visible:outline-2 focus-visible:outline-focus" />
@@ -606,6 +614,9 @@ export function CompanyWizard({ onClose, onStarted, onViewOverview }: {
         {step === "connect" && proposal && company && (
           <div className="mt-4 flex flex-col gap-4">
             <p className="text-[13px] leading-[18px] text-ink-secondary">{t("company.connectIntro")}</p>
+            {proposal.tools.length === 0 && (
+              <p className="text-[13px] leading-[18px] text-ink-secondary">{t("company.noTools")}</p>
+            )}
             <ul className="flex flex-col gap-1.5">
               {splitCompanyTools(proposal.tools).required.map(connectRow)}
             </ul>

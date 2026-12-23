@@ -7,7 +7,8 @@ import {
   type ImprovementConfig, type ImprovementProposal, type ImprovementSettings as Settings,
   type ImprovementSummary, type ImprovementTier, type PlaybookBullet,
 } from "@/lib/improvement";
-import { SETTINGS_INPUT, SettingsField, SettingsGroup, SettingsRows } from "./SettingsPrimitives";
+import { t } from "@/lib/i18n";
+import { SETTINGS_INPUT, SettingsField, SettingsGroup, SettingsRows, SettingsTag } from "./SettingsPrimitives";
 
 type Phase = "loading" | "unavailable" | "ready";
 
@@ -115,9 +116,9 @@ export function ImprovementSettings() {
 
   if (phase === "loading") {
     return (
-      <SettingsGroup label="Self-improvement" block="improvement">
+      <SettingsGroup label={t("settings.improvement.title")} block="improvement" actions={<SettingsTag>{t("settings.experimental.tag")}</SettingsTag>}>
         <SettingsRows>
-          <Section title="Self-improvement"><Empty>Loading…</Empty></Section>
+          <Section title={t("settings.improvement.title")}><Empty>Loading…</Empty></Section>
         </SettingsRows>
       </SettingsGroup>
     );
@@ -125,13 +126,15 @@ export function ImprovementSettings() {
 
   if (phase === "unavailable") {
     return (
-      <SettingsGroup label="Self-improvement" block="improvement">
+      <SettingsGroup label={t("settings.improvement.title")} block="improvement" actions={<SettingsTag>{t("settings.experimental.tag")}</SettingsTag>}>
         <SettingsRows>
-          <Section title="Self-improvement">
-            <Empty>
-              This server does not offer self-improvement yet, so there is nothing to set up here.
-              Nothing is being collected.
-            </Empty>
+          <Section title={t("settings.improvement.title")}>
+            <Empty>{t("settings.improvement.unavailable")}</Empty>
+            <div>
+              <button type="button" className="ui-button" onClick={() => { setPhase("loading"); void refresh().catch(() => setPhase("unavailable")); }}>
+                {t("connectors.action.retry")}
+              </button>
+            </div>
           </Section>
         </SettingsRows>
       </SettingsGroup>
@@ -143,9 +146,10 @@ export function ImprovementSettings() {
 
   return (
     <SettingsGroup
-      label="Self-improvement"
+      label={t("settings.improvement.title")}
       block="improvement"
-      description="Small, bounded improvements suggested from local friction metrics. Nothing changes until you approve it, and every applied change can be rolled back."
+      actions={<SettingsTag>{t("settings.experimental.tag")}</SettingsTag>}
+      description={t("settings.improvement.line")}
     >
       <SettingsRows>
         <Section title="What may be collected">
@@ -412,7 +416,13 @@ export function ImprovementSettings() {
         </Section>
 
         {error && (
-          <p role="alert" className="px-4 pb-3 text-[13px] leading-[18px] text-danger">{error}</p>
+          <div className="px-4 pb-3">
+            <p role="alert" className="text-[13px] leading-[18px] text-danger">{error}</p>
+            <button type="button" className="ui-button ui-button-sm mt-2" disabled={busy !== ""}
+              onClick={() => void run("refresh", refresh)}>
+              {t("connectors.action.retry")}
+            </button>
+          </div>
         )}
       </SettingsRows>
     </SettingsGroup>

@@ -4,6 +4,31 @@ SanRemes is early but real: the loop works end to end, and some parts are still 
 This page is the honest list, so nothing here surprises you after install. It describes the
 product as it is — where a limit comes from a provider rather than SanRemes, it says so.
 
+## Stable vs experimental, and which version to run
+
+**Current stable release: SanRemes 1.4.0.** Run the latest stable release (Windows installer;
+macOS and Ubuntu run the same version from source) unless you are deliberately testing a
+pre-release build. Experimental features ship inside the stable release — the label means "not
+live-tested end to end yet", not "separate download". There is one primary story: **start a
+company, approve its team and tools, meet the team, work the first milestone**
+([company-first-run.md](company-first-run.md)).
+
+- **Stable** — the core loop: install, company packs and first run, Company Overview, team
+  meeting, chat, approvals, Needs you, per-role tool grants, results. Early and being hardened
+  (below), but this is the path new users should take.
+- **Experimental** — shipped and usable, but not yet verified against real accounts end to end:
+  the Telegram bridge (scan-to-link via a hosted relay), the growth engine, the bounded
+  self-improvement (RSI) hosted service, and Linux packaging. Connector rows marked
+  Experimental or Broken in [connector-matrix.md](connector-matrix.md) are experimental in the
+  same sense. A dated pass in [p0-live-test.md](p0-live-test.md) is what removes the label for a
+  surface — deploying a service alone does not.
+- **Connector "Working" is not "live-tested".** Working/Limited in the matrix describe code
+  paths read in the source; until a dated live test exists for that tool and path, treat every
+  connector as "verify with your own account before you rely on it".
+
+Operators running the optional hosted pieces follow [OPERATOR.md](OPERATOR.md); normal users
+never deploy a service or handle a hosting token.
+
 ## First run
 
 - **First-run setup is still being hardened.** The primary path — Home → Start a company → goal →
@@ -78,9 +103,10 @@ is in [connector-matrix.md](connector-matrix.md):
 
 ## Bots and templates
 
-- **The 322 bots in the directory are templates, not live bots.** A template is a starting point —
+- **The directory holds 322 bot templates, not 322 live bots.** A template is a starting point —
   a role, instructions and suggested setup — that you add, configure and connect yourself. Nothing
-  runs, and nothing has access to your accounts, until you add a bot and grant it tools.
+  runs, and nothing has access to your accounts, until you add a template as a bot and grant it
+  tools. Anywhere these docs say "322", read "322 templates".
 - **Bots are agents, not guarantees.** They can be wrong, get stuck, or need a tool you have not
   connected. Approvals, the Needs you inbox and per-role grants exist so you stay in charge of
   what a bot can reach and what ships.
@@ -88,6 +114,9 @@ is in [connector-matrix.md](connector-matrix.md):
 ## Related
 
 - [Start a company — first run](company-first-run.md)
+- [P0 live test](p0-live-test.md) — the script that can remove an
+  "experimental / not live-tested" label, with its failure log
+- [Operator deploy checklist](OPERATOR.md) — relay / RSI / growth hosting
 - [Soft-launch checklist](soft-launch-checklist.md) — recruiting the first 5–10 users and
   watching their first run, honestly
 - [Connector live test](connector-live-test.md) — verifying a tool against a real account before
