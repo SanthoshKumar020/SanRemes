@@ -5,6 +5,35 @@ All notable changes to SanRemes are recorded here. Versions follow the desktop a
 version, written from the commit history — not a promise that every feature works on every
 platform; see [docs/known-limitations.md](docs/known-limitations.md) for current limits.
 
+## 1.3.0 — 2026-12-23
+
+Bounded self-improvement MVP (experimental): SanRemes can learn from local
+outcomes and friction, with human approval — not autonomous self-modification.
+
+### Added
+
+- **Local improvement log + telemetry tiers:** task/connector/UI-friction
+  events stored locally; sharing is off by default (tier 0), metrics-only at
+  tier 1 (no content), redacted traces at tier 2. See
+  `docs/self-improvement.md`.
+- **Playbook learning:** a reflector turns repeated failures/corrections into
+  proposed playbook bullets with helpful/harmful counters; nothing applies
+  without approval in Settings → Features. Approved bullets are injected into
+  bot prompts. Playbook entries can be viewed, edited and deleted.
+- **Eval gate + rollback:** proposals and config bundles must pass a golden
+  test set; config bundles are schema-validated (no arbitrary JS/CSS/HTML),
+  canary-gated, signature-verified when a public key is pinned, and roll back
+  to the last known good bundle.
+- **UI config loop:** Home order/visibility/density/copy can be adjusted by
+  approved config proposals generated from local friction metrics.
+- **RSI service** (`rsi-service/`): deployable Vercel service for opt-in
+  metrics ingest, versioned config bundles (ETag polling) and an
+  admin-token-protected proposal review page. Not deployed by default; see
+  `rsi-service/README.md` for deploy steps.
+
+Not live-tested with real users or a deployed service yet; improvement
+proposals are rule-based in this release (LLM reflector is an interface).
+
 ## 1.2.0 — 2026-12-23
 
 Telegram bridge (experimental): control SanRemes from Telegram by scanning a QR.
