@@ -46,9 +46,9 @@ const TEAM_KEYS: Record<string, string> = {
   "team.filter.status": "Status",
   "team.filter.statusActive": "Active",
   "team.filter.statusAll": "All",
-  "team.filter.workspace": "Workspace",
-  "team.filter.allWorkspaces": "All workspaces",
-  "team.filter.noWorkspace": "No workspace",
+  "team.filter.workspace": "Department",
+  "team.filter.allWorkspaces": "All departments",
+  "team.filter.noWorkspace": "No department",
   "team.lastActive": "Last active {time}",
   "team.emptyFiltered": "No bots match these filters.",
   "team.clearFilters": "Clear filters",
@@ -207,7 +207,7 @@ describe("TeamPage", () => {
     expect(text()).toContain("Off");
   });
 
-  it("narrows the list by workspace", () => {
+  it("narrows the list by department", () => {
     state = {
       ...state,
       sections: ["Support"],
@@ -217,10 +217,10 @@ describe("TeamPage", () => {
       ],
     };
     render();
-    choose(selectByLabel("Workspace"), "Support");
+    choose(selectByLabel("Department"), "Support");
     expect(text()).toContain("Ada");
     expect(text()).not.toContain("Ben");
-    choose(selectByLabel("Workspace"), "__none__");
+    choose(selectByLabel("Department"), "__none__");
     expect(text()).not.toContain("Ada");
     expect(text()).toContain("Ben");
   });

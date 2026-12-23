@@ -42,6 +42,8 @@
     "src/tokenMeter.test.ts",
     "src/rules.ts",
     "src/rules.test.ts",
+    "src/shellRun.ts",
+    "src/shellRun.test.ts",
     "src/imagePaste.ts",
     "src/imagePaste.test.ts",
     "src/walkthrough.ts",

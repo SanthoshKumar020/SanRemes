@@ -267,7 +267,7 @@ const __APP_VERSION__: string;
         state: () => Promise<{
           localOrigin: string;
           remote: boolean;
-          /** Named local environments exist only in a packaged build. */
+          /** Whether this is a packaged build; creating and switching named local environments are refused in a dev run. */
           packaged: boolean;
           activeId: string;
           environments: Array<{
@@ -293,8 +293,9 @@ const __APP_VERSION__: string;
         /** Native folder chooser for the create form; { ok: false } on cancel. */
         pickDir: () => Promise<{ ok: boolean; path?: string }>;
         /** {ok:false} when main refused (active local, failed folder delete); a
-         * cancelled remote confirm and remote success answer nothing. */
-        forget: (id: string, purge?: boolean) => Promise<{ ok: boolean; error?: string } | void>;
+         * cancelled remote confirm and remote success answer nothing. A local
+         * forget whose folder main kept answers {ok:true, purge:"skipped", path}. */
+        forget: (id: string, purge?: boolean) => Promise<{ ok: boolean; error?: string; purge?: "skipped"; path?: string } | void>;
         /** `panel` "copy": that server's Copy this computer here panel; otherwise its Computer access. */
         onOpenSettings?: (callback: (computerId?: string | null) => void) => () => void;
         /** How each server saved by hand is doing (checks start on the first ask). Absent on an older app. */

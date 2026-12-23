@@ -79,6 +79,14 @@ export function managedPortalOrigin(value) {
   return url.origin;
 }
 
+/** The organization's Admin portal this install signs in to (SANREMES_ADMIN_ORIGIN): only its exact address is ever
+ * used; anything else configures no portal, and the sign-in row stays hidden. */
+export function managedAdminOrigin(env = process.env) {
+  const raw = typeof env?.SANREMES_ADMIN_ORIGIN === "string" ? env.SANREMES_ADMIN_ORIGIN.trim() : "";
+  if (!raw) return "";
+  try { return managedPortalOrigin(raw); } catch { return ""; }
+}
+
 /** Electron 43's safeStorage.decryptStringAsync resolves to { shouldReEncrypt, result }; test fakes resolve to the string. */
 export function decryptedText(decrypted) {
   return typeof decrypted === "string" ? decrypted : decrypted?.result;
@@ -158,18 +166,20 @@ export function createManagedDesktopStore({ file, encryption }) {
 }
 
 export function createManagedDesktopClient({ store, applyConnection, applyPolicy = async () => {}, migrateIdentity = async () => {}, openBrowser, platform, deviceName, appVersion,
-  fetch: fetcher = globalThis.fetch, now = Date.now, onState = () => {}, library = null }) {
+  fetch: fetcher = globalThis.fetch, now = Date.now, onState = () => {}, library = null, portalOrigin: configuredPortal = "" }) {
   let markRestored;
   const restored = new Promise(resolve => { markRestored = resolve; });
   let grant = null, connection = null, pending = null, state = { status: "signed-out" };
+  /** The Admin portal this install signs in to, when one is configured; a signed-in connection's own portal wins. */
+  const portalOrigin = managedAdminOrigin({ SANREMES_ADMIN_ORIGIN: configuredPortal });
+  const snapshot = () => structuredClone(grant?.portalOrigin || portalOrigin ? { ...state, portalOrigin: grant?.portalOrigin ?? portalOrigin } : state);
+  const publish = (next) => { state = next; onState(snapshot()); return snapshot(); };
   let renewalCheckedFor = null, lastRenewAttempt = 0, renewalSupported = false, reportedPolicyVersion = null;
   let policyLifted = false, policyRead = false;
   let issuedGrant = null, cleanupGrant = null, cleanupNeeded = false, clearing = null, restoreFailures = 0;
   let generation = 0, timer = null, closed = false, controller = new AbortController(), refreshing = null;
   let branding = parseOrganizationBranding(null);
   let libraryCapableFor = null, libraryCapable = false, lastLibraryProbe = -Infinity;
-  const snapshot = () => structuredClone(state);
-  const publish = (next) => { state = next; onState(snapshot()); return snapshot(); };
   const stopTimer = () => { if (timer) clearTimeout(timer); timer = null; };
   const schedule = (fn, delay) => {
     stopTimer();
@@ -476,21 +486,21 @@ export function createManagedDesktopClient({ store, applyConnection, applyPolicy
     async begin(input) {
       if (clearing) throw new Error("Wait for company sign-out to finish before starting another sign-in.");
       if (closed || grant || issuedGrant || cleanupNeeded) throw new Error("Disconnect your current organization before connecting another.");
-      const portalOrigin = managedPortalOrigin(input?.portalOrigin);
+      const origin = managedPortalOrigin(input?.portalOrigin || portalOrigin);
       if (!safeText(deviceName, 100) || !["darwin", "win32", "linux"].includes(platform)) throw new Error("This desktop platform is not supported.");
       const stamp = reset();
       publish({ status: "connecting" });
       try {
-        const info = await request(portalOrigin, "/api/public/config");
+        const info = await request(origin, "/api/public/config");
         if (!current(stamp)) return snapshot();
         if (info.license?.state === "expired") { pending = null; return publish({ status: "signed-out", notice: "license-expired" }); }
         if (info.desktopContractVersion !== 1 || info.capabilities?.desktopEnrollment !== true) throw new Error("Update the Admin portal before connecting this desktop.");
-        const result = await request(portalOrigin, "/api/desktop/enrollment", { method: "POST", body: { deviceName, platform } });
+        const result = await request(origin, "/api/desktop/enrollment", { method: "POST", body: { deviceName, platform } });
         if (!current(stamp)) return snapshot();
         if (!/^[A-Za-z0-9_-]{43}$/.test(result.deviceCode) || !/^[A-HJ-NP-Z2-9]{5}-[A-HJ-NP-Z2-9]{5}$/.test(result.userCode) ||
-            result.verificationUriComplete !== `${portalOrigin}/enroll?code=${result.userCode}` || !Number.isSafeInteger(result.expiresIn) || result.expiresIn < 1 || result.expiresIn > 600 ||
+            result.verificationUriComplete !== `${origin}/enroll?code=${result.userCode}` || !Number.isSafeInteger(result.expiresIn) || result.expiresIn < 1 || result.expiresIn > 600 ||
             !Number.isSafeInteger(result.interval) || result.interval < 5 || result.interval > 60) throw new Error("Invalid company enrollment response.");
-        pending = { portalOrigin, deviceCode: result.deviceCode, expiresAt: now() + result.expiresIn * 1000, interval: result.interval * 1000,
+        pending = { portalOrigin: origin, deviceCode: result.deviceCode, expiresAt: now() + result.expiresIn * 1000, interval: result.interval * 1000,
           verificationUri: result.verificationUriComplete };
         publish({ status: "connecting", enrollment: { userCode: result.userCode, verificationUri: result.verificationUriComplete, expiresAt: pending.expiresAt } });
         await openBrowser(result.verificationUriComplete);

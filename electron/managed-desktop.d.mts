@@ -18,6 +18,9 @@ export interface ManagedDesktopState {
   providers?: Array<{ id: string; configured: boolean; models: string[] }>;
   cloudBackups?: boolean;
   branding?: import("./organization-branding.mjs").OrganizationBranding;
+  /** The Admin portal this install signs in to, when one is configured (a signed-in connection's own portal wins);
+   * absent otherwise, and then the sign-in row stays hidden instead of opening any address. */
+  portalOrigin?: string;
 }
 export interface ManagedDesktopBridge {
   settingsOpened?(): Promise<boolean>;
@@ -31,3 +34,5 @@ export interface ManagedDesktopBridge {
   onState(callback: (state: ManagedDesktopState) => void): () => void;
 }
 export function managedPortalOrigin(value: string): string;
+/** The organization's Admin portal from SANREMES_ADMIN_ORIGIN, or "" when none is configured or it is not an exact address. */
+export function managedAdminOrigin(env?: Record<string, string | undefined>): string;

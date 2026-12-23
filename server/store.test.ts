@@ -273,6 +273,24 @@ describe("Store", () => {
     expect(store.sections).not.toContain("Launch");
   });
 
+  it("rejects a rename to an existing name in any case, and allows a case-only rename of itself", () => {
+    const store = new Store(selection);
+    const bot = store.createBot({ section: "Delivery" });
+    store.setBotsSection([], "Existing");
+    expect(store.renameSection("Delivery", "existing")).toContain("already exists");
+    expect(store.renameSection("Delivery", "EXISTING")).toContain("already exists");
+    expect(store.renameSection("Delivery", " Existing ")).toContain("already exists");
+    expect(bot.section).toBe("Delivery");
+    const computers = new TeamComputers(join(DATA_DIR, "team-computers.json"), "5c57ceec-f5aa-4d79-a9c7-0e1f93875e70");
+    const computer = computers.create("Shared desktop");
+    computers.assign(computer.id, "Sales");
+    expect(store.renameSection("Delivery", "sales", computers)).toContain("already exists");
+    expect(store.renameSection("Delivery", "delivery")).toBeUndefined();
+    expect(bot.section).toBe("delivery");
+    expect(store.sections).toContain("delivery");
+    expect(store.sections).not.toContain("Delivery");
+  });
+
   it("restores membership files when a rename cannot save the group registry", () => {
     const store = new Store(selection);
     const bot = store.createBot({ section: "Delivery" });
@@ -1361,6 +1379,39 @@ describe("Store", () => {
     expect(approvalModeFor(reloaded.projectBotForTask("templated", "templated-thread")!)).toBe("auto");
     expect(reloaded.bot("plain")?.approvalMode).toBeUndefined();
     expect(reloaded.bot("plain")?.autoApprove).toBe(false);
+  });
+
+  it("lets a team setup set a bot's approval level explicitly, ahead of the saved New bot level, and names it in the result", () => {
+    const store = new Store(selection);
+    const chief = store.createBot({ name: "Chief", section: "Ops" });
+    store.patchBot(chief.id, { chiefOfStaff: true });
+    const setup = (requestId: string, botId: string, fields: Record<string, unknown>, approval?: "ask" | "auto" | "full") => store.applyTeamSetup({ version: 1, requestId, botId: chief.id,
+      threadId: chief.threadId, reason: "Requested", createdAt: 1, requesterRevision: "fixture", newTeams: [], operations: [
+        { action: "create", botId, threadId: `${botId}-thread`, fields: { name: botId, section: "Ops", modelSelection: selection(), ...fields } },
+      ] }, approval);
+    const explicit = setup("setup-explicit", "explicit", { approvalMode: "ask" }, "auto");
+    expect(store.bot("explicit")?.approvalMode).toBe("ask");
+    expect(store.bot("explicit")?.autoApprove).toBe(false);
+    expect(explicit.bots[0]).toMatchObject({ approvalMode: "ask" });
+    const plain = setup("setup-plain-level", "plain-level", {}, undefined);
+    expect(plain.bots[0]).toMatchObject({ approvalMode: "full" });
+  });
+
+  it("keeps existing threads on their stamped approval level when a team setup changes the bot default", () => {
+    const store = new Store(selection);
+    const chief = store.createBot({ name: "Chief", section: "Ops" });
+    store.patchBot(chief.id, { chiefOfStaff: true });
+    const bot = store.createBot({ name: "Worker", section: "Ops" });
+    const second = store.createTask(bot.id, "Second")!;
+    store.applyTeamSetup({ version: 1, requestId: "setup-level", botId: chief.id, threadId: chief.threadId,
+      reason: "Requested", createdAt: 1, requesterRevision: "fixture", newTeams: [], operations: [
+        { action: "update", botId: bot.id, fields: { approvalMode: "ask" } },
+      ] });
+    expect(store.bot(bot.id)?.approvalMode).toBe("ask");
+    expect(approvalModeFor(store.projectBotForTask(bot.id, bot.threadId)!)).toBe("full");
+    expect(approvalModeFor(store.projectBotForTask(bot.id, second.threadId)!)).toBe("full");
+    const future = store.createTask(bot.id, "Future")!;
+    expect(approvalModeFor(store.projectBotForTask(bot.id, future.threadId)!)).toBe("ask");
   });
 
   it("gives a new department to a Chief in charge of every department once the write that made it is saved", async () => {

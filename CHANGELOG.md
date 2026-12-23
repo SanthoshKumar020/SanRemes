@@ -5,10 +5,26 @@ All notable changes to SanRemes are recorded here. Versions follow the desktop a
 version, written from the commit history — not a promise that every feature works on every
 platform; see [docs/known-limitations.md](docs/known-limitations.md) for current limits.
 
-## Unreleased
+## 1.1.1 — 2026-12-23
 
-Not yet in a published release. This section records the current fix round; it moves under a
-version heading when that version ships.
+Fix round: company primary path, connector states, docs honesty. Also merges the local master
+line (review fixes, student + small-business company packs, Tamil core UI, results library,
+health check, installer fixes) into the 1.1.0 Freefall line so version and code agree.
+
+### Changed
+
+- **Company Overview is now the landing surface** after starting a company: goal, first
+  milestone, team status, Needs you blockers, connections, team folder (Open folder / Open in
+  VS Code), Meet the team, Assign work to the Coordinator, and activity in one place. Companies
+  sit directly under the Home "Start a company" flagship instead of at the bottom of Home.
+- **Wizard required-tools flow:** proposal and connect steps show required tools first, optional
+  tools collapsed under "connect later"; step indicator; honest continue label ("Start the
+  team" vs "Continue with limited tools"); done step lands on the overview.
+- **Connector states:** every app tile and wizard tool row shows Ready / Connecting… /
+  Connected / Needs attention (with the exact reason) / Unavailable — Coming soon. Per-tool
+  Skip for now and Connect another way in the wizard; role grants ("Used by Developer, QA…")
+  on each tool row; connections auto-refresh after browser sign-in instead of needing
+  "Check again".
 
 ### Documented
 

@@ -29,7 +29,9 @@ export const TUNNEL_TOKEN_FIELD = "managedCompanionConnectorToken";
 export const TUNNEL_ORIGIN_VERSION_FIELD = "managedCompanionOriginVersion";
 export const TUNNEL_ORIGIN_VERSION = 2;
 
-export const DEFAULT_CONTROL_PLANE_URL = "https://accounts.sanremes.invalid";
+/** The control plane remote sign-in talks to: only an explicitly configured SANREMES_CONTROL_PLANE_URL is ever used;
+ * the app ships with no control plane of its own, so remote sign-in stays off until one is named. */
+export const DEFAULT_CONTROL_PLANE_URL = "";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const INSTALLATION_ID = UUID;

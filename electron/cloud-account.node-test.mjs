@@ -446,8 +446,8 @@ test("the plan hint is saved for display only, follows the verified plan, and is
 
 test("before a saved sign-in is read, nobody is signed out; with none, signed out plainly", async t => {
   const f = await fixture(t);
-  assert.deepEqual(f.client.state(), { status: "signed-out", message: "restoring" });
-  assert.deepEqual(await f.client.start(), { status: "signed-out" });
+  assert.deepEqual(f.client.state(), { status: "signed-out", message: "restoring", site: f.origin });
+  assert.deepEqual(await f.client.start(), { status: "signed-out", site: f.origin });
 });
 
 test("a sign-in that reached its end asks to sign in again, keeps the plan, and starts the new one without showing signed out", async t => {
@@ -604,7 +604,7 @@ test("a saved Cloud sign-in that can never be read is removed, and signing in ag
   ]) {
     const f = await fixture(t, { store: electron43Store(file, undefined, decrypt) });
     await electron43Store(file).write(savedSignIn(f));
-    assert.deepEqual(await f.client.start(), { status: "signed-out", message: "restore-removed" });
+    assert.deepEqual(await f.client.start(), { status: "signed-out", message: "restore-removed", site: f.origin });
     await assert.rejects(stat(file), { code: "ENOENT" });
     assert.equal(f.timer, null, "nothing is read again");
     assert.equal((await f.client.begin()).status, "connecting");
@@ -618,11 +618,11 @@ test("a locked keychain never removes the saved Cloud sign-in: it is read again,
   const f = await fixture(t, { store: electron43Store(file, lock) });
   await electron43Store(file).write(savedSignIn(f));
   lock.locked = true;
-  assert.deepEqual(await f.client.start(), { status: "unavailable", message: "restore-failed" });
+  assert.deepEqual(await f.client.start(), { status: "unavailable", message: "restore-failed", site: f.origin });
   assert.equal(f.delay, 15_000);
-  assert.deepEqual(await f.client.begin(), { status: "unavailable", message: "restore-failed" });
+  assert.deepEqual(await f.client.begin(), { status: "unavailable", message: "restore-failed", site: f.origin });
   assert.deepEqual(await f.client.emailStart("person@example.test"), { outcome: "blocked", reason: "saved" }, "no clearing offered yet");
-  assert.deepEqual(await f.client.resetSaved(), { status: "unavailable", message: "restore-failed" }, "nothing is cleared before it is offered");
+  assert.deepEqual(await f.client.resetSaved(), { status: "unavailable", message: "restore-failed", site: f.origin }, "nothing is cleared before it is offered");
   // Read again at 0:15, 0:45, 1:45 and 2:45: three failed reads by 0:45, but clearing also waits for two minutes.
   const offered = [];
   for (const delay of [30_000, 60_000, 60_000, 60_000]) { f.now += f.delay; f.tick(); await until(() => f.timer); assert.equal(f.delay, delay); offered.push(f.client.state().reset === true); }
@@ -684,7 +684,7 @@ test("a decrypt answer in a shape this app does not know is never taken for an u
   const file = join(directory, "cloud-account.bin");
   const f = await fixture(t, { store: electron43Store(file, undefined, async () => ({ shouldReEncrypt: false })) });
   await electron43Store(file).write(savedSignIn(f));
-  assert.deepEqual(await f.client.start(), { status: "unavailable", message: "restore-failed" });
+  assert.deepEqual(await f.client.start(), { status: "unavailable", message: "restore-failed", site: f.origin });
   assert.ok((await stat(file)).isFile());
 });
 

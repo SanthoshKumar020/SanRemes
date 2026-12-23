@@ -189,6 +189,14 @@ describe("AccessSection always-allowed list", () => {
     expect(markup).toContain('aria-label="Remove fs.write from always allowed"');
     expect(markup).not.toContain("Nothing standing yet.");
   });
+
+  it("reads a saved class grant in plain words, still removable", () => {
+    const markup = render(makeBot({ alwaysAllow: ["tool-class:shell", "tool-class:file-write"] }));
+    expect(markup).toContain("Always allow shell commands");
+    expect(markup).toContain("Always allow file changes");
+    expect(markup).toContain('aria-label="Remove Always allow shell commands from always allowed"');
+    expect(markup).not.toContain("tool-class:shell");
+  });
 });
 
 describe("AccessSection Works on", () => {

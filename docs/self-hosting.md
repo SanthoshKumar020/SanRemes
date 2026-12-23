@@ -2015,6 +2015,8 @@ macOS).
 | Messages database | `messages.db` | SQLite's `quick_check`. A write-ahead log over 64 MB is folded back into the database. A damaged database is reported, never rewritten. One that cannot be opened (permissions, another program's lock) is reported as not checked, not as damaged. |
 | Private files | `config.json`, `sessions.json`, `bots.json`, `messages.db`, … | Made owner-only (0600). Not on Windows. |
 | Settings file | `config.json` | Never: it tells you `sanremes config restore latest` when dated copies exist. |
+| Default AI | `config.json` | Never: connect an AI in Settings → AI models → Providers, then pick it as the default model. |
+| Tools | `config.json` (`mcpServers`) | Never: fix or remove the broken server in Plugins → MCP servers. Remote servers are not checked (they need the network). |
 
 Before changing anything, a repair copies it into
 `<data>/doctor-backups/<time>/`, with a `manifest.json` that lists what changed

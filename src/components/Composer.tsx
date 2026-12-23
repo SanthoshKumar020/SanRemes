@@ -735,7 +735,7 @@ export function Composer({
       <div className="pointer-events-auto relative w-full">
         {fork.error && <ComposerForkError message={fork.error} onRetry={() => { inputRef.current?.focus(); send(); }} />}
         <ComposerFailedSends draftId={draftId} failedSends={failedSends} onRetry={retryFailedSend} />
-        {!group && bot && <ComposerLimitWarning engine={bot.modelSelection.instanceId} />}
+        {!group && bot && <ComposerLimitWarning engine={bot.modelSelection.instanceId} botId={bot.id} threadId={threadId} />}
         <SlashCommandMenu listRef={commandListRef} motion={commandMotion} commands={commandCandidates} highlight={highlight}
           onPick={pickCommand} onHighlight={setHighlight} />
         <MentionMenu listRef={mentionListRef} motion={mentionMotion} choices={candidates} highlight={highlight}

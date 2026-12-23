@@ -36,19 +36,30 @@ function withoutBlankModelChoice(selection: unknown): unknown {
  * empty string field (a cleared description) is kept too. */
 function withoutBlankTeamSetupFields(input: Json): Json {
   if (!Array.isArray(input.operations)) return input;
-  return {
+  const out: Json = {
     ...input,
     operations: input.operations.map((operation) => {
       if (!jsonRecord(operation)) return operation;
-      const out = withoutBlank(operation, operation.action === "create" ? ["botId"] : operation.action === "update" ? ["key"] : []);
-      if (jsonRecord(out.fields)) {
-        const fields = withoutBlank(out.fields, Object.keys(out.fields), (value) => value === null);
+      const cleaned = withoutBlank(operation, operation.action === "create" ? ["botId"] : operation.action === "update" ? ["key"] : []);
+      if (jsonRecord(cleaned.fields)) {
+        const fields = withoutBlank(cleaned.fields, Object.keys(cleaned.fields), (value) => value === null);
         if (fields.modelSelection !== undefined) fields.modelSelection = withoutBlankModelChoice(fields.modelSelection);
-        out.fields = fields;
+        cleaned.fields = fields;
       }
-      return out;
+      return cleaned;
     }),
   };
+  if (Array.isArray(input.sections)) {
+    out.sections = input.sections.map((entry) => {
+      if (!jsonRecord(entry)) return entry;
+      const cleaned = withoutBlank(entry, Object.keys(entry), (value) => value === null);
+      if (Array.isArray(cleaned.memory)) {
+        cleaned.memory = cleaned.memory.map((seed) => jsonRecord(seed) ? withoutBlank(seed, Object.keys(seed), (value) => value === null) : seed);
+      }
+      return cleaned;
+    });
+  }
+  return out;
 }
 
 /** Tools whose model choice (effort / variant) strict engines fill with blanks, and the argument that holds it. */

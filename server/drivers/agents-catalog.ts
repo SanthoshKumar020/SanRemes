@@ -385,12 +385,23 @@ const TOOL_DEFINITIONS = [
   },
   {
     name: "propose_team_setup",
-    description: "Chief of Staff only: create specialists and change bots' profiles, models, Chiefs and teams as the person asked, all in ONE plan, with exact ids from list_team_setup. One operation per bot, at most 40 (8 new). A new team goes in newTeams with a specialist in this plan; teams you are not authorized for cannot be included. Models change defaults for new threads; mcpServers sets an existing bot's MCP servers; no other execution permission changes." + APPLIES_AT_ONCE,
+    description: "Chief of Staff only: create specialists and change bots' profiles, models, Chiefs and teams as the person asked, all in ONE plan, with exact ids from list_team_setup. One operation per bot, at most 40 (8 new). A new team goes in newTeams with a specialist in this plan; teams you are not authorized for cannot be included. Models change defaults for new threads; mcpServers sets an existing bot's MCP servers; approvalMode sets a bot's approval level; sections sets a department's goal, shared instructions, memory and new-bot folder. Nothing else changes execution permissions." + APPLIES_AT_ONCE,
     inputSchema: {
       type: "object", additionalProperties: false,
       properties: {
         reason: { type: "string", minLength: 1, maxLength: 500 },
         newTeams: { type: "array", maxItems: 8, items: { type: "string", minLength: 1, maxLength: 60 } },
+        sections: { type: "array", maxItems: 8, items: { type: "object", additionalProperties: false, properties: {
+          section: { type: "string", maxLength: 60, description: "A new team in this plan or one you already coordinate; \"\" = General. Needs a bot in this plan." },
+          goal: { type: "string", maxLength: 500, description: "The department's goal, stored as the opening of its shared instructions." },
+          instructions: { type: "string", maxLength: 24000, description: "Shared instructions for every bot in the department; replaces its current instructions." },
+          memory: { type: "array", maxItems: 20, items: { type: "object", additionalProperties: false, properties: {
+            kind: { type: "string", enum: ["person", "place", "decision", "term"] },
+            name: { type: "string", maxLength: 120 }, detail: { type: "string", maxLength: 600 },
+            aliases: { type: "array", maxItems: 8, items: { type: "string" } },
+          }, required: ["kind", "name", "detail"] }, description: "Facts the department starts with." },
+          folder: { type: "string", maxLength: 1024, description: "An existing absolute folder new bots in this department work in; omit for a private workspace." },
+        }, required: ["section"] } },
         operations: { type: "array", minItems: 1, maxItems: 40, items: {
           type: "object", additionalProperties: false,
           properties: {
@@ -407,6 +418,7 @@ const TOOL_DEFINITIONS = [
               modelSelection: { type: "object", additionalProperties: false, properties: {
                 instanceId: { type: "string" }, model: { type: "string" }, effort: { type: "string" }, variant: { type: "string" },
               }, required: ["instanceId", "model"] },
+              approvalMode: { type: "string", enum: ["ask", "edits", "auto", "full"], description: "The approval level this bot works at; omit for the workspace default. Custom is set in the desktop app." },
               mcpServers: { type: "array", maxItems: 20, items: { type: "string" }, description: "update: the bot's full MCP server list by name." },
             } },
           }, required: ["action", "fields"],

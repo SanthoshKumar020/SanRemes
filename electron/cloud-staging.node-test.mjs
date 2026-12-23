@@ -67,6 +67,31 @@ test("a staging client talks only to the staging Admin, says it is staging, and 
   try { assert.equal("staging" in (await production.start()), false, "production states never carry the marker"); } finally { production.close(); }
 });
 
+test("with no Cloud configured, the client never reaches for an address: no site, no sign-in, no offer, no dashboard", async () => {
+  assert.equal(cloudTarget({}).origin, "", "production ships with no Cloud address until a real Admin exists");
+  const requests = [], browsers = [];
+  const client = createCloudAccountClient({ fetch: async url => { requests.push(url); throw new Error("must not fetch"); },
+    deviceName: "Mac", platform: "darwin", appVersion: "0.1.fixture",
+    store: { read: async () => null, write: async () => {} }, openBrowser: async url => { browsers.push(url); },
+    warn: () => {}, setTimer: () => 1, clearTimer: () => {} });
+  try {
+    const started = await client.start();
+    assert.equal(started.status, "signed-out");
+    assert.equal("site" in started, false, "the page hides its Cloud links without a site");
+    assert.equal((await client.begin()).status, "signed-out");
+    assert.equal(await client.offer(), null);
+    assert.equal((await client.openDashboard()).status, "signed-out");
+    assert.equal((await client.emailStart("person@example.test")).outcome, "failed");
+    assert.deepEqual(requests, [], "no request is attempted to any address");
+    assert.deepEqual(browsers, [], "no browser page is opened");
+  } finally { client.close(); }
+  const configured = createCloudAccountClient({ origin: "http://127.0.0.1:9", fixture: true, fetch: async () => { throw new Error("offline"); },
+    deviceName: "Mac", platform: "darwin", appVersion: "0.1.fixture",
+    store: { read: async () => null, write: async () => {} }, openBrowser: async () => {}, warn: () => {}, setTimer: () => 1, clearTimer: () => {} });
+  try { assert.equal((await configured.start()).site, "http://127.0.0.1:9", "a configured Admin names its site in the state"); }
+  finally { configured.close(); }
+});
+
 test("main keeps each Admin's sign-in, saved servers, Files state and Cloud name in their own files, and gives the client the chosen Admin", () => {
   const main = readFileSync(new URL("./main.mjs", import.meta.url), "utf8").replace(/\r\n/g, "\n");
   assert.match(main, /function environmentsFile\(\) \{\n  return path\.join\(app\.getPath\("userData"\), cloudTarget\(process\.env\)\.environments\);/);

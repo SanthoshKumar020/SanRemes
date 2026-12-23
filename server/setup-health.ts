@@ -19,6 +19,8 @@ const GROUP_OF: Record<string, SetupHealthGroupId> = {
   "temp-files": "server",
   "secret-modes": "ai-key",
   "engine-runs": "ai-key",
+  provider: "ai-key",
+  tools: "ai-key",
   registry: "apps",
 };
 

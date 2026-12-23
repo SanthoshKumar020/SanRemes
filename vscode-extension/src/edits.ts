@@ -11,6 +11,19 @@ export interface EditProposal {
 
 export interface ShellCommand {
   command: string;
+  /** The fence label that carried it; `shell` means the platform default. */
+  language: ShellLanguage;
+}
+
+/** Fence labels that carry a runnable command, and the shell each routes to.
+ * `shell` is the platform default (bash elsewhere, PowerShell on Windows). */
+export type ShellLanguage = "shell" | "bash" | "sh" | "zsh" | "powershell" | "pwsh";
+
+const SHELL_LANGUAGES: readonly ShellLanguage[] = ["shell", "bash", "sh", "zsh", "powershell", "pwsh"];
+
+/** Whether a fence label carries a runnable command. */
+export function isShellLanguage(value: string): value is ShellLanguage {
+  return (SHELL_LANGUAGES as readonly string[]).includes(value.toLowerCase());
 }
 
 const FENCE_PATTERN = /^```([^\s`]*)\s*(.*)$/;
@@ -48,15 +61,17 @@ export function parseEditBlocks(reply: string): EditProposal[] {
   return proposals;
 }
 
-/** Commands to run: ```shell blocks. ```bash blocks are code examples, not
- * commands, and are left alone. */
+/** Commands to run: ```shell, ```bash, ```sh, ```zsh, ```powershell and
+ * ```pwsh blocks. The label picks the shell; any other label is a code
+ * example and is left alone. */
 export function parseShellBlocks(reply: string): ShellCommand[] {
   const commands: ShellCommand[] = [];
   const lines = reply.split("\n");
   let i = 0;
   while (i < lines.length) {
     const open = lines[i].match(FENCE_PATTERN);
-    if (open && open[1] === "shell") {
+    if (open && isShellLanguage(open[1])) {
+      const language = open[1].toLowerCase() as ShellLanguage;
       const body: string[] = [];
       i += 1;
       while (i < lines.length && lines[i].trim() !== "```") {
@@ -64,9 +79,32 @@ export function parseShellBlocks(reply: string): ShellCommand[] {
         i += 1;
       }
       const command = body.join("\n").trim();
-      if (command) commands.push({ command });
+      if (command) commands.push({ command, language });
     }
     i += 1;
   }
   return commands;
+}
+
+/** The wire shape of a Run button: the command plus the shell it runs in,
+ * so a button restored from an earlier chat still runs in the right shell.
+ * Plain command text from before this shape still runs as `shell`. */
+export function shellActionData(block: ShellCommand): string {
+  return JSON.stringify({ command: block.command, language: block.language });
+}
+
+export function parseShellActionData(data: string): ShellCommand {
+  try {
+    const parsed: unknown = JSON.parse(data);
+    if (parsed && typeof parsed === "object" && typeof (parsed as { command?: unknown }).command === "string") {
+      const language = (parsed as { language?: unknown }).language;
+      return {
+        command: (parsed as { command: string }).command,
+        language: typeof language === "string" && isShellLanguage(language) ? (language.toLowerCase() as ShellLanguage) : "shell",
+      };
+    }
+  } catch {
+    // Plain command text from before the shape existed.
+  }
+  return { command: data, language: "shell" };
 }

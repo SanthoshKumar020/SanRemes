@@ -16,8 +16,9 @@ import { ProSettingsCard, proOfferAvailable } from "./ProIntroduction";
 
 const PLANS = [{ tier: "starter", label: "Starter", amount: 1500, trialDays: 7 }, { tier: "pro", label: "Pro", amount: 4900, trialDays: 7 }];
 const TRIAL: CloudOffer = { plans: PLANS, recommended: "pro", creditUsd: 5, refundDays: 14 };
-const signedOut = { status: "signed-out" } as const;
-const plan = (extra: Partial<CloudAccountState> = {}): CloudAccountState => ({ status: "connected", account: { id: "a", email: "person@example.test" },
+const SITE = "https://cloud.example.test";
+const signedOut = { status: "signed-out", site: SITE } as const;
+const plan = (extra: Partial<CloudAccountState> = {}): CloudAccountState => ({ status: "connected", site: SITE, account: { id: "a", email: "person@example.test" },
   entitlement: { plan: "free", status: "inactive", expiresAt: null, version: 1 }, ...extra });
 const paid = (tier?: string, status: "active" | "inactive" = "active") => ({ plan: "pro" as const, ...(tier ? { tier } : {}), status, expiresAt: status === "active" ? 1_900_000_000_000 : null, version: 2 });
 
@@ -51,7 +52,7 @@ it("for someone who may buy: what Cloud does, the Admin's lowest price and money
   const html = await card(signedOut);
   for (const text of ["SanRemes Cloud", "Keeps your bots and routines running 24/7, even when this computer is off.", "SanRemes Cloud plans from $15/month + tax.",
     "14-day money-back on every plan.", "SanRemes on this computer stays free and open source.", "Compare plans", "Start free trial", "Sign in to your Cloud plan"]) expect(html).toContain(text);
-  for (const gone of ["SanRemes", "$89", "launch price", "New features first", "Get Pro", "SanRemes Pro", "SanRemes Cloud"]) expect(html).not.toContain(gone);
+  for (const gone of ["$89", "launch price", "New features first", "Get Pro", "SanRemes Pro"]) expect(html).not.toContain(gone);
   press("Start free trial");
   expect(f.dispatch).toHaveBeenCalledWith({ type: "openCloudAdd", source: "app_settings" });
   f.dispatch.mockClear();
@@ -95,6 +96,7 @@ it("someone with a plan sees that plan and the way to it, never an offer, and Cl
 it("never offers a plan to anyone who pays, may pay, or whose state is unknown; and never in a browser or on another server", async () => {
   const nobodyToSell: Array<CloudAccountState | null> = [
     null, { status: "signed-out", message: "restoring" }, { status: "signed-out", message: "restore-removed" }, { status: "connecting" },
+    { status: "signed-out" }, plan({ site: undefined }),
     plan({ entitlement: paid("max") }), plan({ entitlement: paid("personal"), checking: true }), plan({ entitlement: paid("pro", "inactive") }),
     plan({ machine: { status: "payment-problem", origin: "https://home.fly.dev" } }), plan({ machine: { status: "stopped" } }),
     plan({ purchase: { state: "confirming", tier: "personal" } }), plan({ purchase: { state: "held" } }),

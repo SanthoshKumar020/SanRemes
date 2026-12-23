@@ -233,7 +233,7 @@ export function chatHtml(icons: Record<string, string>, nonce: string, cspSource
   <span class="dot" id="dot"></span>
   <span class="title">SanRemes</span>
   <button class="chat-mode-btn" id="chatModeBtn" title="Chat mode: Bot API (desktop app) or Direct (API key) — click to switch"><span class="seg on" data-mode="bot">Bot API</span><span class="seg-sep"> / </span><span class="seg" data-mode="direct">Direct</span></button>
-  <button class="icon-btn mode-btn" id="modeBtn" title="Permission mode: what the panel may do without asking">${icon("shield")}</button>
+  <button class="icon-btn mode-btn" id="modeBtn" title="Panel permission mode: what the panel's own Apply and Run buttons may do without asking. The bot's own tools follow its approval mode in the desktop app.">${icon("shield")}</button>
   <span class="mode-label" id="modeLabel">Ask</span>
   <button class="icon-btn" id="docBtn" title="Make a document from this chat (PDF or Word)">${icon("file-text")}</button>
   <button class="icon-btn" id="videoBtn" title="Analyse a video">${icon("video")}</button>
@@ -244,7 +244,7 @@ export function chatHtml(icons: Record<string, string>, nonce: string, cspSource
   <button class="icon-btn" id="retryBtn" title="Retry connection">${icon("refresh-cw")}</button>
   <button class="icon-btn" id="keyBtn" title="Set Bot API key">${icon("key-round")}</button>
 </header>
-<div id="warnStrip" class="warn-strip">Full control is on — edits and commands run without asking. Dangerous commands still ask. <button id="warnModeBtn">Back to Ask</button></div>
+<div id="warnStrip" class="warn-strip">Full control is on — the panel's own edits and commands run without asking. Dangerous commands still ask. The bot's own tools still follow its approval mode in the desktop app. <button id="warnModeBtn">Back to Ask</button></div>
 <div id="strip"></div>
 <div id="tabs"></div>
 <div id="planDoc"></div>
@@ -273,7 +273,7 @@ export function chatHtml(icons: Record<string, string>, nonce: string, cspSource
   <div id="meter"><span id="meterLabel"></span><div class="bar"><i id="meterBar"></i></div></div>
   <div id="imageChips"></div>
   <div id="composerBar">
-    <select id="workModeSelect" title="Chat answers only · Plan plans first, changes nothing · Build builds behind the permission mode" aria-label="Work mode">
+    <select id="workModeSelect" title="Chat answers only · Plan asks the bot to plan first, changes nothing · Build builds behind the permission mode" aria-label="Work mode">
       <option value="chat">Chat</option>
       <option value="plan">Plan</option>
       <option value="build" selected>Build</option>
@@ -329,7 +329,7 @@ export function chatHtml(icons: Record<string, string>, nonce: string, cspSource
   const ICONS = ${JSON.stringify({ bot: icon("bot"), alert: icon("triangle-alert"), send: icon("send") })};
   const WORK_MODE_PLACEHOLDERS = {
     chat: 'Ask anything… (nothing changes, nothing runs)',
-    plan: 'Plan with your bot… (no edits until you approve)',
+    plan: 'Plan with your bot… (asks it to plan; no edits until you approve)',
     build: 'Message your bot… (@file, /help)'
   };
 
@@ -342,9 +342,10 @@ export function chatHtml(icons: Record<string, string>, nonce: string, cspSource
     });
   }
 
-  function addMessage(role, text, actions) {
+  function addMessage(role, text, actions, id) {
     const wrap = document.createElement('div');
     wrap.className = 'msg ' + role;
+    if (id) wrap.dataset.entryId = id;
     const who = document.createElement('div');
     who.className = 'who';
     if (role === 'bot') {
@@ -361,6 +362,12 @@ export function chatHtml(icons: Record<string, string>, nonce: string, cspSource
     renderText(body, text);
     wrap.appendChild(who);
     wrap.appendChild(body);
+    renderActions(wrap, actions);
+    messagesEl.appendChild(wrap);
+    messagesEl.scrollTop = messagesEl.scrollHeight;
+  }
+
+  function renderActions(wrap, actions) {
     (actions || []).forEach((action) => {
       const row = wrap.querySelector('.actions') || (() => {
         const r = document.createElement('div');
@@ -377,7 +384,18 @@ export function chatHtml(icons: Record<string, string>, nonce: string, cspSource
       });
       row.appendChild(btn);
     });
-    messagesEl.appendChild(wrap);
+  }
+
+  /** Rewrites a live entry in place — a running command's output streaming
+   * in — replacing its text and its action buttons. */
+  function updateMessage(id, text, actions) {
+    const wrap = messagesEl.querySelector('[data-entry-id="' + id + '"]');
+    if (!wrap) return;
+    const body = wrap.querySelector('.text');
+    if (body) renderText(body, text);
+    const row = wrap.querySelector('.actions');
+    if (row) row.remove();
+    renderActions(wrap, actions);
     messagesEl.scrollTop = messagesEl.scrollHeight;
   }
 
@@ -827,11 +845,13 @@ export function chatHtml(icons: Record<string, string>, nonce: string, cspSource
     if (m.type === 'restore') {
       clearPendingBubble();
       messagesEl.textContent = '';
-      (m.entries || []).forEach((e) => addMessage(e.role, e.text, e.actions));
+      (m.entries || []).forEach((e) => addMessage(e.role, e.text, e.actions, e.id));
       setComposerEnabled(!!m.composerEnabled);
     } else if (m.type === 'append') {
       clearPendingBubble();
-      addMessage(m.role, m.text, m.actions);
+      addMessage(m.role, m.text, m.actions, m.id);
+    } else if (m.type === 'updateEntry') {
+      updateMessage(m.id, m.text, m.actions);
     } else if (m.type === 'setStatusStrip') {
       setStatusStrip(m);
     } else if (m.type === 'setSessionTabs') {

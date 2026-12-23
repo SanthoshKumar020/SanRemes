@@ -1,11 +1,14 @@
 import { createHash } from "node:crypto";
 import { botOwner, chiefScope } from "../shared/bot-owner.ts";
+import { APPROVAL_MODES, type ApprovalMode } from "../shared/approval-mode.ts";
 import { z } from "zod";
 import { soulDiffLines } from "../shared/line-diff.ts";
 import { newId, type ModelSelection } from "./contracts.ts";
 import { fitsOnOneLine, parseBotProfilePatch } from "./bot-profile.ts";
 import { profileSnapshot } from "./profile-revision.ts";
 import { recordProfileChange, type HistoryActor } from "./profile-versions.ts";
+import { SECTION_CONTEXT_MAX_BYTES } from "./section-context.ts";
+import { TeamMemory, TEAM_MEMORY_KINDS } from "./team-memory.ts";
 import { validateBotCwd } from "./bot-cwd.ts";
 import { UNDO_STALE, type DirectApply } from "./direct-apply.ts";
 import type { NewBotApproval } from "./new-bot-defaults.ts";
@@ -13,7 +16,8 @@ import { harnessCapabilityLines, type DriverCapabilities } from "./harness-capab
 import { MAX_MCP_SERVERS, mcpServerNameError } from "./mcp-registry.ts";
 import { redactSecretsInText } from "./redact.ts"; import { chiefLevel } from "./chief-level.ts"; import { defaultBotRefusal } from "./default-bot.ts";
 import type { BotRecord, OptionCardData } from "./store.ts"; import { outsideDepartmentReason } from "./peer-roster.ts";
-import type { TeamSetupFields, TeamSetupOperation, TeamSetupRequest, TeamSetupResult, TeamSetupUndo } from "../shared/team-setup.ts";
+import type { TeamSetupFields, TeamSetupOperation, TeamSetupRequest, TeamSetupResult, TeamSetupSectionFields, TeamSetupUndo } from "../shared/team-setup.ts";
+import { sectionSetupContextText } from "../shared/team-setup.ts";
 
 const section = (value?: string) => value?.trim() || "";
 const teamName = z.string().trim().min(1).max(60).refine(fitsOnOneLine).refine((value) => redactSecretsInText(value) === value, "Team names cannot contain credentials");
@@ -30,13 +34,35 @@ const fieldsSchema = z.object({
   cwd: z.string().optional(),
   section: z.string().trim().max(60).refine(fitsOnOneLine).refine((value) => redactSecretsInText(value) === value, "Team names cannot contain credentials").optional(),
   modelSelection: z.object({ instanceId: z.string().trim().min(1), model: z.string().trim().min(1), effort: z.string().optional(), variant: z.string().optional() }).strict().optional(),
+  approvalMode: z.enum(APPROVAL_MODES).optional(),
   mcpServers: z.array(z.string()).max(MAX_MCP_SERVERS, `Select at most ${MAX_MCP_SERVERS} MCP servers.`).optional(),
+}).strict();
+/** The approval levels a setup may set, in the words the review card shows. */
+const APPROVAL_LABELS: Record<ApprovalMode, string> = { ask: "Ask", edits: "Auto-accept edits", auto: "Approve for me", full: "Full access", custom: "Custom" };
+const approvalLabel = (mode: ApprovalMode): string => APPROVAL_LABELS[mode];
+/** A department's goal is one paragraph, like the plan's reason; its instructions share the section-context cap. */
+const MAX_SECTION_SETUP = 8;
+const MAX_MEMORY_SEEDS = 20;
+const sectionName = z.string().trim().max(60).refine(fitsOnOneLine).refine((value) => redactSecretsInText(value) === value, "Team names cannot contain credentials");
+const sectionSchema = z.object({
+  section: sectionName,
+  goal: z.string().trim().max(500).optional(),
+  instructions: z.string().trim().refine((value) => Buffer.byteLength(value, "utf8") <= SECTION_CONTEXT_MAX_BYTES, `Shared instructions are capped at ${SECTION_CONTEXT_MAX_BYTES / 1000}KB`).optional(),
+  memory: z.array(z.object({
+    kind: z.enum(TEAM_MEMORY_KINDS),
+    name: z.string().trim().min(1).max(120),
+    detail: z.string().trim().max(600),
+    aliases: z.array(z.string().trim().min(1).max(120)).max(8).optional(),
+  }).strict()).max(MAX_MEMORY_SEEDS).optional(),
+  folder: z.string().max(1024).optional(),
 }).strict();
 /** The card says which execution permission a plan changes when it changes a bot's MCP servers. */
 const touchesMcp = (request: TeamSetupRequest) => request.operations.some((operation) => operation.fields.mcpServers !== undefined);
+const touchesApproval = (request: TeamSetupRequest) => request.operations.some((operation) => operation.fields.approvalMode !== undefined);
 const planSchema = z.object({
   reason: z.string().trim().min(1).max(500),
   newTeams: z.array(teamName).max(8).default([]),
+  sections: z.array(sectionSchema).max(MAX_SECTION_SETUP).optional(),
   operations: z.array(z.discriminatedUnion("action", [
     z.object({ action: z.literal("create"), key: z.string().trim().min(1).max(80), fields: fieldsSchema }).strict(),
     z.object({ action: z.literal("update"), botId: z.string().min(1).max(128), fields: fieldsSchema }).strict(),
@@ -81,6 +107,7 @@ export function teamSetupRevision(bot: BotRecord, fields?: TeamSetupFields): str
   if (fields.soul !== undefined) scope.soul = snapshot.soul;
   if (fields.section !== undefined) scope.section = section(bot.section);
   if (fields.modelSelection !== undefined) scope.modelSelection = bot.modelSelection;
+  if (fields.approvalMode !== undefined) scope.approvalMode = bot.approvalMode ?? null;
   if (fields.chiefOfStaff !== undefined) scope.chiefOfStaff = Boolean(bot.chiefOfStaff);
   if (fields.mcpServers !== undefined) scope.mcpServers = bot.mcpServers ?? null;
   return createHash("sha256").update(JSON.stringify(scope)).digest("hex");
@@ -102,6 +129,12 @@ interface Options {
   hasTeamAuthority(from: BotRecord, target?: string): boolean;
   canPersist(botId: string, threadId: string): { ok: true } | { ok: false; status: number; error: string };
   validateModel(selection: ModelSelection, current?: BotRecord): string | null;
+  /** Whether the engine behind `selection` can run at `mode`. */
+  approvalSupported?(selection: ModelSelection, mode: ApprovalMode): boolean;
+  /** The section's current shared instructions and accepted memory keys, for pinning and seed checks. */
+  readSection?(section: string): { context: string | null; memoryKeys: string[] };
+  /** Writes a section's goal, instructions and memory seed after the bots applied; throws on failure. */
+  applySection?(entry: TeamSetupSectionFields, source: { botId: string; botName: string; threadId: string }): void;
   targetBusy(botId: string, sourceThreadId?: string): boolean;
   /** The approval level the saved New bot defaults give a new bot, if they set one this setup may use. */
   newBotApproval?(): NewBotApproval | undefined;
@@ -117,6 +150,27 @@ interface Options {
   deleteBot(botId: string, revalidate: () => void, request?: TeamSetupRequest): Promise<void>;
   /** Why deleting this bot would be refused now, as a person's hold reaches it; null when it would not. */
   deletionRefusal(botId: string): string | null;
+}
+
+/** Builds the approval and section callbacks from the server's own pieces, so the call site stays one spread. */
+export function teamSetupSectionCallbacks(deps: {
+  supportsApprovalMode(selection: ModelSelection, mode: ApprovalMode): boolean;
+  readSectionContext(section: string): { text: string } | null | undefined;
+  writeSectionContext(section: string, text: string): void;
+  teamMemory: TeamMemory;
+}): Pick<Options, "approvalSupported" | "readSection" | "applySection"> {
+  return {
+    approvalSupported: (selection, mode) => deps.supportsApprovalMode(selection, mode),
+    readSection: (section) => ({ context: deps.readSectionContext(section)?.text ?? null,
+      memoryKeys: deps.teamMemory.list(section).filter((entry) => entry.status === "accepted").map((entry) => entry.key ?? `${entry.kind}:${entry.name.toLowerCase()}`) }),
+    applySection: (entry, source) => {
+      if (entry.goal !== undefined || entry.instructions !== undefined) deps.writeSectionContext(entry.section, sectionSetupContextText(entry));
+      for (const seed of entry.memory ?? []) {
+        const proposed = deps.teamMemory.propose(entry.section, seed, { botId: source.botId, botName: source.botName, threadId: source.threadId, at: Date.now() });
+        deps.teamMemory.resolve(entry.section, proposed.entry.id, "accept");
+      }
+    },
+  };
 }
 
 type RequestFrom = { botId: string; name: string; color: string };
@@ -144,7 +198,7 @@ export class TeamSetupRequestService {
   }
 
   private fields(input: z.infer<typeof fieldsSchema>, current?: BotRecord): TeamSetupFields {
-    const { section: targetSection, modelSelection, chiefOfStaff, cwd: rawCwd, mcpServers, ...profile } = input;
+    const { section: targetSection, modelSelection, approvalMode, chiefOfStaff, cwd: rawCwd, mcpServers, ...profile } = input;
     const safe = Object.fromEntries(Object.entries(profile).map(([key, value]) => [key, redactSecretsInText(value!)]));
     const parsed = parseBotProfilePatch(safe, true);
     if (!parsed.ok) throw new TeamSetupError(parsed.error);
@@ -159,9 +213,19 @@ export class TeamSetupRequestService {
     }
     if (modelSelection) {
       const selection = modelSelection as ModelSelection;
-      const error = this.options.validateModel(selection, current);
+      // A plan that sets the level too judges the model against the new level, not the one it replaces.
+      const error = this.options.validateModel(selection, current && approvalMode !== undefined ? { ...current, approvalMode } : current);
       if (error) throw new TeamSetupError(error);
       result.modelSelection = selection;
+    }
+    if (approvalMode !== undefined) {
+      if (approvalMode === "custom") throw new TeamSetupError("Custom approval is set in the desktop app, not in team setup");
+      if (current?.approvalGrant) throw new TeamSetupError("Wait for the approval-level confirmation before changing this bot's approval level");
+      const selection = (modelSelection as ModelSelection | undefined) ?? current?.modelSelection;
+      if (selection && this.options.approvalSupported && !this.options.approvalSupported(selection, approvalMode)) {
+        throw new TeamSetupError(`${selection.instanceId}/${selection.model} cannot run at ${approvalLabel(approvalMode)}. Propose a level it supports.`);
+      }
+      result.approvalMode = approvalMode;
     }
     if (mcpServers !== undefined) {
       if (!current) throw new TeamSetupError("MCP servers can only be chosen for an existing bot; a new bot starts with the Chief's apps");
@@ -173,6 +237,33 @@ export class TeamSetupRequestService {
       result.mcpServers = names;
     }
     return result;
+  }
+
+  /** Merges a plan's section entries by department: a later goal, instructions or folder wins, memory seeds add up.
+   * Empty strings mean the field was left out; a seed is normalized the way team memory stores it, and a folder must
+   * already exist, like a bot's working folder. */
+  private sections(input: ReadonlyArray<z.infer<typeof sectionSchema>> | undefined): TeamSetupSectionFields[] {
+    if (!input?.length) return [];
+    const merged = new Map<string, TeamSetupSectionFields>();
+    for (const entry of input) {
+      const key = section(entry.section);
+      const previous = merged.get(key);
+      const memory = [...(previous?.memory ?? []), ...(entry.memory ?? []).map((seed) => TeamMemory.normalize(seed))];
+      const next: TeamSetupSectionFields = { section: key, ...previous };
+      if (entry.goal?.trim()) next.goal = entry.goal.trim();
+      if (entry.instructions?.trim()) next.instructions = entry.instructions.trim();
+      if (entry.folder?.trim()) {
+        const checked = validateBotCwd(entry.folder);
+        if (!checked.ok) throw new TeamSetupError(checked.error);
+        next.folder = checked.cwd ?? "";
+      }
+      if (memory.length) next.memory = memory;
+      if (Buffer.byteLength(sectionSetupContextText(next), "utf8") > SECTION_CONTEXT_MAX_BYTES) {
+        throw new TeamSetupError(`Shared instructions for ${JSON.stringify(key || "General")} are capped at ${SECTION_CONTEXT_MAX_BYTES / 1000}KB`);
+      }
+      merged.set(key, next);
+    }
+    return [...merged.values()];
   }
 
   private validate(request: TeamSetupRequest, confirming: boolean, immediate = false): void {
@@ -218,6 +309,28 @@ export class TeamSetupRequestService {
     }
     const creating = request.operations.filter((op) => op.action === "create").length;
     if (this.options.store.bots.length + creating > this.options.maxBots) throw new TeamSetupError("This setup exceeds the workspace bot limit", 409);
+    const destinations = new Set(request.operations.map((operation) => {
+      const target = operation.action === "update" ? this.options.store.bot(operation.botId) : undefined;
+      return section(operation.fields.section ?? target?.section ?? chief.section);
+    }));
+    for (const entry of request.sections ?? []) {
+      const label = section(entry.section) || "General";
+      if (!allowed(entry.section)) throw new TeamSetupError(outsideDepartmentReason(chief, { section: entry.section }), 403);
+      if (!destinations.has(section(entry.section))) throw new TeamSetupError(`No bot in this setup is in ${JSON.stringify(label)}; set its goal, instructions, memory or folder alongside a bot there.`, 409);
+      if (this.options.readSection) {
+        const current = this.options.readSection(entry.section);
+        if (entry.expectedContext !== undefined && current.context !== entry.expectedContext) throw new TeamSetupError(`The shared instructions for ${JSON.stringify(label)} changed. This setup was cancelled; review a new proposal.`, 409);
+        for (const seed of entry.memory ?? []) {
+          if (current.memoryKeys.includes(seed.key ?? `${seed.kind}:${seed.name.toLowerCase()}`)) throw new TeamSetupError(`Team memory for ${JSON.stringify(label)} already has "${seed.name}". Change it in the team memory dialog instead of seeding it again.`, 409);
+        }
+      }
+      const keys = new Set<string>();
+      for (const seed of entry.memory ?? []) {
+        const key = seed.key ?? `${seed.kind}:${seed.name.toLowerCase()}`;
+        if (keys.has(key)) throw new TeamSetupError(`Team memory for ${JSON.stringify(label)} seeds "${seed.name}" twice.`, 409);
+        keys.add(key);
+      }
+    }
     for (const name of request.newTeams) if (!request.operations.some((op) => section(op.fields.section) === name)) throw new TeamSetupError(`New team ${JSON.stringify(name)} needs a specialist in this setup`);
     for (const operation of request.operations) {
       const candidate = projected.find((bot) => bot.id === operation.botId)!;
@@ -248,6 +361,7 @@ export class TeamSetupRequestService {
     }
     const entries = [...combined.values()];
     if (entries.filter((operation) => operation.action === "create").length > MAX_NEW_BOTS) throw new TeamSetupError(`Review at most ${MAX_NEW_BOTS} new bots in one setup`);
+    const sections = this.sections(parsed.data.sections);
     const operations: TeamSetupOperation[] = entries.map((operation) => {
       const target = operation.action === "update" ? this.options.store.bot(operation.botId) : undefined;
       const { soulAppend, ...requested } = operation.fields;
@@ -273,9 +387,21 @@ export class TeamSetupRequestService {
     });
     const requesterScope: TeamSetupFields = {};
     for (const operation of operations) if (operation.botId === chief.id) Object.assign(requesterScope, operation.fields);
+    // A section's folder is the default each new bot there starts in; a bot with its own folder keeps it.
+    for (const entry of sections) {
+      if (!entry.folder) continue;
+      for (const operation of operations) {
+        if (operation.action !== "create" || operation.fields.cwd !== undefined) continue;
+        if (section(operation.fields.section) === section(entry.section)) operation.fields.cwd = entry.folder;
+      }
+    }
+    for (const entry of sections) {
+      const pinned = this.options.readSection?.(entry.section)?.context;
+      if (pinned !== undefined) entry.expectedContext = pinned;
+    }
     const request: TeamSetupRequest = { version: 1, requestId: newId(), botId: args.botId, threadId: args.threadId,
       reason: redactSecretsInText(parsed.data.reason), createdAt: Date.now(), requesterRevision: teamSetupRevision(chief, requesterScope),
-      newTeams: [...new Set(parsed.data.newTeams)], operations };
+      newTeams: [...new Set(parsed.data.newTeams)], operations, ...(sections.length ? { sections } : {}) };
     this.validate(request, false);
     return request;
   }
@@ -319,6 +445,18 @@ export class TeamSetupRequestService {
         lines.push(`Authorize @${chief.name} to coordinate and propose setup changes in these new departments.`);
       }
     }
+    for (const entry of request.sections ?? []) {
+      const label = section(entry.section) || "General";
+      if (entry.folder) lines.push(`Working folder for new bots in ${JSON.stringify(label)}: ${entry.folder}.`);
+      if (entry.goal !== undefined || entry.instructions !== undefined) {
+        lines.push(`Shared instructions for ${JSON.stringify(label)}:${entry.expectedContext ? " Replaces the current shared instructions." : ""}`);
+        lines.push(sectionSetupContextText(entry));
+      }
+      if (entry.memory?.length) {
+        lines.push(`Team memory for ${JSON.stringify(label)}:`);
+        for (const seed of entry.memory) lines.push(`- ${seed.name}: ${seed.detail}${seed.aliases?.length ? ` (also: ${seed.aliases.join(", ")})` : ""}`);
+      }
+    }
     for (const operation of request.operations) {
       const current = this.options.store.bot(operation.botId);
       lines.push(`\n${operation.action === "create" ? "Create" : "Update"} @${operation.fields.name ?? current?.name} (${operation.action === "create" ? "new bot" : operation.botId})`);
@@ -341,6 +479,9 @@ export class TeamSetupRequestService {
         } else if (key === "mcpServers") {
           const list = (names?: string[] | null) => names == null ? "every enabled server" : names.length ? names.join(", ") : "none";
           lines.push(`MCP servers it can use: ${current ? `${list(current.mcpServers)} → ` : ""}${list(value as string[])}`);
+        } else if (key === "approvalMode") {
+          const level = approvalLabel(value as ApprovalMode);
+          lines.push(current ? `Approval level: ${current.approvalMode ? approvalLabel(current.approvalMode) : "workspace default"} → ${level}.` : `Approval level: ${level}.`);
         } else {
           const before = current ? (key === "section" ? current.section || "General" : String(current[key as keyof BotRecord] ?? "")) : undefined;
           const after = key === "section" ? (value as string) || "General" : String(value);
@@ -351,9 +492,13 @@ export class TeamSetupRequestService {
     if (!request.deletion) {
       lines.push("\nDefault models apply to groups and new threads. Every existing thread keeps its current model and permissions.");
       if (request.operations.some((operation) => operation.action === "create")) {
-        lines.push(`New bots stay owner-owned after creation: the same connected apps as @${chief.name}, the workspace's default access level, a private workspace by default, avatar untouched.`);
+        const created = request.operations.filter((operation) => operation.action === "create");
+        const levels = [...new Set(created.filter((operation) => operation.fields.approvalMode).map((operation) => operation.fields.approvalMode!))];
+        const access = levels.length === 1 ? approvalLabel(levels[0]!) : levels.length > 1 ? "the approval level shown above for each bot" : "the workspace's default access level";
+        const folder = created.some((operation) => operation.fields.cwd) ? "the working folder shown above" : "a private workspace by default";
+        lines.push(`New bots stay owner-owned after creation: the same connected apps as @${chief.name}, ${access}, ${folder}, avatar untouched.`);
       }
-      lines.push(touchesMcp(request) ? "Other execution permissions are unchanged." : "Existing execution permissions are unchanged.");
+      lines.push(touchesMcp(request) || touchesApproval(request) ? "Other execution permissions are unchanged." : "Existing execution permissions are unchanged.");
     }
     if (!immediate) lines.push("After this decision the Chief continues once with the result.");
     const title = request.deletion ? `Delete @${request.deletion.name}?`
@@ -378,6 +523,14 @@ export class TeamSetupRequestService {
       return bot ? [{ id: bot.id, profile: profileSnapshot(bot) }] : [];
     });
     const result = this.options.store.applyTeamSetup(request, this.options.newBotApproval?.());
+    // Section state lives outside bots.json, so it applies after the bot write; a failure here keeps the bots and
+    // is reported as saved work needing attention, not as an unapplied setup.
+    if (request.sections?.length && this.options.applySection) {
+      const chief = this.options.store.bot(request.botId);
+      for (const entry of request.sections) {
+        this.options.applySection(entry, { botId: request.botId, botName: chief?.name ?? "", threadId: request.threadId });
+      }
+    }
     for (const { id, profile } of before) {
       const bot = this.options.store.bot(id);
       if (bot) recordProfileChange(id, actor, via, profile, profileSnapshot(bot));
@@ -433,7 +586,9 @@ export class TeamSetupRequestService {
       if (!bot) continue;
       const fields: Record<string, unknown> = {};
       for (const key of Object.keys(operation.fields) as Array<keyof TeamSetupFields>) {
-        if (key !== "cwd") fields[key] = key === "section" ? section(bot.section) : key === "chiefOfStaff" ? Boolean(bot.chiefOfStaff) : structuredClone(bot[key]) ?? "";
+        // An unset approval level restores as unset, not as the empty string the other fields fall back to.
+        if (key !== "cwd") fields[key] = key === "section" ? section(bot.section) : key === "chiefOfStaff" ? Boolean(bot.chiefOfStaff)
+          : key === "approvalMode" ? bot.approvalMode : structuredClone(bot[key]) ?? "";
       }
       const teams = operation.fields.chiefOfStaff !== undefined || (bot.id === request.botId && request.newTeams.length > 0);
       before.push({ botId: bot.id, fields, ...(teams ? { managedSections: bot.managedSections ? [...bot.managedSections] : null } : {}) });

@@ -541,7 +541,7 @@ export interface AppState {
   appSettingsOpen: boolean;
   appSettingsSection: AppSettingsSection;
   appSettingsCloudLink: number;
-  cloudAdd: { source: import("@/lib/cloud-plan").CloudSource; signIn?: true } | null;
+  cloudAdd: { source: import("@/lib/cloud-plan").CloudSource; signIn?: true } | null; createDepartmentOpen: boolean;
   cloudHowTo: boolean;
   welcomeOpen: boolean;
   tourOpen: boolean;
@@ -750,7 +750,7 @@ export type Action =
   | { type: "unreadDividerDone"; threadId: string }
   | { type: "toggleAppSettings"; open?: boolean; section?: AppSettingsSection; cloudLink?: boolean }
   | { type: "openCloudAdd"; source: import("@/lib/cloud-plan").CloudSource; signIn?: true }
-  | { type: "closeCloudAdd" }
+  | { type: "closeCloudAdd" } | { type: "openCreateDepartment" } | { type: "closeCreateDepartment" }
   | { type: "cloudHowTo"; open: boolean }
   | { type: "toggleWelcome"; open?: boolean }
   | { type: "toggleTour"; open?: boolean }
@@ -1501,10 +1501,10 @@ function reduceApp(state: AppState, action: Action): AppState {
     }
     case "openCloudAdd":
       return { ...state, cloudAdd: state.cloudAdd ?? { source: action.source, ...(action.signIn ? { signIn: true as const } : {}) }, cloudHowTo: false };
-    case "closeCloudAdd":
-      return state.cloudAdd ? { ...state, cloudAdd: null } : state;
-    case "cloudHowTo":
-      return state.cloudHowTo === action.open ? state : { ...state, cloudHowTo: action.open };
+    case "closeCloudAdd": return state.cloudAdd ? { ...state, cloudAdd: null } : state;
+    case "cloudHowTo": return state.cloudHowTo === action.open ? state : { ...state, cloudHowTo: action.open };
+    case "openCreateDepartment": return state.createDepartmentOpen ? state : { ...state, createDepartmentOpen: true };
+    case "closeCreateDepartment": return state.createDepartmentOpen ? { ...state, createDepartmentOpen: false } : state;
     case "toggleTour": {
       const open = action.open ?? !state.tourOpen;
       return { ...state, tourOpen: open, appSettingsOpen: open ? false : state.appSettingsOpen };
@@ -1826,7 +1826,7 @@ export const initialState: AppState = {
   appSettingsOpen: false,
   appSettingsSection: "general",
   appSettingsCloudLink: 0,
-  cloudAdd: null,
+  cloudAdd: null, createDepartmentOpen: false,
   cloudHowTo: false,
   welcomeOpen: false,
   tourOpen: false,

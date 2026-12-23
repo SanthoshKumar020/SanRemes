@@ -184,6 +184,17 @@ describe("sharing a saved template as a file", () => {
     expect(imported.sourceTemplateId).toBe(saved.sourceTemplateId);
   });
 
+  it("shares the job as plain text the other side can paste and import, with no file paths in it", () => {
+    const saved = mod.saveTemplateFromOutcome(cleanCsv);
+    const shared = mod.exportSavedTemplate(saved);
+    expect(shared).not.toContain("/files/");
+    expect(shared).not.toContain("messy-sales.csv");
+    const imported = mod.parseSavedTemplateExport(shared);
+    expect(imported.name).toBe(saved.name);
+    expect(imported.firstTask).toBe(saved.firstTask);
+    expect(imported.inputs).toEqual(saved.inputs);
+  });
+
   it("refuses files that are not a saved template", () => {
     expect(() => mod.parseSavedTemplateExport("not json")).toThrow("not a template file");
     expect(() => mod.parseSavedTemplateExport(JSON.stringify({ format: "other", version: 1, template: {} }))).toThrow("not a template file");

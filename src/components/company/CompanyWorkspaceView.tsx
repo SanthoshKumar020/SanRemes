@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import { ChevronRight, Code, FileText, Folder, FolderOpen, GitBranch, MessageSquarePlus, Pencil, Play, Terminal, X } from "lucide-react";
+import { ChevronRight, Code, FileText, Folder, FolderOpen, GitBranch, MessageSquarePlus, Pencil, Play, X } from "lucide-react";
 import type { CompanyRecord } from "../../../shared/company";
 import type { WorkspaceActivityEvent, WorkspaceCommandResult, WorkspaceComment, WorkspaceFileContent, WorkspaceGitStatus, WorkspaceListing, WorkspaceProposalFile, WorkspaceProposalStatus, WorkspaceProposalSummary, WorkspaceTestRun } from "../../../shared/workspace";
 import { lineDiff, MAX_DIFF_LINES } from "../../../shared/line-diff";
@@ -7,6 +7,9 @@ import { addWorkspaceComment, getWorkspaceGitStatus, listWorkspaceActivity, list
 import { t } from "@/lib/i18n";
 import { relativeTime } from "@/lib/memory";
 import { useStore } from "@/state/store";
+import { ExpandableText } from "./ExpandableText";
+import { WorkspaceStatusBar } from "./WorkspaceStatusBar";
+import { WorkspaceTerminalDock } from "./WorkspaceTerminalDock";
 
 const PROPOSAL_STATUS_KEY: Record<WorkspaceProposalStatus, "workspace.pending" | "workspace.approved" | "workspace.denied" | "workspace.expired"> = {
   pending: "workspace.pending",
@@ -279,7 +282,7 @@ export function CompanyWorkspaceView({ company, onChanged }: { company: CompanyR
       const found = await runWorkspaceTests(company.id);
       setTestRun(found);
       const result = found.result;
-      if (result) setRuns((prev) => [result, ...prev].slice(0, 10));
+      if (result) setRuns((prev) => [result, ...prev].slice(0, 50));
       void loadActivity();
       void loadGitStatus();
     } catch (cause) {
@@ -295,7 +298,7 @@ export function CompanyWorkspaceView({ company, onChanged }: { company: CompanyR
     setCommandError("");
     try {
       const result = await runWorkspaceCommand(company.id, text);
-      setRuns((prev) => [result, ...prev].slice(0, 10));
+      setRuns((prev) => [result, ...prev].slice(0, 50));
       setCommand("");
       void loadActivity();
       void loadGitStatus();
@@ -369,27 +372,30 @@ export function CompanyWorkspaceView({ company, onChanged }: { company: CompanyR
     ...(gitStatus.ahead ? [t("workspace.gitAhead", { count: gitStatus.ahead })] : []),
     ...(gitStatus.behind ? [t("workspace.gitBehind", { count: gitStatus.behind })] : []),
   ].filter(Boolean).join(" · ");
+  const pendingApprovals = proposals.filter((summary) => summary.status === "pending").length;
+  const vscodeAvailable = Boolean(window.ogb?.openInVsCode);
   return (
-    <div className="flex flex-col gap-4">
-      <div>
-        <p dir="auto" title={company.workspaceRoot} className="truncate font-mono text-[12px] leading-4 text-ink-secondary">{company.workspaceRoot}</p>
+    <div className="flex h-[600px] max-h-[calc(100vh-8rem)] flex-col overflow-hidden rounded-xl border border-hairline bg-panel">
+      <div className="shrink-0 border-b border-hairline px-3 py-2">
+        <div className="font-mono text-[12px] leading-4 text-ink-secondary">
+          <ExpandableText text={company.workspaceRoot} mono />
+        </div>
         {gitLine !== null && (
           <p className="mt-1 flex items-center gap-1.5 text-[12px] leading-4 text-ink-secondary">
             <GitBranch size={14} aria-hidden="true" className="shrink-0" />
-            <span dir="auto" className="min-w-0 truncate">{gitLine}</span>
+            <ExpandableText text={gitLine} className="min-w-0 flex-1" />
           </p>
         )}
-        <div className="mt-2 flex flex-wrap gap-2">
+        <div className="mt-2 flex flex-wrap items-center gap-2">
           {window.ogb?.openFolder && (
             <button type="button" className="ui-button ui-button-sm touch:min-h-10" onClick={() => void window.ogb?.openFolder?.(company.workspaceRoot!)}>
               <FolderOpen size={14} aria-hidden="true" />{t("workspace.openFolder")}
             </button>
           )}
-          {window.ogb?.openInVsCode && (
-            <button type="button" className="ui-button ui-button-sm touch:min-h-10" onClick={() => void openInVsCode()}>
-              <Code size={14} aria-hidden="true" />{t("workspace.openInVsCode")}
-            </button>
-          )}
+          <button type="button" className="ui-button ui-button-sm touch:min-h-10" disabled={!vscodeAvailable} onClick={() => void openInVsCode()}>
+            <Code size={14} aria-hidden="true" />{t("workspace.openInVsCode")}
+          </button>
+          {!vscodeAvailable && <span className="text-[12px] leading-4 text-ink-tertiary">{t("workspace.vscodeDesktopOnly")}</span>}
           {window.ogb?.pickFolder && (
             <button type="button" className="ui-button ui-button-sm touch:min-h-10" disabled={savingFolder} onClick={() => void changeFolder()}>
               {savingFolder ? t("company.folderSaving") : t("workspace.changeFolder")}
@@ -399,7 +405,9 @@ export function CompanyWorkspaceView({ company, onChanged }: { company: CompanyR
         {(folderError || vscodeError) && <p role="alert" className="mt-2 text-[12px] leading-4 text-danger">{folderError || vscodeError}</p>}
       </div>
 
-      <section aria-label={t("workspace.files")}>
+      <div className="flex min-h-0 flex-1 flex-col lg:flex-row">
+        <div className="max-h-44 shrink-0 overflow-y-auto border-b border-hairline px-3 py-2 lg:max-h-none lg:w-56 lg:border-b-0 lg:border-e">
+          <section aria-label={t("workspace.files")}>
         <h3 className="text-[13px] font-medium leading-[18px] text-ink">{t("workspace.files")}</h3>
         <nav aria-label={t("workspace.files")} className="mt-1 flex flex-wrap items-center gap-1 text-[12px] leading-4 text-ink-secondary">
           <button type="button" className="hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-focus" onClick={() => setRel("")}>
@@ -435,9 +443,10 @@ export function CompanyWorkspaceView({ company, onChanged }: { company: CompanyR
             ))}
           </ul>
         )}
-      </section>
-
-      {openFile && (
+          </section>
+        </div>
+        <div className="flex min-w-0 flex-1 flex-col gap-4 overflow-y-auto px-3 py-2">
+          {openFile && (
         <section aria-label={openFile.rel}>
           <div className="flex items-center justify-between gap-2">
             <h3 dir="auto" className="min-w-0 truncate font-mono text-[13px] font-medium leading-[18px] text-ink">{openFile.rel}</h3>
@@ -525,38 +534,11 @@ export function CompanyWorkspaceView({ company, onChanged }: { company: CompanyR
         )}
       </section>
 
-      <section aria-label={t("workspace.terminal")}>
-        <h3 className="text-[13px] font-medium leading-[18px] text-ink">{t("workspace.terminal")}</h3>
-        <div className="mt-2 flex gap-2">
-          <label htmlFor="workspace-command" className="sr-only">{t("workspace.runCommandLabel")}</label>
-          <input id="workspace-command" dir="auto" value={command} disabled={commandRunning}
-            placeholder={t("workspace.runCommandPlaceholder")}
-            onChange={(event) => setCommand(event.target.value)}
-            onKeyDown={(event) => { if (event.key === "Enter") void runCommand(); }}
-            className="min-w-0 flex-1 rounded-lg border border-hairline bg-inset px-3 py-2 font-mono text-[13px] leading-[18px] text-ink focus-visible:outline focus-visible:outline-2 focus-visible:outline-focus" />
-          <button type="button" className="ui-button ui-button-sm ui-button-primary touch:min-h-10" disabled={commandRunning || !command.trim()} onClick={() => void runCommand()}>
-            <Terminal size={14} aria-hidden="true" />{t("workspace.runCommand")}
-          </button>
         </div>
-        {commandError && <p role="alert" className="mt-2 text-[12px] leading-4 text-danger">{commandError}</p>}
-        {runs.length === 0 ? (
-          <p className="mt-2 text-[13px] leading-[18px] text-ink-secondary">{t("workspace.terminalEmpty")}</p>
-        ) : (
-          <ul className="mt-2 flex flex-col gap-2">
-            {runs.map((run, index) => (
-              <li key={`${run.command}-${index}`} className="rounded-lg border border-hairline bg-card px-3 py-2">
-                <p dir="auto" className="truncate font-mono text-[12px] leading-4 text-ink">
-                  $ {run.command}
-                  <span className="text-ink-tertiary"> · {run.timedOut ? t("workspace.runTimedOut") : t("workspace.runExit", { count: run.exitCode ?? 0 })}</span>
-                </p>
-                {(run.stdout || run.stderr) && (
-                  <pre dir="auto" className="mt-1 max-h-48 overflow-auto font-mono text-[12px] leading-5 text-ink-secondary">{run.stdout}{run.stderr}</pre>
-                )}
-              </li>
-            ))}
-          </ul>
-        )}
-      </section>
+      </div>
+      <WorkspaceTerminalDock runs={runs} command={command} commandRunning={commandRunning} commandError={commandError}
+        onCommandChange={setCommand} onRun={() => void runCommand()} />
+      <WorkspaceStatusBar company={company} pendingApprovals={pendingApprovals} />
     </div>
   );
 }

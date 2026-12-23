@@ -10,7 +10,7 @@ import { UpgradeButton, type UpgradeUi } from "./CloudUsageMeter";
 import type { CloudUsage } from "../../electron/cloud-home.mjs";
 
 export function proOfferAvailable(account: CloudAccountState | null): boolean {
-  return buyOfferAllowed(cloudPlanView(account));
+  return Boolean(account?.site) && buyOfferAllowed(cloudPlanView(account));
 }
 
 export function useCloudPlan(): { view: CloudPlanView; account: CloudAccountState | null } | null {
@@ -29,7 +29,7 @@ export function useCloudPlan(): { view: CloudPlanView; account: CloudAccountStat
 export function ProSettingsCard() {
   const { dispatch } = useStore();
   const plan = useCloudPlan();
-  const offering = plan !== null && buyOfferAllowed(plan.view);
+  const offering = plan !== null && Boolean(plan.account?.site) && buyOfferAllowed(plan.view);
   const offer = useCloudOffer(offering, plan?.account?.offer);
   if (!plan) return null;
   const { view } = plan;
@@ -71,7 +71,7 @@ export function ProSettingsCard() {
 export function CloudPlanRow({ place, usage = null, upgrade }: { place: "account" | "plan"; usage?: CloudUsage | null; upgrade?: UpgradeUi }) {
   const { dispatch } = useStore();
   const plan = useCloudPlan();
-  const offering = plan !== null && buyOfferAllowed(plan.view);
+  const offering = plan !== null && Boolean(plan.account?.site) && buyOfferAllowed(plan.view);
   const offer = useCloudOffer(offering, plan?.account?.offer);
   if (!plan) return null;
   if (offering) {

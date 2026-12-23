@@ -9,7 +9,7 @@ import { OUTCOME_TEMPLATES } from "@/lib/outcome-templates";
 import { readyBot, readyBotBestFor, readyBotCopy } from "@/lib/ready-bots";
 import { recommend, type Recommendation } from "@/lib/recommend";
 import { useStartOutcome } from "@/lib/start-outcome";
-import { deleteSavedTemplate, downloadSavedTemplate, importSavedTemplate, savedAsOutcomeTemplate, updateSavedTemplate, useSavedTemplates, type SavedTemplate } from "@/lib/saved-templates";
+import { deleteSavedTemplate, downloadSavedTemplate, exportSavedTemplate, importSavedTemplate, savedAsOutcomeTemplate, updateSavedTemplate, useSavedTemplates, type SavedTemplate } from "@/lib/saved-templates";
 import { useSystems } from "@/lib/systems";
 import { useStore } from "@/state/store";
 import { SanRemesAvatar } from "./Avatar";
@@ -98,7 +98,8 @@ export function RecommenderSection() {
                 onDelete={() => deleteSavedTemplate(entry.id)}
                 onSaveEdit={(patch) => updateSavedTemplate(entry.id, patch)}
                 onEdit={() => setEditingId(entry.id)}
-                onExport={() => downloadSavedTemplate(entry)} />
+                onExport={() => downloadSavedTemplate(entry)}
+                shareText={exportSavedTemplate(entry)} />
             ))}
           </ul>
           <div className="mt-2">

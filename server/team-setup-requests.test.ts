@@ -8,7 +8,8 @@ import { botFolder } from "./bot-folder.ts";
 import { flushProfileHistory, readHistory } from "./profile-versions.ts";
 import { hasTeamAuthority } from "./peer-roster.ts";
 import type { BotRecord, OptionCardData } from "./store.ts";
-import type { TeamSetupRequest, TeamSetupResult } from "../shared/team-setup.ts";
+import type { TeamSetupRequest, TeamSetupResult, TeamSetupSectionFields } from "../shared/team-setup.ts";
+import { sectionSetupContextText } from "../shared/team-setup.ts";
 import type { DirectApply } from "./direct-apply.ts";
 
 function harness(caps?: Record<string, { driverKind: string; agentsMcp: boolean }>, newBotApproval?: () => "ask" | "auto" | "full" | undefined) {
@@ -39,6 +40,15 @@ function harness(caps?: Record<string, { driverKind: string; agentsMcp: boolean 
   };
   let sourceExists = true;
   const deletionRefusal = vi.fn((_id: string): string | null => null);
+  const sectionState = new Map<string, { context: string | null; memoryKeys: string[] }>();
+  const appliedSections: Array<{ entry: TeamSetupSectionFields; source: { botId: string; botName: string; threadId: string } }> = [];
+  const applySection = vi.fn((entry: TeamSetupSectionFields, source: { botId: string; botName: string; threadId: string }) => {
+    appliedSections.push({ entry, source });
+    const state = sectionState.get(entry.section.trim()) ?? { context: null, memoryKeys: [] };
+    if (entry.goal !== undefined || entry.instructions !== undefined) state.context = sectionSetupContextText(entry);
+    for (const seed of entry.memory ?? []) state.memoryKeys.push(seed.key ?? `${seed.kind}:${seed.name.toLowerCase()}`);
+    sectionState.set(entry.section.trim(), state);
+  });
   const deleteBot = vi.fn(async (id: string, revalidate: () => void, request?: TeamSetupRequest) => {
     revalidate();
     const refusal = deletionRefusal(id);
@@ -63,12 +73,15 @@ function harness(caps?: Record<string, { driverKind: string; agentsMcp: boolean 
       if (!({ claude: ["sonnet", "opus"], codex: ["gpt-fixture"] }[selection.instanceId]?.includes(selection.model))) return "Model is not in the current catalog";
       return current?.approvalMode === "full" && selection.instanceId !== current.modelSelection.instanceId ? "Existing permissions are incompatible" : null;
     },
+    approvalSupported: (selection, mode) => selection.instanceId === "codex" ? mode !== "edits" : mode !== "custom",
+    readSection: (section) => sectionState.get(section.trim()) ?? { context: null, memoryKeys: [] },
+    applySection,
     ...(caps ? { driverCapabilities: (instanceId: string) => caps[instanceId] } : {}), ...(newBotApproval ? { newBotApproval } : {}),
   });
-  const propose = (operations: unknown[], newTeams: string[] = []) => service.propose({ botId: chief.id, threadId: chief.threadId, plan: { reason: "Requested specialist setup", operations, newTeams } });
-  const submit = (operations: unknown[], newTeams: string[] = []) => service.submit({ botId: chief.id, threadId: chief.threadId, plan: { reason: "Requested specialist setup", operations, newTeams } });
+  const propose = (operations: unknown[], newTeams: string[] = [], sections?: unknown[]) => service.propose({ botId: chief.id, threadId: chief.threadId, plan: { reason: "Requested specialist setup", operations, newTeams, ...(sections ? { sections } : {}) } });
+  const submit = (operations: unknown[], newTeams: string[] = [], sections?: unknown[]) => service.submit({ botId: chief.id, threadId: chief.threadId, plan: { reason: "Requested specialist setup", operations, newTeams, ...(sections ? { sections } : {}) } });
   const resolve = (requestId: string, behavior = "allow") => service.resolve({ botId: chief.id, threadId: chief.threadId, requestId, behavior });
-  return { service, store, chief, peer, bot, teams, propose, submit, resolve, apply, deleteBot, deletionRefusal, messages, autoApply, targetBusy, validateChange, canPersist, removeSource: () => { sourceExists = false; } };
+  return { service, store, chief, peer, bot, teams, propose, submit, resolve, apply, deleteBot, deletionRefusal, messages, autoApply, targetBusy, validateChange, canPersist, sectionState, appliedSections, applySection, removeSource: () => { sourceExists = false; } };
 }
 const specialist = (key: string, section: string, modelSelection = { instanceId: "claude", model: "sonnet" }) => ({ action: "create", key,
   fields: { name: key, title: "Specialist", soul: "Finish the assigned work.", section, modelSelection } });
@@ -224,7 +237,7 @@ describe("reviewed Chief team setup", () => {
     expect(h.store.bots).toEqual(before); expect(h.apply).not.toHaveBeenCalled();
     expect((await h.resolve(request.requestId))?.result.state).toBe("denied");
   });
-  it.each(["approvalMode", "autoApprove", "managedSections", "peers", "composio", "cwd"])("rejects injected %s with no card", (field) => {
+  it.each(["autoApprove", "managedSections", "peers", "composio", "cwd"])("rejects injected %s with no card", (field) => {
     const h = harness();
     expect(() => h.propose([{ action: "update", botId: h.peer.id, fields: { [field]: true } }])).toThrow();
     expect(h.messages).toHaveLength(0);
@@ -232,9 +245,9 @@ describe("reviewed Chief team setup", () => {
   it("names where an unknown key is and what that level takes", () => {
     const h = harness();
     expect(() => h.propose([{ action: "update", botId: h.peer.id, fields: { model: "gpt" } }]))
-      .toThrow(/^operations\.0\.fields: Unrecognized key: "model"\. It takes chiefOfStaff, name, title, description, soul, soulAppend, cwd, section, modelSelection, mcpServers\.$/);
+      .toThrow(/^operations\.0\.fields: Unrecognized key: "model"\. It takes chiefOfStaff, name, title, description, soul, soulAppend, cwd, section, modelSelection, approvalMode, mcpServers\.$/);
     expect(() => h.service.propose({ botId: h.chief.id, threadId: h.chief.threadId, plan: { reason: "Requested", operations: [{ action: "update", botId: h.peer.id, fields: { title: "Lead" } }], teams: [] } }))
-      .toThrow(/^Unrecognized key: "teams"\. It takes reason, newTeams, operations\.$/);
+      .toThrow(/^Unrecognized key: "teams"\. It takes reason, newTeams, sections, operations\.$/);
   });
   it("rejects unknown models, foreign teams, missing specialists and duplicate names", () => {
     const h = harness();
@@ -413,6 +426,115 @@ describe("reviewed Chief team setup", () => {
   });
 });
 
+describe("a setup's approval level and department fields", () => {
+  it("sets a new bot's approval level on the card and applies it, leaving the saved default for bots without one", async () => {
+    const h = harness(undefined, () => "auto");
+    const mira = specialist("Mira", "Work");
+    const card = h.propose([{ ...mira, fields: { ...mira.fields, approvalMode: "ask" } }]);
+    expect(card.detail).toContain("Approval level: Ask.");
+    expect(card.detail).toContain("the same connected apps as @Clive, Ask, a private workspace by default, avatar untouched.");
+    expect(card.detail).toContain("Other execution permissions are unchanged.");
+    expect((await h.resolve(card.requestId))?.result.state).toBe("applied");
+    expect(h.store.bots.find((bot) => bot.name === "Mira")).toMatchObject({ approvalMode: "ask" });
+    const plain = h.propose([specialist("Noor", "Work")]);
+    expect(plain.detail).toContain("the workspace's default access level, a private workspace by default");
+    expect(plain.detail).toContain("Existing execution permissions are unchanged.");
+  });
+
+  it("shows an approval change as before and after, and cancels when the level drifts", async () => {
+    const h = harness(); h.peer.approvalMode = "ask";
+    const card = h.propose([{ action: "update", botId: h.peer.id, fields: { approvalMode: "full" } }]);
+    expect(card.detail).toContain("Approval level: Ask → Full access.");
+    h.peer.approvalMode = "auto";
+    expect((await h.resolve(card.requestId))?.result).toMatchObject({ state: "cancelled", error: "@Ada changed. This setup was cancelled; review a new proposal." });
+    expect(h.peer.approvalMode).toBe("auto");
+  });
+
+  it("rejects a level its model cannot run, and a change while a grant is pending", () => {
+    const h = harness();
+    expect(() => h.propose([{ action: "update", botId: h.peer.id, fields: { modelSelection: { instanceId: "codex", model: "gpt-fixture" }, approvalMode: "edits" } }]))
+      .toThrow(/codex\/gpt-fixture cannot run at Auto-accept edits/);
+    h.peer.approvalGrant = { requestId: "grant", mode: "full", phase: "prepared" };
+    expect(() => h.propose([{ action: "update", botId: h.peer.id, fields: { approvalMode: "full" } }]))
+      .toThrow(/Wait for the approval-level confirmation/);
+  });
+
+  it("gives an updated bot back its unset approval level on Undo, not an empty string", async () => {
+    const h = harness(); h.autoApply.mockReturnValue("level");
+    const response = await h.submit([{ action: "update", botId: h.peer.id, fields: { approvalMode: "full" } }]);
+    expect(response).toMatchObject({ state: "applied" });
+    expect(h.peer.approvalMode).toBe("full");
+    expect(await h.service.undo({ botId: h.chief.id, threadId: h.chief.threadId, requestId: response.requestId })).toMatchObject({ state: "undone" });
+    expect(h.peer.approvalMode).toBeUndefined();
+  });
+
+  it("carries a department goal, instructions, memory seed and shared folder on the review card", async () => {
+    const h = harness();
+    const folder = mkdtempSync(join(tmpdir(), "sanremes-team-section-"));
+    const card = h.propose([specialist("Mira", "Research")], ["Research"], [{ section: "Research", goal: "Ship the beta",
+      instructions: "Verify sources.", memory: [{ kind: "decision", name: "Beta date", detail: "Ships Friday." }], folder }]);
+    expect(card.detail).toContain(`Working folder for new bots in "Research": ${folder}.`);
+    expect(card.detail).toContain('Shared instructions for "Research":');
+    expect(card.detail).toContain("Goal: Ship the beta");
+    expect(card.detail).toContain("Verify sources.");
+    expect(card.detail).toContain('Team memory for "Research":');
+    expect(card.detail).toContain("- Beta date: Ships Friday.");
+    expect(card.detail).toContain("the working folder shown above");
+    const request = h.messages[0].card?.teamSetupRequest;
+    expect(request?.operations[0].fields.cwd).toBe(folder);
+    expect(request?.sections?.[0].memory?.[0]).toMatchObject({ kind: "decision", name: "Beta date", key: "decision:beta date" });
+    expect((await h.resolve(card.requestId))?.result.state).toBe("applied");
+    expect(h.appliedSections).toHaveLength(1);
+    expect(h.sectionState.get("Research")).toMatchObject({ context: "Goal: Ship the beta\n\nVerify sources.", memoryKeys: ["decision:beta date"] });
+  });
+
+  it("keeps a bot's own folder ahead of the department's, and never gives one to an update", () => {
+    const h = harness();
+    const own = mkdtempSync(join(tmpdir(), "sanremes-team-own-"));
+    const shared = mkdtempSync(join(tmpdir(), "sanremes-team-shared-"));
+    h.propose([
+      { ...specialist("Mira", "Work"), fields: { ...specialist("Mira", "Work").fields, cwd: own } },
+      { action: "update", botId: h.peer.id, fields: { section: "Work", title: "Lead" } },
+    ], [], [{ section: "Work", folder: shared }]);
+    const operations = h.messages[0].card?.teamSetupRequest?.operations;
+    expect(operations?.[0].fields.cwd).toBe(own);
+    expect(operations?.[1].fields.cwd).toBeUndefined();
+  });
+
+  it("refuses a section with no bot in it, outside the Chief's teams, or a folder that does not exist", () => {
+    const h = harness();
+    expect(() => h.propose([specialist("Mira", "Work")], [], [{ section: "Engineering", goal: "Ship." }]))
+      .toThrow(/No bot in this setup is in "Engineering"/);
+    expect(() => h.propose([specialist("Mira", "Work")], [], [{ section: "Private", goal: "Ship." }]))
+      .toThrow(/Private department, which Clive is not in charge of/);
+    expect(() => h.propose([specialist("Mira", "Work")], [], [{ section: "Work", folder: "relative/path" }]))
+      .toThrow("working folder must be an absolute path");
+    expect(() => h.propose([specialist("Mira", "Work")], [], [{ section: "Work", folder: "/tmp/sanremes-no-such-folder" }]))
+      .toThrow(/doesn't exist/);
+  });
+
+  it("refuses a memory seed that duplicates an accepted fact, and cancels when shared instructions drift", async () => {
+    const h = harness();
+    h.sectionState.set("Engineering", { context: "Old instructions.", memoryKeys: ["decision:beta date"] });
+    expect(() => h.propose([specialist("Mira", "Engineering")], [], [{ section: "Engineering",
+      memory: [{ kind: "decision", name: "Beta date", detail: "Ships Friday." }] }]))
+      .toThrow(/already has "Beta date"/);
+    const card = h.propose([specialist("Mira", "Engineering")], [], [{ section: "Engineering", instructions: "New instructions." }]);
+    expect(card.detail).toContain("Replaces the current shared instructions.");
+    h.sectionState.set("Engineering", { context: "Someone else rewrote them.", memoryKeys: ["decision:beta date"] });
+    expect((await h.resolve(card.requestId))?.result).toMatchObject({ state: "cancelled", error: expect.stringContaining('The shared instructions for "Engineering" changed') });
+    expect(h.apply).not.toHaveBeenCalled();
+  });
+
+  it("reports a section write failure as saved work needing attention, not an unapplied setup", async () => {
+    const h = harness(); h.autoApply.mockReturnValue("level");
+    h.applySection.mockImplementationOnce(() => { throw new Error("fixture section write failed"); });
+    const response = await h.submit([specialist("Mira", "Work")], [], [{ section: "Work", instructions: "Verify sources." }]);
+    expect(response).toMatchObject({ state: "applied", applied: true, result: { state: "applied", error: expect.stringContaining("cleanup needs attention") } });
+    expect(h.store.bots.some((bot) => bot.name === "Mira")).toBe(true);
+  });
+});
+
 describe("team setup that applies on its own", () => {
   it("applies authorized leadership under Full Access with an explicit receipt", async () => {
     const h = harness(); h.autoApply.mockReturnValue("full-access"); h.peer.section = "Engineering";
@@ -565,7 +687,8 @@ describe("team setup that applies on its own", () => {
     const h = harness(); h.autoApply.mockReturnValue("full-access");
     await expect(h.submit([specialist("Mira", "Private")])).rejects.toThrow(/Private department, which Clive is not in charge of/);
     await expect(h.submit([specialist("Mira", "Work", { instanceId: "claude", model: "unknown" })])).rejects.toThrow(/catalog/);
-    await expect(h.submit([{ action: "update", botId: h.peer.id, fields: { approvalMode: "full" } }])).rejects.toThrow();
+    await expect(h.submit([{ action: "update", botId: h.peer.id, fields: { approvalMode: "sometimes" } }])).rejects.toThrow();
+    await expect(h.submit([{ action: "update", botId: h.peer.id, fields: { approvalMode: "custom" } }])).rejects.toThrow(/Custom approval is set in the desktop app/);
     await expect(h.service.submitDeletion({ botId: h.chief.id, threadId: h.chief.threadId, targetBotId: h.chief.id, reason: "remove" })).rejects.toThrow(/authorized/);
     h.peer.busy = true;
     await expect(h.service.submitDeletion({ botId: h.chief.id, threadId: h.chief.threadId, targetBotId: h.peer.id, reason: "remove" })).rejects.toThrow(/working/);

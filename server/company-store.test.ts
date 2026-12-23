@@ -33,7 +33,18 @@ describe("CompanyStore", () => {
   it("rejects an empty goal and an unknown pack", () => {
     const companies = store();
     expect(companies.create({ goal: "  ", packId: "software", proposal })).toEqual({ error: "goal must be a non-empty string" });
-    expect(companies.create({ goal: "ship it", packId: "unknown" as never, proposal })).toEqual({ error: "packId must be software, data or marketing" });
+    expect(companies.create({ goal: "ship it", packId: "unknown" as never, proposal })).toEqual({ error: "packId must be software, data, marketing, student or small-business" });
+  });
+
+  it("creates companies from the student and small-business packs", () => {
+    const companies = store();
+    for (const packId of ["student", "small-business"] as const) {
+      const created = companies.create({ goal: "help me out", packId, proposal });
+      expect("error" in created).toBe(false);
+      if ("error" in created) return;
+      expect(created.packId).toBe(packId);
+    }
+    expect(companies.list()).toHaveLength(2);
   });
 
   it("accepts only from proposed, then activates with room, bots and grants", () => {

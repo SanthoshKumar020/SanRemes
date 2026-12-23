@@ -6,9 +6,10 @@ import { firstWinState } from "@/lib/first-win";
 import { t } from "@/lib/i18n";
 import { outcomeTemplate } from "@/lib/outcome-templates";
 import { promptForShelfEntry, weeklyRoutineInput } from "@/lib/repeat-weekly";
-import { SHELF_LIMIT, shelfDownload, shelfEntries, type ShelfEntry } from "@/lib/results-shelf";
+import { SHELF_LIMIT, mergeServerEntries, shelfDownload, shelfEntries, type ShelfEntry } from "@/lib/results-shelf";
 import { firstSentPrompt, saveTemplateFromOutcome } from "@/lib/saved-templates";
 import { ResultsLibrary } from "./ResultsLibrary";
+import { CsvCleaningDiff } from "./CsvCleaningDiff";
 import { useShowThreads } from "@/lib/thread-preferences";
 import { api, openBot, useStore, type Action, type Bot } from "@/state/store";
 
@@ -66,14 +67,7 @@ export function ResultsShelf() {
   }, [clientKey]);
   const entries = useMemo(() => {
     if (!serverEntries) return clientEntries;
-    const templateId = firstWin.status === "ready" ? firstWin.templateId : null;
-    const resultMessageId = firstWin.status === "ready" ? firstWin.resultMessageId : null;
-    const withTemplate = (list: ShelfEntry[]) => templateId && resultMessageId
-      ? list.map((entry) => entry.messageId === resultMessageId ? { ...entry, templateId } : entry)
-      : list;
-    const seen = new Set(serverEntries.map((entry) => entry.id));
-    return withTemplate([...serverEntries, ...clientEntries.filter((entry) => !seen.has(entry.id))])
-      .sort((a, b) => b.at - a.at)
+    return mergeServerEntries(serverEntries, clientEntries, firstWin.status === "ready" ? { templateId: firstWin.templateId, resultMessageId: firstWin.resultMessageId } : undefined)
       .slice(0, SHELF_LIMIT);
   }, [serverEntries, clientEntries, firstWin]);
   const [saved, setSaved] = useState<ReadonlySet<string>>(new Set());
@@ -134,6 +128,8 @@ export function ResultsShelf() {
       <ul className="mt-2 flex flex-col gap-2">
         {entries.map((entry) => {
           const prompt = promptForShelfEntry(entry, state.bots);
+          const owner = state.bots.find((bot) => bot.id === entry.botId)
+            ?? state.groups.find((group) => group.id === entry.botId);
           return (
           <li key={entry.id} className="rounded-xl border border-hairline/40 bg-card px-3 py-2.5">
             <div className="flex flex-wrap items-center gap-3">
@@ -170,6 +166,9 @@ export function ResultsShelf() {
                 )}
               </div>
             </div>
+            {entry.kind === "table" && entry.templateId === "clean-csv" && (
+              <CsvCleaningDiff entry={entry} messages={owner?.messages ?? []} />
+            )}
           </li>
           );
         })}

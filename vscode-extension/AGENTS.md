@@ -41,8 +41,10 @@
   another bot's thread.
 - The provider snapshots the workspace before each turn and diffs it after;
   checkpoints live in globalState (max 8 per thread). Shell commands run
-  only on a click, in a visible terminal named SanRemes, via a temp script
-  file whose output is captured to a temp log file; both are deleted after.
+  only on a click, in the one reused terminal named SanRemes, via a temp
+  script file whose output streams into the panel live from a temp log
+  file; both are deleted after. Shell blocks labelled `shell`, `bash`,
+  `sh`, `zsh`, `powershell` or `pwsh` each run in their own shell.
 
 ## What version 3 adds over version 2
 

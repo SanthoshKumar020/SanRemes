@@ -5,7 +5,7 @@ import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { setLocale } from "@/lib/i18n";
-import type { Bot } from "@/state/store";
+import type { Bot, Message } from "@/state/store";
 import type { AutoPick } from "./AutoPickNote";
 
 const fixture = vi.hoisted(() => ({ openBot: vi.fn() }));
@@ -47,17 +47,42 @@ afterEach(async () => {
   host.remove();
 });
 
-function render(pick: AutoPick, bots: readonly Bot[] = []) {
-  flushSync(() => root.render(createElement(AutoPickNote, { pick, bots, dispatch })));
+function render(pick: AutoPick, bots: readonly Bot[] = [], messages: readonly Message[] = [], messageId = "reply-1") {
+  flushSync(() => root.render(createElement(AutoPickNote, { pick, bots, dispatch, messageId, messages })));
 }
+
+const thread = (over: Partial<Message> & { id: string }): Message => ({
+  role: "user", kind: "text", text: "tidy the sales table", at: 1, ...over,
+} as unknown as Message);
 
 describe("AutoPickNote", () => {
   it("shows why the bot was picked and switches to it in one click", () => {
     const picked = bot({ id: "bot-1" });
-    render({ name: "Data Engineer", reasons: ["matched the CSV file"], botId: "bot-1" }, [picked]);
+    render({ name: "Data Engineer", reasons: ["matched the CSV file"], botId: "bot-1" }, [picked],
+      [thread({ id: "ask-1" }), thread({ id: "reply-1", role: "bot", text: "Picked Data Engineer" })], "reply-1");
     expect(text()).toContain("Picked Data Engineer — matched the CSV file");
     click(button("Switch to Data Engineer"));
     expect(fixture.openBot).toHaveBeenCalledWith(dispatch, picked, expect.any(Boolean));
+    expect(dispatch).toHaveBeenCalledWith({ type: "send", botId: "bot-1", text: "tidy the sales table" });
+  });
+
+  it("re-runs the ask once even when the switch is clicked twice", () => {
+    const picked = bot({ id: "bot-1" });
+    render({ name: "Data Engineer", reasons: ["matched the CSV file"], botId: "bot-1" }, [picked],
+      [thread({ id: "ask-1" }), thread({ id: "reply-1", role: "bot", text: "Picked Data Engineer" })], "reply-1");
+    const switchButton = button("Switch to Data Engineer");
+    click(switchButton);
+    click(switchButton);
+    expect(dispatch.mock.calls.filter((call) => call[0].type === "send")).toHaveLength(1);
+  });
+
+  it("switches without a re-run when no user message came before the reply", () => {
+    const picked = bot({ id: "bot-1" });
+    render({ name: "Data Engineer", reasons: ["matched the CSV file"], botId: "bot-1" }, [picked],
+      [thread({ id: "reply-1", role: "bot", text: "Picked Data Engineer" })], "reply-1");
+    click(button("Switch to Data Engineer"));
+    expect(fixture.openBot).toHaveBeenCalledWith(dispatch, picked, expect.any(Boolean));
+    expect(dispatch).not.toHaveBeenCalled();
   });
 
   it("opens the Templates library on the ready-made bot when it does not exist yet", () => {

@@ -7,7 +7,9 @@ import nativeText from "./native-text.cjs";
 
 const { englishText } = nativeText;
 
-export const CLOUD_ORIGIN = "https://cloud.sanremes.invalid";
+/** No SanRemes Cloud is configured here, so sign-in stays off until a real Admin exists; the staging Admin below
+ * is the only fixed address (SANREMES_CLOUD_STAGING=1), and no address is ever read from the environment. */
+export const CLOUD_ORIGIN = "";
 /** The staging Admin (Dodo test mode, real test Clouds): a fixed address, on only with SANREMES_CLOUD_STAGING=1. */
 export const STAGING_CLOUD_ORIGIN = "https://sanremes-cloud-staging.fly.dev";
 /** Which Admin this app signs in to, and the files that depend on it (the sign-in, saved servers with the Cloud's
@@ -69,8 +71,9 @@ export function checkoutDestination(value, { fixture = false, staging = false } 
   if (!allowed.includes(url.origin) || url.username || url.password || url.hash || value.includes("#")) return null;
   return url.href;
 }
-// Never accept an address from the renderer.
+// Never accept an address from the renderer. "": no Admin is configured, so no sign-in is ever attempted.
 export function cloudOrigin(value = CLOUD_ORIGIN, fixture = false) {
+  if (value === "") return "";
   const url = new URL(value);
   if (value !== url.origin || (![CLOUD_ORIGIN, STAGING_CLOUD_ORIGIN].includes(value) && !(fixture && url.protocol === "http:" && ["127.0.0.1", "[::1]"].includes(url.hostname)))) {
     throw new Error("Invalid SanRemes Cloud address.");
@@ -130,7 +133,7 @@ export function createCloudAccountClient({ store, openBrowser, platform, deviceN
     ? { cloudId: adding.cloudId, name: adding.name, color: adding.color, tier: adding.tier, startedAt: adding.startedAt, ...(adding.url ? { link: true } : {}), ...(adding.done ? { done: true } : {}) } : null;
   const withCheckout = current => {
     const open = checkout(), add = buying(), shown = waking && current.status === "connected" ? { ...current, waking: true } : current;
-    const next = { ...shown, ...(open ? { checkout: open } : {}), ...(add ? { adding: add } : {}), ...(unsaved && grant ? { unsaved: true } : {}) };
+    const next = { ...shown, ...(origin ? { site: origin } : {}), ...(open ? { checkout: open } : {}), ...(add ? { adding: add } : {}), ...(unsaved && grant ? { unsaved: true } : {}) };
     return staging ? { ...next, staging: true } : next;
   };
   const state = () => {
@@ -157,6 +160,7 @@ export function createCloudAccountClient({ store, openBrowser, platform, deviceN
   const current = stamp => !closed && !quiet && generation === stamp;
   const versionHeader = text(appVersion, 40) && /^[0-9A-Za-z][0-9A-Za-z.+-]{0,39}$/.test(appVersion) ? { "x-sanremes-version": appVersion } : {};
   async function request(route, { method = "GET", body, token, signal = controller.signal, path = `/api/cloud/desktop/${route}`, timeoutMs = 20_000 } = {}) {
+    if (!origin) throw new Error("No SanRemes Cloud is configured.");
     const response = await fetcher(`${origin}${path}`, {
       method, redirect: "error", credentials: "omit", cache: "no-store",
       headers: { accept: "application/json", ...(body === undefined ? {} : { "content-type": "application/json" }), ...(token ? { authorization: `Bearer ${token}`, ...versionHeader } : {}) },
@@ -364,7 +368,7 @@ export function createCloudAccountClient({ store, openBrowser, platform, deviceN
     }
   }
   async function begin(intent = null) {
-    if (closed || restoring || clearing || grant || issued || cleanupNeeded) return state();
+    if (closed || restoring || clearing || grant || issued || cleanupNeeded || !origin) return state();
     const stamp = reset();
     opened = intent ? { plan: intent.plan, source: intent.source, startedAt: now(), signIn: true } : null;
     publish({ status: "connecting" });
@@ -537,7 +541,7 @@ export function createCloudAccountClient({ store, openBrowser, platform, deviceN
       cleanup = null; cleanupNeeded = false; stuckSince = null;
       return publish({ status: "signed-out", ...(removed ? {} : { message: "reset-kept" }) });
     },
-    async openDashboard() { await openBrowser(`${origin}/cloud`); return state(); },
+    async openDashboard() { if (!origin) return state(); await openBrowser(`${origin}/cloud`); return state(); },
     async upgradePreview(plan, source) {
       if (!UPGRADE_TIERS.includes(plan) || !UPGRADE_SOURCES.includes(source)) throw new Error("Invalid Cloud upgrade.");
       const signedIn = grant;

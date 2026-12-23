@@ -4,7 +4,7 @@ import fs from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import { randomBytes, createCipheriv, createDecipheriv } from "node:crypto";
-import { createManagedDesktopClient, createManagedDesktopRelay, createManagedDesktopStore, managedPortalOrigin, unreadableRecord } from "./managed-desktop.mjs";
+import { createManagedDesktopClient, createManagedDesktopRelay, createManagedDesktopStore, managedAdminOrigin, managedPortalOrigin, unreadableRecord } from "./managed-desktop.mjs";
 
 const origin = "https://company.example.test";
 const token = `omd_${"a".repeat(43)}`;
@@ -27,7 +27,7 @@ test("branding refreshes with the granted organization and disappears on disconn
   assert.deepEqual(f.client.state().branding, { logo: null, icons: [] });
   await f.client.disconnect(); assert.equal(f.client.state().branding, undefined);
 });
-function fixture(t, { saved = null, handler, apply, write, now, appVersion, store } = {}) {
+function fixture(t, { saved = null, handler, apply, write, now, appVersion, store, portalOrigin } = {}) {
   // A second client in the same test (a restart) shares the mocked clock.
   try { t.mock.timers.enable({ apis: ["setTimeout"] }); } catch (error) { if (error?.code !== "ERR_INVALID_STATE") throw error; }
   const applied = [], policies = [], identities = [], requests = [], opened = [], states = [], record = { value: saved };
@@ -40,7 +40,7 @@ function fixture(t, { saved = null, handler, apply, write, now, appVersion, stor
       writes = operation; return operation;
     },
   }, applyConnection: async connection => { applied.push(connection); await apply?.(connection); }, applyPolicy: async policy => { policies.push(policy); }, migrateIdentity: async identity => { identities.push({ identity, saved: structuredClone(record.value) }); },
-  ...(now ? { now } : {}), ...(appVersion ? { appVersion } : {}), openBrowser: async url => { opened.push(url); },
+  ...(now ? { now } : {}), ...(appVersion ? { appVersion } : {}), ...(portalOrigin ? { portalOrigin } : {}), openBrowser: async url => { opened.push(url); },
   onState: state => states.push(state), fetch: async (url, options) => {
     requests.push({ url, options });
     const overridden = await handler?.(url, options); if (overridden) return overridden;
@@ -58,6 +58,27 @@ function fixture(t, { saved = null, handler, apply, write, now, appVersion, stor
   return { client, record, applied, policies, identities, requests, opened, states, approve: () => { approved = true; }, tick: async ms => { t.mock.timers.tick(ms); await settle(); } };
 }
 
+test("the Admin portal is explicit configuration only: SANREMES_ADMIN_ORIGIN names it, anything else configures none", () => {
+  assert.equal(managedAdminOrigin({}), "");
+  assert.equal(managedAdminOrigin({ SANREMES_ADMIN_ORIGIN: "" }), "");
+  assert.equal(managedAdminOrigin({ SANREMES_ADMIN_ORIGIN: `  ${origin}/ ` }), origin);
+  for (const input of ["http://company.example.test", `${origin}/workspaces`, "https://u:p@company.example.test", "not a url"]) {
+    assert.equal(managedAdminOrigin({ SANREMES_ADMIN_ORIGIN: input }), "", input);
+  }
+});
+test("the state names the configured Admin portal, and sign-in starts there without being told again", async t => {
+  const unconfigured = fixture(t);
+  assert.equal("portalOrigin" in (await unconfigured.client.start()), false, "no portal, no address in the state");
+  const f = fixture(t, { portalOrigin: origin });
+  assert.equal((await f.client.start()).portalOrigin, origin);
+  await f.client.begin({});
+  assert.equal(f.client.state().status, "connecting");
+  assert.deepEqual(f.opened, [`${origin}/enroll?code=ABCDE-FGHJK`]);
+  assert.deepEqual(f.requests.map(request => request.url), [`${origin}/api/public/config`, `${origin}/api/desktop/enrollment`]);
+  const connected = fixture(t, { saved: grant(), portalOrigin: "https://other.example.test" });
+  await connected.client.start();
+  assert.equal(connected.client.state().portalOrigin, origin, "a signed-in connection's own portal wins");
+});
 test("accepts exact HTTPS origins and loopback fixtures, never URL credentials, paths or cleartext network hosts", () => {
   assert.equal(managedPortalOrigin(origin + "/"), origin);
   assert.equal(managedPortalOrigin("http://127.0.0.1:4444"), "http://127.0.0.1:4444");

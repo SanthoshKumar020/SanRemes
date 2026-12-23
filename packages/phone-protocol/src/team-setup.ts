@@ -1,3 +1,4 @@
+import type { ApprovalMode } from "./approval-mode.ts";
 import type { ModelSelection } from "./wire.ts";
 
 export interface TeamSetupFields {
@@ -9,9 +10,45 @@ export interface TeamSetupFields {
   cwd?: string;
   section?: string;
   modelSelection?: ModelSelection;
+  /** The approval level the bot works at. Absent keeps the workspace default; Custom is set in the desktop app, not here. */
+  approvalMode?: ApprovalMode;
   chiefOfStaff?: boolean;
   /** Update only: the bot's MCP servers by name. Applies like the plan's other changes. */
   mcpServers?: string[];
+}
+
+/** One fact a department starts with. `kind` is the team-memory kind; `key` is set when the proposal normalizes the seed. */
+export interface TeamSetupMemorySeed {
+  kind: "person" | "place" | "decision" | "term";
+  name: string;
+  detail: string;
+  aliases?: string[];
+  key?: string;
+}
+
+/** What a setup fills in for one department: a new team in this plan or one the Chief already coordinates. A department
+ * keeps no record of its own, so the goal opens its shared instructions and the folder is the default each new bot in
+ * this setup starts in; the dialogs stay the place to change them afterwards. */
+export interface TeamSetupSectionFields {
+  section: string;
+  /** The department's goal, stored as the opening of its shared instructions. */
+  goal?: string;
+  /** Shared instructions for every bot in the department. Replaces the section's current instructions. */
+  instructions?: string;
+  /** Facts the department starts with; each becomes an accepted team-memory entry. */
+  memory?: TeamSetupMemorySeed[];
+  /** Create only: the folder new bots in this department work in. "" = private workspace. */
+  folder?: string;
+  /** Pin of the shared instructions the card showed; a change since cancels the setup. */
+  expectedContext?: string | null;
+}
+
+/** The shared instructions text a section setup writes: the goal first, then the instructions. */
+export function sectionSetupContextText(entry: Pick<TeamSetupSectionFields, "goal" | "instructions">): string {
+  const goal = entry.goal?.trim() ?? "";
+  const instructions = entry.instructions?.trim() ?? "";
+  if (goal && instructions) return `Goal: ${goal}\n\n${instructions}`;
+  return goal ? `Goal: ${goal}` : instructions;
 }
 
 export interface TeamSetupOperation {
@@ -24,7 +61,7 @@ export interface TeamSetupOperation {
 
 export interface TeamSetupResult {
   state: "applied" | "denied" | "cancelled" | "failed";
-  bots: Array<{ id: string; name: string; action: "created" | "updated" | "deleted"; section?: string; modelSelection?: ModelSelection; chiefOfStaff?: boolean }>;
+  bots: Array<{ id: string; name: string; action: "created" | "updated" | "deleted"; section?: string; modelSelection?: ModelSelection; chiefOfStaff?: boolean; /** The level the bot runs at after the setup. */ approvalMode?: ApprovalMode }>;
   newTeams: string[];
   error?: string;
 }
@@ -40,6 +77,8 @@ export interface TeamSetupRequest {
   requesterRevision: string;
   operations: TeamSetupOperation[];
   newTeams: string[];
+  /** A department's goal, shared instructions, memory seed and new-bot folder, applied to the section on acceptance. */
+  sections?: TeamSetupSectionFields[];
   deletion?: { botId: string; name: string; expectedRevision: string };
   result?: TeamSetupResult;
   resumed?: boolean;

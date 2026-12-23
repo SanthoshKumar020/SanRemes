@@ -87,7 +87,7 @@ export class CompanyStore {
     const goal = typeof body.goal === "string" ? body.goal.trim() : "";
     if (!goal) return { error: "goal must be a non-empty string" };
     if (goal.length > 2000) return { error: "goal must be at most 2000 characters" };
-    if (body.packId !== "software" && body.packId !== "data" && body.packId !== "marketing") return { error: "packId must be software, data or marketing" };
+    if (body.packId !== "software" && body.packId !== "data" && body.packId !== "marketing" && body.packId !== "student" && body.packId !== "small-business") return { error: "packId must be software, data, marketing, student or small-business" };
     if (!body.proposal || typeof body.proposal !== "object" || Array.isArray(body.proposal)) return { error: "proposal must be an object" };
     const proposal = body.proposal;
     if (typeof proposal.mission !== "string" || !proposal.mission.trim()) return { error: "proposal.mission must be a non-empty string" };

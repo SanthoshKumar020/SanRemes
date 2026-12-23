@@ -2,7 +2,7 @@ import { fromMarkdown } from "mdast-util-from-markdown";
 import { gfmFromMarkdown } from "mdast-util-gfm";
 import { gfm } from "micromark-extension-gfm";
 import { messageHasTable } from "@/lib/first-win";
-import { isCsvFormula } from "@/lib/table-data";
+import { isCsvFormula, tableDelimiter, type TextTable } from "@/lib/table-data";
 import type { Bot, Group, Message } from "@/state/store";
 
 export type ShelfKind = "table" | "data" | "file";
@@ -86,6 +86,23 @@ function entriesForMessage(
   return [];
 }
 
+/** The server's entries first, then the loaded chats' entries it did not return, newest first: the
+ * server scans every thread, the client fills in until that fetch lands, and anything it misses. */
+export function mergeServerEntries(
+  serverEntries: readonly ShelfEntry[],
+  clientEntries: readonly ShelfEntry[],
+  firstWin?: { templateId: string | null; resultMessageId: string | null },
+): ShelfEntry[] {
+  const templateId = firstWin?.templateId ?? null;
+  const resultMessageId = firstWin?.resultMessageId ?? null;
+  const withTemplate = (list: ShelfEntry[]) => templateId && resultMessageId
+    ? list.map((entry) => entry.messageId === resultMessageId ? { ...entry, templateId } : entry)
+    : list;
+  const seen = new Set(serverEntries.map((entry) => entry.id));
+  return withTemplate([...serverEntries, ...clientEntries.filter((entry) => !seen.has(entry.id))])
+    .sort((a, b) => b.at - a.at);
+}
+
 /** The completed tables, reports, and draft files across chats, newest first: a bot reply counts only
  * when it carries a result — a data card, a file, or a table — never a plain reply. */
 export function shelfEntries(
@@ -143,6 +160,39 @@ export function tableToCsv(text: string): string {
   return table.children
     .map((row) => row.children.map((cell) => csvCell(cellText(cell))).join(","))
     .join("\n");
+}
+
+/** The first markdown table as a table: its header and body rows as plain cell text. */
+export function markdownTableToTextTable(text: string): TextTable | null {
+  const tree = fromMarkdown(text, { extensions: [gfm()], mdastExtensions: [gfmFromMarkdown()] });
+  const table = tree.children.find((node) => node.type === "table");
+  if (!table) return null;
+  const [header, ...body] = table.children;
+  return {
+    headers: header?.children.map((cell) => cellText(cell)) ?? [],
+    rows: body.map((row) => row.children.map((cell) => cellText(cell))),
+  };
+}
+
+export interface CsvSourceAttachment { path: string; name: string; delimiter: "," | "\t"; messageId: string }
+
+/** The CSV the person sent for a cleaning: the first table file on a user message at or before the
+ * result, so the bundled sample and their own file both count. */
+export function csvSourceAttachment(
+  messages: readonly Message[],
+  resultMessageId: string,
+): CsvSourceAttachment | null {
+  const resultIndex = messages.findIndex((message) => message.id === resultMessageId);
+  const scanned = resultIndex < 0 ? messages : messages.slice(0, resultIndex + 1);
+  for (const message of scanned) {
+    if (message.role !== "user") continue;
+    for (const attachment of message.attachments ?? []) {
+      if (attachment.kind !== "file") continue;
+      const delimiter = tableDelimiter(attachment.name) ?? tableDelimiter(attachment.path);
+      if (delimiter) return { path: attachment.path, name: attachment.name, delimiter, messageId: message.id };
+    }
+  }
+  return null;
 }
 
 /** The browser download for a shelf entry: a table becomes a CSV file, a file entry its attachment URL. */

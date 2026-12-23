@@ -531,6 +531,10 @@ export async function stageLinuxCua({
       mode: 0o644,
       flag: "wx",
     });
+    // writeFile's mode is masked by the process umask (0640 under umask
+    // 0007), while validateStagedRuntime requires exactly 0644 — chmod
+    // explicitly like every other staged file above.
+    await chmod(path.join(temporary, "release.json"), 0o644);
     await validateStagedRuntime(temporary, { licenseDirectory });
 
     await rm(backup, { recursive: true, force: true });

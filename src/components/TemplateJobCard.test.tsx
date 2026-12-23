@@ -199,6 +199,30 @@ describe("TemplateJobCard", () => {
     expect(host.querySelector("textarea")).toBeNull();
   });
 
+  it("copies the template's share file to the clipboard, for someone else to import", async () => {
+    const shareText = JSON.stringify({ format: "sanremes.saved-template", version: 1, template: csv }, null, 2);
+    const writeText = vi.fn(async () => {});
+    vi.stubGlobal("navigator", { clipboard: { writeText } });
+    try {
+      flushSync(() => root.render(createElement(TemplateJobCard, { template: csv, shareText })));
+      const copyButton = [...host.querySelectorAll("button")].find((node) => node.getAttribute("aria-label") === "Copy to share") ?? null;
+      expect(copyButton).not.toBeNull();
+      await act(async () => {
+        click(copyButton);
+        await ticks(20);
+      });
+      expect(writeText).toHaveBeenCalledExactlyOnceWith(shareText);
+      expect(copyButton?.getAttribute("title")).toBe("Copied");
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it("shows no copy button when the job has no share text", () => {
+    render(csv);
+    expect([...host.querySelectorAll("button")].find((node) => node.getAttribute("aria-label") === "Copy to share") ?? null).toBeNull();
+  });
+
   it("sends a picked folder's code files, not its names alone", async () => {
     render(review);
     const fileWithPath = (contents: string, path: string, type = "text/plain") => {

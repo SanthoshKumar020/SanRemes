@@ -120,3 +120,22 @@ describe("setup command wiring", () => {
     );
   });
 });
+
+describe("permission shield and plan wording", () => {
+  test("the shield says it governs only the panel's own buttons", () => {
+    assert.ok(html.includes("Panel permission mode: what the panel's own Apply and Run buttons may do without asking"), "shield still reads as a safety lock");
+    assert.ok(html.includes("The bot's own tools follow its approval mode in the desktop app"), "shield never says the bot's tools are separate");
+    assert.ok(html.includes("the panel's own edits and commands run without asking"), "Full-control strip still reads as a safety lock");
+  });
+
+  test("Plan is presented as a request to the bot, not an enforced mode", () => {
+    assert.ok(html.includes("Plan asks the bot to plan first"), "work-mode picker still presents Plan as enforced");
+    assert.ok(html.includes("(asks it to plan; no edits until you approve)"), "Plan placeholder still presents Plan as enforced");
+  });
+
+  test("a running command's entry updates in place as output streams in", () => {
+    assert.ok(html.includes("updateEntry"), "host has no updateEntry handler");
+    assert.ok(html.includes("data-entry-id"), "entries carry no id to update");
+    assert.ok(html.includes("updateMessage(m.id, m.text, m.actions)"), "updateEntry never rewrites the entry");
+  });
+});

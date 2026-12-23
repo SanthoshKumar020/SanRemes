@@ -2,7 +2,7 @@
 // proposal, the room it runs in, and the connections its roles share.
 // A connection is held once at company level and used by the roles the grant
 // names; a bot never holds a password, it asks the person to connect the app.
-export type CompanyPackId = "software" | "data" | "marketing";
+export type CompanyPackId = "software" | "data" | "marketing" | "student" | "small-business";
 
 export type CompanyStatus = "proposed" | "accepted" | "active";
 

@@ -1,3 +1,4 @@
+import { nearestUserTextBefore } from "./nearest-user-message";
 import { toLocalTimeInput } from "@/lib/routine-calendar";
 import type { ShelfEntry } from "@/lib/results-shelf";
 import type { RoutineInput } from "@/lib/routines";
@@ -7,14 +8,7 @@ import type { Bot } from "@/state/store";
  * no single bot to repeat against, so they return null and get no button. */
 export function promptForShelfEntry(entry: ShelfEntry, bots: readonly Bot[]): string | null {
   const bot = bots.find((candidate) => candidate.id === entry.botId && candidate.threadId === entry.threadId);
-  const messages = bot?.messages ?? [];
-  const at = messages.findIndex((message) => message.id === entry.messageId);
-  if (at < 0) return null;
-  for (let index = at - 1; index >= 0; index--) {
-    const message = messages[index];
-    if (message.role === "user" && message.kind === "text" && message.text?.trim()) return message.text;
-  }
-  return null;
+  return nearestUserTextBefore(bot?.messages ?? [], entry.messageId);
 }
 
 /** A weekly routine that re-runs the ask behind a result, on the same weekday and time the result landed,

@@ -218,11 +218,9 @@ export function AppNotices({ quiet = false, viewer = null, now = Date.now }: { q
   const teamsSeen = noticeSeen(record, TEAMS_NOTICE) || Boolean(desktopState?.seen.includes(TEAMS_NOTICE));
   const teamsHere = !branded && organization !== true && !teamsSeen;
   const teamsBlocked = useOtherDialogOpen(teamsHere, true) || Boolean(state.liveCall && state.liveCall.status !== "ended");
-  /** A start on the website is a dead link while the Cloud website does not exist: the popup stays hidden until
-   * starting a team opens something real (an invite, or this desktop's own Add a Cloud). */
-  const teamsOffer = teamsAction({ team: state.config?.team, viewer, account, canAddCloud: Boolean(bridge) });
+  /** Starting a team opens something real for everyone: an invite, a Got it, or Add department on this desktop. */
+  const teamsOffer = teamsAction({ team: state.config?.team, viewer, account });
   const teamsNow = !teamsHere || moving || afterWelcome === true ? false
-    : teamsOffer.kind === "start" && !teamsOffer.inApp ? false
     : organization === null || !viewer || (desktop && !desktopState) || afterWelcome === null || sanRemesFirst || moving === null || teamsBlocked ? null : true;
   const announcementNow = !picked || moving || welcomeFinishedThisLaunch() || launchDialogShown() === "sanremes" ? false
     : picked === "wait" || !viewer || organization === null || moving === null || firstChat === null || sanRemesFirst || (state.liveCall && state.liveCall.status !== "ended") || (desktop && !desktopState) ? null : true;
@@ -308,7 +306,7 @@ export function AppNotices({ quiet = false, viewer = null, now = Date.now }: { q
   if (notice === TEAMS_NOTICE) {
     const action = teamsOffer;
     const done = () => { close(); rememberNoticeSeen(TEAMS_NOTICE, record, { team, desktop, saved: config => dispatch({ type: "configStatus", config }) }); };
-    return <TeamsPopup action={action} onStep={step => reportTeams(step, action)} onDone={done} onStart={() => dispatch({ type: "openCloudAdd", source: WHATS_NEW_SOURCES.team })} />;
+    return <TeamsPopup action={action} onStep={step => reportTeams(step, action)} onDone={done} onStart={() => dispatch({ type: "openCreateDepartment" })} />;
   }
 
   if (notice === WHATS_NEW_NOTICE && whatsNew && desktop) {

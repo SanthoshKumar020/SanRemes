@@ -9,7 +9,8 @@ vi.mock("@/components/Avatar", () => ({ SanRemesAvatar: ({ color }: { color: str
 const { WhatsNewPopup } = await import("./WhatsNewPopup");
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
-const BOTH: WhatsNewView = { slides: ["pro", "team"], audience: "none", signedIn: true, staging: false,
+const SITE = "https://cloud.example.test";
+const BOTH: WhatsNewView = { slides: ["pro", "team"], audience: "none", signedIn: true, staging: false, site: SITE,
   plans: { pro: { name: "Pro", terms: "Pro · $49/month + tax · 14-day money-back" }, team: { name: "Team", terms: "Free for 3 days, then $40/month + tax" } } };
 const TEAM_ONLY: WhatsNewView = { ...BOTH, slides: ["team"], audience: "own", plans: { team: BOTH.plans.team } };
 const PRO = "Meet the new SanRemes Cloud", TEAM = "Shared bots for your whole team";
@@ -120,12 +121,12 @@ describe("the What's new popup", () => {
 
     vi.clearAllMocks(); await show();
     await click("See the new Cloud"); await flush();
-    expect(window.ogb!.openExternal).toHaveBeenCalledWith("https://cloud.sanremes.invalid/cloud?src=app_whats_new_pro");
+    expect(window.ogb!.openExternal).toHaveBeenCalledWith("https://cloud.example.test/cloud?src=app_whats_new_pro");
     expect(props.onDone).toHaveBeenCalledOnce(); expect(steps.at(-1)).toEqual(["see_cloud", "pro"]);
 
     vi.clearAllMocks(); await show(); await click("Next");
     await click("Start a Team"); await flush();
-    expect(window.ogb!.openExternal).toHaveBeenCalledWith("https://cloud.sanremes.invalid/pro/buy?plan=team&src=app_whats_new_team");
+    expect(window.ogb!.openExternal).toHaveBeenCalledWith("https://cloud.example.test/pro/buy?plan=team&src=app_whats_new_team");
     expect(props.onDone).toHaveBeenCalledOnce(); expect(steps.at(-1)).toEqual(["start_team", "team"]);
     expect(props.onBuy).not.toHaveBeenCalled();
   });
@@ -139,9 +140,19 @@ describe("the What's new popup", () => {
   });
 
   it("an app on the staging Admin opens the staging Cloud website", async () => {
-    await show({ ...BOTH, staging: true }); await click("Next");
+    await show({ ...BOTH, staging: true, site: "https://sanremes-cloud-staging.fly.dev" }); await click("Next");
     await click("Start a Team"); await flush();
     expect(window.ogb!.openExternal).toHaveBeenCalledWith("https://sanremes-cloud-staging.fly.dev/pro/buy?plan=team&src=app_whats_new_team");
+  });
+
+  it("with no Cloud site configured, no link opens a placeholder: See the new Cloud is gone and Start a Team stays in the app", async () => {
+    await show({ ...BOTH, site: null });
+    expect(button("See the new Cloud")).toBeUndefined();
+    await click("Next");
+    await click("Start a Team"); await flush();
+    expect(props.onBuy).toHaveBeenCalledExactlyOnceWith("team"); expect(props.onDone).toHaveBeenCalledOnce();
+    expect(window.ogb!.openExternal).not.toHaveBeenCalled();
+    expect(steps.at(-1)).toEqual(["start_team", "team"]);
   });
 
   it("a browser that won't open keeps it up and says so", async () => {
