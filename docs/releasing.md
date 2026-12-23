@@ -1,5 +1,13 @@
 # Releasing
 
+> **What is actually published today:** the Windows x64 installer only, and it is
+> unsigned (SmartScreen: More info → Run anyway). macOS and Ubuntu run from
+> source; no signed/notarized macOS build, DMG, `.deb` or AppImage is published
+> yet. The workflow description below is the release machinery, not a claim
+> that every platform artifact it can build is a published download — check the
+> [releases page](https://github.com/SanthoshKumar020/SanRemes/releases) for
+> what a given release actually ships.
+
 For a normal release, run **Actions → Prepare next release → Run workflow** and
 choose a patch, minor, or custom version. It opens a tiny version-bump PR;
 merging that PR automatically starts **Release** and assembles a draft from the

@@ -24,7 +24,7 @@ SanRemes turns agent CLIs into a messaging-style workspace. The harness normaliz
 - Hosted Boat cloud computers
 - A self-hosted Linux VPS backend over Docker's SSH transport
 - Live previews and in-app desktop takeover where the backend supports it
-- Connected apps through Composio, including multiple labeled accounts per toolkit
+- Connected apps, free first: official MCP servers and direct OAuth where a provider offers them; Composio is optional with your own project key (multiple labeled accounts per toolkit). Per-tool status — Working, Limited, Experimental or Broken, not live-tested — is in the [connector matrix](https://github.com/SanthoshKumar020/SanRemes/blob/main/docs/connector-matrix.md); there is no hundreds-of-apps catalog
 
 ## Automation
 
@@ -40,11 +40,11 @@ SanRemes turns agent CLIs into a messaging-style workspace. The harness normaliz
 
 ## Desktop experience
 
-- macOS, Windows, and Ubuntu packages
+- Windows x64 installer (the only published installer); macOS and Ubuntu run from source — no DMG, `.deb` or AppImage is published yet
 - Theme switching and accessible contrast
 - Sidebar sections, compact headers, pinned messages, spoilers, and image attachments
-- Automatic updates on macOS and Windows
+- Automatic updates in the published Windows build
 
 <Callout type="info" title="Platform differences are intentional">
-  macOS has the broadest native integration. Ubuntu chat, preview, Cloud, and Local VM are available, while host control is temporarily disabled under an input-safety hold. Windows installers are not yet signed, and phones keep sensitive workspace configuration on the computer.
+  macOS has the broadest native integration but runs from source today, as does Ubuntu (chat, preview, Cloud, and Local VM available; host control temporarily disabled under an input-safety hold). The Windows installer is not code-signed yet, so SmartScreen asks you to confirm it (More info → Run anyway, only for the file from the official GitHub releases page). The 322 bots in the directory are templates you add and configure, not live bots. Phones keep sensitive workspace configuration on the computer.
 </Callout>

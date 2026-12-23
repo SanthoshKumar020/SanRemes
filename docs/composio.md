@@ -267,7 +267,7 @@ Connected-app sends also follow the bot's **Permissions → Sending on your beha
 
 ## Microsoft 365 apps
 
-Outlook, OneDrive, SharePoint and Microsoft Teams are first-class connectors, listed with Gmail and Google Drive in the Apps panel under their own **Microsoft 365** section. They connect the same way — managed OAuth through the Composio broker, or the person's own Composio project key — and per-bot grants work on them exactly as on any other app: choose which bots may use one while connecting it, or change it later from the app's tile or a bot's Connected apps.
+Outlook, OneDrive, SharePoint and Microsoft Teams are listed with Gmail and Google Drive in the Apps panel under their own **Microsoft 365** section. They connect the same way as other Composio apps — through a managed broker only where one is configured (none is built in), or the person's own Composio project key — and per-bot grants work on them exactly as on any other app: choose which bots may use one while connecting it, or change it later from the app's tile or a bot's Connected apps.
 
 One account note, said on the tile rather than hidden: **Teams and SharePoint need a work or school Microsoft account**; a personal Microsoft account cannot sign into them. Outlook and OneDrive work with a personal account.
 

@@ -67,7 +67,7 @@ is in [connector-matrix.md](connector-matrix.md):
   Windows SmartScreen asks you to confirm it: check the file came from the official SanRemes
   GitHub releases page, then choose **More info → Run anyway** (step-by-step in the
   [README Quick start](../README.md#quick-start)). macOS and Ubuntu 24.04 x64 run from source
-  with the one-click installer or the manual steps — no DMG, `.deb`, AppImage or other installer
+  with the source install script or the manual steps — no DMG, `.deb`, AppImage or other installer
   is published for them yet, and Linux packaging is experimental.
 - **Host control varies by platform.** Bot control of your own computer is supported on macOS and
   Windows, beta with explicit opt-in on Ubuntu Xorg, and disabled on Ubuntu Wayland while its
