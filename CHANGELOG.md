@@ -5,6 +5,36 @@ All notable changes to SanRemes are recorded here. Versions follow the desktop a
 version, written from the commit history — not a promise that every feature works on every
 platform; see [docs/known-limitations.md](docs/known-limitations.md) for current limits.
 
+## 1.1.3 — 2026-12-23
+
+Residual polish round: honest required tools, Overview as daily home, empty states.
+
+### Changed
+
+- **No Experimental/Broken tool is required at first run:** BigQuery and Google Analytics
+  demoted to optional (Google Sheets / Notion are the required tools); Figma (Broken) removed
+  from the Software pack. Experimental tools are labelled "may not connect yet, safe to skip"
+  in the wizard and Overview, including in older saved proposals.
+- **Multi-tool connect race fixed:** connecting several tools in one session no longer loses
+  flips, double-announces, or lets a stale inventory read un-connect a row; the
+  "connected just now" message names every tool that flipped.
+- **Overview is the daily home:** closing the wizard after creation lands on the expanded
+  Overview; Meet / Assign / Activity / Workspace are large primary actions; Needs-you
+  blocked-bot items have one-click Connect / another way / Skip in place.
+- **Team Meeting grid leads:** grant banner demoted below the bot tiles and hidden when
+  nothing is left to grant; ask-the-team is a prominent panel.
+- **Workspace:** Open in Cursor alongside folder/VS Code (desktop only); pending safe-apply
+  proposals sort first, auto-open with diff and full-size Approve/Reject.
+- **Empty states:** no-connections card with one Connect action; empty team/folder states
+  each carry one clear action.
+
+### Documented
+
+- Docs and website aligned with the connector matrix: no marketplace/hundreds-of-apps
+  claims, Windows-only unsigned installer with SmartScreen steps, macOS/Linux run from
+  source, 322 bots stated as templates. Connector ratings remain from code paths,
+  not live-tested.
+
 ## 1.1.2 — 2026-12-23
 
 Fix round: first-run reliability, connector honesty, progressive disclosure.

@@ -581,10 +581,10 @@ export function CompanyOverview({ company, onChanged }: { company: CompanyRecord
         <section aria-label={t("company.connections")} data-no-connections className="rounded-xl border border-hairline bg-card px-3 py-2.5">
           <p className="text-[13px] leading-[18px] text-ink-secondary">{t("company.noConnections")}</p>
           <button type="button" className="ui-button ui-button-primary mt-2 touch:min-h-10"
-            disabled={connectingTool === company.proposal.tools[0]!.slug}
+            disabled={connectingTools.has(company.proposal.tools[0]!.slug)}
             onClick={() => void connectTool(company.proposal.tools[0]!)}>
             <PlugZap size={14} aria-hidden="true" />
-            {connectingTool === company.proposal.tools[0]!.slug
+            {connectingTools.has(company.proposal.tools[0]!.slug)
               ? t("company.connecting")
               : t("company.connectTool", { app: company.proposal.tools[0]!.label })}
           </button>

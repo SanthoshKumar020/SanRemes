@@ -300,7 +300,7 @@ See [Run SanRemes from scripts and CI](docs/headless-cli.md).
 
 | Platform | Get it |
 | --- | --- |
-| Windows x64 | [Download SanRemes 1.1.2](https://github.com/SanthoshKumar020/SanRemes/releases/download/v1.1.2/SanRemes-1.1.2-setup.exe) — one-click install, no Node or terminals needed. The build is unsigned, so Windows SmartScreen will ask you to confirm it — see the steps right below this table. |
+| Windows x64 | [Download SanRemes 1.1.3](https://github.com/SanthoshKumar020/SanRemes/releases/download/v1.1.3/SanRemes-1.1.3-setup.exe) — one-click install, no Node or terminals needed. The build is unsigned, so Windows SmartScreen will ask you to confirm it — see the steps right below this table. |
 | macOS | Run from source with the source install script below, or the manual steps after it. No DMG or other installer is published yet — do not download one from anywhere else. |
 | Ubuntu 24.04 x64 | Run from source with the source install script below, or the manual steps after it. No `.deb`, AppImage or other installer is published yet; Linux packaging is experimental (`.github/workflows/package-linux.yml` builds an artifact but publishes no release asset). |
 
