@@ -5,6 +5,30 @@ All notable changes to SanRemes are recorded here. Versions follow the desktop a
 version, written from the commit history — not a promise that every feature works on every
 platform; see [docs/known-limitations.md](docs/known-limitations.md) for current limits.
 
+## 1.3.0 — 2026-12-23
+
+Growth engine (experimental): a separate cron-driven Vercel service that drafts
+marketing content and queues it for human approval. Bounded autonomy — it never
+posts, sends or pays by itself.
+
+### Added
+
+- **Growth service** (`growth-service/`): deployable Vercel service woken by
+  Vercel Cron (daily reel/content draft, weekly experiment proposal), with
+  deterministic claim-checking, an approval queue + admin page, Buffer-ready
+  export of approved drafts, metrics ingest, and a fundraising lead CRM
+  (research/score/draft only). State in Upstash Redis; free LLM keys
+  (OpenRouter/Groq/Gemini) via env, template drafts when no key is set.
+  Serverless is not always-on — cron + idempotent jobs + external state is
+  the honest equivalent for a daily loop. Not deployed by default; see
+  `growth-service/README.md` and [docs/growth-engine.md](docs/growth-engine.md).
+- **Company Growth panel:** Company Overview shows drafts awaiting approval,
+  metrics and leads from your deployed growth service; approve/reject there.
+  Approval only marks a draft export-ready — nothing is posted or sent.
+- **Reel pipeline** (`growth-service/reel/`): programmatic 9:16 reel script
+  (Kokoro TTS + FFmpeg captions, product-capture placeholder, AI-disclosure
+  metadata, `--dry-run` plan). Rendering stays local.
+
 ## 1.2.0 — 2026-12-23
 
 Telegram bridge (experimental): control SanRemes from Telegram by scanning a QR.

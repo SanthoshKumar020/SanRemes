@@ -127,6 +127,12 @@ tap Start — then check status, companies and what needs you from Telegram, wit
 SanRemes needs you. No bot to create and no token to paste; a hosted relay holds the bot token.
 Not live-tested yet — see [docs/telegram-bridge.md](docs/telegram-bridge.md).
 
+**Growth engine (experimental):** a separate cron-driven service
+(`growth-service/`, deploy it on Vercel) drafts a daily reel/content post,
+claim-checks it, and queues it in Company Overview → Growth for your approval;
+approved drafts export ready for Buffer. It never posts, sends or pays by
+itself — see [docs/growth-engine.md](docs/growth-engine.md).
+
 <img src="docs/screenshots/connected-apps-own-key.png" alt="Connected apps panel: connecting apps through Composio needs your own Composio project key first" width="100%">
 
 </td>
@@ -305,7 +311,7 @@ See [Run SanRemes from scripts and CI](docs/headless-cli.md).
 
 | Platform | Get it |
 | --- | --- |
-| Windows x64 | [Download SanRemes 1.2.0](https://github.com/SanthoshKumar020/SanRemes/releases/download/v1.2.0/SanRemes-1.2.0-setup.exe) — one-click install, no Node or terminals needed. The build is unsigned, so Windows SmartScreen will ask you to confirm it — see the steps right below this table. |
+| Windows x64 | [Download SanRemes 1.3.0](https://github.com/SanthoshKumar020/SanRemes/releases/download/v1.3.0/SanRemes-1.3.0-setup.exe) — one-click install, no Node or terminals needed. The build is unsigned, so Windows SmartScreen will ask you to confirm it — see the steps right below this table. |
 | macOS | Run from source with the source install script below, or the manual steps after it. No DMG or other installer is published yet — do not download one from anywhere else. |
 | Ubuntu 24.04 x64 | Run from source with the source install script below, or the manual steps after it. No `.deb`, AppImage or other installer is published yet; Linux packaging is experimental (`.github/workflows/package-linux.yml` builds an artifact but publishes no release asset). |
 

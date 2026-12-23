@@ -1,0 +1,1 @@
+{"description":"Cron-driven bounded-autonomy growth engine for SanRemes (drafts, approvals, metrics, leads). Never posts, sends or pays.","engines":{"node":">=20"},"name":"sanremes-growth-service","private":true,"scripts":{"test":"node --test core.test.mjs"},"type":"module"}

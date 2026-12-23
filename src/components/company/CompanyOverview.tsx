@@ -26,6 +26,7 @@ import { t } from "@/lib/i18n";
 import { openThread, useStore } from "@/state/store";
 import { useShowThreads } from "@/lib/thread-preferences";
 import { CompanyWorkspaceView } from "./CompanyWorkspaceView";
+import { GrowthPanel } from "./GrowthPanel";
 
 const STATUS_DOT: Record<string, string> = {
   working: "bg-success",
@@ -653,6 +654,8 @@ export function CompanyOverview({ company, onChanged }: { company: CompanyRecord
           <p className="mt-1 text-[13px] leading-[18px] text-ink-secondary">{t("company.assignUnavailable")}</p>
         )}
       </form>
+
+      <GrowthPanel />
 
       {showActivity && (
         <div id={`company-activity-${company.id}`} className="border-t border-hairline pt-3">

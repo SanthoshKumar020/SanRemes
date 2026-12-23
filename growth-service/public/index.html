@@ -1,0 +1,37 @@
+<!doctype html>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>SanRemes Growth — approvals</title>
+<style>body{font-family:system-ui;max-width:760px;margin:2rem auto;padding:0 1rem}article{border:1px solid #ccc;border-radius:12px;padding:1rem;margin:1rem 0}pre{white-space:pre-wrap}button{margin-right:.5rem;padding:.5rem 1rem}.flag{color:#b00}</style>
+<h1>SanRemes Growth approvals</h1>
+<p>Cron-driven drafts. Approving only makes a draft Buffer-export-ready — nothing posts, sends or pays from here.</p>
+<label>Admin token <input id="tok" type="password" autocomplete="off"></label>
+<button id="load">Load drafts</button> <span id="msg"></span>
+<div id="list"></div>
+<script>
+const $=id=>document.getElementById(id);
+async function load(){
+  const r=await fetch('/api/drafts'); const {drafts}=await r.json();
+  $('list').innerHTML=drafts.length?'':'<p>No drafts yet. The daily cron creates one.</p>';
+  for(const d of drafts){
+    const a=document.createElement('article');
+    a.innerHTML=`<h3></h3><p>Status: ${d.status} · ${d.kind}</p>`+
+      (d.claimFlags?.length?`<p class="flag">Claim flags: ${d.claimFlags.join(', ')}</p>`:'')+
+      `<pre></pre>`;
+    a.querySelector('h3').textContent=d.title;
+    a.querySelector('pre').textContent=d.body;
+    if(d.status==='pending'){
+      for(const action of ['approve','reject']){
+        const b=document.createElement('button'); b.textContent=action;
+        b.onclick=async()=>{
+          const r=await fetch('/api/drafts',{method:'POST',headers:{'content-type':'application/json',authorization:'Bearer '+$('tok').value},body:JSON.stringify({id:d.id,action})});
+          $('msg').textContent=r.ok?action+'d':'Blocked: '+(await r.text());
+          load();
+        };
+        a.appendChild(b);
+      }
+    }
+    $('list').appendChild(a);
+  }
+}
+$('load').onclick=load; load();
+</script>
