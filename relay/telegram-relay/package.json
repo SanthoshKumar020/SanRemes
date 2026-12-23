@@ -1,0 +1,1 @@
+{"dependencies":{"ws":"8.22.0"},"description":"Hosted Telegram relay for SanRemes: one bot, many desktops, scan-to-pair.","engines":{"node":">=22"},"name":"@sanremes/telegram-relay","private":true,"scripts":{"start":"node --experimental-strip-types server.ts","test":"node --experimental-strip-types --test core.test.ts"},"type":"module","version":"0.1.0"}

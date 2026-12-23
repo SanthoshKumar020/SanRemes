@@ -86,6 +86,9 @@ const fileSchema = z.object({
   /** A pasted GitHub token per sign-in (`owner`, or a Team Cloud member's person key): server-side git and GitHub calls
    * only (server/github/sign-in.ts), never a bot's, never listed with the saved secrets. */
   github: z.record(z.string(), z.object({ token: z.string().min(1), login: z.string(), savedAt: z.number() })).optional(),
+  /** Telegram bridge secrets, write-only through their routes: the advanced-mode own-bot token and the relay
+   * device secret. Never a route's answer, never a bot's. */
+  telegram: z.object({ token: z.string().min(1).optional(), deviceSecret: z.string().min(1).optional(), savedAt: z.number() }).optional(),
 });
 
 const memberSecretsSchema = z.object({
@@ -572,6 +575,32 @@ export class VaultStore {
     this.write(Object.keys(next).length ? { ...rest, github: next } : rest);
   }
 
+  /** The advanced-mode Telegram bot token (server/telegram/): never a route's answer, never a bot's. */
+  telegramToken(): string | null {
+    return this.read().telegram?.token ?? null;
+  }
+
+  setTelegramToken(token: string | null): void {
+    const { telegram, ...rest } = this.read();
+    const next = { ...(telegram ?? {}), savedAt: this.now() };
+    if (token) next.token = token;
+    else delete next.token;
+    this.write(next.token || next.deviceSecret ? { ...rest, telegram: next } : rest);
+  }
+
+  /** The relay device secret (server/telegram/): proves this desktop to the hosted relay; never a route's answer. */
+  telegramDeviceSecret(): string | null {
+    return this.read().telegram?.deviceSecret ?? null;
+  }
+
+  setTelegramDeviceSecret(secret: string | null): void {
+    const { telegram, ...rest } = this.read();
+    const next = { ...(telegram ?? {}), savedAt: this.now() };
+    if (secret) next.deviceSecret = secret;
+    else delete next.deviceSecret;
+    this.write(next.token || next.deviceSecret ? { ...rest, telegram: next } : rest);
+  }
+
   secretValues(): string[] {
     const data = this.read();
     return [
@@ -580,6 +609,8 @@ export class VaultStore {
       ...(data.onePassword ? [data.onePassword.token] : []),
       ...(data.bitwarden ? [data.bitwarden.clientSecret, data.bitwarden.password] : []),
       ...(data.bitwardenSecrets ? [data.bitwardenSecrets.accessToken] : []),
+      ...(data.telegram?.token ? [data.telegram.token] : []),
+      ...(data.telegram?.deviceSecret ? [data.telegram.deviceSecret] : []),
       ...(data.secrets ?? []).map((secret) => secret.value),
     ];
   }
