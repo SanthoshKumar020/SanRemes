@@ -11,11 +11,11 @@ approve the team and the tools it may use, and stay in charge of what it can rea
 
 ## Origin
 
-SanRemes started as a fork of [OpenMausBot](https://github.com/milind-soni/OpenMausBot) by Milind Soni, open source under the [Apache License 2.0](LICENSE); upstream copyright and third-party attributions are kept in [NOTICE](NOTICE). It is now built by [Santo Square Automation](https://santo-square-automation.vercel.app) as the open-source edition: free model first (GitHub Copilot's free plan — sign in with GitHub in the app, no card — gets you started; a free Groq API key at [console.groq.com](https://console.groq.com) works too — no Claude, Codex or Grok subscription needed), no enterprise layer, and one-click install via `install.sh` (macOS/Linux/WSL) or `install.ps1` (Windows). The upstream names and mascot are trademarks of Supamaus Software Private Limited and are not used in this project's branding.
+SanRemes started as a fork of [OpenMausBot](https://github.com/milind-soni/OpenMausBot) by Milind Soni, open source under the [Apache License 2.0](LICENSE); upstream copyright and third-party attributions are kept in [NOTICE](NOTICE). It is now built by [Santo Square Automation](https://santo-square-automation.vercel.app) as the open-source edition: free model first (GitHub Copilot's free plan — sign in with GitHub in the app, no card — gets you started; a free Groq API key at [console.groq.com](https://console.groq.com) works too — no Claude, Codex or Grok subscription needed), no enterprise layer, Windows has the only published installer (unsigned — SmartScreen steps in Quick start); macOS and Linux run from source via the `install.sh` / `install.ps1` source install scripts, which are not packaged installers. The upstream names and mascot are trademarks of Supamaus Software Private Limited and are not used in this project's branding.
 
 ![TypeScript](https://img.shields.io/badge/TypeScript-strict-3178C6?logo=typescript&logoColor=white)
 ![React](https://img.shields.io/badge/React-19-61DAFB?logo=react&logoColor=black)
-![Electron](https://img.shields.io/badge/Electron-macOS%20%C2%B7%20Windows%20%C2%B7%20Ubuntu-2B2E3A?logo=electron&logoColor=9FEAF9)
+![Electron](https://img.shields.io/badge/Electron-Windows%20installer%20%C2%B7%20macOS%2FLinux%20from%20source-2B2E3A?logo=electron&logoColor=9FEAF9)
 ![Agents](https://img.shields.io/badge/agents-Copilot%20%C2%B7%20Groq%20%C2%B7%20Claude%20%C2%B7%20Codex-d97757)
 [![Release](https://img.shields.io/github/v/release/SanthoshKumar020/SanRemes?label=release&color=1084fe&cacheSeconds=300)](https://github.com/SanthoshKumar020/SanRemes/releases/latest)
 ![PRs](https://img.shields.io/badge/PRs-welcome-38d591)
@@ -122,7 +122,7 @@ the per-tool list for every company-pack tool is the
 [connector matrix](docs/connector-matrix.md); see also
 [Known limitations](docs/known-limitations.md).
 
-<img src="docs/screenshots/marketplace.png" alt="Connected apps" width="100%">
+<img src="docs/screenshots/connected-apps-own-key.png" alt="Connected apps panel: connecting apps through Composio needs your own Composio project key first" width="100%">
 
 </td>
 </tr>
@@ -139,9 +139,9 @@ messaging app — your agents behave like contacts.
 </td>
 <td width="50%" valign="top">
 
-### 🔑 Keys once, everything lights up
+### 🔑 Keys stored locally
 
-Paste credentials in App Settings — they persist locally and the provider fleet hot-reloads instantly.
+Paste credentials in App Settings — they persist locally and the provider fleet hot-reloads. A saved key enables only that provider; connected apps still connect per tool (see the connector matrix above).
 Secrets are write-only: the UI only ever sees "configured" flags.
 
 <img src="docs/screenshots/app-settings.png" alt="App-level settings with API keys" width="100%">
@@ -230,7 +230,7 @@ expressions · screenshots of the bot's work folded into the transcript.
 | **Electron** | Desktop shells for macOS, Windows, and Ubuntu |
 | **React + Vite + Tailwind CSS** | The chat app UI and its build |
 | **MCP servers** | Connected apps, free first — official provider servers with direct OAuth where available |
-| **Composio** (optional, your own key) | Connected apps — Gmail, Slack, GitHub, and more, when you choose to enable it |
+| **Composio** (optional, your own key) | Connected apps for the curated slugs SanRemes lists (Gmail, Slack, GitHub, Notion, Linear, …) when you choose to enable it — per-tool status in [docs/connector-matrix.md](docs/connector-matrix.md), not live-tested |
 | **Cua Driver** | Native computer use on your own machine |
 | **Fish Audio** | Hosted voices for bots that talk back |
 | **GitHub Sponsors** | One-time and monthly project support |
@@ -301,8 +301,8 @@ See [Run SanRemes from scripts and CI](docs/headless-cli.md).
 | Platform | Get it |
 | --- | --- |
 | Windows x64 | [Download SanRemes 1.1.2](https://github.com/SanthoshKumar020/SanRemes/releases/download/v1.1.2/SanRemes-1.1.2-setup.exe) — one-click install, no Node or terminals needed. The build is unsigned, so Windows SmartScreen will ask you to confirm it — see the steps right below this table. |
-| macOS | Run from source with the one-click installer below, or the manual steps after it. No DMG or other installer is published yet — do not download one from anywhere else. |
-| Ubuntu 24.04 x64 | Run from source with the one-click installer below, or the manual steps after it. No `.deb`, AppImage or other installer is published yet; Linux packaging is experimental (`.github/workflows/package-linux.yml` builds an artifact but publishes no release asset). |
+| macOS | Run from source with the source install script below, or the manual steps after it. No DMG or other installer is published yet — do not download one from anywhere else. |
+| Ubuntu 24.04 x64 | Run from source with the source install script below, or the manual steps after it. No `.deb`, AppImage or other installer is published yet; Linux packaging is experimental (`.github/workflows/package-linux.yml` builds an artifact but publishes no release asset). |
 
 **Windows SmartScreen, step by step.** The installer is not code-signed yet, so Windows shows
 "Windows protected your PC" / "Unknown publisher" the first time you run it. That warning is
@@ -317,7 +317,7 @@ official SanRemes GitHub releases page (the link in the table above):
 If you got the file from anywhere other than the official releases page, stop and re-download
 it from there instead of running it.
 
-**One-click install:**
+**Source install script (macOS/Linux/WSL and Windows; not a packaged installer):**
 
 ```sh
 # macOS, Linux, or WSL
@@ -369,7 +369,7 @@ pnpm package:linux    # Linux x64: .deb + .rpm + AppImage + verified CUA runtime
 
 | Capability | macOS | Windows x64 | Ubuntu 24.04 Xorg | Ubuntu 24.04 Wayland |
 |---|---|---|---|---|
-| Packaged app, embedded harness, local agent CLIs | Supported | Supported | Beta | Beta |
+| Packaged app, embedded harness, local agent CLIs | From source (no published DMG) | Supported (unsigned installer) | Beta, from source | Beta, from source |
 | Connected apps (free MCP / direct OAuth; optional Composio with your own key) and Boat/cloud computers | Supported | Supported | Beta | Beta |
 | Explicit preview-only local screen capture | Supported | Unavailable | Beta | Beta |
 | Bot control of this computer | Supported | Supported | Beta, explicit opt-in | Disabled: Wayland safety gate (Omarchy with Cua's Hyprland plugin: experimental) |
@@ -435,12 +435,13 @@ receipts.
 **App events** start a bot when something happens in a connected app ("whenever I get an email from Acme, draft
 a reply"). The bot finds the app's events with `trigger_info` (`action: "events"`) and calls `trigger` with
 `action: "create"` and `when: "app_event"`; the person can also choose **New → Set it up yourself → When something happens in an app**.
-Composio sends each event to SanRemes's connected-apps service, which queues it; the app collects the queue
-with a long poll, so a desktop needs no public address and events wait while it is closed. Gmail is checked every
-15 minutes; Slack, GitHub and other push apps arrive at once. A desktop keeps up to 500 events a day and a paid
-Cloud 2,000; what is skipped shows on the automation. App events are a Composio-path feature, not part of
-the free MCP path: they need the included connected-apps service where one is configured, and a server
-using its own Composio key cannot watch apps yet. Details: [docs/composio.md](docs/composio.md#app-events).
+Where a managed connected-apps service is configured (none is built in — see
+[docs/composio.md](docs/composio.md)), Composio sends each event to that service, which queues it; the app
+collects the queue with a long poll, so a desktop needs no public address and events wait while it is
+closed. Gmail is checked every 15 minutes; Slack, GitHub and other push apps arrive at once. A desktop
+keeps up to 500 events a day and a paid Cloud 2,000; what is skipped shows on the automation. App events
+are a Composio-path feature, not part of the free MCP path, and a server using its own Composio key
+cannot watch apps yet. Details: [docs/composio.md](docs/composio.md#app-events).
 
 SanRemes starts a webhook-only receiver on `127.0.0.1:8800` by default (or one port above `SANREMES_PORT`).
 Set `SANREMES_WEBHOOK_PORT` to choose another port. A webhook secret is shown once when the trigger is created

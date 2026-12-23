@@ -2,10 +2,15 @@
 
 SanRemes bots can use MCP servers you add per bot (**Plugins → MCP
 servers → Add server**). This page lists the official, free MCP servers
-worth adding, so you can connect GitHub, Notion, Slack and Google
-Workspace without paying a broker like Composio and without sharing one
-account's quota across users. The machine-readable list lives in
-`server/free-mcp-servers.json`.
+worth adding, so you can connect services such as GitHub and Notion
+without paying a broker like Composio and without sharing one
+account's quota across users. Not every entry is a bare sign-in: Slack
+needs a registered Slack app plus workspace admin approval, Google
+Workspace servers need your own Google Cloud project, and Figma does
+not connect from SanRemes today — each entry's catch is in the table
+below, and the per-tool status (Working / Limited / Experimental /
+Broken, not live-tested) is in [connector-matrix.md](connector-matrix.md).
+The machine-readable list lives in `server/free-mcp-servers.json`.
 
 ## The deal, plainly
 
