@@ -14,6 +14,7 @@ import { GuidedTour } from "@/components/onboarding/GuidedTour";
 import { LiveCallHost } from "@/components/LiveCallHost";
 import { ThreadRefsProvider } from "@/components/ThreadRefs";
 import { initAnalytics } from "@/lib/analytics";
+import { installFrictionTracker } from "@/lib/improvement";
 import { useAppLoadSignal } from "@/lib/app-load";
 import { cloudAccountBridge, openCloudOnWeb } from "@/lib/cloud-add-web";
 import { parseComputerHelp } from "@/lib/computer-control";
@@ -595,6 +596,7 @@ function AppLoadSignal() {
 function Application() {
   useEffect(() => {
     initAnalytics();
+    return installFrictionTracker();
   }, []);
   const viewer = useWelcomeViewer();
   return (
