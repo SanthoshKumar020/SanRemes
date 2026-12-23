@@ -6,19 +6,46 @@ icon: Download
 
 ## Download a released build
 
-Choose your computer below. Each link always downloads the latest published build.
+Windows x64 is the only platform with a published installer today. macOS and Ubuntu run from
+source (below) — no DMG, `.deb`, AppImage or `.rpm` is published yet, so do not download one
+from anywhere else.
 
-| Platform | Recommended package | Notes |
+| Platform | Get it | Notes |
 |---|---|---|
-| macOS Apple silicon | [Download `.dmg`](https://github.com/SanthoshKumar020/SanRemes/releases/latest/download/SanRemes.dmg) | Signed and notarized. Drag to Applications. |
-| macOS Intel | [Download `.dmg`](https://github.com/SanthoshKumar020/SanRemes/releases/latest/download/SanRemes-intel.dmg) | Signed and notarized. |
-| Windows x64 | [Download installer](https://github.com/SanthoshKumar020/SanRemes/releases/latest/download/SanRemes-setup.exe) | Per-user installer; Windows signing is not yet available. |
-| Ubuntu 24.04 x64 | [Download `.deb`](https://github.com/SanthoshKumar020/SanRemes/releases/latest/download/SanRemes-amd64.deb) · [AppImage](https://github.com/SanthoshKumar020/SanRemes/releases/latest/download/SanRemes.AppImage) | The `.deb` is recommended; the AppImage is portable. |
-| Fedora x64 | [Download `.rpm`](https://github.com/SanthoshKumar020/SanRemes/releases/latest/download/SanRemes-x86_64.rpm) | Community-supported; install with `sudo dnf install ./SanRemes-x86_64.rpm`. |
+| Windows x64 | [Download SanRemes 1.1.1](https://github.com/SanthoshKumar020/SanRemes/releases/download/v1.1.1/SanRemes-1.1.1-setup.exe) | Per-user installer, no Node or terminals needed. Not code-signed yet — see the SmartScreen steps below. |
+| macOS | Run from source: the one-click installer or the manual steps below | No installer is published yet. |
+| Ubuntu 24.04 x64 | Run from source: the one-click installer or the manual steps below | No installer is published yet; Linux packaging is experimental. |
 
-<Callout type="warn" title="Windows SmartScreen">
-  The Windows installer is not code-signed yet. Windows may show “Unknown publisher.” Verify that you downloaded it from the official SanRemes releases repository before choosing **More info → Run anyway**.
+<Callout type="warn" title="Windows SmartScreen — More info → Run anyway">
+  The Windows installer is not code-signed yet, so Windows shows “Windows protected your PC” /
+  “Unknown publisher” the first time you run it. That warning is expected for this build — but
+  only continue if the file is the one you just downloaded from the official SanRemes GitHub
+  releases page (the link in the table above):
+
+  1. Double-click the downloaded `SanRemes-…-setup.exe`.
+  2. On the SmartScreen dialog, choose **More info**.
+  3. Choose **Run anyway**.
+  4. The per-user installer then runs as normal; no admin rights are needed.
+
+  If you got the file from anywhere other than the official releases page, stop and re-download
+  it from there instead of running it.
 </Callout>
+
+## One-click install from source (macOS, Linux, WSL, Windows)
+
+```sh
+# macOS, Linux, or WSL
+curl -fsSL https://raw.githubusercontent.com/SanthoshKumar020/SanRemes/main/install.sh | bash
+```
+
+```powershell
+# Windows (PowerShell)
+irm https://raw.githubusercontent.com/SanthoshKumar020/SanRemes/main/install.ps1 | iex
+```
+
+The installer checks for Node 24+ and pnpm, installs dependencies, and starts the desktop app.
+On first run it offers GitHub Copilot first — sign in with GitHub in the app (free plan, no
+card). A free Groq API key works too. No Claude, Codex or Grok subscription is needed.
 
 <Callout title="Windows install folder">
   By default the Windows app installs to `%LOCALAPPDATA%\Programs\SanRemes`, and every update goes back to the folder the installer recorded. Keep it where the installer put it: a copy moved by hand (for example from C: to D:) is left behind, and the next update lands in the recorded folder again.
@@ -26,7 +53,9 @@ Choose your computer below. Each link always downloads the latest published buil
 
 ## Install an agent CLI
 
-SanRemes needs at least one supported agent engine installed and signed in. Claude and Codex are the most common starting points.
+SanRemes needs a model: GitHub Copilot's free plan (sign in with GitHub in the app, no card)
+or a free Groq API key both work to start, with no subscription. Local agent CLIs such as
+Claude and Codex also work if you already have them installed and signed in.
 
 1. Install the CLI from its official provider.
 2. Run it once in a terminal and complete sign-in.
