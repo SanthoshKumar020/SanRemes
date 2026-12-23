@@ -1,10 +1,11 @@
 import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
-import { Code, Loader2, MicOff, Monitor, User, X } from "lucide-react";
+import { Code, Loader2, MicOff, Monitor, User, Volume2, VolumeX, X } from "lucide-react";
 
 import { cn } from "@/lib/cn";
 import { t } from "@/lib/i18n";
 import { closeTeamMeeting } from "@/lib/room-panel";
 import {
+  currentTaskText,
   lastBotMessage,
   meetingTranscript,
   memberLiveStatus,
@@ -62,6 +63,7 @@ function BotTile({
 }) {
   const status: MemberLiveStatus | "speaking" = speaking ? "speaking" : memberLiveStatus(bot, group);
   const last = lastBotMessage(group.messages, bot.id);
+  const currentTask = currentTaskText(bot, group);
   return (
     <article
       data-meeting-tile={bot.id}
@@ -92,6 +94,11 @@ function BotTile({
           {t("teamMeeting.voiceOnly")}
         </span>
       </div>
+      {currentTask && (
+        <p dir="auto" data-current-task className="mt-2 truncate text-[12px] font-medium leading-4 text-ink-secondary">
+          {t("teamMeeting.currentTask", { task: currentTask })}
+        </p>
+      )}
       {last?.text && (
         <p dir="auto" className="mt-2 line-clamp-2 text-[13px] leading-[18px] text-ink-secondary">
           {last.text}
@@ -130,6 +137,8 @@ export function TeamMeetingView({ group, members }: { group: Group; members: Bot
   const [sendError, setSendError] = useState<string | null>(null);
   const [round, setRoundState] = useState<RoundState | null>(null);
   const [showWorkspace, setShowWorkspace] = useState(false);
+  const [voiceOn, setVoiceOn] = useState(true);
+  const voiceOnRef = useRef(true);
   const [workspaceCompany, setWorkspaceCompany] = useState<CompanyRecord | null>(null);
   const roundRef = useRef<RoundState | null>(null);
   const spokenRef = useRef<Set<string> | null>(null);
@@ -207,7 +216,7 @@ export function TeamMeetingView({ group, members }: { group: Group; members: Bot
         || message.at < startedAt.current || spoken.has(message.id)
       ) continue;
       spoken.add(message.id);
-      void speaker.speak(message.text, { botId: message.from?.botId, messageId: message.id });
+      if (voiceOnRef.current) void speaker.speak(message.text, { botId: message.from?.botId, messageId: message.id });
       const waitingFor = roundRef.current?.waitingFor;
       if (waitingFor && message.from?.botId === waitingFor) advanceRoundRef.current();
     }
@@ -278,6 +287,20 @@ export function TeamMeetingView({ group, members }: { group: Group; members: Bot
           <p className="truncate text-[12px] leading-4 text-ink-secondary">{t("teamMeeting.openHint")}</p>
         </div>
         <div className="flex shrink-0 items-center gap-2">
+          <button
+            type="button"
+            aria-pressed={voiceOn}
+            onClick={() => {
+              const next = !voiceOn;
+              voiceOnRef.current = next;
+              setVoiceOn(next);
+              if (!next) speaker.stop();
+            }}
+            className="ui-button ui-button-sm"
+          >
+            {voiceOn ? <Volume2 size={14} aria-hidden="true" /> : <VolumeX size={14} aria-hidden="true" />}
+            {t(voiceOn ? "teamMeeting.voiceOn" : "teamMeeting.voiceOff")}
+          </button>
           <button
             type="button"
             onClick={startRound}

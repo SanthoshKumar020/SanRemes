@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { Message } from "@/state/store";
 import {
+  currentTaskText,
   lastBotMessage,
   meetingTranscript,
   memberLiveStatus,
@@ -127,5 +128,19 @@ describe("lastBotMessage", () => {
     ];
     expect(lastBotMessage(messages, "qa")?.id).toBe("three");
     expect(lastBotMessage(messages, "missing")).toBeUndefined();
+  });
+});
+
+describe("currentTaskText", () => {
+  it("reads the room thread's task, then a busy task, never a generic title", () => {
+    const busy = { ...dev, tasks: [{ threadId: "other", title: "Fix login", busy: true }] };
+    expect(currentTaskText(busy, group())).toBe("Fix login");
+    const inRoom = { ...dev, tasks: [
+      { threadId: "other", title: "Fix login", busy: true },
+      { threadId: "room-thread", title: "Ship the shop" },
+    ] };
+    expect(currentTaskText(inRoom, group())).toBe("Ship the shop");
+    expect(currentTaskText({ ...dev, tasks: [{ threadId: "room-thread", title: "New thread" }] }, group())).toBeUndefined();
+    expect(currentTaskText(dev, group())).toBeUndefined();
   });
 });
