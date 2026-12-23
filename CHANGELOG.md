@@ -1,0 +1,59 @@
+# Changelog
+
+All notable changes to SanRemes are recorded here. Versions follow the desktop app's
+`package.json` version and its GitHub releases. Entries are summaries of what shipped in each
+version, written from the commit history — not a promise that every feature works on every
+platform; see [docs/known-limitations.md](docs/known-limitations.md) for current limits.
+
+## Unreleased
+
+Not yet in a published release. This section records the current fix round; it moves under a
+version heading when that version ships.
+
+### Documented
+
+- **Company primary path.** The first-run path — Home → Start a company → goal → pack → proposal →
+  connect the required tools (skip the optional ones) → company overview → Meet the team → first
+  milestone — is now documented step by step in
+  [docs/company-first-run.md](docs/company-first-run.md), including failure recovery: skipping a
+  tool, cancelling an OAuth sign-in, and unblocking a bot from Needs you.
+- **Connector states, honestly.** [docs/known-limitations.md](docs/known-limitations.md) now lists
+  how connected apps actually stand: free MCP servers and direct OAuth first where a provider
+  offers them, Composio optional with your own project key, the self-hosted Connector Hub as an
+  advanced option, and the tools that are limited, gated or need extra setup.
+- **Docs claims cleanup.** Removed the inflated Composio app-count claims from the README and
+  aligned every connector description with the real path above. Added a
+  one-sentence positioning line, a Known limitations section (including that the 322 directory
+  bots are templates, not live bots), and corrected the Windows download link to the current
+  1.1.0 release. Aligned the introduction of [docs/composio.md](docs/composio.md) with the same
+  wording.
+
+## 1.1.0 — 2026-12-20
+
+The Freefall line: an in-app voice-and-screen agent that can act on the computer in front of you,
+released as a Windows installer. This entry summarises the 1.0.6–1.1.0 commits that led to it.
+
+### Added
+
+- **Freefall out of the box (1.1.0).** Browser control through playwright-core driving the system
+  Chrome/Edge, plus a local PowerShell desktop executor on Windows — no separate pairing step.
+  Speech errors surface in the UI instead of failing silently, and retry spam was removed.
+- **Freefall in the app (1.0.9).** A Freefall button and voice mode that stays active until you
+  stop it, with an overlay, hotkey and screen capture, a model planner, and a mobile remote PWA
+  on the same Wi-Fi.
+- **Freefall and Jarvis pages (1.0.8).** Served at `/freefall/` and `/jarvis/` instead of falling
+  through to the single-page app.
+- **Freefall executor wired (1.0.7).** Browser DOM control plus Windows UI Automation as composite
+  "hands", behind the mode and safety gate. Payment, OTP and password steps stay human-only.
+- **Page actions and workflow blocks (1.0.6).** Original implementations of AI page
+  act/extract/validate/prompt, a selector-first hook with AI fallback, workflow blocks, form
+  filling, download handling and livestream status.
+- **Freefall-style voice and screen modes** in the next-agent core, alongside the executor work
+  above.
+
+### Notes
+
+- 1.1.0 is the current published Windows release. macOS and Ubuntu still run from source; see
+  [docs/known-limitations.md](docs/known-limitations.md).
+- Earlier development (the 0.1.x line, the company/team features, connected apps, and the
+  next-agent core) predates this changelog and is recorded in the git history.

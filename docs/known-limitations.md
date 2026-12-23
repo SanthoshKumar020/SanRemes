@@ -1,0 +1,80 @@
+# Known limitations
+
+SanRemes is early but real: the loop works end to end, and some parts are still being hardened.
+This page is the honest list, so nothing here surprises you after install. It describes the
+product as it is — where a limit comes from a provider rather than SanRemes, it says so.
+
+## First run
+
+- **First-run setup is still being hardened.** The primary path — Home → Start a company → goal →
+  pack → proposal → connect the required tools → meet the team → first milestone — works, but
+  expect rough edges, and expect to be asked questions when the team gets stuck. The step-by-step
+  guide, including how to skip a tool, cancel a sign-in, or unblock a bot, is in
+  [company-first-run.md](company-first-run.md).
+- **A model is required.** The free paths are GitHub Copilot's free plan (sign in with GitHub in
+  the app, no card) and a free Groq API key. Free tiers have the provider's own limits; when a
+  free tier runs out, bots pause until it resets or you switch model. Local agent CLIs
+  (`claude`, `codex`, `grok`) also work if you already have them.
+- **Hosted and mobile connectivity is still being built**, and webhook triggers currently use the
+  local receiver rather than an always-on hosted relay, so SanRemes must be running to accept a
+  delivery.
+
+## Connected apps — states vary by tool
+
+There is no single "all apps connected" state. Each tool connects its own way, and some are
+limited, gated or experimental:
+
+- **Free MCP / direct OAuth first.** Official provider MCP servers cover services such as GitHub,
+  Notion and Google Workspace where the provider offers them, with direct OAuth sign-in and no
+  middleman. Limits are each provider's own API limits. Details and the current list:
+  [free-mcp-servers.md](free-mcp-servers.md).
+- **Some free servers need extra setup.** Google Workspace servers need your own Google Cloud
+  project with the matching APIs enabled and an OAuth client; Gmail drafts always work, but
+  sending goes through Google's approval flow and availability varies by account. Slack's server
+  needs a registered Slack app plus workspace admin approval — a bare URL paste will not connect.
+- **Figma is gated and capped.** Only clients listed in Figma's MCP catalog can connect today, and
+  SanRemes is not listed yet, so Figma does not connect from SanRemes for now. It is listed in the
+  docs so the limit is visible, not as a working connection.
+- **Free MCP servers carry no triggers.** They answer when a bot asks; they cannot wake a bot when
+  something happens in an app ("when a new email arrives, do X"). App-event automations are a
+  Composio-path feature.
+- **Composio is optional, with your own key.** If you choose Composio, you bring your own project
+  key; there is no built-in broker, and with neither a key nor a configured managed service,
+  Connected apps shows a setup message instead of a catalog. A server using its own Composio key
+  cannot watch apps for events yet. Some apps have no Composio-managed sign-in and connect only
+  through an auth config holding your own OAuth app. See [composio.md](composio.md).
+- **Connector Hub is advanced and self-hosted.** You install and run it on your own computer;
+  SanRemes never embeds, installs, starts or updates it. See [connector-hub.md](connector-hub.md).
+- **Grants are per bot / per role.** Connecting an app does not hand it to everyone: you choose
+  which bots may use it, and a company grants each tool only to the roles that use it. That is a
+  safety property, but it means a bot can be blocked on a tool you connected for someone else —
+  it then asks in **Needs you**, where you can connect it, choose another way, or skip.
+
+## Platforms
+
+- **Windows-first installer.** Windows x64 has the published installer; it is unsigned, so
+  Windows SmartScreen asks you to confirm it (More info → Run anyway). macOS and Ubuntu 24.04 x64
+  run from source with the one-click installer or the manual steps — no installer is published
+  for them yet, and Linux packaging is experimental.
+- **Host control varies by platform.** Bot control of your own computer is supported on macOS and
+  Windows, beta with explicit opt-in on Ubuntu Xorg, and disabled on Ubuntu Wayland while its
+  safety gate is unresolved. Chat, preview, cloud and Local VM computers remain available.
+- **Voice varies by platform.** Reading replies aloud is free on built-in system voices. Hosted
+  voice needs a Fish Audio or xAI key; dictation and calls listen on-device on macOS and through
+  Fish Audio speech-to-text on Windows and Linux. See [voice-mode.md](voice-mode.md).
+
+## Bots and templates
+
+- **The 322 bots in the directory are templates, not live bots.** A template is a starting point —
+  a role, instructions and suggested setup — that you add, configure and connect yourself. Nothing
+  runs, and nothing has access to your accounts, until you add a bot and grant it tools.
+- **Bots are agents, not guarantees.** They can be wrong, get stuck, or need a tool you have not
+  connected. Approvals, the Needs you inbox and per-role grants exist so you stay in charge of
+  what a bot can reach and what ships.
+
+## Related
+
+- [Start a company — first run](company-first-run.md)
+- [Free MCP servers](free-mcp-servers.md) · [Composio](composio.md) ·
+  [Connector Hub](connector-hub.md)
+- [Changelog](../CHANGELOG.md)

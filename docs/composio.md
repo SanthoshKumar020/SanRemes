@@ -1,6 +1,16 @@
 # Connect apps through Composio
 
-SanRemes uses one Composio project API key and one reusable Composio Session. That project key is the only Composio credential users need to provide. The Session enables Composio's multi-account mode with explicit account selection, so one SanRemes installation can keep several Slack, Gmail, Calendar, or other accounts connected without silently replacing the first one.
+Composio is **optional**. The free connected-apps path comes first — official MCP servers and
+direct OAuth sign-in where a provider offers them ([free-mcp-servers.md](free-mcp-servers.md)) —
+and needs no Composio account or key. Choose Composio when you want its app catalog or its
+app-event triggers, and bring **your own Composio project key**; the self-hosted Connector Hub
+([connector-hub.md](connector-hub.md)) is the advanced alternative. Where an operator has
+configured a managed connected-apps service (a broker), that service can stand in for your own
+key — there is no broker built in, and with neither a key nor a configured service, Connected
+apps shows the setup message. Current limits are listed in
+[known-limitations.md](known-limitations.md).
+
+When Composio is used, SanRemes uses one Composio project API key and one reusable Composio Session. That project key is the only Composio credential users need to provide. The Session enables Composio's multi-account mode with explicit account selection, so one SanRemes installation can keep several Slack, Gmail, Calendar, or other accounts connected without silently replacing the first one.
 
 ## Packaged desktop app
 

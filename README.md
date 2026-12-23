@@ -4,7 +4,10 @@
 
 **Your own team of AI bots, in a chat app — no subscription needed to start.**
 
-[**SanRemes on GitHub**](https://github.com/SanthoshKumar020/SanRemes) &nbsp;·&nbsp; [Quick start](#quick-start)
+SanRemes is a local-first app for running a company with a team of AI agents: you set the goal,
+approve the team and the tools it may use, and stay in charge of what it can reach.
+
+[**SanRemes on GitHub**](https://github.com/SanthoshKumar020/SanRemes) &nbsp;·&nbsp; [Quick start](#quick-start) &nbsp;·&nbsp; [Start a company](docs/company-first-run.md) &nbsp;·&nbsp; [Known limitations](docs/known-limitations.md) &nbsp;·&nbsp; [Changelog](CHANGELOG.md)
 
 ## Origin
 
@@ -42,7 +45,11 @@ and apps) and rebuilds it open, local-first, and on the agents you already have:
 - **Local first.** One small harness server on `127.0.0.1` owns every agent process. Transcripts, keys, and
   events live in `~/.sanremes`, not a cloud.
 - **Agents with hands.** Each bot can use a cloud Linux desktop, an isolated Local VM, or—where the platform
-  safety boundary is currently certified—your own computer, plus 500+ apps through Composio. Host control is
+  safety boundary is currently certified—your own computer. For connected apps, the free path comes first:
+  official MCP servers and direct OAuth sign-in where a provider offers them (see
+  [docs/free-mcp-servers.md](docs/free-mcp-servers.md)). Composio is an optional extra you enable with your
+  own project key (see [docs/composio.md](docs/composio.md)), and the self-hosted Connector Hub is an
+  advanced option (see [docs/connector-hub.md](docs/connector-hub.md)). Host control is
   available on macOS and Ubuntu Xorg after explicit opt-in. Ubuntu Wayland host control remains disabled while
   issue #345 is resolved.
 
@@ -105,10 +112,15 @@ permission broker turns every risky action into a decision you make, for cloud a
 
 ### 🔌 Connected apps
 
-A one-click marketplace over Composio Sessions: Gmail, Slack, GitHub, Notion, Linear and hundreds more.
-OAuth once, and every bot can use them as tools.
+Connect the apps a bot actually needs — free first. Official MCP servers and direct OAuth sign-in cover
+services such as GitHub, Notion and Google Workspace where the provider offers them
+([docs/free-mcp-servers.md](docs/free-mcp-servers.md)). Composio is optional, with your own project key,
+for apps such as Gmail, Slack, GitHub, Notion and Linear ([docs/composio.md](docs/composio.md)); the
+self-hosted Connector Hub is there for advanced setups ([docs/connector-hub.md](docs/connector-hub.md)).
+You choose which bots may use each connection. Some tools are limited or experimental; see
+[Known limitations](docs/known-limitations.md).
 
-<img src="docs/screenshots/marketplace.png" alt="Connected apps marketplace" width="100%">
+<img src="docs/screenshots/marketplace.png" alt="Connected apps" width="100%">
 
 </td>
 </tr>
@@ -216,7 +228,8 @@ expressions · screenshots of the bot's work folded into the transcript.
 | **Claude · Codex · Grok** | The agents behind every bot, run through their local CLIs |
 | **Electron** | Desktop shells for macOS, Windows, and Ubuntu |
 | **React + Vite + Tailwind CSS** | The chat app UI and its build |
-| **Composio** | Connected apps — Gmail, Slack, GitHub, and more |
+| **MCP servers** | Connected apps, free first — official provider servers with direct OAuth where available |
+| **Composio** (optional, your own key) | Connected apps — Gmail, Slack, GitHub, and more, when you choose to enable it |
 | **Cua Driver** | Native computer use on your own machine |
 | **Fish Audio** | Hosted voices for bots that talk back |
 | **GitHub Sponsors** | One-time and monthly project support |
@@ -247,7 +260,7 @@ flowchart LR
     REG --> CL & CX & GR
     CL & CX & GR -- "permission requests" --> BROKER
     server -- "Boat API" --> BOAT[("Cloud computer<br/>boat.dev")]
-    server -- "Composio Session" --> APPS[("Gmail · Slack · GitHub · …")]
+    server -- "free MCP / direct OAuth; optional Composio (own key)" --> APPS[("Gmail · Slack · GitHub · …")]
 ```
 
 | Layer | Where | What it does |
@@ -286,7 +299,7 @@ See [Run SanRemes from scripts and CI](docs/headless-cli.md).
 
 | Platform | Get it |
 | --- | --- |
-| Windows x64 | [Download SanRemes 0.1.36](https://github.com/SanthoshKumar020/SanRemes/releases/download/v0.1.36/SanRemes-0.1.36-setup.exe) — one-click install, no Node or terminals needed. The build is unsigned, so Windows SmartScreen will ask you to confirm it (More info → Run anyway). |
+| Windows x64 | [Download SanRemes 1.1.0](https://github.com/SanthoshKumar020/SanRemes/releases/download/v1.1.0/SanRemes-1.1.0-setup.exe) — one-click install, no Node or terminals needed. The build is unsigned, so Windows SmartScreen will ask you to confirm it (More info → Run anyway). |
 | macOS | Run from source with the one-click installer below, or the manual steps after it. No installer is published yet. |
 | Ubuntu 24.04 x64 | Run from source with the one-click installer below, or the manual steps after it. No installer is published yet; Linux packaging is experimental (`.github/workflows/package-linux.yml` builds an artifact but publishes no release asset). |
 
@@ -343,7 +356,7 @@ pnpm package:linux    # Linux x64: .deb + .rpm + AppImage + verified CUA runtime
 | Capability | macOS | Windows x64 | Ubuntu 24.04 Xorg | Ubuntu 24.04 Wayland |
 |---|---|---|---|---|
 | Packaged app, embedded harness, local agent CLIs | Supported | Supported | Beta | Beta |
-| Composio and Boat/cloud computers | Supported | Supported | Beta | Beta |
+| Connected apps (free MCP / direct OAuth; optional Composio with your own key) and Boat/cloud computers | Supported | Supported | Beta | Beta |
 | Explicit preview-only local screen capture | Supported | Unavailable | Beta | Beta |
 | Bot control of this computer | Supported | Supported | Beta, explicit opt-in | Disabled: Wayland safety gate (Omarchy with Cua's Hyprland plugin: experimental) |
 | Native on-device dictation | Supported | Unavailable | Planned | Planned |
@@ -372,7 +385,7 @@ in the sidebar footer) when you want to enable its integration:
 
 | Credential | What it enables | Where to get it |
 |---|---|---|
-| Composio project key (`ak_…`) | Connect Gmail, GitHub, Slack, Notion, and other apps to your bots | [SanRemes Composio setup](docs/composio.md) |
+| Composio project key (`ak_…`, optional) | Only if you choose Composio: connect Gmail, GitHub, Slack, Notion, and other apps to your bots with your own key. The free MCP / direct OAuth path needs no Composio key — see [docs/free-mcp-servers.md](docs/free-mcp-servers.md) | [SanRemes Composio setup](docs/composio.md) |
 | Boat API key | Give bots an isolated remote Linux computer with a desktop and terminal | [Boat API key guide](https://docs.boat.dev/api-keys) |
 | Fish Audio key | Read replies aloud with Fish Audio voices, and call your bots | [Fish Audio API keys](https://fish.audio/app/api-keys/) |
 
@@ -411,7 +424,8 @@ a reply"). The bot finds the app's events with `trigger_info` (`action: "events"
 Composio sends each event to SanRemes's connected-apps service, which queues it; the app collects the queue
 with a long poll, so a desktop needs no public address and events wait while it is closed. Gmail is checked every
 15 minutes; Slack, GitHub and other push apps arrive at once. A desktop keeps up to 500 events a day and a paid
-Cloud 2,000; what is skipped shows on the automation. App events need the included connected apps: a server
+Cloud 2,000; what is skipped shows on the automation. App events are a Composio-path feature, not part of
+the free MCP path: they need the included connected-apps service where one is configured, and a server
 using its own Composio key cannot watch apps yet. Details: [docs/composio.md](docs/composio.md#app-events).
 
 SanRemes starts a webhook-only receiver on `127.0.0.1:8800` by default (or one port above `SANREMES_PORT`).
@@ -421,6 +435,17 @@ logs; a single capability URL remains available for senders that cannot configur
 exposes only `/health` and secret `/hooks/...` endpoints; it never exposes the app's broader API.
 SanRemes must remain running to accept a delivery. For public internet delivery, proxy only this
 dedicated receiver through a hosted relay or a tool such as Tailscale Funnel.
+
+## Known limitations
+
+SanRemes is early, and some parts are still being hardened — first-run setup included. In short:
+connected-app coverage varies by provider (some tools are limited, gated, or experimental, and a few need
+extra setup such as your own OAuth app or a Composio key), Windows is the only platform with a published
+installer (macOS and Ubuntu run from source), and the 322 bots in the directory are **templates** — starting
+points you add and configure, not live bots already running for you. The full, honest list is in
+[docs/known-limitations.md](docs/known-limitations.md). New here? The primary path is
+[Start a company](docs/company-first-run.md): goal → pack → proposal → connect the required tools →
+meet the team → first milestone.
 
 ## Status
 
