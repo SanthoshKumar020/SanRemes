@@ -1,0 +1,116 @@
+name: First-run feedback
+description: Install, Start a company, connect tools, Meet the team or first milestone confused you, blocked you or broke
+title: "[first-run] "
+labels: [first-run, feedback]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for trying the first run. Confusion with no error message is
+        just as useful as a crash — tell us where you got stuck.
+
+        **Redact before you paste:** never include passwords, API keys,
+        tokens, session cookies, account email addresses, or private repo,
+        page or workspace names in this issue, its logs or its screenshots.
+        If a secret was exposed, rotate it first, then file.
+  - type: checkboxes
+    attributes:
+      label: Before filing
+      options:
+        - label: I searched existing issues and this is not a duplicate
+          required: true
+        - label: I removed keys, tokens, passwords and private names from everything below
+          required: true
+  - type: input
+    attributes:
+      label: SanRemes version and install source
+      description: App version (About screen or release tag) and where the installer or source came from
+      placeholder: "v1.1.3, Windows installer from the official GitHub release"
+    validations:
+      required: true
+  - type: input
+    attributes:
+      label: Operating system
+      placeholder: "Windows 11 x64 / macOS 15.5 / Ubuntu 24.04 x64"
+    validations:
+      required: true
+  - type: dropdown
+    attributes:
+      label: Model used
+      options:
+        - GitHub Copilot free plan
+        - Groq API key (free tier)
+        - Local agent CLI (claude / codex / grok)
+        - Other
+        - Did not get that far
+    validations:
+      required: true
+  - type: dropdown
+    attributes:
+      label: Company pack
+      options:
+        - Software (required tool GitHub)
+        - Marketing (required tool Notion)
+        - Data (required tool Google Sheets)
+        - Student (required tool Google Docs)
+        - Small business (required tool Stripe)
+        - No pack chosen yet
+    validations:
+      required: true
+  - type: dropdown
+    attributes:
+      label: Furthest stage reached
+      options:
+        - Downloading the installer
+        - Installing (including the SmartScreen warning)
+        - Model sign-in
+        - Start a company - goal and pack
+        - Reviewing the proposal
+        - Choosing a working folder
+        - Connecting tools (including skipping or cancelling)
+        - Company overview
+        - Meet the team
+        - Assigning the first milestone
+        - First result from the team
+        - Finished the first run
+    validations:
+      required: true
+  - type: dropdown
+    attributes:
+      label: Did you get there unaided?
+      description: Unaided means nobody clicked for you and no hints beyond the on-screen text and docs
+      options:
+        - Unaided
+        - Needed a hint (describe it below)
+        - Someone had to do a step for me
+        - Gave up at this stage
+    validations:
+      required: true
+  - type: textarea
+    attributes:
+      label: What happened
+      description: What you did, what you expected, what happened instead. Quote the confusing screen or sentence if you can.
+      placeholder: |
+        1. Chose Start a company and picked the Software pack
+        2. Expected the optional tools to be skippable
+        3. Could not tell whether skipping Vercel would break the team
+    validations:
+      required: true
+  - type: textarea
+    attributes:
+      label: What would have helped
+      description: Wording, a button, a warning, a doc link - what would have unblocked you?
+  - type: textarea
+    attributes:
+      label: Error message or log excerpt
+      description: >-
+        Exact error text if there was one, or anything relevant from the
+        terminal running the server or the per-thread event logs in
+        ~/.sanremes/events/. Redact anything that looks like a key or token
+        before pasting.
+      render: text
+  - type: checkboxes
+    attributes:
+      label: Follow-up
+      options:
+        - label: You may ask me follow-up questions on this issue

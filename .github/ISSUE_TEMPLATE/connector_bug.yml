@@ -1,0 +1,143 @@
+name: Connector bug
+description: A company-pack tool would not connect, connected wrongly, or failed a tool call
+title: "[connector] "
+labels: [connector, bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Connector statuses in docs/connector-matrix.md are not live-tested
+        until a run like yours is recorded, so exact detail matters more
+        than a summary. The test procedure is docs/connector-live-test.md.
+
+        **Redact before you paste:** never include passwords, API keys
+        (including a Composio ak_ key), tokens, session cookies, account
+        email addresses, or private repo, workspace, property or dataset
+        names in this issue, its logs or its screenshots. If a secret was
+        exposed, rotate it first, then file.
+  - type: checkboxes
+    attributes:
+      label: Before filing
+      options:
+        - label: I searched existing issues and this is not a duplicate
+          required: true
+        - label: I removed keys, tokens, passwords and private names from everything below
+          required: true
+        - label: I tested against an account and target I control (test repo, test workspace, sandbox, or Stripe test mode)
+          required: true
+  - type: input
+    attributes:
+      label: SanRemes version and install source
+      description: App version (About screen or release tag) and where the installer or source came from
+      placeholder: "v1.1.3, Windows installer from the official GitHub release"
+    validations:
+      required: true
+  - type: input
+    attributes:
+      label: Operating system
+      placeholder: "Windows 11 x64 / macOS 15.5 / Ubuntu 24.04 x64"
+    validations:
+      required: true
+  - type: dropdown
+    attributes:
+      label: Tool
+      options:
+        - GitHub (github)
+        - Vercel (vercel)
+        - Sentry (sentry)
+        - Slack (slack)
+        - Notion (notion)
+        - Figma (figma)
+        - Google Analytics (googleanalytics)
+        - BigQuery (bigquery)
+        - Stripe (stripe)
+        - Another company-pack tool (name it below)
+    validations:
+      required: true
+  - type: dropdown
+    attributes:
+      label: Company pack
+      options:
+        - Software
+        - Marketing
+        - Data
+        - Student
+        - Small business
+        - Connected apps outside a company
+    validations:
+      required: true
+  - type: dropdown
+    attributes:
+      label: Connection path tried
+      description: A result on one path says nothing about the other, so name the path
+      options:
+        - Free MCP server (Plugins - MCP servers - Add server)
+        - Composio with my own project key (wizard Connect button)
+        - Composio with my own project key (Connected apps)
+        - Composio through a configured broker
+        - Connector Hub (self-hosted)
+        - Skipped the tool / continued with limited tools
+        - Not sure
+    validations:
+      required: true
+  - type: dropdown
+    attributes:
+      label: Where it failed
+      options:
+        - No Connect path offered (setup message or missing button)
+        - Provider sign-in page never opened or errored
+        - Cancelled or denied the sign-in and the state was wrong afterwards
+        - Signed in but SanRemes never showed Connected
+        - Connected but advertised zero tools
+        - Connected to the wrong account, workspace, project or property
+        - Bot without the grant could use the tool (or granted bot could not)
+        - Safe read returned wrong or stale data
+        - Safe write failed, landed in the wrong place, or duplicated on retry
+        - Connection lost after restarting SanRemes
+        - Revoke or disconnect did not remove the bot's access
+        - Network dropped mid-sign-in or mid-tool-call and recovery was wrong
+        - Other (describe below)
+    validations:
+      required: true
+  - type: textarea
+    attributes:
+      label: Steps to reproduce
+      description: Exact steps from a disconnected state, including what the consent screen asked for
+      placeholder: |
+        1. Software pack, Connect step, chose Connect GitHub
+        2. Signed in on GitHub and approved the requested access
+        3. Back in SanRemes, chose Check again
+        4. Expected Connected; the row still showed not connected
+    validations:
+      required: true
+  - type: textarea
+    attributes:
+      label: Expected and actual
+      description: What you expected, what actually happened, and what the provider's own UI showed for the same target
+    validations:
+      required: true
+  - type: textarea
+    attributes:
+      label: Exact error message
+      description: >-
+        Verbatim error text from SanRemes or the provider, redacted. Note
+        whether Check again, a retry, or continuing with limited tools
+        recovered from it.
+      render: text
+  - type: checkboxes
+    attributes:
+      label: Recovery checks already tried
+      options:
+        - label: Check again / refreshed the connection list
+        - label: Cancelled the sign-in and retried
+        - label: Restarted SanRemes and re-checked
+        - label: Revoked or disconnected, then reconnected
+        - label: Continued with limited tools and the team still started
+  - type: textarea
+    attributes:
+      label: Log excerpt
+      description: >-
+        Anything relevant from the terminal running the server or the
+        per-thread event logs in ~/.sanremes/events/. Redact anything that
+        looks like a key or token before pasting.
+      render: text

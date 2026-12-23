@@ -88,6 +88,10 @@ is in [connector-matrix.md](connector-matrix.md):
 ## Related
 
 - [Start a company — first run](company-first-run.md)
+- [Soft-launch checklist](soft-launch-checklist.md) — recruiting the first 5–10 users and
+  watching their first run, honestly
+- [Connector live test](connector-live-test.md) — verifying a tool against a real account before
+  its matrix status changes
 - [Connector matrix](connector-matrix.md) — every company-pack tool, by its real path
 - [Free MCP servers](free-mcp-servers.md) · [Composio](composio.md) ·
   [Connector Hub](connector-hub.md)

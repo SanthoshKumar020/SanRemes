@@ -461,7 +461,9 @@ installer (macOS and Ubuntu run from source), and the 322 bots in the directory 
 points you add and configure, not live bots already running for you. The full, honest list is in
 [docs/known-limitations.md](docs/known-limitations.md). New here? The primary path is
 [Start a company](docs/company-first-run.md): goal → pack → proposal → connect the required tools →
-meet the team → first milestone.
+meet the team → first milestone. Putting it in front of first users, or verifying a connector against
+a real account? See the [soft-launch checklist](docs/soft-launch-checklist.md) and the
+[connector live test](docs/connector-live-test.md).
 
 ## Status
 
