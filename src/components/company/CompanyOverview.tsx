@@ -6,6 +6,7 @@ import {
   companyNextAction,
   companyPack,
   companyToolStanding,
+  companyToolStandingKey,
   coordinatorEntry,
   defaultWorkspaceDisplay,
   grantForApp,
@@ -18,12 +19,14 @@ import {
 import { openTeamMeeting } from "@/lib/company-meeting";
 import { connectAppUrl, grantCompanyConnection, resolveToolRequest, revokeCompanyConnection, updateCompany } from "@/lib/company-client";
 import { preloadConnectedApps } from "@/lib/connected-apps";
+import { reserveConnectionPage } from "@/lib/connector-oauth";
+import { applyCompanyConnectionRead, connectFreeMcpTool, freeMcpTool, readCompanyConnections, type FreeMcpServer } from "@/lib/free-mcp";
 import { CONNECT_POLL_MS, connectPollVerdict, connectorStanding, connectorStandingLabel, justConnectedMessage, mergeInventoryRead, type InventoryReadState } from "@/lib/connector-status";
 import { listWorkspaceProposals } from "@/lib/company-client";
 import { memberLiveStatus } from "@/lib/team-meeting";
 import { relativeTime } from "@/lib/memory";
 import { t } from "@/lib/i18n";
-import { openThread, useStore } from "@/state/store";
+import { api, openThread, useStore } from "@/state/store";
 import { useShowThreads } from "@/lib/thread-preferences";
 import { CompanyWorkspaceView } from "./CompanyWorkspaceView";
 import { GrowthPanel } from "./GrowthPanel";
@@ -52,6 +55,7 @@ export function CompanyOverview({ company, onChanged }: { company: CompanyRecord
   const [inventoryConnected, setInventoryConnected] = useState<Record<string, boolean>>({});
   const [connectingTools, setConnectingTools] = useState<ReadonlySet<string>>(new Set());
   const [awaitingTools, setAwaitingTools] = useState<ReadonlySet<string>>(new Set());
+  const [awaitingAdvancedTools, setAwaitingAdvancedTools] = useState<ReadonlySet<string>>(new Set());
   const [toolFailures, setToolFailures] = useState<Record<string, string>>({});
   const [skippedTools, setSkippedTools] = useState<ReadonlySet<string>>(new Set());
   const [justConnected, setJustConnected] = useState("");
@@ -131,12 +135,19 @@ export function CompanyOverview({ company, onChanged }: { company: CompanyRecord
   const resolveBlocker = async (requestId: string, app: string, decision: "connect" | "fallback" | "skip") => {
     setBlockerBusy(`${requestId}:${decision}`);
     setBlockerError("");
+    const launch = decision === "connect" && freeMcpTool(app) ? reserveConnectionPage() : null;
     try {
-      if (decision === "connect") window.open(await connectAppUrl(app), "_blank", "noopener");
+      if (launch) {
+        await connectFreeMcpTool(app, { api, open: (url) => launch.open(url) });
+        await readInventory().catch(() => null);
+      } else if (decision === "connect") {
+        window.open(await connectAppUrl(app), "_blank", "noopener");
+      }
       onChanged(await resolveToolRequest(company.id, requestId, { decision }));
     } catch (cause) {
       setBlockerError(cause instanceof Error ? cause.message : String(cause));
     } finally {
+      launch?.cancel();
       setBlockerBusy(null);
     }
   };
@@ -163,10 +174,13 @@ export function CompanyOverview({ company, onChanged }: { company: CompanyRecord
 
   const readInventory = async (): Promise<{ connected: Record<string, boolean>; flipped: string[] } | null> => {
     const seq = ++readSeqRef.current;
-    const inventory = await preloadConnectedApps(true);
-    if (!inventory.authoritative) return null;
-    const next: Record<string, boolean> = {};
-    for (const entry of company.proposal.tools) next[entry.slug] = inventory.services[entry.slug]?.connected === true;
+    const read = await readCompanyConnections(
+      company.proposal.tools,
+      () => preloadConnectedApps(true),
+      async () => ((await api<{ servers?: FreeMcpServer[] }>("/api/mcp/servers")).servers ?? []),
+    );
+    if (!read) return null;
+    const next = applyCompanyConnectionRead(inventoryRef.current.connected, read);
     const merged = mergeInventoryRead(inventoryRef.current, seq, next);
     inventoryRef.current = merged.state;
     if (!merged.applied) return { connected: merged.state.connected, flipped: [] };
@@ -222,9 +236,11 @@ export function CompanyOverview({ company, onChanged }: { company: CompanyRecord
     }
   };
 
-  /** One click per missing tool: already connected in Apps grants at once;
-   * otherwise the app's own sign-in opens and the inventory is watched. */
-  const connectTool = async (entry: CompanyTool) => {
+  /** One click per missing tool: already connected (either inventory) grants
+   *  at once; otherwise the free MCP route where one exists, else the Apps
+   *  sign-in, and the inventories are watched. The Apps route is the
+   *  advanced secondary for free tools. */
+  const connectTool = async (entry: CompanyTool, advanced = false) => {
     setConnectingTools((current) => new Set(current).add(entry.slug));
     setSkippedTools((current) => {
       if (!current.has(entry.slug)) return current;
@@ -232,18 +248,30 @@ export function CompanyOverview({ company, onChanged }: { company: CompanyRecord
       next.delete(entry.slug);
       return next;
     });
+    const launch = !advanced && freeMcpTool(entry.slug) && !inventoryConnected[entry.slug]
+      ? reserveConnectionPage()
+      : null;
     try {
       if (inventoryConnected[entry.slug]) {
         await grantTool(entry);
         return;
       }
+      if (launch) {
+        await connectFreeMcpTool(entry.slug, { api, open: (url) => launch.open(url) });
+        const read = await readInventory().catch(() => null);
+        if (read?.connected[entry.slug]) await grantTool(entry, !(read.flipped.includes(entry.slug)));
+        else setAwaitingTools((current) => new Set(current).add(entry.slug));
+        return;
+      }
       const url = await connectAppUrl(entry.slug);
       window.open(url, "_blank", "noopener");
       setAwaitingTools((current) => new Set(current).add(entry.slug));
+      if (advanced) setAwaitingAdvancedTools((current) => new Set(current).add(entry.slug));
     } catch (cause) {
       const reason = cause instanceof Error ? cause.message : String(cause);
       setToolFailures((current) => ({ ...current, [entry.slug]: t("company.toolConnectFailed", { app: entry.label, reason }) }));
     } finally {
+      launch?.cancel();
       setConnectingTools((current) => {
         const next = new Set(current);
         next.delete(entry.slug);
@@ -289,11 +317,13 @@ export function CompanyOverview({ company, onChanged }: { company: CompanyRecord
             }
           }
           if (settled.length > 0) {
-            setAwaitingTools((current) => {
+            const drop = (current: ReadonlySet<string>) => {
               const remaining = new Set(current);
               for (const slug of settled) remaining.delete(slug);
               return remaining;
-            });
+            };
+            setAwaitingTools(drop);
+            setAwaitingAdvancedTools(drop);
           }
         })
         .catch(() => {
@@ -313,11 +343,13 @@ export function CompanyOverview({ company, onChanged }: { company: CompanyRecord
             }
           }
           if (settled.length > 0) {
-            setAwaitingTools((current) => {
+            const drop = (current: ReadonlySet<string>) => {
               const remaining = new Set(current);
               for (const slug of settled) remaining.delete(slug);
               return remaining;
-            });
+            };
+            setAwaitingTools(drop);
+            setAwaitingAdvancedTools(drop);
           }
         })
         .finally(() => { checking = false; });
@@ -366,19 +398,20 @@ export function CompanyOverview({ company, onChanged }: { company: CompanyRecord
                     <span className="min-w-0 flex-1 text-[13px] font-medium leading-[18px] text-ink">
                       {entry.label}
                       <span className="block text-[12px] font-normal leading-4 text-ink-secondary">{t("company.toolRequired")}</span>
-                      {toolStanding && (
+                      {toolStanding && !inventoryConnected[entry.slug] && (
                         <span data-tool-standing={toolStanding} className="block text-[12px] font-medium leading-4 text-warning">
-                          {t(toolStanding === "broken" ? "company.toolBroken" : "company.toolExperimental")}
+                          {t(companyToolStandingKey(toolStanding))}
                         </span>
                       )}
                     </span>
                     <span data-connector-state={standing.state} title={standing.reason}
-                      className={`shrink-0 text-[12px] font-medium leading-4 ${standing.state === "needs-attention" ? "text-warning" : "text-ink-secondary"}`}>
+                      className={`shrink-0 text-[12px] font-medium leading-4 ${standing.state === "connected" ? "text-success" : standing.state === "needs-attention" ? "text-warning" : "text-ink-secondary"}`}>
                       {connectorStandingLabel(standing.state)}
                     </span>
-                    <button type="button" className="ui-button ui-button-sm shrink-0 touch:min-h-10"
+                    <button type="button" data-connect-path={freeMcpTool(entry.slug) ? "free-mcp" : "apps"}
+                      className="ui-button ui-button-sm ui-button-primary shrink-0 touch:min-h-10"
                       disabled={connectingTools.has(entry.slug)}
-                      onClick={() => void connectTool(entry)}>
+                      onClick={() => void connectTool(entry, awaitingAdvancedTools.has(entry.slug))}>
                       {connectingTools.has(entry.slug)
                         ? t("company.connecting")
                         : awaitingTools.has(entry.slug)
@@ -387,7 +420,9 @@ export function CompanyOverview({ company, onChanged }: { company: CompanyRecord
                             ? t("connectors.action.retry")
                             : inventoryConnected[entry.slug]
                               ? t("company.addToolToCompany", { app: entry.label })
-                              : t("company.connectTool", { app: entry.label })}
+                              : freeMcpTool(entry.slug)
+                                ? t("company.connectFree", { app: entry.label })
+                                : t("company.connectTool", { app: entry.label })}
                     </button>
                     <button type="button" className="ui-button ui-button-sm shrink-0 touch:min-h-10"
                       onClick={() => setSkippedTools((current) => new Set(current).add(entry.slug))}>
@@ -395,6 +430,13 @@ export function CompanyOverview({ company, onChanged }: { company: CompanyRecord
                     </button>
                   </div>
                   {failure && <p role="alert" className="text-[12px] leading-4 text-danger">{failure}</p>}
+                  {freeMcpTool(entry.slug) && !inventoryConnected[entry.slug] && (
+                    <button type="button" data-connect-path="advanced" className="ui-button ui-button-sm self-start touch:min-h-10"
+                      disabled={connectingTools.has(entry.slug)}
+                      onClick={() => void connectTool(entry, true)}>
+                      {t("company.connectAdvanced", { app: entry.label })}
+                    </button>
+                  )}
                 </li>
               );
             })}
@@ -460,10 +502,15 @@ export function CompanyOverview({ company, onChanged }: { company: CompanyRecord
                   {toolRequestText(request.appLabel, request.purpose)}
                 </p>
                 <div className="mt-2 flex flex-wrap gap-2">
-                  <button type="button" className="ui-button ui-button-sm ui-button-primary touch:min-h-10"
+                  <button type="button" data-connect-path={freeMcpTool(request.app) ? "free-mcp" : "apps"}
+                    className="ui-button ui-button-sm ui-button-primary touch:min-h-10"
                     disabled={blockerBusy !== null}
                     onClick={() => void resolveBlocker(request.id, request.app, "connect")}>
-                    {blockerBusy === `${request.id}:connect` ? t("company.connecting") : t("company.toolRequestConnect", { app: request.appLabel })}
+                    {blockerBusy === `${request.id}:connect`
+                      ? t("company.connecting")
+                      : freeMcpTool(request.app)
+                        ? t("company.connectFree", { app: request.appLabel })
+                        : t("company.toolRequestConnect", { app: request.appLabel })}
                   </button>
                   <button type="button" className="ui-button ui-button-sm touch:min-h-10"
                     disabled={blockerBusy !== null}
@@ -581,13 +628,16 @@ export function CompanyOverview({ company, onChanged }: { company: CompanyRecord
       {grants.length === 0 && missingTools.length === 0 && company.proposal.tools.length > 0 && (
         <section aria-label={t("company.connections")} data-no-connections className="rounded-xl border border-hairline bg-card px-3 py-2.5">
           <p className="text-[13px] leading-[18px] text-ink-secondary">{t("company.noConnections")}</p>
-          <button type="button" className="ui-button ui-button-primary mt-2 touch:min-h-10"
+          <button type="button" data-connect-path={freeMcpTool(company.proposal.tools[0]!.slug) ? "free-mcp" : "apps"}
+            className="ui-button ui-button-primary mt-2 touch:min-h-10"
             disabled={connectingTools.has(company.proposal.tools[0]!.slug)}
             onClick={() => void connectTool(company.proposal.tools[0]!)}>
             <PlugZap size={14} aria-hidden="true" />
             {connectingTools.has(company.proposal.tools[0]!.slug)
               ? t("company.connecting")
-              : t("company.connectTool", { app: company.proposal.tools[0]!.label })}
+              : freeMcpTool(company.proposal.tools[0]!.slug)
+                ? t("company.connectFree", { app: company.proposal.tools[0]!.label })
+                : t("company.connectTool", { app: company.proposal.tools[0]!.label })}
           </button>
         </section>
       )}
@@ -602,14 +652,15 @@ export function CompanyOverview({ company, onChanged }: { company: CompanyRecord
         <ul className="mt-2 flex flex-col gap-1.5">
           {company.proposal.tools.map((entry) => {
             const grant = grantForApp(company, entry.slug);
-            const toolStanding = grant ? null : companyToolStanding(entry.slug);
+            const inventory = inventoryConnected[entry.slug] === true;
+            const toolStanding = grant || inventory ? null : companyToolStanding(entry.slug);
             return (
               <li key={entry.slug} className="flex items-center gap-2 text-[12px] leading-4">
                 <span className="min-w-0 flex-1 truncate text-ink-secondary">
                   {entry.label} · {t(entry.required ? "company.toolRequired" : "company.toolOptional")}
                   {toolStanding && (
                     <span data-tool-standing={toolStanding} className="text-warning">
-                      {" · "}{t(toolStanding === "broken" ? "company.toolBroken" : "company.toolExperimental")}
+                      {" · "}{t(companyToolStandingKey(toolStanding))}
                     </span>
                   )}
                   {grant ? ` · ${t("company.grantRoles", { roles: grant.allowedRoles.join(", ") })}` : ""}
@@ -624,10 +675,14 @@ export function CompanyOverview({ company, onChanged }: { company: CompanyRecord
                   </>
                 ) : (
                   <>
-                    <span className="shrink-0 text-ink-tertiary">{t("company.notConnected")}</span>
-                    <button type="button" className="shrink-0 font-medium text-accent-text hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-focus disabled:opacity-50"
-                      disabled={connectingTools.has(entry.slug)} onClick={() => void connectTool(entry)}>
-                      {connectingTools.has(entry.slug) ? t("company.connecting") : awaitingTools.has(entry.slug) ? t("connectors.card.openAgain") : toolFailures[entry.slug] ? t("connectors.action.retry") : t("connectors.action.connect")}
+                    <span data-connector-state={inventory ? "connected" : "ready"}
+                      className={`shrink-0 ${inventory ? "font-medium text-success" : "text-ink-tertiary"}`}>
+                      {inventory ? t("company.connected") : t("company.notConnected")}
+                    </span>
+                    <button type="button" data-connect-path={freeMcpTool(entry.slug) ? "free-mcp" : "apps"}
+                      className="shrink-0 font-medium text-accent-text hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-focus disabled:opacity-50"
+                      disabled={connectingTools.has(entry.slug)} onClick={() => void connectTool(entry, awaitingAdvancedTools.has(entry.slug))}>
+                      {connectingTools.has(entry.slug) ? t("company.connecting") : awaitingTools.has(entry.slug) ? t("connectors.card.openAgain") : toolFailures[entry.slug] ? t("connectors.action.retry") : inventory ? t("company.addToolToCompany", { app: entry.label }) : freeMcpTool(entry.slug) ? t("company.connectFree", { app: entry.label }) : t("connectors.action.connect")}
                     </button>
                   </>
                 )}

@@ -76,21 +76,23 @@ the team asks if it gets stuck.
   Developer, QA and DevOps seats, not to the Designer). You can revoke a grant later from the
   company overview (step 6).
 
-How a tool connects depends on the app, and the wizard's **Connect** button is one specific
-path: it opens the Composio sign-in for that tool, which needs your own Composio project key
-(or a broker you configured — none is built in). The free path is separate and comes first
-where a provider offers it — official MCP servers and direct OAuth sign-in, added by you under
-**Plugins → MCP servers → Add server** ([free-mcp-servers.md](free-mcp-servers.md)); the
-wizard's "connect another way" hint points there, and a tool connected that way still shows as
-not connected in the wizard, because the wizard reads the Composio inventory. Composio itself
-is an optional extra you enable with your own project key ([composio.md](composio.md)), and
-the self-hosted Connector Hub is an advanced option ([connector-hub.md](connector-hub.md)).
-Some tools are limited, experimental or broken. Experimental tools (for example BigQuery,
-Google Analytics and Vercel) and broken ones (Figma) are never required: they sit in the
-optional list, labelled, and skipping them is the expected route. Stripe is required by the
-small-business pack but needs your own Composio key, so continuing with limited tools is
-expected there too. Per tool: [connector-matrix.md](connector-matrix.md); the short
-version: [known-limitations.md](known-limitations.md).
+How a tool connects depends on the app. Where a provider offers a free official MCP server,
+that is the wizard's primary **Connect {app} free** button: it adds the provider's server,
+opens the provider's own sign-in, and needs no key. The wizard and the company overview read
+both inventories — free MCP servers and Apps accounts — so a tool connected either way shows
+**Connected** in the wizard, the overview and Apps alike. Connecting through Apps (the Composio
+sign-in, which needs your own Composio project key or a broker you configured — none is built
+in) is the advanced secondary under **Connect another way**. Composio itself is an optional
+extra you enable with your own project key ([composio.md](composio.md)), and the self-hosted
+Connector Hub is an advanced option ([connector-hub.md](connector-hub.md)).
+Some tools are limited, experimental or broken. Limited tools need extra setup first (your own
+Google Cloud project for the Google tools, a registered Slack app, your own Composio key for
+Sentry and Stripe); their rows say so and are safe to skip for now, including the limited
+required tools (Google Sheets, Google Docs, Stripe) — continuing with limited tools is the
+expected route there. Experimental tools (for example BigQuery, Google Analytics and Vercel)
+and broken ones (Figma) are never required: they sit in the optional list, labelled, and
+skipping them is the expected route. Per tool: [connector-matrix.md](connector-matrix.md);
+the short version: [known-limitations.md](known-limitations.md).
 
 ## 6. Company overview
 

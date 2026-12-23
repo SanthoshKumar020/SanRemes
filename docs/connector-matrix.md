@@ -17,19 +17,23 @@ watched it succeed against a live account recently. Treat every row as
 
 ## How a pack tool actually connects
 
-The company wizard's **Connect {app}** button does one thing: it asks
-the server for a sign-in URL for that tool's slug
-(`POST /api/connectors/:slug/authorize`), and that route is the
-Composio path only — your own Composio project key, or a managed
-broker if one is configured (none is built in:
-`DEFAULT_MANAGED_COMPOSIO_BROKER_URL` is empty, so with no key and no
-broker, Connect has nowhere to go and Connected apps shows a setup
-message instead of a catalog). The free MCP path is separate: you add
-the provider's official MCP server yourself under **Plugins → MCP
-servers → Add server** ([free-mcp-servers.md](free-mcp-servers.md)),
-and the wizard's "connect another way" hint points there. Connecting
-through free MCP gives bots the tool; it does not flip the wizard row
-to Connected, because the wizard reads the Composio inventory.
+Where a tool has a free MCP route, the company wizard's primary button
+is **Connect {app} free**: it adds the provider's official MCP server
+switched off, runs the provider's own sign-in, tests it, then switches
+it on (`src/lib/free-mcp.ts`). The Apps route — a sign-in URL for the
+tool's slug (`POST /api/connectors/:slug/authorize`), which is the
+Composio path only, your own Composio project key or a managed broker
+if one is configured (none is built in:
+`DEFAULT_MANAGED_COMPOSIO_BROKER_URL` is empty) — is the advanced
+secondary under "Connect another way", and the only button for tools
+with no free route. The wizard and the company overview read both
+inventories (Apps accounts and MCP servers) and merge them, so a tool
+connected through free MCP — in the wizard or by adding the server
+yourself under **Plugins → MCP servers → Add server**
+([free-mcp-servers.md](free-mcp-servers.md)) — shows **Connected** in
+the wizard, the overview and Apps alike. Limited rows are labelled
+"Limited: extra setup needed, safe to skip for now", including the
+limited required tools.
 
 So every pack tool has up to three real paths, in the order SanRemes
 recommends them:

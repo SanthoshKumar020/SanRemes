@@ -111,14 +111,24 @@ export const COMPANY_PACKS: readonly CompanyPack[] = [
 
 export const companyPack = (id: CompanyPackId): CompanyPack => COMPANY_PACKS.find((pack) => pack.id === id)!;
 
-export type CompanyToolStanding = "experimental" | "broken";
+export type CompanyToolStanding = "limited" | "experimental" | "broken";
 
-/** Tools whose connection path is not verified end to end, per
- * docs/connector-matrix.md: experimental slugs are passed to the connect
- * flow unverified, and a broken tool does not connect from SanRemes today.
- * Neither kind is ever a pack's required tool; rows label them so skipping
- * reads as the expected route, including on proposals saved earlier. */
+/** Tools whose connection path is not one plain sign-in, per
+ * docs/connector-matrix.md: a limited tool's real path is gated (the
+ * person's own cloud project or key, a registered app, an admin's
+ * approval), experimental slugs are passed to the connect flow unverified,
+ * and a broken tool does not connect from SanRemes today. Experimental and
+ * broken tools are never a pack's required tool; a limited tool may be
+ * required, so its row is labelled safe to skip and starting with limited
+ * tools stays an expected route, including on proposals saved earlier. */
 const TOOL_STANDING: Readonly<Record<string, CompanyToolStanding>> = {
+  sentry: "limited",
+  slack: "limited",
+  googlesheets: "limited",
+  googledocs: "limited",
+  googledrive: "limited",
+  gmail: "limited",
+  stripe: "limited",
   vercel: "experimental",
   bigquery: "experimental",
   postgres: "experimental",
@@ -133,6 +143,11 @@ const TOOL_STANDING: Readonly<Record<string, CompanyToolStanding>> = {
 
 export function companyToolStanding(slug: string): CompanyToolStanding | null {
   return TOOL_STANDING[slug] ?? null;
+}
+
+/** The one row label for a standing, shared by the wizard and the Overview. */
+export function companyToolStandingKey(standing: CompanyToolStanding): "company.toolLimited" | "company.toolExperimental" | "company.toolBroken" {
+  return standing === "limited" ? "company.toolLimited" : standing === "broken" ? "company.toolBroken" : "company.toolExperimental";
 }
 
 const PACK_KEYWORDS: Readonly<Record<CompanyPackId, readonly string[]>> = {

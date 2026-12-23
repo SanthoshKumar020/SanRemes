@@ -70,7 +70,10 @@ describe("company packs", () => {
   it("never requires an experimental or broken tool on first run", () => {
     for (const pack of COMPANY_PACKS) {
       for (const entry of pack.tools) {
-        if (companyToolStanding(entry.slug)) expect(entry.required, `${pack.id}/${entry.slug}`).toBe(false);
+        const standing = companyToolStanding(entry.slug);
+        if (standing === "experimental" || standing === "broken") {
+          expect(entry.required, `${pack.id}/${entry.slug}`).toBe(false);
+        }
       }
     }
     expect(companyToolStanding("vercel")).toBe("experimental");
@@ -79,6 +82,16 @@ describe("company packs", () => {
     expect(companyToolStanding("figma")).toBe("broken");
     expect(companyToolStanding("github")).toBeNull();
     expect(companyToolStanding("notion")).toBeNull();
+  });
+
+  it("labels every limited tool, including the limited required ones, safe to skip", () => {
+    for (const slug of ["sentry", "slack", "googlesheets", "googledocs", "googledrive", "gmail", "stripe"]) {
+      expect(companyToolStanding(slug), slug).toBe("limited");
+    }
+    const limitedRequired = COMPANY_PACKS.flatMap((pack) => pack.tools)
+      .filter((entry) => entry.required && companyToolStanding(entry.slug) === "limited")
+      .map((entry) => entry.slug);
+    expect([...new Set(limitedRequired)].sort()).toEqual(["googledocs", "googlesheets", "stripe"]);
   });
 
   it("keeps Figma out of the software pack entirely, optional in marketing", () => {

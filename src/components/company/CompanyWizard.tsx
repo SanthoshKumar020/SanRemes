@@ -2,10 +2,12 @@ import { useCallback, useEffect, useRef, useState, type MouseEvent as ReactMouse
 import { createPortal } from "react-dom";
 import { Building2, Check, ChevronRight, ExternalLink, Users, X } from "lucide-react";
 import type { CompanyPackId, CompanyProposal, CompanyRecord, CompanyTool } from "../../../shared/company";
-import { COMPANY_PACKS, buildProposal, companyDefaultName, companyPack, companyToolStanding, defaultWorkspaceDisplay, matchPack, splitCompanyTools, toolRoles, workspaceFolderNeeded } from "@/lib/company";
+import { COMPANY_PACKS, buildProposal, companyDefaultName, companyPack, companyToolStanding, companyToolStandingKey, defaultWorkspaceDisplay, matchPack, splitCompanyTools, toolRoles, workspaceFolderNeeded } from "@/lib/company";
 import { openTeamMeeting } from "@/lib/company-meeting";
 import { acceptCompany, activateCompany, connectAppUrl, createCompany, updateCompany } from "@/lib/company-client";
 import { preloadConnectedApps } from "@/lib/connected-apps";
+import { reserveConnectionPage } from "@/lib/connector-oauth";
+import { applyCompanyConnectionRead, connectFreeMcpTool, freeMcpTool, readCompanyConnections, type FreeMcpServer } from "@/lib/free-mcp";
 import { CONNECT_POLL_MS, connectPollVerdict, connectorStanding, connectorStandingLabel, justConnectedMessage, mergeInventoryRead, type InventoryReadState } from "@/lib/connector-status";
 import { t } from "@/lib/i18n";
 import { openThread, useStore, api } from "@/state/store";
@@ -33,6 +35,7 @@ export function CompanyWizard({ onClose, onStarted, onViewOverview }: {
   const [connected, setConnected] = useState<Record<string, boolean>>({});
   const [connecting, setConnecting] = useState<ReadonlySet<string>>(new Set());
   const [awaiting, setAwaiting] = useState<ReadonlySet<string>>(new Set());
+  const [awaitingAdvanced, setAwaitingAdvanced] = useState<ReadonlySet<string>>(new Set());
   const [skipped, setSkipped] = useState<ReadonlySet<string>>(new Set());
   const [failedTools, setFailedTools] = useState<Record<string, string>>({});
   const [anotherWay, setAnotherWay] = useState<string | null>(null);
@@ -107,7 +110,10 @@ export function CompanyWizard({ onClose, onStarted, onViewOverview }: {
     if (chosen) setFolder(chosen);
   };
 
-  const connect = async (slug: string) => {
+  /** The primary route: the provider's own free MCP server where one exists,
+   *  otherwise the Apps sign-in. The Apps route stays available as the
+   *  advanced secondary under "Connect another way" for free tools. */
+  const connect = async (slug: string, advanced = false) => {
     setConnecting((current) => new Set(current).add(slug));
     setError("");
     setSkipped((current) => {
@@ -122,15 +128,24 @@ export function CompanyWizard({ onClose, onStarted, onViewOverview }: {
       delete next[slug];
       return next;
     });
+    const launch = !advanced && freeMcpTool(slug) ? reserveConnectionPage() : null;
     try {
-      const url = await connectAppUrl(slug);
-      window.open(url, "_blank", "noopener");
-      setAwaiting((current) => new Set(current).add(slug));
+      if (launch) {
+        await connectFreeMcpTool(slug, { api, open: (url) => launch.open(url) });
+        const next = await refreshConnections();
+        if (next?.[slug] !== true) setAwaiting((current) => new Set(current).add(slug));
+      } else {
+        const url = await connectAppUrl(slug);
+        window.open(url, "_blank", "noopener");
+        setAwaiting((current) => new Set(current).add(slug));
+        if (advanced) setAwaitingAdvanced((current) => new Set(current).add(slug));
+      }
     } catch (cause) {
       const reason = cause instanceof Error ? cause.message : String(cause);
       const label = proposal?.tools.find((entry) => entry.slug === slug)?.label ?? slug;
       setFailedTools((current) => ({ ...current, [slug]: t("company.toolConnectFailed", { app: label, reason }) }));
     } finally {
+      launch?.cancel();
       setConnecting((current) => {
         const next = new Set(current);
         next.delete(slug);
@@ -145,10 +160,13 @@ export function CompanyWizard({ onClose, onStarted, onViewOverview }: {
     if (!proposal) return null;
     const seq = ++readSeqRef.current;
     try {
-      const inventory = await preloadConnectedApps(true);
-      if (!inventory.authoritative) return null;
-      const next: Record<string, boolean> = {};
-      for (const entry of proposal.tools) next[entry.slug] = inventory.services[entry.slug]?.connected === true;
+      const read = await readCompanyConnections(
+        proposal.tools,
+        () => preloadConnectedApps(true),
+        async () => ((await api<{ servers?: FreeMcpServer[] }>("/api/mcp/servers")).servers ?? []),
+      );
+      if (!read) return null;
+      const next = applyCompanyConnectionRead(inventoryRef.current.connected, read);
       const merged = mergeInventoryRead(inventoryRef.current, seq, next);
       inventoryRef.current = merged.state;
       if (!merged.applied) return merged.state.connected;
@@ -221,11 +239,13 @@ export function CompanyWizard({ onClose, onStarted, onViewOverview }: {
           }
         }
         if (settled.length > 0) {
-          setAwaiting((current) => {
+          const drop = (current: ReadonlySet<string>) => {
             const remaining = new Set(current);
             for (const slug of settled) remaining.delete(slug);
             return remaining;
-          });
+          };
+          setAwaiting(drop);
+          setAwaitingAdvanced(drop);
         }
       }).finally(() => { checking = false; });
     };
@@ -327,7 +347,7 @@ export function CompanyWizard({ onClose, onStarted, onViewOverview }: {
                         </span>
                         {toolStanding && !isConnected && (
                           <span data-tool-standing={toolStanding} className="block text-[12px] font-medium leading-4 text-warning">
-                            {t(toolStanding === "broken" ? "company.toolBroken" : "company.toolExperimental")}
+                            {t(companyToolStandingKey(toolStanding))}
                           </span>
                         )}
                       </span>
@@ -337,15 +357,18 @@ export function CompanyWizard({ onClose, onStarted, onViewOverview }: {
                         {isSkipped ? t("company.toolSkipped") : connectorStandingLabel(standing.state)}
                       </span>
                       {!isConnected && (
-                        <button type="button" className="ui-button ui-button-sm shrink-0 touch:min-h-10" disabled={connecting.has(entry.slug)}
-                          onClick={() => void connect(entry.slug)}>
+                        <button type="button" data-connect-path={freeMcpTool(entry.slug) ? "free-mcp" : "apps"}
+                          className="ui-button ui-button-primary ui-button-sm shrink-0 touch:min-h-10" disabled={connecting.has(entry.slug)}
+                          onClick={() => void connect(entry.slug, awaitingAdvanced.has(entry.slug))}>
                           {connecting.has(entry.slug)
                             ? t("company.connecting")
                             : awaiting.has(entry.slug)
                               ? t("connectors.card.openAgain")
                               : failure
                                 ? t("connectors.action.retry")
-                                : t("company.connectTool", { app: entry.label })}
+                                : freeMcpTool(entry.slug)
+                                  ? t("company.connectFree", { app: entry.label })
+                                  : t("company.connectTool", { app: entry.label })}
                           <ExternalLink size={14} aria-hidden="true" />
                         </button>
                       )}
@@ -368,9 +391,19 @@ export function CompanyWizard({ onClose, onStarted, onViewOverview }: {
                       </div>
                     )}
                     {anotherWay === entry.slug && !isConnected && (
-                      <p className="text-[12px] leading-4 text-ink-secondary">
-                        {t("company.connectAnotherWayHint", { app: entry.label })}
-                      </p>
+                      <div className="flex flex-col items-start gap-1.5">
+                        <p className="text-[12px] leading-4 text-ink-secondary">
+                          {t(freeMcpTool(entry.slug) ? "company.connectAdvancedHint" : "company.connectAnotherWayHint", { app: entry.label })}
+                        </p>
+                        {freeMcpTool(entry.slug) && (
+                          <button type="button" data-connect-path="advanced" className="ui-button ui-button-sm touch:min-h-10"
+                            disabled={connecting.has(entry.slug)}
+                            onClick={() => void connect(entry.slug, true)}>
+                            {t("company.connectAdvanced", { app: entry.label })}
+                            <ExternalLink size={14} aria-hidden="true" />
+                          </button>
+                        )}
+                      </div>
                     )}
                   </li>
                 );
@@ -488,12 +521,22 @@ export function CompanyWizard({ onClose, onStarted, onViewOverview }: {
             <div>
               <p className="text-[13px] font-medium leading-[18px] text-ink">{t("company.toolsLabel")}</p>
               <ul className="mt-2 flex flex-col gap-1.5">
-                {splitCompanyTools(proposal.tools).required.map((entry) => (
-                  <li key={entry.slug} className="flex items-center gap-2 rounded-lg border border-hairline bg-card px-3 py-2">
-                    <span className="min-w-0 flex-1 text-[13px] leading-[18px] text-ink">{entry.label}</span>
-                    <span className="shrink-0 text-[12px] leading-4 text-ink-tertiary">{t("company.toolRequired")}</span>
-                  </li>
-                ))}
+                {splitCompanyTools(proposal.tools).required.map((entry) => {
+                  const toolStanding = companyToolStanding(entry.slug);
+                  return (
+                    <li key={entry.slug} className="flex items-center gap-2 rounded-lg border border-hairline bg-card px-3 py-2">
+                      <span className="min-w-0 flex-1 text-[13px] leading-[18px] text-ink">
+                        {entry.label}
+                        {toolStanding && (
+                          <span data-tool-standing={toolStanding} className="block text-[12px] font-medium leading-4 text-warning">
+                            {t(companyToolStandingKey(toolStanding))}
+                          </span>
+                        )}
+                      </span>
+                      <span className="shrink-0 text-[12px] leading-4 text-ink-tertiary">{t("company.toolRequired")}</span>
+                    </li>
+                  );
+                })}
               </ul>
               {splitCompanyTools(proposal.tools).optional.length > 0 && (
                 <details className="mt-1.5 rounded-lg border border-hairline bg-card px-3 py-2">
@@ -508,7 +551,7 @@ export function CompanyWizard({ onClose, onStarted, onViewOverview }: {
                           {entry.label}
                           {toolStanding && (
                             <span data-tool-standing={toolStanding} className="text-warning">
-                              {" · "}{t(toolStanding === "broken" ? "company.toolBroken" : "company.toolExperimental")}
+                              {" · "}{t(companyToolStandingKey(toolStanding))}
                             </span>
                           )}
                         </li>

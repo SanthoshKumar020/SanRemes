@@ -88,6 +88,27 @@ describe("CompanyOverview missing tools", () => {
     expect(html).toContain("Connect Vercel");
   });
 
+  it("offers the free route first and the Apps route as advanced secondary", () => {
+    const html = renderToStaticMarkup(createElement(CompanyOverview, { company, onChanged: vi.fn() }));
+    expect(html).toContain('data-connect-path="free-mcp"');
+    expect(html).toContain("Connect GitHub free");
+    expect(html).toContain('data-connect-path="advanced"');
+    expect(html).toContain("Advanced: connect GitHub in Apps");
+  });
+
+  it("labels a limited required tool safe to skip", () => {
+    const limited: CompanyRecord = {
+      ...company,
+      packId: "small-business",
+      proposal: { ...company.proposal, tools: [{ slug: "stripe", label: "Stripe", required: true }] },
+    };
+    const html = renderToStaticMarkup(createElement(CompanyOverview, { company: limited, onChanged: vi.fn() }));
+    expect(html).toContain('data-tool-standing="limited"');
+    expect(html).toContain("Limited: extra setup needed, safe to skip for now");
+    expect(html).toContain("Connect Stripe");
+    expect(html).not.toContain("Connect Stripe free");
+  });
+
   it("drops the strip once the required tool is granted", () => {
     const granted: CompanyRecord = {
       ...company,
