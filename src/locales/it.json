@@ -9477,7 +9477,6 @@
   "serverError.team.personalMove": "Trasferire bot, chat e login di un computer va a My Cloud solo. Nulla di personale entra in {team}.",
   "serverError.team.memberLogin": "Su {team} solo un amministratore può salvare un login, e viene poi utilizzato da ogni bot in {team}.",
   "serverError.team.signInFirst": "Iscriviti a {team} nell'app prima.",
-  "serverError.team.ownAppsNeedKey": "Le tue app non possono essere collegate {team} ancora. Chiedi ad un amministratore di aggiungere la chiave Composio della squadra.",
   "serverError.chat.ownerOrAdmin": "Solo il proprietario o un amministratore possono farlo.",
   "serverError.routine.checksRepeat": "I controlli hanno bisogno di una routine bot che ripete",
   "serverError.routine.access": "Scegliere l'accesso a lettura e a sorteggio o nessuno",

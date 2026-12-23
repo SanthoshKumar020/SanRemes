@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type MouseEvent as ReactMouseEvent } from "react";
+import { useCallback, useEffect, useRef, useState, type MouseEvent as ReactMouseEvent } from "react";
 import { createPortal } from "react-dom";
 import { Building2, Check, ChevronRight, ExternalLink, Users, X } from "lucide-react";
 import type { CompanyPackId, CompanyProposal, CompanyRecord } from "../../../shared/company";
@@ -6,6 +6,7 @@ import { COMPANY_PACKS, buildProposal, companyDefaultName, companyPack, defaultW
 import { openTeamMeeting } from "@/lib/company-meeting";
 import { acceptCompany, activateCompany, connectAppUrl, createCompany, updateCompany } from "@/lib/company-client";
 import { preloadConnectedApps } from "@/lib/connected-apps";
+import { connectorStanding, connectorStandingLabel } from "@/lib/connector-status";
 import { t } from "@/lib/i18n";
 import { openThread, useStore, api } from "@/state/store";
 import { useShowThreads } from "@/lib/thread-preferences";
@@ -28,6 +29,10 @@ export function CompanyWizard({ onClose, onStarted }: { onClose: () => void; onS
   const [company, setCompany] = useState<CompanyRecord | null>(null);
   const [connected, setConnected] = useState<Record<string, boolean>>({});
   const [connecting, setConnecting] = useState<string | null>(null);
+  const [awaiting, setAwaiting] = useState<string | null>(null);
+  const [skipped, setSkipped] = useState<ReadonlySet<string>>(new Set());
+  const [failedTools, setFailedTools] = useState<Record<string, string>>({});
+  const [anotherWay, setAnotherWay] = useState<string | null>(null);
   const [starting, setStarting] = useState(false);
   const [progress, setProgress] = useState("");
   const [error, setError] = useState("");
@@ -105,27 +110,78 @@ export function CompanyWizard({ onClose, onStarted }: { onClose: () => void; onS
   const connect = async (slug: string) => {
     setConnecting(slug);
     setError("");
+    setSkipped((current) => {
+      if (!current.has(slug)) return current;
+      const next = new Set(current);
+      next.delete(slug);
+      return next;
+    });
+    setFailedTools((current) => {
+      if (!(slug in current)) return current;
+      const next = { ...current };
+      delete next[slug];
+      return next;
+    });
     try {
       const url = await connectAppUrl(slug);
       window.open(url, "_blank", "noopener");
+      setAwaiting(slug);
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : String(cause));
+      const reason = cause instanceof Error ? cause.message : String(cause);
+      setFailedTools((current) => ({ ...current, [slug]: reason }));
+      setError(reason);
     } finally {
       setConnecting(null);
     }
   };
 
-  const refreshConnections = async () => {
-    if (!proposal) return;
+  const refreshConnections = useCallback(async (): Promise<Record<string, boolean>> => {
+    if (!proposal) return {};
     try {
       const inventory = await preloadConnectedApps(true);
       const next: Record<string, boolean> = {};
       for (const entry of proposal.tools) next[entry.slug] = inventory.services[entry.slug]?.connected === true;
       setConnected(next);
+      return next;
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : String(cause));
+      return {};
     }
-  };
+  }, [proposal]);
+
+  // After a sign-in page opens, keep re-checking the inventory so the row flips
+  // to Connected on its own; returning to this tab checks at once.
+  const connectedRef = useRef(connected);
+  connectedRef.current = connected;
+  useEffect(() => {
+    if (!awaiting || step !== "connect") return;
+    if (connectedRef.current[awaiting]) {
+      setAwaiting(null);
+      return;
+    }
+    let tries = 0;
+    const check = () => {
+      tries += 1;
+      if (tries > 30) {
+        setAwaiting(null);
+        return;
+      }
+      void refreshConnections().then((next) => {
+        if (next[awaiting]) setAwaiting(null);
+      });
+    };
+    const timer = setInterval(check, 4_000);
+    const onReturn = () => {
+      if (document.visibilityState === "visible") check();
+    };
+    window.addEventListener("focus", onReturn);
+    document.addEventListener("visibilitychange", onReturn);
+    return () => {
+      clearInterval(timer);
+      window.removeEventListener("focus", onReturn);
+      document.removeEventListener("visibilitychange", onReturn);
+    };
+  }, [awaiting, refreshConnections, step]);
 
   /** Create the role bots and the room, then activate the company with the
    * connections already made as grants for the roles that use each tool. */
@@ -157,8 +213,9 @@ export function CompanyWizard({ onClose, onStarted }: { onClose: () => void; onS
           // The room still works; its folder can be set from the room itself.
         }
       }
+      const fresh = await refreshConnections();
       const grants = proposal.tools
-        .filter((entry) => connected[entry.slug])
+        .filter((entry) => fresh[entry.slug] ?? connected[entry.slug])
         .map((entry) => ({ app: entry.slug, appLabel: entry.label, allowedRoles: toolRoles(pack, entry.slug) }));
       const active = await activateCompany(company.id, { groupId: room.group.id, bots, connections: grants });
       setCompany(active);
@@ -343,22 +400,61 @@ export function CompanyWizard({ onClose, onStarted }: { onClose: () => void; onS
             <ul className="flex flex-col gap-1.5">
               {proposal.tools.map((entry) => {
                 const isConnected = connected[entry.slug] === true;
+                const isSkipped = !isConnected && skipped.has(entry.slug);
+                const failure = failedTools[entry.slug];
+                const standing = failure && !isConnected
+                  ? { state: "needs-attention" as const, reason: failure }
+                  : connectorStanding({
+                    busy: connecting === entry.slug || awaiting === entry.slug,
+                    status: { connected: isConnected },
+                  });
+                const roles = pack ? toolRoles(pack, entry.slug) : [];
                 return (
-                  <li key={entry.slug} className="flex items-center gap-2 rounded-lg border border-hairline bg-card px-3 py-2">
-                    <span className="min-w-0 flex-1">
-                      <span className="block text-[13px] font-medium leading-[18px] text-ink">{entry.label}</span>
-                      <span className="block text-[12px] leading-4 text-ink-secondary">{t(entry.required ? "company.toolRequired" : "company.toolOptional")}</span>
-                    </span>
-                    {isConnected ? (
-                      <span className="flex shrink-0 items-center gap-1 text-[12px] font-medium leading-4 text-success">
-                        <Check size={14} aria-hidden="true" />{t("company.connected")}
+                  <li key={entry.slug} className="flex flex-col gap-1.5 rounded-lg border border-hairline bg-card px-3 py-2">
+                    <div className="flex items-center gap-2">
+                      <span className="min-w-0 flex-1">
+                        <span className="block text-[13px] font-medium leading-[18px] text-ink">{entry.label}</span>
+                        <span className="block text-[12px] leading-4 text-ink-secondary">
+                          {t(entry.required ? "company.toolRequired" : "company.toolOptional")}
+                          {roles.length > 0 && <> · {t("company.grantRoles", { roles: roles.join(", ") })}</>}
+                        </span>
                       </span>
-                    ) : (
-                      <button type="button" className="ui-button ui-button-sm shrink-0 touch:min-h-10" disabled={connecting === entry.slug}
-                        onClick={() => void connect(entry.slug)}>
-                        {connecting === entry.slug ? t("company.connecting") : t("company.connectTool", { app: entry.label })}
-                        <ExternalLink size={14} aria-hidden="true" />
-                      </button>
+                      <span data-connector-state={standing.state} title={standing.reason}
+                        className={`flex shrink-0 items-center gap-1 text-[12px] font-medium leading-4 ${standing.state === "connected" ? "text-success" : standing.state === "needs-attention" ? "text-warning" : "text-ink-secondary"}`}>
+                        {isConnected && <Check size={14} aria-hidden="true" />}
+                        {isSkipped ? t("company.toolSkipped") : connectorStandingLabel(standing.state)}
+                      </span>
+                      {!isConnected && (
+                        <button type="button" className="ui-button ui-button-sm shrink-0 touch:min-h-10" disabled={connecting === entry.slug}
+                          onClick={() => void connect(entry.slug)}>
+                          {connecting === entry.slug || awaiting === entry.slug ? t("company.connecting") : t("company.connectTool", { app: entry.label })}
+                          <ExternalLink size={14} aria-hidden="true" />
+                        </button>
+                      )}
+                    </div>
+                    {failure && !isConnected && (
+                      <p role="alert" className="text-[12px] leading-4 text-danger">
+                        {t("company.toolConnectFailed", { app: entry.label, reason: failure })}
+                      </p>
+                    )}
+                    {!isConnected && (
+                      <div className="flex flex-wrap items-center gap-2">
+                        {!isSkipped && (
+                          <button type="button" className="ui-button ui-button-sm touch:min-h-10"
+                            onClick={() => setSkipped((current) => new Set(current).add(entry.slug))}>
+                            {t("company.toolSkip")}
+                          </button>
+                        )}
+                        <button type="button" className="ui-button ui-button-sm touch:min-h-10" aria-expanded={anotherWay === entry.slug}
+                          onClick={() => setAnotherWay((current) => current === entry.slug ? null : entry.slug)}>
+                          {t("company.connectAnotherWay")}
+                        </button>
+                      </div>
+                    )}
+                    {anotherWay === entry.slug && !isConnected && (
+                      <p className="text-[12px] leading-4 text-ink-secondary">
+                        {t("company.connectAnotherWayHint", { app: entry.label })}
+                      </p>
                     )}
                   </li>
                 );

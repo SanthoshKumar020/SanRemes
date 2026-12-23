@@ -8,6 +8,8 @@ import { reusableConnectionUrl, type PendingAuthorization } from "@/lib/connecto
 import {
   accountToReconnect,
   connectorActionLabel,
+  connectorStanding,
+  connectorStandingLabel,
   hasActiveConnection,
   needsReconnect,
   type ConnectorAccount,
@@ -157,9 +159,11 @@ export function AppTileView({ card, serviceStatus, pendingUrl, aliasDraft, busy,
   const addingAccount = aliasDraft !== null && !included;
   const unavailableReason = policy?.apps && !policy.apps.allowAll && !policy.apps.allowlist.includes(card.slug) ? t("policy.managedBy", { organization: policy.organizationName })
     : managedConnectorUnavailableReason(mode, card.slug) ? t("connectors.selfHostOnlyReason") : null;
+  const standing = connectorStanding({ phase: inventoryPhase, configured, unavailableReason, busy, included, status: serviceStatus });
   const usedByLabel = t("apps.usedBy", { names: usedBy.map((candidate) => candidate.name).join(", ") });
   const description = unavailableReason ?? (
-    pending
+    standing.state === "needs-attention" && standing.reason ? standing.reason
+    : pending
       ? authorizationUrl
         ? t("connectors.finishSetup")
         : t("connectors.finishSetupOrDisconnect")
@@ -191,6 +195,19 @@ export function AppTileView({ card, serviceStatus, pendingUrl, aliasDraft, busy,
         <div className="min-w-0 flex-1">
           <div className="flex min-w-0 items-center gap-1.5">
             <span className="truncate text-[14px] font-semibold leading-5 text-ink">{card.label}</span>
+            <span
+              data-connector-state={standing.state}
+              title={standing.reason}
+              className={cn(
+                "shrink-0 rounded-full px-1.5 text-[11px] font-medium leading-4",
+                standing.state === "connected" ? "bg-success/10 text-success"
+                  : standing.state === "needs-attention" ? "bg-warning/10 text-warning"
+                    : standing.state === "unavailable" ? "bg-control/70 text-ink-tertiary"
+                      : "bg-control/70 text-ink-secondary",
+              )}
+            >
+              {connectorStandingLabel(standing.state)}
+            </span>
             {connected && !pending && (
               <Check size={13} strokeWidth={2.5} className="shrink-0 text-success" aria-label={t("apps.connected")} />
             )}
