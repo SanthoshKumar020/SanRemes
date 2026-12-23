@@ -5,6 +5,31 @@ All notable changes to SanRemes are recorded here. Versions follow the desktop a
 version, written from the commit history — not a promise that every feature works on every
 platform; see [docs/known-limitations.md](docs/known-limitations.md) for current limits.
 
+## 1.4.1 — 2026-12-23
+
+Fix-all-issues polish: honest connector state, less experimental noise,
+first-run hardening, operator/P0 docs. No new feature layer.
+
+### Fixed
+- Free-MCP connections now reflect Connected on company wizard/Overview rows
+  (merged inventory); wizard primary Connect is the free route where one
+  exists, Composio/Apps is the advanced secondary; Limited tools labelled
+  safe-to-skip consistently.
+- Growth/self-improvement/Telegram experimental panels hidden until
+  configured (single setup card, Power disclosure), stable/experimental tags.
+- Company first-run empty/error states each have one clear CTA, including
+  resuming a draft company setup instead of dead disabled actions.
+
+### Added
+- docs/OPERATOR.md consolidated deploy + secret-handling checklist for the
+  Telegram relay, RSI service and growth service.
+- docs/p0-live-test.md live-test script + failure-log template.
+- Stable vs experimental labeling and version guidance in README/docs;
+  322 bot templates wording; server/index.ts split plan.
+
+Still not live-tested with external users, real connector accounts or a
+deployed relay; installer unsigned. See known limitations.
+
 ## 1.4.0 — 2026-12-23
 
 Growth engine (experimental): a separate cron-driven Vercel service that drafts

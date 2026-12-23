@@ -311,7 +311,7 @@ See [Run SanRemes from scripts and CI](docs/headless-cli.md).
 
 | Platform | Get it |
 | --- | --- |
-| Windows x64 | [Download SanRemes 1.4.0](https://github.com/SanthoshKumar020/SanRemes/releases/download/v1.4.0/SanRemes-1.4.0-setup.exe) — one-click install, no Node or terminals needed. The build is unsigned, so Windows SmartScreen will ask you to confirm it — see the steps right below this table. |
+| Windows x64 | [Download SanRemes 1.4.1](https://github.com/SanthoshKumar020/SanRemes/releases/download/v1.4.1/SanRemes-1.4.1-setup.exe) — one-click install, no Node or terminals needed. The build is unsigned, so Windows SmartScreen will ask you to confirm it — see the steps right below this table. |
 | macOS | Run from source with the source install script below, or the manual steps after it. No DMG or other installer is published yet — do not download one from anywhere else. |
 | Ubuntu 24.04 x64 | Run from source with the source install script below, or the manual steps after it. No `.deb`, AppImage or other installer is published yet; Linux packaging is experimental (`.github/workflows/package-linux.yml` builds an artifact but publishes no release asset). |
 
@@ -464,7 +464,7 @@ dedicated receiver through a hosted relay or a tool such as Tailscale Funnel.
 
 ## Stable vs experimental, and which version to run
 
-**Current stable release: SanRemes 1.4.0** (the Windows installer in
+**Current stable release: SanRemes 1.4.1** (the Windows installer in
 [Quick start](#quick-start); macOS and Ubuntu run the same version from source). Run the latest
 stable release unless you are deliberately testing a pre-release build — experimental features
 below ship inside the stable release but are labelled experimental because they are not yet
