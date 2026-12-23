@@ -6,7 +6,7 @@ import { COMPANY_PACKS, buildProposal, companyDefaultName, companyPack, defaultW
 import { openTeamMeeting } from "@/lib/company-meeting";
 import { acceptCompany, activateCompany, connectAppUrl, createCompany, updateCompany } from "@/lib/company-client";
 import { preloadConnectedApps } from "@/lib/connected-apps";
-import { connectorStanding, connectorStandingLabel } from "@/lib/connector-status";
+import { CONNECT_POLL_MS, connectPollVerdict, connectorStanding, connectorStandingLabel, newlyConnectedSlugs } from "@/lib/connector-status";
 import { t } from "@/lib/i18n";
 import { openThread, useStore, api } from "@/state/store";
 import { useShowThreads } from "@/lib/thread-preferences";
@@ -43,16 +43,23 @@ export function CompanyWizard({ onClose, onStarted, onViewOverview }: {
   const [folder, setFolder] = useState("");
   const [doneGroupId, setDoneGroupId] = useState<string | null>(null);
   const [doneThreadId, setDoneThreadId] = useState<string | null>(null);
+  const [justConnected, setJustConnected] = useState("");
 
   useEffect(() => {
     if (step !== "connect" || !proposal) return;
     let cancelled = false;
     void preloadConnectedApps(true).then((inventory) => {
       if (cancelled) return;
+      if (!inventory.authoritative) {
+        setError(t("connectors.empty.errorDesc"));
+        return;
+      }
       const next: Record<string, boolean> = {};
       for (const entry of proposal.tools) next[entry.slug] = inventory.services[entry.slug]?.connected === true;
       setConnected(next);
-    }).catch(() => {});
+    }).catch(() => {
+      if (!cancelled) setError(t("connectors.empty.errorDesc"));
+    });
     return () => { cancelled = true; };
   }, [step, proposal]);
 
@@ -135,31 +142,49 @@ export function CompanyWizard({ onClose, onStarted, onViewOverview }: {
       setAwaiting(slug);
     } catch (cause) {
       const reason = cause instanceof Error ? cause.message : String(cause);
-      setFailedTools((current) => ({ ...current, [slug]: reason }));
-      setError(reason);
+      const label = proposal?.tools.find((entry) => entry.slug === slug)?.label ?? slug;
+      setFailedTools((current) => ({ ...current, [slug]: t("company.toolConnectFailed", { app: label, reason }) }));
     } finally {
       setConnecting(null);
     }
   };
 
-  const refreshConnections = useCallback(async (): Promise<Record<string, boolean>> => {
-    if (!proposal) return {};
+  const connectedRef = useRef(connected);
+  connectedRef.current = connected;
+  const refreshConnections = useCallback(async (): Promise<Record<string, boolean> | null> => {
+    if (!proposal) return null;
     try {
       const inventory = await preloadConnectedApps(true);
+      if (!inventory.authoritative) return null;
       const next: Record<string, boolean> = {};
       for (const entry of proposal.tools) next[entry.slug] = inventory.services[entry.slug]?.connected === true;
+      const flipped = newlyConnectedSlugs(connectedRef.current, next);
+      if (flipped.length > 0) {
+        const label = proposal.tools.find((entry) => entry.slug === flipped[0])?.label ?? flipped[0]!;
+        setJustConnected(t("company.connectedJustNow", { app: label }));
+        setFailedTools((current) => {
+          if (!flipped.some((slug) => slug in current)) return current;
+          const copy = { ...current };
+          for (const slug of flipped) delete copy[slug];
+          return copy;
+        });
+      }
       setConnected(next);
       return next;
-    } catch (cause) {
-      setError(cause instanceof Error ? cause.message : String(cause));
-      return {};
+    } catch {
+      return null;
     }
   }, [proposal]);
 
+  useEffect(() => {
+    if (!justConnected) return;
+    const timer = setTimeout(() => setJustConnected(""), 6_000);
+    return () => clearTimeout(timer);
+  }, [justConnected]);
+
   // After a sign-in page opens, keep re-checking the inventory so the row flips
-  // to Connected on its own; returning to this tab checks at once.
-  const connectedRef = useRef(connected);
-  connectedRef.current = connected;
+  // to Connected on its own; returning to this tab checks at once. A timeout or
+  // repeated failed reads end in needs-attention with retry/skip, not a wait.
   useEffect(() => {
     if (!awaiting || step !== "connect") return;
     if (connectedRef.current[awaiting]) {
@@ -167,17 +192,26 @@ export function CompanyWizard({ onClose, onStarted, onViewOverview }: {
       return;
     }
     let tries = 0;
+    let failures = 0;
     const check = () => {
       tries += 1;
-      if (tries > 30) {
-        setAwaiting(null);
-        return;
-      }
       void refreshConnections().then((next) => {
-        if (next[awaiting]) setAwaiting(null);
+        if (next === null) failures += 1;
+        else failures = 0;
+        const verdict = connectPollVerdict({ connected: next?.[awaiting] === true, tries, failures });
+        if (verdict === "connected") {
+          setAwaiting(null);
+        } else if (verdict !== "waiting") {
+          const label = proposal?.tools.find((entry) => entry.slug === awaiting)?.label ?? awaiting;
+          setFailedTools((current) => ({
+            ...current,
+            [awaiting]: t(verdict === "unreachable" ? "company.connectUnreachable" : "company.connectTimedOut", { app: label }),
+          }));
+          setAwaiting(null);
+        }
       });
     };
-    const timer = setInterval(check, 4_000);
+    const timer = setInterval(check, CONNECT_POLL_MS);
     const onReturn = () => {
       if (document.visibilityState === "visible") check();
     };
@@ -188,7 +222,7 @@ export function CompanyWizard({ onClose, onStarted, onViewOverview }: {
       window.removeEventListener("focus", onReturn);
       document.removeEventListener("visibilitychange", onReturn);
     };
-  }, [awaiting, refreshConnections, step]);
+  }, [awaiting, proposal, refreshConnections, step]);
 
   /** Create the role bots and the room, then activate the company with the
    * connections already made as grants for the roles that use each tool. */
@@ -222,7 +256,7 @@ export function CompanyWizard({ onClose, onStarted, onViewOverview }: {
       }
       const fresh = await refreshConnections();
       const grants = proposal.tools
-        .filter((entry) => fresh[entry.slug] ?? connected[entry.slug])
+        .filter((entry) => fresh?.[entry.slug] ?? connected[entry.slug])
         .map((entry) => ({ app: entry.slug, appLabel: entry.label, allowedRoles: toolRoles(pack, entry.slug) }));
       const active = await activateCompany(company.id, { groupId: room.group.id, bots, connections: grants });
       setCompany(active);
@@ -281,15 +315,19 @@ export function CompanyWizard({ onClose, onStarted, onViewOverview }: {
                       {!isConnected && (
                         <button type="button" className="ui-button ui-button-sm shrink-0 touch:min-h-10" disabled={connecting === entry.slug}
                           onClick={() => void connect(entry.slug)}>
-                          {connecting === entry.slug || awaiting === entry.slug ? t("company.connecting") : t("company.connectTool", { app: entry.label })}
+                          {connecting === entry.slug
+                            ? t("company.connecting")
+                            : awaiting === entry.slug
+                              ? t("connectors.card.openAgain")
+                              : failure
+                                ? t("connectors.action.retry")
+                                : t("company.connectTool", { app: entry.label })}
                           <ExternalLink size={14} aria-hidden="true" />
                         </button>
                       )}
                     </div>
                     {failure && !isConnected && (
-                      <p role="alert" className="text-[12px] leading-4 text-danger">
-                        {t("company.toolConnectFailed", { app: entry.label, reason: failure })}
-                      </p>
+                      <p role="alert" className="text-[12px] leading-4 text-danger">{failure}</p>
                     )}
                     {!isConnected && (
                       <div className="flex flex-wrap items-center gap-2">
@@ -339,6 +377,12 @@ export function CompanyWizard({ onClose, onStarted, onViewOverview }: {
 
         {error && (
           <p role="alert" className="mt-3 rounded-lg border border-danger/40 bg-danger/5 px-3 py-2 text-[13px] leading-[18px] text-danger">{error}</p>
+        )}
+
+        {justConnected && (
+          <p role="status" className="mt-3 flex items-center gap-1.5 rounded-lg border border-success/40 bg-success/5 px-3 py-2 text-[13px] font-medium leading-[18px] text-success">
+            <Check size={14} aria-hidden="true" />{justConnected}
+          </p>
         )}
 
         {step === "goal" && (

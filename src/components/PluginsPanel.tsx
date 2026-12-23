@@ -1,5 +1,5 @@
 import { Fragment, useCallback, useDeferredValue, useEffect, useMemo, useRef, useState, type MouseEvent as ReactMouseEvent } from "react";
-import { ChevronDown, ChevronRight, Loader2, RefreshCw, Search, Server, TriangleAlert, X } from "lucide-react";
+import { Check, ChevronDown, ChevronRight, Loader2, RefreshCw, Search, Server, TriangleAlert, X } from "lucide-react";
 import { api, type Bot, type InstanceInfo } from "@/state/store";
 import { useStoreDispatch, useStoreSelector } from "@/state/store-select";
 import { cn } from "@/lib/cn";
@@ -151,6 +151,7 @@ export function PluginsPanel({ inline = false }: { inline?: boolean } = {}) {
   const [postizConnected, setPostizConnected] = useState<boolean | null>(null);
   const [emailConnected, setEmailConnected] = useState<boolean | null>(null);
   const [mcpServers, setMcpServers] = useState<McpServerListing[]>([]);
+  const [justConnected, setJustConnected] = useState("");
 
   const disconnectingRef = useRef<{ slug: string; label: string; account: ConnectorAccount } | null>(null);
   const polls = useRef(new Map<string, () => void>());
@@ -229,6 +230,12 @@ export function PluginsPanel({ inline = false }: { inline?: boolean } = {}) {
         return {};
       });
   }, [refreshConnectedStatus]);
+
+  useEffect(() => {
+    if (!justConnected) return;
+    const timer = setTimeout(() => setJustConnected(""), 6_000);
+    return () => clearTimeout(timer);
+  }, [justConnected]);
 
   useEffect(() => () => {
     opening.current?.cancel();
@@ -335,6 +342,22 @@ export function PluginsPanel({ inline = false }: { inline?: boolean } = {}) {
     const stop = pollConnector(before, () => refreshStatus([slug]).then((services) => services[slug]), (result) => {
       if (polls.current.get(slug) === stop) polls.current.delete(slug);
       connectorConnect(slug, result);
+      const label = cards?.find((card) => card.slug === slug)?.label ?? slug;
+      if (result === "connected") {
+        setJustConnected(t("company.connectedJustNow", { app: label }));
+      } else {
+        setStatus((current) => hasActiveConnection(current[slug]) ? current : {
+          ...current,
+          [slug]: { ...current[slug], connected: false, pending: false, status: "FAILED" },
+        });
+        setPendingUrls((current) => {
+          if (!(slug in current)) return current;
+          const next = { ...current };
+          delete next[slug];
+          return next;
+        });
+        setError(t("connectors.connectTimedOut", { app: label }));
+      }
       if (result === "connected" && firstConnection) {
         appGrants.appConnected(slug, cards?.find((card) => card.slug === slug)?.label ?? slug, chosenBots);
         setInstallGrants((current) => {
@@ -655,42 +678,49 @@ export function PluginsPanel({ inline = false }: { inline?: boolean } = {}) {
           ) : (
             <SavedKeysReset notice />
           )}
-          {setupNotice && filter !== "mcp" && (
-            <div
-              className={cn(
-                "mb-3 rounded-xl px-4 py-3 text-[13px]",
-                setupNotice.tone === "warning" ? "bg-warning/10 text-warning" : "bg-control/50 text-ink-secondary",
+          {((setupNotice && filter !== "mcp") || (configured && !remoteClient && source === "curated" && mode === "self-hosted" && filter !== "mcp")) && (
+            <details className="mb-3 rounded-xl bg-control/50 px-4 py-2.5 text-[13px] text-ink-secondary">
+              <summary className="cursor-pointer font-medium text-ink-secondary focus-visible:outline focus-visible:outline-2 focus-visible:outline-focus">
+                {t("connectors.advancedOwnKey")}
+              </summary>
+              {setupNotice && filter !== "mcp" && (
+                <div className={cn("mt-2", setupNotice.tone === "warning" && "text-warning")}>
+                  {connectedHosted.length > 0
+                    ? t("hostedMcp.otherAppsSetup", { services: new Intl.ListFormat(activeLocale(), { style: "long", type: "conjunction" }).format(connectedHosted.map((app) => app.label)) })
+                    : t(setupNotice.key)}{" "}
+                  <button
+                    className={cn(
+                      "font-medium underline underline-offset-2",
+                      setupNotice.tone === "info" && "text-ink",
+                      remoteClient && "hidden",
+                    )}
+                    onClick={() => { close(); dispatch(openKeySettings("composio")); }}
+                  >
+                    {t("connectors.openSettings")}
+                  </button>
+                </div>
               )}
-            >
-              {connectedHosted.length > 0
-                ? t("hostedMcp.otherAppsSetup", { services: new Intl.ListFormat(activeLocale(), { style: "long", type: "conjunction" }).format(connectedHosted.map((app) => app.label)) })
-                : t(setupNotice.key)}{" "}
-              <button
-                className={cn(
-                  "font-medium underline underline-offset-2",
-                  setupNotice.tone === "info" && "text-ink",
-                  remoteClient && "hidden",
-                )}
-                onClick={() => { close(); dispatch(openKeySettings("composio")); }}
-              >
-                {t("connectors.openSettings")}
-              </button>
-            </div>
+              {configured && !remoteClient && source === "curated" && mode === "self-hosted" && filter !== "mcp" && (
+                <div className="mt-2 text-[12px]">
+                  {t("connectors.featuredBefore")}{" "}
+                  <button
+                    className="underline underline-offset-2 hover:text-ink"
+                    onClick={() => {
+                      close();
+                      dispatch({ type: "toggleAppSettings", open: true });
+                    }}
+                  >
+                    {t("connectors.updateKey")}
+                  </button>{" "}
+                  {t("connectors.featuredAfter")}
+                </div>
+              )}
+            </details>
           )}
-          {configured && !remoteClient && source === "curated" && mode === "self-hosted" && filter !== "mcp" && (
-            <div className="mb-3 text-[12px] text-ink-secondary">
-              {t("connectors.featuredBefore")}{" "}
-              <button
-                className="underline underline-offset-2 hover:text-ink"
-                onClick={() => {
-                  close();
-                  dispatch({ type: "toggleAppSettings", open: true });
-                }}
-              >
-                {t("connectors.updateKey")}
-              </button>{" "}
-              {t("connectors.featuredAfter")}
-            </div>
+          {justConnected && (
+            <p role="status" className="mb-3 flex items-center gap-1.5 rounded-xl bg-success/10 px-3 py-2 text-[13px] font-medium text-success">
+              <Check size={14} aria-hidden="true" />{justConnected}
+            </p>
           )}
           {error && <div role="alert" className="mb-3 rounded-xl bg-danger/10 px-3 py-2 text-[12px] text-danger">{typeof error === "string" ? error : t(error.key)}</div>}
 

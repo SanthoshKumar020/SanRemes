@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { connectorStanding, connectorStandingLabel } from "./connector-status";
+import { connectPollVerdict, connectorStanding, connectorStandingLabel, newlyConnectedSlugs } from "./connector-status";
 
 describe("connectorStanding", () => {
   it("is ready when configured, checked and not yet connected", () => {
@@ -52,5 +52,22 @@ describe("connectorStanding", () => {
     expect(connectorStanding({
       status: { connected: true, accounts: [{ id: "a", status: "ACTIVE" }, { id: "b", status: "EXPIRED" }] },
     }).state).toBe("connected");
+  });
+});
+
+describe("connectPollVerdict", () => {
+  it("waits, then ends recoverably on timeout or repeated failed reads", () => {
+    expect(connectPollVerdict({ connected: true, tries: 99, failures: 99 })).toBe("connected");
+    expect(connectPollVerdict({ connected: false, tries: 1, failures: 0 })).toBe("waiting");
+    expect(connectPollVerdict({ connected: false, tries: 30, failures: 0 })).toBe("timed-out");
+    expect(connectPollVerdict({ connected: false, tries: 3, failures: 3 })).toBe("unreachable");
+  });
+});
+
+describe("newlyConnectedSlugs", () => {
+  it("names only flips from a known disconnected read", () => {
+    expect(newlyConnectedSlugs({ github: false, slack: true }, { github: true, slack: true, notion: true })).toEqual(["github"]);
+    expect(newlyConnectedSlugs({}, { github: true })).toEqual([]);
+    expect(newlyConnectedSlugs({ github: true }, { github: false })).toEqual([]);
   });
 });

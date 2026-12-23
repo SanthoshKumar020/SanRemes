@@ -107,6 +107,33 @@ export function connectorStanding(input: {
   return { state: "ready" };
 }
 
+/** How long a connect flow watches the inventory after the sign-in page
+ * opens, and how many failed reads in a row mean the check itself is down.
+ * Either way the flow ends in needs-attention with a retry, never in a
+ * silent wait. */
+export const CONNECT_POLL_MS = 4_000;
+export const CONNECT_POLL_TRIES = 30;
+export const CONNECT_POLL_MAX_FAILURES = 3;
+
+export type ConnectPollVerdict = "connected" | "waiting" | "timed-out" | "unreachable";
+
+export function connectPollVerdict(input: { connected: boolean; tries: number; failures: number }): ConnectPollVerdict {
+  if (input.connected) return "connected";
+  if (input.failures >= CONNECT_POLL_MAX_FAILURES) return "unreachable";
+  if (input.tries >= CONNECT_POLL_TRIES) return "timed-out";
+  return "waiting";
+}
+
+/** Slugs that flipped to connected since the previous inventory read. A slug
+ * the previous read never saw does not count, so the first read of a session
+ * never announces connections that were already there. */
+export function newlyConnectedSlugs(
+  previous: Readonly<Record<string, boolean>>,
+  next: Readonly<Record<string, boolean>>,
+): string[] {
+  return Object.keys(next).filter((slug) => previous[slug] === false && next[slug] === true);
+}
+
 export function connectedInventoryCopy(phase: ConnectorInventoryPhase) {
   if (phase === "loading") return {
     title: t("connectors.empty.loadingTitle"),

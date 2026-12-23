@@ -1,0 +1,65 @@
+import { createElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+import { afterAll, describe, expect, it, vi } from "vitest";
+import type { CompanyRecord } from "../../../shared/company";
+
+vi.hoisted(() => {
+  vi.stubGlobal("window", {});
+});
+vi.mock("@/state/store", async (importOriginal) => {
+  const original = await importOriginal<typeof import("@/state/store")>();
+  return { ...original, useStore: () => ({ state: { ...original.initialState, bots: [], groups: [] }, dispatch: vi.fn() }) };
+});
+vi.mock("@/lib/company-client", () => ({
+  connectAppUrl: vi.fn(),
+  grantCompanyConnection: vi.fn(),
+  revokeCompanyConnection: vi.fn(),
+  updateCompany: vi.fn(),
+}));
+vi.mock("@/lib/connected-apps", () => ({
+  preloadConnectedApps: vi.fn(async () => ({ services: {}, authoritative: true })),
+}));
+
+const { CompanyOverview } = await import("./CompanyOverview");
+afterAll(() => vi.unstubAllGlobals());
+
+const company: CompanyRecord = {
+  id: "co", name: "Booking app", goal: "Ship it", packId: "software", status: "active",
+  proposal: {
+    mission: "Run a software company.",
+    roles: [{ role: "Coordinator", focus: "Owns the mission." }],
+    tools: [
+      { slug: "github", label: "GitHub", required: true },
+      { slug: "vercel", label: "Vercel", required: false },
+    ],
+    firstMilestone: "First version.",
+  },
+  workspaceRoot: "~/SanRemes/Companies/co-booking/",
+  bots: [{ role: "Coordinator", botId: "b1" }],
+  groupId: null,
+  connections: [],
+  toolRequests: [],
+  audit: [],
+  createdAt: 1,
+  updatedAt: 1,
+};
+
+describe("CompanyOverview missing tools", () => {
+  it("keeps a persistent strip for required tools left unconnected, with connect and skip", () => {
+    const html = renderToStaticMarkup(createElement(CompanyOverview, { company, onChanged: vi.fn() }));
+    expect(html).toContain("data-missing-tools");
+    expect(html).toContain("Missing required tools");
+    expect(html).toContain("Connect GitHub");
+    expect(html).toContain("Skip for now");
+    expect(html).not.toContain("Connect Vercel");
+  });
+
+  it("drops the strip once the required tool is granted", () => {
+    const granted: CompanyRecord = {
+      ...company,
+      connections: [{ app: "github", appLabel: "GitHub", allowedRoles: ["Coordinator"], grantedAt: 2 }],
+    };
+    const html = renderToStaticMarkup(createElement(CompanyOverview, { company: granted, onChanged: vi.fn() }));
+    expect(html).not.toContain("data-missing-tools");
+  });
+});
