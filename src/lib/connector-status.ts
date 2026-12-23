@@ -58,6 +58,55 @@ export function connectorActionLabel(
   return t("connectors.action.connect");
 }
 
+export type ConnectorStandingState = "ready" | "connecting" | "connected" | "needs-attention" | "unavailable";
+
+export interface ConnectorStanding {
+  state: ConnectorStandingState;
+  /** The exact reason behind needs-attention / unavailable, when one is known. */
+  reason?: string;
+}
+
+const STANDING_LABELS = {
+  ready: "connectors.state.ready",
+  connecting: "connectors.state.connecting",
+  connected: "connectors.state.connected",
+  "needs-attention": "connectors.state.needsAttention",
+  unavailable: "connectors.state.unavailable",
+} as const;
+
+export function connectorStandingLabel(state: ConnectorStandingState): string {
+  return t(STANDING_LABELS[state]);
+}
+
+/** One plain standing for a connection card, mapped from the inventory phase, the account list and any
+ *  reason the card already knows. A working account outranks a stale inventory read; a known reason
+ *  outranks the generic label. */
+export function connectorStanding(input: {
+  phase?: ConnectorInventoryPhase;
+  configured?: boolean;
+  unavailableReason?: string | null;
+  busy?: boolean;
+  included?: boolean;
+  status?: ConnectorStatus;
+}): ConnectorStanding {
+  if (input.unavailableReason) return { state: "unavailable", reason: input.unavailableReason };
+  const failed = Boolean(input.status?.status && /^(expired|failed)$/i.test(input.status.status));
+  if (input.busy || (input.status?.pending && !failed)) {
+    return { state: "connecting", reason: input.status?.pending ? t("connectors.finishSetup") : undefined };
+  }
+  if (!hasActiveConnection(input.status) && accountToReconnect(input.status)) {
+    return { state: "needs-attention", reason: t("connectors.signedOut") };
+  }
+  if (failed && !(input.status?.accounts?.length)) {
+    return { state: "needs-attention", reason: t("connectors.authExpired") };
+  }
+  if (input.included || hasActiveConnection(input.status)) return { state: "connected" };
+  if (input.phase === "error") return { state: "needs-attention", reason: t("connectors.empty.errorDesc") };
+  if (input.configured === false) return { state: "unavailable", reason: t("connectors.notConfigured") };
+  if (input.phase === "loading") return { state: "connecting", reason: t("connectors.action.checking") };
+  return { state: "ready" };
+}
+
 export function connectedInventoryCopy(phase: ConnectorInventoryPhase) {
   if (phase === "loading") return {
     title: t("connectors.empty.loadingTitle"),
