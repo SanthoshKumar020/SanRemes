@@ -15,7 +15,7 @@ import {
   workspaceFolderNeeded,
 } from "@/lib/company";
 import { openTeamMeeting } from "@/lib/company-meeting";
-import { connectAppUrl, grantCompanyConnection, revokeCompanyConnection, updateCompany } from "@/lib/company-client";
+import { connectAppUrl, grantCompanyConnection, resolveToolRequest, revokeCompanyConnection, updateCompany } from "@/lib/company-client";
 import { preloadConnectedApps } from "@/lib/connected-apps";
 import { CONNECT_POLL_MS, connectPollVerdict, connectorStanding, connectorStandingLabel, newlyConnectedSlugs } from "@/lib/connector-status";
 import { listWorkspaceProposals } from "@/lib/company-client";
@@ -53,6 +53,8 @@ export function CompanyOverview({ company, onChanged }: { company: CompanyRecord
   const [toolFailures, setToolFailures] = useState<Record<string, string>>({});
   const [skippedTools, setSkippedTools] = useState<ReadonlySet<string>>(new Set());
   const [justConnected, setJustConnected] = useState("");
+  const [blockerBusy, setBlockerBusy] = useState<string | null>(null);
+  const [blockerError, setBlockerError] = useState("");
   const inventoryRef = useRef(inventoryConnected);
   inventoryRef.current = inventoryConnected;
   const [pendingChanges, setPendingChanges] = useState(0);
@@ -119,6 +121,26 @@ export function CompanyOverview({ company, onChanged }: { company: CompanyRecord
     } finally {
       setBinding(false);
     }
+  };
+
+  /** A blocked bot's request, answered where it is shown: connect opens the
+   * app's own sign-in, fallback and skip free the bot another way. */
+  const resolveBlocker = async (requestId: string, app: string, decision: "connect" | "fallback" | "skip") => {
+    setBlockerBusy(`${requestId}:${decision}`);
+    setBlockerError("");
+    try {
+      if (decision === "connect") window.open(await connectAppUrl(app), "_blank", "noopener");
+      onChanged(await resolveToolRequest(company.id, requestId, { decision }));
+    } catch (cause) {
+      setBlockerError(cause instanceof Error ? cause.message : String(cause));
+    } finally {
+      setBlockerBusy(null);
+    }
+  };
+
+  const openWorkspace = () => {
+    setShowActivity(true);
+    requestAnimationFrame(() => document.getElementById(`company-activity-${company.id}`)?.scrollIntoView({ block: "start" }));
   };
 
   const revoke = async (app: string) => {
@@ -320,17 +342,21 @@ export function CompanyOverview({ company, onChanged }: { company: CompanyRecord
         </section>
       )}
 
-      <div data-company-ctas className="flex flex-wrap gap-2">
-        <button type="button" className="ui-button ui-button-primary touch:min-h-10" disabled={!group} onClick={meetTeam}>
-          <Users size={14} aria-hidden="true" />{t("company.meetTeam")}
+      <div data-company-ctas className="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap">
+        <button type="button" className="ui-button ui-button-lg ui-button-primary touch:min-h-12" disabled={!group} onClick={meetTeam}>
+          <Users size={16} aria-hidden="true" />{t("company.meetTeam")}
         </button>
-        <button type="button" className="ui-button touch:min-h-10" disabled={!canAssign}
+        <button type="button" className="ui-button ui-button-lg touch:min-h-12" disabled={!canAssign}
           onClick={() => document.getElementById(`company-assign-${company.id}`)?.focus()}>
-          <MessageSquarePlus size={14} aria-hidden="true" />{t("company.assignWork")}
+          <MessageSquarePlus size={16} aria-hidden="true" />{t("company.assignWork")}
         </button>
-        <button type="button" className="ui-button touch:min-h-10" aria-expanded={showActivity}
+        <button type="button" className="ui-button ui-button-lg touch:min-h-12" aria-expanded={showActivity}
           onClick={() => setShowActivity((current) => !current)}>
-          <Activity size={14} aria-hidden="true" />{t(showActivity ? "company.hideActivity" : "company.viewActivity")}
+          <Activity size={16} aria-hidden="true" />{t(showActivity ? "company.hideActivity" : "company.viewActivity")}
+        </button>
+        <button type="button" className="ui-button ui-button-lg touch:min-h-12" onClick={openWorkspace}>
+          <FolderOpen size={16} aria-hidden="true" />{t("company.workspaceCta")}
+          {pendingChanges > 0 && <span className="rounded-full bg-warning/15 px-1.5 py-px text-[12px] font-semibold text-warning">{pendingChanges}</span>}
         </button>
         <button type="button" className="ui-button ui-button-sm touch:min-h-10" disabled={!group} onClick={openRoom}>
           {t("company.openRoom")}
@@ -367,20 +393,47 @@ export function CompanyOverview({ company, onChanged }: { company: CompanyRecord
           <h3 className="flex items-center gap-1.5 text-[13px] font-semibold leading-[18px] text-ink">
             <Hand size={14} aria-hidden="true" className="text-warning" />{t("company.needsYou")}
           </h3>
-          <ul className="mt-1.5 flex flex-col gap-1">
+          <ul className="mt-1.5 flex flex-col gap-2">
             {blockers.map((request) => (
-              <li key={request.id} dir="auto" className="text-[13px] leading-[18px] text-ink-secondary">
-                {toolRequestText(request.appLabel, request.purpose)}
+              <li key={request.id} data-blocker={request.id} className="rounded-lg border border-hairline bg-card px-3 py-2">
+                <p dir="auto" className="text-[13px] leading-[18px] text-ink-secondary">
+                  {toolRequestText(request.appLabel, request.purpose)}
+                </p>
+                <div className="mt-2 flex flex-wrap gap-2">
+                  <button type="button" className="ui-button ui-button-sm ui-button-primary touch:min-h-10"
+                    disabled={blockerBusy !== null}
+                    onClick={() => void resolveBlocker(request.id, request.app, "connect")}>
+                    {blockerBusy === `${request.id}:connect` ? t("company.connecting") : t("company.toolRequestConnect", { app: request.appLabel })}
+                  </button>
+                  <button type="button" className="ui-button ui-button-sm touch:min-h-10"
+                    disabled={blockerBusy !== null}
+                    onClick={() => void resolveBlocker(request.id, request.app, "fallback")}>
+                    {t("company.toolRequestFallbackAction")}
+                  </button>
+                  <button type="button" className="ui-button ui-button-sm touch:min-h-10"
+                    disabled={blockerBusy !== null}
+                    onClick={() => void resolveBlocker(request.id, request.app, "skip")}>
+                    {t("company.toolRequestSkip")}
+                  </button>
+                </div>
               </li>
             ))}
           </ul>
+          {blockerError && <p role="alert" className="mt-2 text-[12px] leading-4 text-danger">{blockerError}</p>}
         </section>
       )}
 
       <section aria-label={t("company.teamLabel")}>
         <h3 className="text-[13px] font-medium leading-[18px] text-ink">{t("company.teamLabel")}</h3>
         {company.bots.length === 0 ? (
-          <p className="mt-1 text-[13px] leading-[18px] text-ink-secondary">{t("company.teamEmpty")}</p>
+          <div className="mt-1 flex flex-col items-start gap-2">
+            <p className="text-[13px] leading-[18px] text-ink-secondary">{t("company.teamEmpty")}</p>
+            {group && (
+              <button type="button" className="ui-button ui-button-primary touch:min-h-10" onClick={meetTeam}>
+                <Users size={14} aria-hidden="true" />{t("company.meetTeam")}
+              </button>
+            )}
+          </div>
         ) : (
           <ul className="mt-2 grid gap-2 sm:grid-cols-2">
             {company.bots.map((entry) => {
@@ -440,6 +493,16 @@ export function CompanyOverview({ company, onChanged }: { company: CompanyRecord
                     <Code size={14} aria-hidden="true" />{t("company.openInVsCode")}
                   </button>
                 )}
+                {window.ogb?.openInCursor && (
+                  <button type="button" className="ui-button ui-button-sm touch:min-h-10"
+                    onClick={async () => {
+                      setFolderError("");
+                      const result = await window.ogb?.openInCursor?.(company.workspaceRoot!);
+                      if (result && result !== "opened") setFolderError(t("workspace.cursorFailed"));
+                    }}>
+                    <Code size={14} aria-hidden="true" />{t("company.openInCursor")}
+                  </button>
+                )}
               </div>
             </>
           ) : (
@@ -455,10 +518,27 @@ export function CompanyOverview({ company, onChanged }: { company: CompanyRecord
         </section>
       )}
 
+      {grants.length === 0 && missingTools.length === 0 && company.proposal.tools.length > 0 && (
+        <section aria-label={t("company.connections")} data-no-connections className="rounded-xl border border-hairline bg-card px-3 py-2.5">
+          <p className="text-[13px] leading-[18px] text-ink-secondary">{t("company.noConnections")}</p>
+          <button type="button" className="ui-button ui-button-primary mt-2 touch:min-h-10"
+            disabled={connectingTool === company.proposal.tools[0]!.slug}
+            onClick={() => void connectTool(company.proposal.tools[0]!)}>
+            <PlugZap size={14} aria-hidden="true" />
+            {connectingTool === company.proposal.tools[0]!.slug
+              ? t("company.connecting")
+              : t("company.connectTool", { app: company.proposal.tools[0]!.label })}
+          </button>
+        </section>
+      )}
+
       <details className="rounded-xl border border-hairline bg-card px-3 py-2">
         <summary className="cursor-pointer text-[13px] font-medium leading-[18px] text-ink focus-visible:outline focus-visible:outline-2 focus-visible:outline-focus">
           {t("company.connections")} · {grants.length}/{company.proposal.tools.length}
         </summary>
+        {company.proposal.tools.length === 0 && (
+          <p className="mt-2 text-[13px] leading-[18px] text-ink-secondary">{t("company.connectionsEmpty")}</p>
+        )}
         <ul className="mt-2 flex flex-col gap-1.5">
           {company.proposal.tools.map((entry) => {
             const grant = grantForApp(company, entry.slug);
@@ -515,19 +595,17 @@ export function CompanyOverview({ company, onChanged }: { company: CompanyRecord
             <p className="text-[13px] leading-[18px] text-ink-secondary">{t("company.activityEmpty")}</p>
           ) : (
             <>
+              {company.workspaceRoot && (
+                <CompanyWorkspaceView company={company} onChanged={onChanged} />
+              )}
               {company.audit.length > 0 && (
-                <ul className="flex flex-col gap-1">
+                <ul className="mt-3 flex flex-col gap-1">
                   {[...company.audit].slice(-8).reverse().map((entry, index) => (
                     <li key={`${entry.at}-${index}`} dir="auto" className="text-[12px] leading-4 text-ink-secondary">
                       {entry.detail} · {relativeTime(entry.at)}
                     </li>
                   ))}
                 </ul>
-              )}
-              {company.workspaceRoot && (
-                <div className="mt-3">
-                  <CompanyWorkspaceView company={company} onChanged={onChanged} />
-                </div>
               )}
             </>
           )}

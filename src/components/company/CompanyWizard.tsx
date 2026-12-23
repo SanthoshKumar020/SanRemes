@@ -24,7 +24,6 @@ export function CompanyWizard({ onClose, onStarted, onViewOverview }: {
   const { state, dispatch } = useStore();
   const showThreads = useShowThreads();
   const dialog = useRef<HTMLDivElement>(null);
-  useModalDialog(dialog, onClose);
   const [step, setStep] = useState<Step>("goal");
   const [goal, setGoal] = useState("");
   const [name, setName] = useState("");
@@ -44,6 +43,11 @@ export function CompanyWizard({ onClose, onStarted, onViewOverview }: {
   const [doneGroupId, setDoneGroupId] = useState<string | null>(null);
   const [doneThreadId, setDoneThreadId] = useState<string | null>(null);
   const [justConnected, setJustConnected] = useState("");
+  const closeWizard = useCallback(() => {
+    if (step === "done" && company && onViewOverview) onViewOverview(company);
+    else onClose();
+  }, [step, company, onViewOverview, onClose]);
+  useModalDialog(dialog, closeWizard);
 
   useEffect(() => {
     if (step !== "connect" || !proposal) return;
@@ -356,7 +360,7 @@ export function CompanyWizard({ onClose, onStarted, onViewOverview }: {
 
   return createPortal(
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4" onMouseDown={(event) => {
-      if (event.target === event.currentTarget && !starting) onClose();
+      if (event.target === event.currentTarget && !starting) closeWizard();
     }}>
       <div ref={dialog} role="dialog" aria-modal="true" aria-labelledby="company-wizard-title" tabIndex={-1}
         className="max-h-[90vh] w-full max-w-[520px] overflow-y-auto rounded-2xl border border-hairline/50 bg-panel p-5 text-ink shadow-2xl">
@@ -365,7 +369,7 @@ export function CompanyWizard({ onClose, onStarted, onViewOverview }: {
             <Building2 size={18} aria-hidden="true" />
             {t("company.startTitle")}
           </h2>
-          <button type="button" aria-label={t("botSettings.simple.close")} onClick={onClose} disabled={starting}
+          <button type="button" aria-label={t("botSettings.simple.close")} onClick={closeWizard} disabled={starting}
             className="flex size-8 shrink-0 items-center justify-center rounded-full text-ink-secondary hover:bg-ink/[0.06] hover:text-ink focus-visible:outline focus-visible:outline-2 focus-visible:outline-focus disabled:opacity-50">
             <X size={16} aria-hidden="true" />
           </button>
@@ -570,7 +574,7 @@ export function CompanyWizard({ onClose, onStarted, onViewOverview }: {
               </button>
               <button type="button" className="ui-button touch:min-h-10" onClick={meetTeam}>{t("company.meetTeam")}</button>
               <button type="button" className="ui-button touch:min-h-10" onClick={openRoom}>{t("company.openRoom")}</button>
-              <button type="button" className="ui-button touch:min-h-10" onClick={onClose}>{t("company.close")}</button>
+              <button type="button" className="ui-button touch:min-h-10" onClick={closeWizard}>{t("company.close")}</button>
             </div>
           </div>
         )}

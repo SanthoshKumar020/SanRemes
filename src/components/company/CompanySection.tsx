@@ -19,7 +19,7 @@ function CompanyRow({ company, expanded, onToggle, onChanged }: {
   const group = company.groupId ? state.groups.find((candidate) => candidate.id === company.groupId) : undefined;
   const blockers = openToolRequests(company).length;
   useEffect(() => {
-    if (expanded) rowRef.current?.scrollIntoView({ block: "nearest" });
+    if (expanded) rowRef.current?.scrollIntoView({ block: "start" });
   }, [expanded]);
   return (
     <li ref={rowRef} className="rounded-xl border border-hairline bg-card px-3 py-2.5">

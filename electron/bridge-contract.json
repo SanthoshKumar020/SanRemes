@@ -159,6 +159,7 @@
   "openExternal",
   "openFolder",
   "openHtmlInBrowser",
+  "openInCursor",
   "openInVsCode",
   "openInstallTerminal",
   "openLogsFolder",

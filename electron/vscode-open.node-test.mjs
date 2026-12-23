@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
 
-import { openInVsCode } from "./vscode-open.mjs";
+import { openInCursor, openInVsCode } from "./vscode-open.mjs";
 
 test("openInVsCode opens a folder with code", async () => {
   const home = await mkdtemp(join(tmpdir(), "sanremes-vscode-"));
@@ -36,4 +36,16 @@ test("openInVsCode reports failed when code is missing", async () => {
     fsp: { stat: async () => ({ isDirectory: () => true }) },
   });
   assert.equal(result, "failed");
+});
+
+test("openInCursor opens a folder with cursor and refuses non-folders", async () => {
+  const home = await mkdtemp(join(tmpdir(), "sanremes-cursor-"));
+  const seen = [];
+  const result = await openInCursor(join(home, "proj"), {
+    launch: async (command, args) => { seen.push([command, args]); },
+    fsp: { stat: async () => ({ isDirectory: () => true }) },
+  });
+  assert.equal(result, "opened");
+  assert.deepEqual(seen, [["cursor", [join(home, "proj")]]]);
+  assert.equal(await openInCursor("relative/path", { launch: async () => {} }), "invalid");
 });

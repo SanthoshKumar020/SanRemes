@@ -504,6 +504,8 @@ const __APP_VERSION__: string;
       openFolder?(folderPath: string): Promise<"opened" | "not-folder" | "missing" | "invalid" | "failed">;
       /** Opens a folder in VS Code with the `code` command; "failed" means VS Code is not installed. */
       openInVsCode?(folderPath: string): Promise<"opened" | "not-folder" | "missing" | "invalid" | "failed">;
+      /** Opens a folder in Cursor with the `cursor` command; absent on the web and older apps. */
+      openInCursor?(folderPath: string): Promise<"opened" | "not-folder" | "missing" | "invalid" | "failed">;
       /** Opens this app's logs folder in Explorer or Finder and says where it is. */
       openLogsFolder?(): Promise<{ folder: string; opened: boolean; error?: string }>;
       /** This app's own login item, which opens the window. `available`: false in a build that cannot add one. */
