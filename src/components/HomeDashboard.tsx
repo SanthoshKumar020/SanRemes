@@ -155,6 +155,7 @@ export function HomeDashboard() {
   const [libraryFocusBot, setLibraryFocusBot] = useState<string | null>(null);
   const [companyWizardOpen, setCompanyWizardOpen] = useState(false);
   const [companiesRefreshKey, setCompaniesRefreshKey] = useState(0);
+  const [focusCompanyId, setFocusCompanyId] = useState<string | null>(null);
   useEffect(() => onOpenTeamLibrary((botId) => { setLibraryFocusBot(botId); setLibraryOpen(true); }), []);
   const findBotRef = useRef<HTMLButtonElement | null>(null);
   const bots = useMemo(() => state.bots.filter((bot) => !bot.hidden), [state.bots]);
@@ -319,11 +320,14 @@ export function HomeDashboard() {
         <section data-home-section="flagship" aria-label={t("company.startCompany")} className="rounded-xl border border-hairline bg-card p-5">
           <h2 className="text-[17px] font-semibold leading-6 text-ink">{t("company.startCompany")}</h2>
           <p className="mt-1 text-[13px] leading-[18px] text-ink-secondary">{t("home.flagship.body")}</p>
+          <p className="mt-1 text-[12px] leading-4 text-ink-tertiary">{t("home.flagship.steps")}</p>
           <button type="button" className="ui-button ui-button-lg ui-button-primary mt-4 w-full touch:min-h-12" onClick={() => setCompanyWizardOpen(true)}>
             <Building2 size={16} aria-hidden="true" />
             {t("company.startCompany")}
           </button>
         </section>
+
+        <CompanySection refreshKey={companiesRefreshKey} focusCompanyId={focusCompanyId} />
 
         <RecommenderSection />
 
@@ -473,8 +477,6 @@ export function HomeDashboard() {
           )}
         </section>
 
-        <CompanySection refreshKey={companiesRefreshKey} />
-
         {state.config?.onboarding?.firstWin && !firstWinHidden ? (
           <FirstWinCard record={state.config.onboarding} onDismiss={dismissWin} />
         ) : (
@@ -520,7 +522,17 @@ export function HomeDashboard() {
         )}
       </div>
       {libraryOpen && <TeamLibraryPanel returnFocusRef={findBotRef} focusBotId={libraryFocusBot} onClose={() => setLibraryOpen(false)} onImported={() => setLibraryOpen(false)} />}
-      {companyWizardOpen && <CompanyWizard onClose={() => setCompanyWizardOpen(false)} onStarted={() => setCompaniesRefreshKey((key) => key + 1)} />}
+      {companyWizardOpen && (
+        <CompanyWizard
+          onClose={() => setCompanyWizardOpen(false)}
+          onStarted={(company) => { setFocusCompanyId(company.id); setCompaniesRefreshKey((key) => key + 1); }}
+          onViewOverview={(company) => {
+            setFocusCompanyId(company.id);
+            setCompaniesRefreshKey((key) => key + 1);
+            setCompanyWizardOpen(false);
+          }}
+        />
+      )}
     </main>
   );
 }

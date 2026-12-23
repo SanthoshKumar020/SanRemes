@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState, type MouseEvent as ReactMouseEvent } from "react";
 import { createPortal } from "react-dom";
 import { Building2, Check, ChevronRight, ExternalLink, Users, X } from "lucide-react";
-import type { CompanyPackId, CompanyProposal, CompanyRecord } from "../../../shared/company";
-import { COMPANY_PACKS, buildProposal, companyDefaultName, companyPack, defaultWorkspaceDisplay, matchPack, toolRoles, workspaceFolderNeeded } from "@/lib/company";
+import type { CompanyPackId, CompanyProposal, CompanyRecord, CompanyTool } from "../../../shared/company";
+import { COMPANY_PACKS, buildProposal, companyDefaultName, companyPack, defaultWorkspaceDisplay, matchPack, splitCompanyTools, toolRoles, workspaceFolderNeeded } from "@/lib/company";
 import { openTeamMeeting } from "@/lib/company-meeting";
 import { acceptCompany, activateCompany, connectAppUrl, createCompany, updateCompany } from "@/lib/company-client";
 import { preloadConnectedApps } from "@/lib/connected-apps";
@@ -15,7 +15,11 @@ type Step = "goal" | "proposal" | "folder" | "connect" | "done";
 
 /** Start a company: the goal, the Coordinator's proposal, the tools, then the
  * room. Nothing starts before the person accepts the proposal. */
-export function CompanyWizard({ onClose, onStarted }: { onClose: () => void; onStarted?: (company: CompanyRecord) => void }) {
+export function CompanyWizard({ onClose, onStarted, onViewOverview }: {
+  onClose: () => void;
+  onStarted?: (company: CompanyRecord) => void;
+  onViewOverview?: (company: CompanyRecord) => void;
+}) {
   const { state, dispatch } = useStore();
   const showThreads = useShowThreads();
   const dialog = useRef<HTMLDivElement>(null);
@@ -48,6 +52,9 @@ export function CompanyWizard({ onClose, onStarted }: { onClose: () => void; onS
   }, [step, proposal]);
 
   const pack = packId ? companyPack(packId) : null;
+  const steps: Step[] = packId && workspaceFolderNeeded(packId)
+    ? ["goal", "proposal", "folder", "connect", "done"]
+    : ["goal", "proposal", "connect", "done"];
   const toProposal = () => {
     const trimmed = goal.trim();
     if (!trimmed) {
@@ -187,6 +194,31 @@ export function CompanyWizard({ onClose, onStarted }: { onClose: () => void; onS
     onClose();
   };
 
+  const connectRow = (entry: CompanyTool) => {
+    const isConnected = connected[entry.slug] === true;
+    return (
+      <li key={entry.slug} className="flex items-center gap-2 rounded-lg border border-hairline bg-card px-3 py-2">
+        <span className="min-w-0 flex-1">
+          <span className="block text-[13px] font-medium leading-[18px] text-ink">{entry.label}</span>
+          <span className="block text-[12px] leading-4 text-ink-secondary">{t(entry.required ? "company.toolRequired" : "company.toolOptional")}</span>
+        </span>
+        {isConnected ? (
+          <span className="flex shrink-0 items-center gap-1 text-[12px] font-medium leading-4 text-success">
+            <Check size={14} aria-hidden="true" />{t("company.connected")}
+          </span>
+        ) : (
+          <button type="button" className="ui-button ui-button-sm shrink-0 touch:min-h-10" disabled={connecting === entry.slug}
+            onClick={() => void connect(entry.slug)}>
+            {connecting === entry.slug ? t("company.connecting") : t("company.connectTool", { app: entry.label })}
+            <ExternalLink size={14} aria-hidden="true" />
+          </button>
+        )}
+      </li>
+    );
+  };
+  const requiredConnected = proposal !== null
+    && splitCompanyTools(proposal.tools).required.every((entry) => connected[entry.slug] === true);
+
   return createPortal(
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4" onMouseDown={(event) => {
       if (event.target === event.currentTarget && !starting) onClose();
@@ -203,6 +235,10 @@ export function CompanyWizard({ onClose, onStarted }: { onClose: () => void; onS
             <X size={16} aria-hidden="true" />
           </button>
         </div>
+
+        <p className="mt-1 text-[12px] leading-4 text-ink-tertiary">
+          {t("company.stepOf", { step: steps.indexOf(step) + 1, total: steps.length })}
+        </p>
 
         {error && (
           <p role="alert" className="mt-3 rounded-lg border border-danger/40 bg-danger/5 px-3 py-2 text-[13px] leading-[18px] text-danger">{error}</p>
@@ -287,13 +323,25 @@ export function CompanyWizard({ onClose, onStarted }: { onClose: () => void; onS
             <div>
               <p className="text-[13px] font-medium leading-[18px] text-ink">{t("company.toolsLabel")}</p>
               <ul className="mt-2 flex flex-col gap-1.5">
-                {proposal.tools.map((entry) => (
+                {splitCompanyTools(proposal.tools).required.map((entry) => (
                   <li key={entry.slug} className="flex items-center gap-2 rounded-lg border border-hairline bg-card px-3 py-2">
                     <span className="min-w-0 flex-1 text-[13px] leading-[18px] text-ink">{entry.label}</span>
-                    <span className="shrink-0 text-[12px] leading-4 text-ink-tertiary">{t(entry.required ? "company.toolRequired" : "company.toolOptional")}</span>
+                    <span className="shrink-0 text-[12px] leading-4 text-ink-tertiary">{t("company.toolRequired")}</span>
                   </li>
                 ))}
               </ul>
+              {splitCompanyTools(proposal.tools).optional.length > 0 && (
+                <details className="mt-1.5 rounded-lg border border-hairline bg-card px-3 py-2">
+                  <summary className="cursor-pointer text-[13px] leading-[18px] text-ink-secondary focus-visible:outline focus-visible:outline-2 focus-visible:outline-focus">
+                    {t("company.optionalTools")} · {splitCompanyTools(proposal.tools).optional.length}
+                  </summary>
+                  <ul className="mt-2 flex flex-col gap-1">
+                    {splitCompanyTools(proposal.tools).optional.map((entry) => (
+                      <li key={entry.slug} className="text-[13px] leading-[18px] text-ink-secondary">{entry.label}</li>
+                    ))}
+                  </ul>
+                </details>
+              )}
             </div>
             <div>
               <label htmlFor="company-milestone" className="text-[13px] font-medium leading-[18px] text-ink">{t("company.milestoneLabel")}</label>
@@ -341,34 +389,23 @@ export function CompanyWizard({ onClose, onStarted }: { onClose: () => void; onS
           <div className="mt-4 flex flex-col gap-4">
             <p className="text-[13px] leading-[18px] text-ink-secondary">{t("company.connectIntro")}</p>
             <ul className="flex flex-col gap-1.5">
-              {proposal.tools.map((entry) => {
-                const isConnected = connected[entry.slug] === true;
-                return (
-                  <li key={entry.slug} className="flex items-center gap-2 rounded-lg border border-hairline bg-card px-3 py-2">
-                    <span className="min-w-0 flex-1">
-                      <span className="block text-[13px] font-medium leading-[18px] text-ink">{entry.label}</span>
-                      <span className="block text-[12px] leading-4 text-ink-secondary">{t(entry.required ? "company.toolRequired" : "company.toolOptional")}</span>
-                    </span>
-                    {isConnected ? (
-                      <span className="flex shrink-0 items-center gap-1 text-[12px] font-medium leading-4 text-success">
-                        <Check size={14} aria-hidden="true" />{t("company.connected")}
-                      </span>
-                    ) : (
-                      <button type="button" className="ui-button ui-button-sm shrink-0 touch:min-h-10" disabled={connecting === entry.slug}
-                        onClick={() => void connect(entry.slug)}>
-                        {connecting === entry.slug ? t("company.connecting") : t("company.connectTool", { app: entry.label })}
-                        <ExternalLink size={14} aria-hidden="true" />
-                      </button>
-                    )}
-                  </li>
-                );
-              })}
+              {splitCompanyTools(proposal.tools).required.map(connectRow)}
             </ul>
+            {splitCompanyTools(proposal.tools).optional.length > 0 && (
+              <details className="rounded-lg border border-hairline bg-card px-3 py-2">
+                <summary className="cursor-pointer text-[13px] leading-[18px] text-ink-secondary focus-visible:outline focus-visible:outline-2 focus-visible:outline-focus">
+                  {t("company.optionalTools")} · {splitCompanyTools(proposal.tools).optional.length}
+                </summary>
+                <ul className="mt-2 flex flex-col gap-1.5">
+                  {splitCompanyTools(proposal.tools).optional.map(connectRow)}
+                </ul>
+              </details>
+            )}
             <p className="text-[12px] leading-4 text-ink-tertiary">{t("company.connectNote")}</p>
             <div className="flex flex-wrap items-center justify-between gap-2">
               <button type="button" className="ui-button ui-button-sm touch:min-h-10" onClick={() => void refreshConnections()}>{t("company.refreshConnections")}</button>
               <button type="button" className="ui-button ui-button-primary touch:min-h-10" onClick={() => void startTeam()} disabled={starting}>
-                {starting ? (progress || t("company.starting")) : t("company.continueLimited")}
+                {starting ? (progress || t("company.starting")) : t(requiredConnected ? "company.startTeam" : "company.continueLimited")}
               </button>
             </div>
           </div>
@@ -386,8 +423,12 @@ export function CompanyWizard({ onClose, onStarted }: { onClose: () => void; onS
               ))}
             </ul>
             <div className="flex flex-wrap gap-2">
-              <button type="button" className="ui-button ui-button-primary touch:min-h-10" onClick={openRoom}>{t("company.openRoom")}</button>
+              <button type="button" className="ui-button ui-button-primary touch:min-h-10"
+                onClick={() => { if (onViewOverview) onViewOverview(company); else onClose(); }}>
+                {t("company.viewOverview")}
+              </button>
               <button type="button" className="ui-button touch:min-h-10" onClick={meetTeam}>{t("company.meetTeam")}</button>
+              <button type="button" className="ui-button touch:min-h-10" onClick={openRoom}>{t("company.openRoom")}</button>
               <button type="button" className="ui-button touch:min-h-10" onClick={onClose}>{t("company.close")}</button>
             </div>
           </div>
