@@ -1,0 +1,1 @@
+{"description":"Bounded self-improvement service for SanRemes: metrics ingest, config bundles, proposal review. No content, no code execution.","engines":{"node":">=20"},"name":"sanremes-rsi-service","private":true,"type":"module","version":"0.1.0"}

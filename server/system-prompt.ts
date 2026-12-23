@@ -9,6 +9,7 @@ import { vaultNameKey } from "../shared/vault.ts";
 import { isConversational, type ReplyStyle } from "../shared/reply-style.ts";
 import { REPLY_HABITS_PROMPT } from "./reply-habits.ts";
 import { DEFAULT_BEHAVIOUR_PROMPT } from "./default-behaviour.ts";
+import { improvementPlaybookPrompt } from "./rsi/prompt.ts";
 
 export type PromptPart = { id: string; label: string; text: string };
 export type PromptSection = PromptPart & { bytes: number };
@@ -48,7 +49,7 @@ export function heavyPrompt(sections: readonly PromptSection[]): boolean {
 // runs of a bot and not others) and an automation run's reply rule ("automation-reply"), which otherwise makes every
 // routine run write a new cached prefix.
 const VOLATILE_SECTIONS = new Set(["memory", "mentions", "outstanding", "teammate-questions", "long-waits", "recent", "availability", "active-routines",
-  "plan", "assignment", "routine-execution", "automation-reply", "skill-instructions", "playbooks", "system", "device-place", "files", "tool-bridge"]);
+  "plan", "assignment", "routine-execution", "automation-reply", "skill-instructions", "playbooks", "improvement-playbook", "system", "device-place", "files", "tool-bridge"]);
 /** In the stable half, so it is not sent again whenever availability changes, but no part of what a per-thread process is
  * keyed on: a warm process gets a changed roster as a note instead of a relaunch (SendTurnInput.systemRoster). */
 const ROSTER_SECTION = "roster";
@@ -102,6 +103,7 @@ export function buildSystemPrompt(
     { id: "tool-bridge", label: "Tool search", text: agentsToolBridged(agents) ? AGENTS_TOOL_BRIDGE_PROMPT : "" },
     { id: "reply-style", label: "Reply style", text: replyStylePrompt(opts?.replyStyle) },
     ...parts,
+    { id: "improvement-playbook", label: "Approved lessons", text: improvementPlaybookPrompt() },
     { id: "default-behaviour", label: "How to work", text: DEFAULT_BEHAVIOUR_PROMPT },
     { id: "reply-habits", label: "How to reply", text: REPLY_HABITS_PROMPT },
   ];
