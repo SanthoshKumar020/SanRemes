@@ -3,7 +3,7 @@ import { QRCodeSVG } from "qrcode.react";
 import { api } from "@/state/api";
 import { t } from "@/lib/i18n";
 import { copyText } from "@/lib/copy-text";
-import { SETTINGS_INPUT, SettingRow, SettingsField, SettingsGroup, SettingsRows, Switch } from "./SettingsPrimitives";
+import { SETTINGS_INPUT, SettingRow, SettingsField, SettingsGroup, SettingsRows, SettingsTag, Switch } from "./SettingsPrimitives";
 
 export interface TelegramStatus {
   enabled: boolean;
@@ -334,7 +334,7 @@ export function TelegramSettings() {
   }
 
   return (
-    <SettingsGroup label={t("settings.telegram.title")} description={t("settings.telegram.line")} block="telegram">
+    <SettingsGroup label={t("settings.telegram.title")} description={t("settings.telegram.line")} block="telegram" actions={<SettingsTag>{t("settings.experimental.tag")}</SettingsTag>}>
       <SettingsRows>{body}</SettingsRows>
     </SettingsGroup>
   );

@@ -68,12 +68,15 @@ function CompanyRow({ company, expanded, onToggle, onChanged }: {
 export function CompanySection({ refreshKey, focusCompanyId }: { refreshKey: number; focusCompanyId?: string | null }) {
   const [companies, setCompanies] = useState<CompanyRecord[]>([]);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState(false);
   const [expandedId, setExpandedId] = useState<string | null>(null);
   const load = useCallback(async () => {
     try {
       setCompanies(await listCompanies());
+      setLoadError(false);
     } catch {
       setCompanies([]);
+      setLoadError(true);
     } finally {
       setLoading(false);
     }
@@ -85,7 +88,21 @@ export function CompanySection({ refreshKey, focusCompanyId }: { refreshKey: num
   const replace = useCallback((next: CompanyRecord) => {
     setCompanies((current) => current.map((entry) => (entry.id === next.id ? next : entry)));
   }, []);
-  if (loading || companies.length === 0) return null;
+  if (loading) return null;
+  if (companies.length === 0) {
+    if (!loadError) return null;
+    return (
+      <section data-home-section="companies" aria-label={t("company.sectionTitle")}>
+        <h2 className="text-[17px] font-semibold leading-6 text-ink">{t("company.sectionTitle")}</h2>
+        <div className="mt-2 flex flex-col items-start gap-2 rounded-xl border border-hairline bg-card px-3 py-2.5">
+          <p role="alert" className="text-[13px] leading-[18px] text-danger">{t("company.loadError")}</p>
+          <button type="button" className="ui-button ui-button-sm ui-button-primary touch:min-h-10" onClick={() => void load()}>
+            {t("connectors.action.retry")}
+          </button>
+        </div>
+      </section>
+    );
+  }
   return (
     <section data-home-section="companies" aria-label={t("company.sectionTitle")}>
       <h2 className="text-[17px] font-semibold leading-6 text-ink">{t("company.sectionTitle")}</h2>

@@ -27,6 +27,7 @@ import { openThread, useStore } from "@/state/store";
 import { useShowThreads } from "@/lib/thread-preferences";
 import { CompanyWorkspaceView } from "./CompanyWorkspaceView";
 import { GrowthPanel } from "./GrowthPanel";
+import { CompanyWizard } from "./CompanyWizard";
 
 const STATUS_DOT: Record<string, string> = {
   working: "bg-success",
@@ -61,6 +62,7 @@ export function CompanyOverview({ company, onChanged }: { company: CompanyRecord
   const readSeqRef = useRef(0);
   const grantingRef = useRef(new Set<string>());
   const [pendingChanges, setPendingChanges] = useState(0);
+  const [resuming, setResuming] = useState(false);
   useEffect(() => {
     if (!company.workspaceRoot) { setPendingChanges(0); return; }
     let cancelled = false;
@@ -339,7 +341,19 @@ export function CompanyOverview({ company, onChanged }: { company: CompanyRecord
 
   return (
     <div data-company-overview={company.id} className="flex flex-col gap-4">
-      <p role="status" className="rounded-lg bg-ink/[0.04] px-3 py-2 text-[13px] font-medium leading-[18px] text-ink">{nextText}</p>
+      <div className="flex flex-wrap items-center gap-2 rounded-lg bg-ink/[0.04] px-3 py-2">
+        <p role="status" className="min-w-0 flex-1 text-[13px] font-medium leading-[18px] text-ink">{nextText}</p>
+        {next.kind === "finish-setup" && company.bots.length === 0 && (
+          <button type="button" className="ui-button ui-button-sm ui-button-primary touch:min-h-10" onClick={() => setResuming(true)}>
+            {t("company.finishSetup")}
+          </button>
+        )}
+        {next.kind === "bind-folder" && (
+          <button type="button" className="ui-button ui-button-sm ui-button-primary touch:min-h-10" disabled={binding} onClick={() => void bindDefaultFolder()}>
+            {binding ? t("company.bindingFolder") : t("company.folderUseDefault")}
+          </button>
+        )}
+      </div>
 
       {justConnected && (
         <p role="status" className="flex items-center gap-1.5 rounded-lg border border-success/40 bg-success/5 px-3 py-2 text-[13px] font-medium leading-[18px] text-success">
@@ -488,9 +502,13 @@ export function CompanyOverview({ company, onChanged }: { company: CompanyRecord
         {company.bots.length === 0 ? (
           <div className="mt-1 flex flex-col items-start gap-2">
             <p className="text-[13px] leading-[18px] text-ink-secondary">{t("company.teamEmpty")}</p>
-            {group && (
+            {group ? (
               <button type="button" className="ui-button ui-button-primary touch:min-h-10" onClick={meetTeam}>
                 <Users size={14} aria-hidden="true" />{t("company.meetTeam")}
+              </button>
+            ) : company.bots.length === 0 && (
+              <button type="button" className="ui-button ui-button-primary touch:min-h-10" onClick={() => setResuming(true)}>
+                {t("company.finishSetup")}
               </button>
             )}
           </div>
@@ -651,7 +669,14 @@ export function CompanyOverview({ company, onChanged }: { company: CompanyRecord
             {assignError && <p role="alert" className="mt-1.5 text-[12px] leading-4 text-danger">{assignError}</p>}
           </>
         ) : (
-          <p className="mt-1 text-[13px] leading-[18px] text-ink-secondary">{t("company.assignUnavailable")}</p>
+          <div className="mt-1 flex flex-col items-start gap-2">
+            <p className="text-[13px] leading-[18px] text-ink-secondary">{t("company.assignUnavailable")}</p>
+            {company.status !== "active" && company.bots.length === 0 && (
+              <button type="button" className="ui-button ui-button-primary touch:min-h-10" onClick={() => setResuming(true)}>
+                {t("company.finishSetup")}
+              </button>
+            )}
+          </div>
         )}
       </form>
 
@@ -660,7 +685,23 @@ export function CompanyOverview({ company, onChanged }: { company: CompanyRecord
       {showActivity && (
         <div id={`company-activity-${company.id}`} className="border-t border-hairline pt-3">
           {company.audit.length === 0 && !company.workspaceRoot ? (
-            <p className="text-[13px] leading-[18px] text-ink-secondary">{t("company.activityEmpty")}</p>
+            <div className="flex flex-col items-start gap-2">
+              <p className="text-[13px] leading-[18px] text-ink-secondary">{t("company.activityEmpty")}</p>
+              {canAssign ? (
+                <button type="button" className="ui-button ui-button-primary touch:min-h-10"
+                  onClick={() => document.getElementById(`company-assign-${company.id}`)?.focus()}>
+                  <MessageSquarePlus size={14} aria-hidden="true" />{t("company.assignWork")}
+                </button>
+              ) : company.status !== "active" && company.bots.length === 0 ? (
+                <button type="button" className="ui-button ui-button-primary touch:min-h-10" onClick={() => setResuming(true)}>
+                  {t("company.finishSetup")}
+                </button>
+              ) : group ? (
+                <button type="button" className="ui-button ui-button-primary touch:min-h-10" onClick={meetTeam}>
+                  <Users size={14} aria-hidden="true" />{t("company.meetTeam")}
+                </button>
+              ) : null}
+            </div>
           ) : (
             <>
               {company.workspaceRoot && (
@@ -678,6 +719,14 @@ export function CompanyOverview({ company, onChanged }: { company: CompanyRecord
             </>
           )}
         </div>
+      )}
+      {resuming && (
+        <CompanyWizard
+          resumeCompany={company}
+          onClose={() => setResuming(false)}
+          onStarted={(next) => { onChanged(next); }}
+          onViewOverview={(next) => { onChanged(next); setResuming(false); }}
+        />
       )}
     </div>
   );

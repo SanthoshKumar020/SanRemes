@@ -439,9 +439,14 @@ export function CompanyWorkspaceView({ company, onChanged }: { company: CompanyR
           ))}
         </nav>
         {loading ? (
-          <p className="mt-2 text-[13px] leading-[18px] text-ink-tertiary">{t("workspace.loadError")}</p>
+          <p role="status" className="mt-2 text-[13px] leading-[18px] text-ink-tertiary">{t("workspace.loading")}</p>
         ) : error ? (
-          <p role="alert" className="mt-2 text-[13px] leading-[18px] text-danger">{error}</p>
+          <div className="mt-2 flex flex-col items-start gap-2">
+            <p role="alert" className="text-[13px] leading-[18px] text-danger">{error}</p>
+            <button type="button" className="ui-button ui-button-sm ui-button-primary touch:min-h-10" onClick={() => void load(rel)}>
+              {t("connectors.action.retry")}
+            </button>
+          </div>
         ) : listing && listing.entries.length === 0 ? (
           <div className="mt-2 flex flex-col items-start gap-2">
             <p className="text-[13px] leading-[18px] text-ink-secondary">{t("workspace.empty")}</p>

@@ -237,6 +237,7 @@ export const SETTINGS_INDEX: readonly SettingsIndexEntry[] = [
   { id: "group-turns", page: "team-defaults", anchor: "group-turns", labelKey: "settings.roomTurns.title", sectionKey: "settings.simple.more.limits", power: true, synonyms: ["group", "turns"] },
   { id: "skills", page: "team-defaults", anchor: "skills", labelKey: "settings.section.skills", power: true, when: (ctx) => ctx.skills, synonyms: ["skills", "library"] },
   { id: "early", page: "features", anchor: "early", labelKey: "settings.bots.early", power: true, synonyms: ["experimental", "early", "preview", "write their own skills"] },
+  { id: "improvement", page: "features", anchor: "improvement", labelKey: "settings.improvement.title", power: true, synonyms: ["self-improvement", "self improvement", "improvement", "playbook", "proposals", "friction", "telemetry"] },
   { id: "all-bots", page: "team-defaults", labelKey: "settings.page.bots", topFor: ["all bots"] },
   { id: "browser", page: "computers", anchor: "browser", labelKey: "settings.experimental.browser", synonyms: ["browser", "profiles", "browser profiles", "open sites", "new browser"] },
   { id: "desktop-kinds", page: "computers", anchor: "desktops", labelKey: "settings.desktops.title", topFor: ["private desktop", "sandbox", "docker", "podman", "container", "vps", "own server"], synonyms: ["cloud desktops", "desktop", "vm"] },

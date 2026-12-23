@@ -76,7 +76,9 @@ export function NeedsYouPage() {
           <p role="status" className="text-[13px] leading-[18px] text-ink-secondary">{t("needsYouPage.loading")}</p>
         ) : empty ? (
           <div className="flex flex-col items-start gap-3">
-            <p role="status" className="text-[13px] leading-[18px] text-ink-secondary">{t("needsYouPage.empty")}</p>
+            <p role="status" className="text-[13px] leading-[18px] text-ink-secondary">
+              {support === "no" ? t("needsYouPage.unavailable") : t("needsYouPage.empty")}
+            </p>
             <button type="button" className="ui-button touch:min-h-10" onClick={() => dispatch({ type: "showChat" })}>{t("needsYouPage.emptyAction")}</button>
           </div>
         ) : (
