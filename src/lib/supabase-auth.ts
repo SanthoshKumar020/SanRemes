@@ -40,8 +40,10 @@ const SESSION_KEY = "sanremes-supabase-session";
 type FetchLike = (input: string, init?: RequestInit) => Promise<Response>;
 type StorageLike = Pick<Storage, "getItem" | "setItem" | "removeItem">;
 
+export const DEFAULT_SUPABASE_URL = "https://vdcgtqjqbwgdlghamkac.supabase.co";
+
 export function supabaseConfig(env: Record<string, string | undefined> = import.meta.env): SupabaseConfig | null {
-  const url = env.VITE_SUPABASE_URL?.trim().replace(/\/+$/, "");
+  const url = (env.VITE_SUPABASE_URL?.trim() || DEFAULT_SUPABASE_URL).replace(/\/+$/, "");
   const anonKey = env.VITE_SUPABASE_ANON_KEY?.trim();
   if (!url || !anonKey) return null;
   try {

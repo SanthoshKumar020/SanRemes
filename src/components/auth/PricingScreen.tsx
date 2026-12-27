@@ -1,27 +1,31 @@
 import { useState } from "react";
 import { Check } from "lucide-react";
-import { formatInr, PLANS, type Plan } from "@/lib/entitlements";
+import {
+  detectPriceRegion, formatPrice, PLANS, pricingForRegion, REGION_PRICING,
+  type Plan, type PriceRegion, type RegionPricing,
+} from "@/lib/entitlements";
 import { productName } from "@/lib/brand";
 import { t } from "@/lib/i18n";
 import { useAccount, type Account } from "./useAccount";
 
-function priceLine(plan: Plan): { amount: string; note: string } {
+function priceLine(plan: Plan, pricing: RegionPricing): { amount: string; note: string } {
   if (plan.id === "free") return { amount: t("pricing.free"), note: t("pricing.forever") };
-  if (plan.oneTimeInr !== null) return { amount: formatInr(plan.oneTimeInr), note: t("pricing.oneTime") };
+  if (plan.id === "founder") return { amount: formatPrice(pricing.founderOneTime, pricing), note: t("pricing.oneTime") };
   return {
-    amount: `${formatInr(plan.monthlyInr ?? 0)} ${t("pricing.perMonth")}`,
-    note: t("pricing.perYear", { price: formatInr(plan.yearlyInr ?? 0) }),
+    amount: `${formatPrice(pricing.proMonthly, pricing)} ${t("pricing.perMonth")}`,
+    note: t("pricing.perYear", { price: formatPrice(pricing.proYearly, pricing) }),
   };
 }
 
-function PlanCard({ plan, account, onTrial, trialBusy, trialError }: {
+function PlanCard({ plan, pricing, account, onTrial, trialBusy, trialError }: {
   plan: Plan;
+  pricing: RegionPricing;
   account: Account;
   onTrial: () => void;
   trialBusy: boolean;
   trialError: string | null;
 }) {
-  const price = priceLine(plan);
+  const price = priceLine(plan, pricing);
   const entitlement = account.entitlement;
   const isCurrent =
     (plan.id === "free" && (entitlement.kind === "guest" || entitlement.kind === "free")) ||
@@ -90,6 +94,8 @@ function PlanCard({ plan, account, onTrial, trialBusy, trialError }: {
 
 export function PricingScreen() {
   const account = useAccount();
+  const [region, setRegion] = useState<PriceRegion>(() => detectPriceRegion());
+  const pricing = pricingForRegion(region);
   const [trialBusy, setTrialBusy] = useState(false);
   const [trialError, setTrialError] = useState<string | null>(null);
 
@@ -110,11 +116,24 @@ export function PricingScreen() {
       <div className="mx-auto w-full max-w-[960px]">
         <h1 className="text-[24px] font-semibold leading-8">{t("pricing.title")}</h1>
         <p className="mt-1 text-[14px] text-ink-secondary">{t("pricing.subtitle")}</p>
+        <label className="mt-4 flex items-center gap-2 text-[13px] text-ink-secondary">
+          {t("pricing.country")}
+          <select
+            value={region}
+            onChange={(event) => setRegion(event.target.value as PriceRegion)}
+            className="rounded-lg border border-edge bg-panel px-2 py-1.5 text-[13px] text-ink"
+          >
+            {REGION_PRICING.map((entry) => (
+              <option key={entry.region} value={entry.region}>{entry.label}</option>
+            ))}
+          </select>
+        </label>
         <div className="mt-6 grid gap-4 md:grid-cols-3">
           {PLANS.map((plan) => (
             <PlanCard
               key={plan.id}
               plan={plan}
+              pricing={pricing}
               account={account}
               onTrial={() => void startTrial()}
               trialBusy={trialBusy}

@@ -5,6 +5,16 @@ All notable changes to SanRemes are recorded here. Versions follow the desktop a
 version, written from the commit history — not a promise that every feature works on every
 platform; see [docs/known-limitations.md](docs/known-limitations.md) for current limits.
 
+## 1.6.0 — 2026-12-27
+
+Accounts and country pricing: optional Supabase sign-in (email/Google),
+14-day Pro trial, and a pricing screen that shows prices in your country's
+currency — India ₹399/mo (₹2,999/yr, Founder Lifetime ₹4,999), UK £19/mo
+(£149/yr), Europe €19/mo (€149/yr), rest of world $19/mo ($149/yr) — with
+a manual country selector. Paid checkout is not open yet; no one is
+charged. The free local app and SanRemes LLM (Free, Local) work without an
+account exactly as before. Also: 27 documented use cases.
+
 ## 1.5.0 — 2026-12-27
 
 SanRemes LLM (Free, Local) is the default model when no provider is

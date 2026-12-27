@@ -25,11 +25,14 @@ const TOKEN_BODY = {
 };
 
 describe("supabaseConfig", () => {
-  it("is null when either value is missing, so the app runs as a guest", () => {
+  it("is null without the publishable key, so the app runs as a guest", () => {
     expect(supabaseConfig({})).toBeNull();
     expect(supabaseConfig({ VITE_SUPABASE_URL: "https://example.supabase.co" })).toBeNull();
-    expect(supabaseConfig({ VITE_SUPABASE_ANON_KEY: "anon-key" })).toBeNull();
-    expect(supabaseConfig({ VITE_SUPABASE_URL: "  ", VITE_SUPABASE_ANON_KEY: "anon-key" })).toBeNull();
+  });
+
+  it("defaults to the SanRemes Supabase project URL when only the key is set", () => {
+    expect(supabaseConfig({ VITE_SUPABASE_ANON_KEY: "anon-key" }))
+      .toEqual({ url: "https://vdcgtqjqbwgdlghamkac.supabase.co", anonKey: "anon-key" });
   });
 
   it("accepts an https project URL and trims the trailing slash", () => {

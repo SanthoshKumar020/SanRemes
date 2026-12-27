@@ -13461,7 +13461,8 @@
   "pricing.trialRunning": "Your Pro trial is running — {days} days left.",
   "pricing.trialUsed": "Your trial has ended. You are on Free.",
   "pricing.signInFirst": "Sign in to start your trial",
-  "pricing.checkoutSoon": "Paid checkout is not open yet. Prices need the founder's final confirmation before anyone is charged.",
+  "pricing.country": "Prices for your country:",
+  "pricing.checkoutSoon": "Prices are shown in your country's currency. Paid checkout is not open yet — no one is charged today.",
   "pricing.founderNumber": "You are Founder #{number}.",
   "pricing.back": "Back to {app}"
 }

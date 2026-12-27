@@ -1,7 +1,7 @@
 /**
- * Plans, prices and what each plan unlocks. Prices are in INR and need the
- * founder's confirmation before checkout goes live; nothing here charges
- * anyone. The database row (supabase/migrations) is the source of truth for
+ * Plans, prices and what each plan unlocks. Prices are shown per country
+ * (India INR, UK GBP, Europe EUR, rest USD); checkout is not open yet and
+ * nothing here charges anyone. The database row (supabase/migrations) is the source of truth for
  * a person's plan — this module only interprets it.
  */
 
@@ -74,6 +74,54 @@ export const PLANS: readonly Plan[] = [
 
 export function planById(id: PlanId): Plan {
   return PLANS.find((plan) => plan.id === id) ?? PLANS[0];
+}
+
+/** Price region shown to the user; checkout currency follows the same region. */
+export type PriceRegion = "IN" | "UK" | "EU" | "GLOBAL";
+
+export interface RegionPricing {
+  region: PriceRegion;
+  label: string;
+  currency: "INR" | "GBP" | "EUR" | "USD";
+  symbol: string;
+  proMonthly: number;
+  proYearly: number;
+  founderOneTime: number;
+}
+
+export const REGION_PRICING: readonly RegionPricing[] = [
+  { region: "IN", label: "India (₹ INR)", currency: "INR", symbol: "₹", proMonthly: 399, proYearly: 2_999, founderOneTime: 4_999 },
+  { region: "UK", label: "United Kingdom (£ GBP)", currency: "GBP", symbol: "£", proMonthly: 19, proYearly: 149, founderOneTime: 149 },
+  { region: "EU", label: "Europe (€ EUR)", currency: "EUR", symbol: "€", proMonthly: 19, proYearly: 149, founderOneTime: 149 },
+  { region: "GLOBAL", label: "Rest of world ($ USD)", currency: "USD", symbol: "$", proMonthly: 19, proYearly: 149, founderOneTime: 149 },
+];
+
+const EU_TIMEZONES = new Set([
+  "Europe/Amsterdam", "Europe/Athens", "Europe/Berlin", "Europe/Brussels", "Europe/Bucharest",
+  "Europe/Budapest", "Europe/Copenhagen", "Europe/Dublin", "Europe/Helsinki", "Europe/Lisbon",
+  "Europe/Ljubljana", "Europe/Luxembourg", "Europe/Madrid", "Europe/Malta", "Europe/Nicosia",
+  "Europe/Paris", "Europe/Prague", "Europe/Riga", "Europe/Rome", "Europe/Sofia",
+  "Europe/Stockholm", "Europe/Tallinn", "Europe/Vienna", "Europe/Vilnius", "Europe/Warsaw",
+  "Europe/Zagreb", "Europe/Zurich", "Europe/Oslo",
+]);
+
+/** Detect the price region from the device timezone/locale; India defaults to INR. */
+export function detectPriceRegion(
+  timeZone: string = Intl.DateTimeFormat().resolvedOptions().timeZone ?? "",
+  locale: string = typeof navigator !== "undefined" ? navigator.language : "en-IN",
+): PriceRegion {
+  if (timeZone === "Asia/Kolkata" || timeZone === "Asia/Calcutta" || /-IN$/i.test(locale)) return "IN";
+  if (timeZone === "Europe/London" || /-GB$/i.test(locale)) return "UK";
+  if (EU_TIMEZONES.has(timeZone)) return "EU";
+  return "GLOBAL";
+}
+
+export function pricingForRegion(region: PriceRegion): RegionPricing {
+  return REGION_PRICING.find((entry) => entry.region === region) ?? REGION_PRICING[0];
+}
+
+export function formatPrice(amount: number, pricing: RegionPricing): string {
+  return `${pricing.symbol}${amount.toLocaleString(pricing.region === "IN" ? "en-IN" : "en-GB")}`;
 }
 
 /** The profiles row as the client reads it; every field may be absent on an old or partial row. */

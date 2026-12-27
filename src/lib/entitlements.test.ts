@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
-  entitlementFor, formatInr, hasAccount, hasPro, planById, PLANS, TRIAL_DAYS, trialEndsAt,
+  detectPriceRegion, entitlementFor, formatInr, formatPrice, hasAccount, hasPro,
+  planById, PLANS, pricingForRegion, TRIAL_DAYS, trialEndsAt,
 } from "./entitlements";
 
 const NOW = new Date("2026-12-27T12:00:00Z");
@@ -19,6 +20,17 @@ describe("plans", () => {
     expect(formatInr(399)).toBe("₹399");
     expect(formatInr(2_999)).toBe("₹2,999");
     expect(formatInr(4_999)).toBe("₹4,999");
+  });
+
+  it("shows prices per country: INR India, GBP UK, EUR Europe, USD rest", () => {
+    expect(detectPriceRegion("Asia/Kolkata", "en-IN")).toBe("IN");
+    expect(detectPriceRegion("Europe/London", "en-GB")).toBe("UK");
+    expect(detectPriceRegion("Europe/Berlin", "de-DE")).toBe("EU");
+    expect(detectPriceRegion("America/New_York", "en-US")).toBe("GLOBAL");
+    expect(formatPrice(pricingForRegion("IN").proMonthly, pricingForRegion("IN"))).toBe("₹399");
+    expect(formatPrice(pricingForRegion("UK").proMonthly, pricingForRegion("UK"))).toBe("£19");
+    expect(formatPrice(pricingForRegion("EU").proYearly, pricingForRegion("EU"))).toBe("€149");
+    expect(formatPrice(pricingForRegion("GLOBAL").proMonthly, pricingForRegion("GLOBAL"))).toBe("$19");
   });
 });
 
