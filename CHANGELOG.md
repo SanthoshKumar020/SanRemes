@@ -5,6 +5,19 @@ All notable changes to SanRemes are recorded here. Versions follow the desktop a
 version, written from the commit history — not a promise that every feature works on every
 platform; see [docs/known-limitations.md](docs/known-limitations.md) for current limits.
 
+## 1.5.0 — 2026-12-27
+
+SanRemes LLM (Free, Local) is the default model when no provider is
+connected: the app's own tiny specialist (2.66M parameters, trained from
+scratch for SanRemes help and company tasks), no API key or sign-in. A
+provider already connected keeps priority; nothing falls back to a paid
+provider silently. On Windows x64 the app downloads a pinned, hash-verified
+Python+numpy runtime (~24 MB, python.org + PyPI) automatically on first use
+when no system Python is present, then runs fully offline. Honest limits:
+small specialist, not ChatGPT-level; hard work is better on Copilot (free)
+or Groq. Approvals and payment/OTP rules unchanged. Windows real-PC
+first-run still to be live-verified.
+
 ## 1.4.1 — 2026-12-23
 
 Fix-all-issues polish: honest connector state, less experimental noise,
