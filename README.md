@@ -495,7 +495,7 @@ dedicated receiver through a hosted relay or a tool such as Tailscale Funnel.
 
 ## Stable vs experimental, and which version to run
 
-**Current stable release: SanRemes 1.4.1** (the Windows installer in
+**Current stable release: SanRemes 1.5.0** (the Windows installer in
 [Quick start](#quick-start); macOS and Ubuntu run the same version from source). Run the latest
 stable release unless you are deliberately testing a pre-release build — experimental features
 below ship inside the stable release but are labelled experimental because they are not yet
