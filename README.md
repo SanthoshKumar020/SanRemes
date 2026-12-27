@@ -218,6 +218,37 @@ This adds speech synthesis to the existing call flow; microphone transcription r
 composer mic (on-device Apple speech recognition on macOS, Fish Audio speech-to-text on Windows and Linux, in the desktop app) · SanRemes cursor mascots with role-aware
 expressions · screenshots of the bot's work folded into the transcript.
 
+## Use cases
+
+27 real use cases, grouped by who you are — each with what it does, how to
+start it, and an honest status (**Live**, **Beta** = shipped but not
+live-tested end to end, or **Template** = a starting point that does nothing
+until you add and configure it). The full list, including what SanRemes is
+*not* for, is in [docs/USE_CASES.md](docs/USE_CASES.md).
+
+- **Solo founder** — start a company from a goal and a pack, run an
+  approval-gated bot team, schedule recurring work, queue growth drafts for
+  approval, review bounded self-improvement proposals, check in from
+  Telegram or your phone, and use Freefall voice-and-screen control.
+- **Small business** — small-business and data packs (invoicing, social,
+  bookkeeping, support drafting), customer replies you approve before they
+  send, and shareable department templates.
+- **Freelancer** — one channel per client, a marketing team pack, the free
+  offline local model to start, and voice readback of overnight work.
+- **Developer** — a software company pack, the VS Code extension, MCP
+  orchestration from other clients, the headless CLI for scripts and CI,
+  your own MCP servers and engines, a computer per bot, and self-hosting.
+- **Student** — the student pack (resume, study plan, research,
+  applications), study routines and check-backs, a no-card free start, and
+  322 bot templates in the directory.
+
+Honest limits, up front: the directory's 322 entries are templates, not live
+bots; connectors are per-tool and not live-tested (see the
+[connector matrix](docs/connector-matrix.md)); the free local SanRemes LLM
+is a tiny specialist, not a ChatGPT replacement; self-improvement is bounded
+and approval-gated — not AGI, not true RSI; and the Windows installer is
+unsigned, with macOS and Ubuntu running from source.
+
 ## Powered By
 
 <div align="center">
