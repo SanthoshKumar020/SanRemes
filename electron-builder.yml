@@ -117,6 +117,10 @@ extraResources:
     to: companion
   - from: skills
     to: skills
+  # SanRemes LLM: bundled free local model (serve.py + v2 weights, ~9.5 MB).
+  # Needs Python 3 + numpy on the machine; the driver shows a setup state without it.
+  - from: sanremes-llm-runtime
+    to: sanremes-llm-runtime
   - from: dist-native/android-platform-tools
     to: android-platform-tools
 

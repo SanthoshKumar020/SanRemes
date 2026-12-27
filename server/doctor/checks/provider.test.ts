@@ -57,7 +57,7 @@ describe("provider check", () => {
     const finding = check().check(context(data));
     expect(finding).toMatchObject({ status: "problem" });
     expect(finding.fixable).toBeFalsy();
-    expect(finding.instruction).toContain("Connect an AI in Settings → AI models → Providers");
+    expect(finding.instruction).toContain("SanRemes LLM (Free, Local) is the default");
   });
 
   it("fails when the saved default names an instance that is hidden or switched off", () => {

@@ -1,7 +1,7 @@
 // Which of a person's AIs a new bot uses, and which one the welcome offers first: one ranking for the server's new-bot
-// default and the welcome. Copilot's free plan first (no card), then a free Groq API key, then a Claude account, then a
-// ChatGPT plan, then Gemini, then Grok, then every other AI in the order the app lists them; OpenCode running only its
-// free no-login models comes last, as a backup.
+// default and the welcome. A provider the person already connected keeps priority (Copilot's free plan, a free Groq key,
+// Claude, ChatGPT, Gemini, Grok); SanRemes LLM, the free local specialist, is the default when none of those is ready,
+// ahead of every other AI; OpenCode running only its free no-login models comes last, as a backup.
 
 export interface RankableAi {
   driverKind: string;
@@ -28,9 +28,10 @@ const TIERS: Readonly<Record<string, number>> = {
   antigravityAgent: 4,
   grokAgent: 5,
   grok: 5,
+  sanremesLlm: 6,
 };
-const OTHER = 6;
-const FREE_FALLBACK = 7;
+const OTHER = 7;
+const FREE_FALLBACK = 8;
 
 /** Ready only through OpenCode's free models: no login, no subscription, no key of the person's own. */
 export function freeFallback(instance: RankableAi): boolean {
@@ -39,6 +40,8 @@ export function freeFallback(instance: RankableAi): boolean {
 
 function tier(instance: RankableAi): number {
   if (freeFallback(instance)) return FREE_FALLBACK;
+  // The bundled local model is the free default, not a bring-your-own endpoint.
+  if (instance.driverKind === "sanremesLlm") return TIERS.sanremesLlm;
   // Same driver, but not the provider's own plan: a new bot still starts on the plan someone already has.
   if (instance.access === "custom") return OTHER;
   return TIERS[instance.driverKind] ?? OTHER;

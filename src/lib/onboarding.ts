@@ -182,7 +182,8 @@ interface AiChoice {
 /** The one way the welcome recommends to connect an AI, in the new-bot default's own order (shared/ai-ranking.ts: a
  * Copilot plan first, then Groq's free key, then a Claude account, then a ChatGPT plan), and every other way. */
 export function aiChoices<Instance extends AiChoice>(instances: readonly Instance[]): { recommended?: Instance; others: Instance[] } {
-  const plan = (instance: Instance) => !instance.readOnly && instance.access !== "api" && instance.access !== "custom";
+  const plan = (instance: Instance) => !instance.readOnly && instance.access !== "api"
+    && (instance.access !== "custom" || instance.driverKind === "sanremesLlm");
   const recommended = rankAis(instances.filter(plan))[0] ?? instances.find((instance) => !instance.readOnly);
   return { recommended, others: instances.filter((instance) => instance !== recommended) };
 }

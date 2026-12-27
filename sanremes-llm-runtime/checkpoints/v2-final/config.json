@@ -1,0 +1,14 @@
+{
+  "model": {
+    "vocab_size": 1536,
+    "d_model": 192,
+    "n_layer": 6,
+    "n_head": 6,
+    "n_kv_head": 2,
+    "d_ff": 512,
+    "max_seq": 512
+  },
+  "meta": {
+    "stage": "sft-v2"
+  }
+}
