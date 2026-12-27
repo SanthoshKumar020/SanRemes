@@ -5,6 +5,10 @@ import { fileURLToPath } from "node:url";
 import { z } from "zod";
 import type { ModelCatalog, ProviderDriver } from "../contracts.ts";
 import { createOpenAIChatRuntime } from "./openai-chat.ts";
+import {
+  SanRemesLlmBootstrap,
+  type SanRemesLlmBootstrapState,
+} from "./sanremes-llm-bootstrap.ts";
 
 export const SANREMES_LLM_URL = "http://127.0.0.1:8792/v1";
 export const SANREMES_LLM_MODEL = "sanremes-llm-v2";
@@ -58,16 +62,58 @@ const PYTHON_CANDIDATES: ReadonlyArray<readonly [string, readonly string[]]> = p
   ? [["py", ["-3"]], ["python", []], ["python3", []]]
   : [["python3", []], ["python", []]];
 
-/** Starts the bundled local server when Python is present; resolves once it answers /health or gives up. */
+/** Honest setup copy for when the local server cannot start; never a paid fallback. */
+export function sanRemesLlmSetupReason(
+  bootstrapState: SanRemesLlmBootstrapState,
+  bootstrapSupported: boolean,
+): string {
+  const offer = "Connect Copilot (free) or Groq in Settings → AI & models → Providers instead. Nothing was sent to a paid provider.";
+  if (bootstrapState.status === "failed") {
+    return `SanRemes LLM (Free, Local) could not start on this computer. Its automatic one-time download of Python + numpy (~24 MB) failed (${bootstrapState.reason}); it needs internet once, then it runs fully offline with no key. ${offer}`;
+  }
+  if (bootstrapSupported) {
+    return `SanRemes LLM (Free, Local) is not running yet. On first use it downloads Python + numpy (~24 MB) automatically, once, with no key, then runs fully offline. ${offer}`;
+  }
+  return `SanRemes LLM (Free, Local) could not start on this computer. It needs Python 3 with numpy; install Python, or ${offer.charAt(0).toLowerCase()}${offer.slice(1)}`;
+}
+
+export interface SanRemesLlmServerDeps {
+  bootstrap?: SanRemesLlmBootstrap;
+  pythonCandidates?: ReadonlyArray<readonly [string, readonly string[]]>;
+  now?: () => number;
+}
+
+const BOOTSTRAP_RETRY_COOLDOWN_MS = 5 * 60_000;
+
+/**
+ * Starts the bundled local server: an already-installed bootstrapped Python
+ * first, then any system Python, then the one-time automatic download.
+ * Resolves once the server answers /health or every route has given up.
+ */
 export class SanRemesLlmServer {
   private child: ChildProcess | null = null;
   private starting: Promise<boolean> | null = null;
   private readonly url: string;
   private readonly autoStart: boolean;
+  private readonly bootstrap: SanRemesLlmBootstrap;
+  private readonly pythonCandidates: ReadonlyArray<readonly [string, readonly string[]]>;
+  private readonly now: () => number;
+  private lastBootstrapFailureAt = Number.NEGATIVE_INFINITY;
 
-  constructor(url: string, autoStart: boolean) {
+  constructor(url: string, autoStart: boolean, deps: SanRemesLlmServerDeps = {}) {
     this.url = url;
     this.autoStart = autoStart;
+    this.bootstrap = deps.bootstrap ?? new SanRemesLlmBootstrap();
+    this.pythonCandidates = deps.pythonCandidates ?? PYTHON_CANDIDATES;
+    this.now = deps.now ?? Date.now;
+  }
+
+  get bootstrapState(): SanRemesLlmBootstrapState {
+    return this.bootstrap.state;
+  }
+
+  setupReason(): string {
+    return sanRemesLlmSetupReason(this.bootstrap.state, this.bootstrap.plan !== null);
   }
 
   async ensureRunning(): Promise<boolean> {
@@ -80,27 +126,44 @@ export class SanRemesLlmServer {
   private async start(): Promise<boolean> {
     const runtime = sanRemesLlmRuntimeDir();
     if (!runtime) return false;
-    const port = new URL(this.url).port || "8792";
-    for (const [command, prefix] of PYTHON_CANDIDATES) {
-      const child = spawn(command, [...prefix, join(runtime, "serve.py")], {
-        cwd: runtime,
-        env: { ...process.env, SANREMES_LLM_PORT: port },
-        stdio: "ignore",
-        windowsHide: true,
-      });
-      const failed = new Promise<boolean>((resolve) => child.once("error", () => resolve(false)));
-      for (let attempt = 0; attempt < 24; attempt++) {
-        if (await probeSanRemesLlm(this.url)) {
-          this.child = child;
-          child.once("exit", () => { if (this.child === child) this.child = null; });
-          return true;
-        }
-        if (child.exitCode !== null) break;
-        await Promise.race([failed, new Promise((resolve) => setTimeout(resolve, 500))]);
-        if (child.exitCode !== null) break;
-      }
-      child.kill();
+    const installed = this.bootstrap.installedPythonPath();
+    if (installed && await this.tryPython(installed, [], runtime)) return true;
+    for (const [command, prefix] of this.pythonCandidates) {
+      if (await this.tryPython(command, prefix, runtime)) return true;
     }
+    if (!installed && this.bootstrap.plan
+      && this.now() - this.lastBootstrapFailureAt >= BOOTSTRAP_RETRY_COOLDOWN_MS) {
+      const pythonPath = await this.bootstrap.ensureInstalled().catch(() => {
+        this.lastBootstrapFailureAt = this.now();
+        return null;
+      });
+      if (pythonPath && await this.tryPython(pythonPath, [], runtime)) return true;
+    }
+    return false;
+  }
+
+  private async tryPython(command: string, prefix: readonly string[], runtime: string): Promise<boolean> {
+    const port = new URL(this.url).port || "8792";
+    const child = spawn(command, [...prefix, join(runtime, "serve.py")], {
+      cwd: runtime,
+      env: { ...process.env, SANREMES_LLM_PORT: port },
+      stdio: "ignore",
+      windowsHide: true,
+    });
+    let exited = false;
+    child.once("error", () => { exited = true; });
+    child.once("exit", () => { exited = true; });
+    for (let attempt = 0; attempt < 24; attempt++) {
+      if (await probeSanRemesLlm(this.url)) {
+        this.child = child;
+        child.once("exit", () => { if (this.child === child) this.child = null; });
+        return true;
+      }
+      if (exited || child.exitCode !== null) break;
+      await new Promise((resolve) => setTimeout(resolve, 500));
+      if (exited || child.exitCode !== null) break;
+    }
+    child.kill();
     return false;
   }
 
@@ -116,7 +179,7 @@ export const SanRemesLlmDriver: ProviderDriver<SanRemesLlmConfig> = {
   models: MODELS,
   install: {
     settings: "connections",
-    signInCommand: "No key or sign-in: SanRemes LLM is a free local specialist for SanRemes help and company tasks. It is small, so hard work is better on Copilot (free) or a Groq key. It needs Python 3 with numpy on this computer to start automatically.",
+    signInCommand: "No key or sign-in: SanRemes LLM is a free local specialist for SanRemes help and company tasks. It is small, so hard work is better on Copilot (free) or a Groq key. On first use it downloads Python + numpy (~24 MB) automatically, once, then runs fully offline; a Python 3 with numpy already on this computer is used instead when present.",
   },
   decodeConfig,
   defaultConfig: () => decodeConfig({}),
@@ -135,7 +198,7 @@ export const SanRemesLlmDriver: ProviderDriver<SanRemesLlmConfig> = {
       missingKeyError: "SanRemes LLM needs no key; its local server is not answering.",
       unavailableReason: "SanRemes LLM local server is not running.",
       serverUnavailable: async () => await server.ensureRunning() ? null : {
-        reason: "SanRemes LLM (Free, Local) could not start on this computer. It needs Python 3 with numpy; install Python, or connect Copilot (free) or Groq in Settings → AI & models → Providers. Nothing was sent to a paid provider.",
+        reason: server.setupReason(),
       },
       timeoutMs: 120_000,
       nativeLog: {

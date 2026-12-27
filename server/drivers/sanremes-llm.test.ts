@@ -3,7 +3,12 @@ import { afterEach, describe, expect, it } from "vitest";
 import type { ProviderInstance } from "../contracts.ts";
 import { selectDefaultModelSelection, type SelectableInstance } from "../default-model-selection.ts";
 import { BUILT_IN_DRIVERS } from "./builtIn.ts";
-import { probeSanRemesLlm, SanRemesLlmDriver, SANREMES_LLM_MODEL } from "./sanremes-llm.ts";
+import {
+  probeSanRemesLlm,
+  SanRemesLlmDriver,
+  sanRemesLlmSetupReason,
+  SANREMES_LLM_MODEL,
+} from "./sanremes-llm.ts";
 
 describe("SanRemes LLM provider", () => {
   let server: Server | undefined;
@@ -64,8 +69,29 @@ describe("SanRemes LLM provider", () => {
     const instance = await create(url);
     const snapshot = await instance.snapshot();
     expect(snapshot.state).toBe("unavailable");
-    expect(snapshot.reason).toContain("Python 3 with numpy");
+    expect(snapshot.reason).toMatch(/Python 3 with numpy|downloads Python \+ numpy \(~24 MB\) automatically/);
+    expect(snapshot.reason).toContain("Copilot (free)");
     expect(snapshot.reason).toContain("Nothing was sent to a paid provider");
+  });
+
+  it("discloses the one-time automatic download in the install copy", () => {
+    expect(SanRemesLlmDriver.install?.signInCommand).toContain("~24 MB");
+    expect(SanRemesLlmDriver.install?.signInCommand).toContain("automatically");
+    expect(SanRemesLlmDriver.install?.signInCommand).toContain("No key");
+  });
+
+  it("explains a failed automatic download honestly, with the free alternatives", () => {
+    const failed = sanRemesLlmSetupReason(
+      { status: "failed", reason: "could not download python 3.12.8: fetch failed", retryable: true },
+      true,
+    );
+    expect(failed).toContain("automatic one-time download");
+    expect(failed).toContain("needs internet once");
+    expect(failed).toContain("Copilot (free)");
+    expect(failed).toContain("Groq");
+    expect(failed).toContain("Nothing was sent to a paid provider");
+    expect(sanRemesLlmSetupReason({ status: "idle" }, true)).toContain("~24 MB");
+    expect(sanRemesLlmSetupReason({ status: "idle" }, false)).toContain("Python 3 with numpy");
   });
 
   it("is the default when no provider is ready, and never displaces a connected provider", () => {
