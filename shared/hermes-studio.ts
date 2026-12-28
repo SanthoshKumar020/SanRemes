@@ -35,7 +35,7 @@ export function canRender(sb:Storyboard):{ok:boolean;reason:string}{
  const un=sb.shots.filter(s=>!s.approved);
  return un.length?{ok:false,reason:`Approve all 6 shots before render (${un.length} pending)`}:{ok:true,reason:"All shots approved — render allowed"};
 }
-export function shotPrompt(sb:Storyboard,shot:StoryboardShot):string{
+export function shotPrompt(_sb:Storyboard,shot:StoryboardShot):string{
  return [shot.consistency,shot.referenceImage?`Reference image: ${shot.referenceImage} (face/wardrobe only)`:"",`Camera: ${shot.camera}${shot.lens?`, ${shot.lens}`:""}.`,`Action: ${shot.action}`,shot.dialogue?`Dialogue exactly: "${shot.dialogue}"`:"",`Duration ${shot.durationSec}s. No text, no watermark.`].filter(Boolean).join("\n");
 }
 export type ProviderKind="local-free"|"paid-optional";
