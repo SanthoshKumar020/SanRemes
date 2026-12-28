@@ -5,6 +5,17 @@ All notable changes to SanRemes are recorded here. Versions follow the desktop a
 version, written from the commit history — not a promise that every feature works on every
 platform; see [docs/known-limitations.md](docs/known-limitations.md) for current limits.
 
+## 1.7.0 — 2026-12-28
+
+Hermes Studio in the primary rail: agent office floor (desks, approval
+desk, lounge, blocked corner), 6-shot storyboard with identity/location
+lock pasted verbatim into every shot prompt, render blocked until all
+6 shots are approved, and approval-gated 3D/Blender provider hooks
+(free/local first; paid video APIs optional, your key + approval).
+Storyboard approvals persist across restarts (validated local storage,
+resettable). Honest limit: no live render executor yet — studio plans
+and gates renders, it does not render video itself.
+
 ## 1.6.0 — 2026-12-27
 
 Accounts and country pricing: optional Supabase sign-in (email/Google),

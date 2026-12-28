@@ -18,6 +18,18 @@ export function createStoryboard(title:string,identityKit:string,locationLock:st
  const verbatimBlock=`IDENTITY: ${identityKit} | LOCATION: ${locationLock} | Same face, hair, wardrobe, lighting in every shot.`;
  return {title,identityKit,locationLock,verbatimBlock,shots:shots.map((s,i)=>({...s,approved:false,consistency:`${verbatimBlock} Shot ${i+1}/6. Continue pose from previous shot end frame.`}))};
 }
+export const HERMES_STUDIO_STORAGE_KEY="sanremes.hermesStudio.board.v1";
+export function serializeStoryboard(sb:Storyboard):string{return JSON.stringify(sb);}
+export function parseStoryboard(raw:string|null):Storyboard|null{
+ if(!raw)return null;
+ try{const v=JSON.parse(raw) as Storyboard;
+  if(!v||typeof v.title!=="string"||typeof v.identityKit!=="string"||typeof v.locationLock!=="string"||!Array.isArray(v.shots)||v.shots.length!==6)return null;
+  if(v.shots.some(s=>!s||typeof s.id!=="string"||typeof s.title!=="string"||typeof s.action!=="string"||typeof s.approved!=="boolean"||!(CAMERA_MOVES as readonly string[]).includes(s.camera)))return null;
+  // Rebuild so consistency/verbatim block always match current rules.
+  const rebuilt=createStoryboard(v.title,v.identityKit,v.locationLock,v.shots.map(({approved:_a,consistency:_c,...rest})=>rest));
+  return {...rebuilt,shots:rebuilt.shots.map((s,i)=>({...s,approved:v.shots[i].approved}))};
+ }catch{return null;}
+}
 export function approveShot(sb:Storyboard,id:string):Storyboard{return {...sb,shots:sb.shots.map(s=>s.id===id?{...s,approved:true}:s)};}
 export function canRender(sb:Storyboard):{ok:boolean;reason:string}{
  const un=sb.shots.filter(s=>!s.approved);

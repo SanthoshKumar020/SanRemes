@@ -8,4 +8,4 @@ Implemented in `shared/hermes-studio.ts` + `src/components/HermesStudio.tsx`:
 - **3D hooks** — model viewer (glb/gltf/fbx/blend/obj), rigging preview plan, Blender scene-edit plan via local MCP (localhost:9876, screenshot first, save copy, never overwrite).
 - **Providers** — free/local first (ffmpeg, Blender Eevee, Flow manual export). Paid video APIs are optional, need a user-supplied key **and** founder approval.
 
-Not yet wired into main navigation or a live render executor; no release in this change.
+Wired into the primary rail (Hermes Studio) in 1.7.0; storyboard approvals persist in localStorage (`sanremes.hermesStudio.board.v1`, validated on load, resettable). No live render executor yet — render stays approval-gated and provider plans are shown, not executed.
