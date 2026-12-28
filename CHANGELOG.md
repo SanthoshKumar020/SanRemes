@@ -5,6 +5,23 @@ All notable changes to SanRemes are recorded here. Versions follow the desktop a
 version, written from the commit history — not a promise that every feature works on every
 platform; see [docs/known-limitations.md](docs/known-limitations.md) for current limits.
 
+## 1.8.0 — 2026-12-28
+
+AgentOS systems in Hermes Studio: WhatsApp voice setup plan (QR pairing,
+opt-in check, test-call script, human handoff), six-role agent-company
+builder from one prompt, sales pipeline (scoring, day 3/7/14 follow-ups,
+suppression, approval queue), sales-repo integration registry with a
+licence/security evaluation gate, film shot-pack templates on the
+storyboard, OS views logic (crew deck, handoff map, bottleneck, draft-deck
+swipe + undo, inbox priority, task score), AI views logic (provenance
+source cards, search branches, memory clusters, watchlist, broadcast gate,
+mission control), one dashboard over all agents with never-cut-off model
+fallback routing, and a permission-first voice-assistant state machine
+with morning brief. Plus comment-keyword lead magnets and a carousel
+builder. Honest limit: plans, gates and demo data only — no live WhatsApp
+sender/caller, no mic capture, nothing auto-sends, posts or pays; every
+external step waits for founder approval. See docs/agentos-systems.md.
+
 ## 1.7.0 — 2026-12-28
 
 Hermes Studio in the primary rail: agent office floor (desks, approval
